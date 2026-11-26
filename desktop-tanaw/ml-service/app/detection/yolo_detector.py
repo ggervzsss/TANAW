@@ -14,7 +14,7 @@ import numpy as np
 from app.counting.geometry import Centroid, bbox_centroid
 from app.detection.detector_selection import (
     DETECTOR_PROFILES,
-    PROFILE_FALLBACKS,
+    RUNTIME_BACKEND_VALUES,
     DetectorSelection,
     detector_model_availability,
     resolve_model_path,
@@ -23,6 +23,7 @@ from app.detection.detector_selection import (
 from app.runtime.assets import model_directory
 from app.runtime.config_directories import configure_third_party_directories
 from app.runtime.hardware import get_runtime_capabilities
+from app.runtime.status_cache import TimedValue
 
 configure_third_party_directories()
 
@@ -75,6 +76,9 @@ class YoloPersonTracker:
         self._warmup_lock = Lock()
         self._telemetry_lock = Lock()
         self._inference_times_ms: deque[float] = deque(maxlen=128)
+        # The same calls split into time waiting for the shared detector and locked inference.
+        self._lock_wait_ms: deque[float] = deque(maxlen=128)
+        self._locked_inference_ms: deque[float] = deque(maxlen=128)
         self._last_inference_at: float | None = None
         self._inference_intervals: deque[float] = deque(maxlen=128)
         # Ultralytics numbers tracks from one class-level counter shared by every tracker in
@@ -82,11 +86,13 @@ class YoloPersonTracker:
         # its own counter and swaps it in around its own tracker calls, so starting or
         # restarting one camera never reissues IDs that another camera is still using.
         self._track_id_counter = 0
+        # (profile, runtime) pairs that failed to load since the last configure().
+        self._failed_candidates: set[tuple[str, str]] = set()
         self.configure("auto")
 
     def status(self) -> dict[str, Any]:
         telemetry = self._telemetry()
-        availability = get_detector_model_availability()
+        availability = _STATUS_AVAILABILITY.get()
         if not self._lock.acquire(blocking=False):
             return {
                 "model_loaded": self._model is not None,
@@ -123,6 +129,7 @@ class YoloPersonTracker:
             tracker_profile=tracker_profile,
         )
         with self._lock:
+            self._failed_candidates.clear()
             changed = self._selection_changed(selection)
             self._apply_selection_locked(selection)
             if changed and self._model is not None:
@@ -143,6 +150,8 @@ class YoloPersonTracker:
         with self._telemetry_lock:
             self._inference_times_ms.clear()
             self._inference_intervals.clear()
+            self._lock_wait_ms.clear()
+            self._locked_inference_ms.clear()
 
     def _resolve_model_path(self) -> str:
         with self._lock:
@@ -198,7 +207,8 @@ class YoloPersonTracker:
 
     def warmup(self) -> None:
         last_error: Exception | None = None
-        for _ in range(len(DETECTOR_PROFILES)):
+        # Each failure excludes one (profile, runtime) pair, so this always ends.
+        for _ in range(len(DETECTOR_PROFILES) * len(RUNTIME_BACKEND_VALUES) + 1):
             try:
                 with self._warmup_lock:
                     with self._lock:
@@ -274,6 +284,7 @@ class YoloPersonTracker:
         # state can never leak across streams. GPU execution is serialized here
         # because the runtime and driver stack are shared process-wide.
         with _GLOBAL_INFERENCE_LOCK, self._own_track_ids():
+            locked_at = monotonic()
             results = model.track(
                 frame,
                 persist=True,
@@ -289,13 +300,13 @@ class YoloPersonTracker:
                 verbose=False,
             )
         completed_at = monotonic()
-        self._record_inference_time(started_at, completed_at)
+        self._record_inference_time(started_at, completed_at, locked_at)
         return results
 
     def _benchmark_predict(self, model: Any) -> None:
         blank_frame = np.zeros((self.image_size, self.image_size, 3), dtype=np.uint8)
+        # Warmup runs on a blank frame; it is not a sample of live inference timing.
         for _ in range(3):
-            started_at = monotonic()
             with _GLOBAL_INFERENCE_LOCK:
                 model.predict(
                     blank_frame,
@@ -309,7 +320,6 @@ class YoloPersonTracker:
                     agnostic_nms=False,
                     verbose=False,
                 )
-            self._record_inference_time(started_at, monotonic())
 
     @contextmanager
     def _own_track_ids(self) -> Iterator[None]:
@@ -345,33 +355,45 @@ class YoloPersonTracker:
             _set_shared_track_id_counter(counter)
 
     def _fallback_after_runtime_failure(self, exc: Exception) -> bool:
+        """Move to the next usable detector after a load or warmup failure.
+
+        The same profile is tried on its other runtimes first (an OpenVINO compile error can
+        still run the bundled PyTorch weights on the CPU), then lighter profiles. A pair that
+        failed is never tried again in this start. Returns False when nothing is left.
+        """
         with self._lock:
-            fallback_profiles = PROFILE_FALLBACKS.get(self.effective_profile, ("emergency",))[1:]
-            for profile in fallback_profiles:
-                selection = resolve_detector_selection(
-                    processing_profile=profile,
-                    runtime_backend=self.requested_runtime,
-                    tracker_profile=self.requested_tracker,
-                )
-                if (
-                    selection.model_path is None
-                    or selection.effective_profile == self.effective_profile
-                ):
-                    continue
-                fallback_reason = (
-                    f"{self.effective_profile} failed during model startup: {exc}. "
-                    f"Fell back to {selection.effective_profile}."
-                )
-                self._apply_selection_locked(
-                    replace(
-                        selection,
-                        fallback_reason=fallback_reason,
-                        fallback_chain=(self.effective_profile, *selection.fallback_chain),
-                    )
-                )
+            failed_profile, failed_runtime = self.effective_profile, self.selected_runtime
+            self._failed_candidates.add((failed_profile, failed_runtime))
+            selection = resolve_detector_selection(
+                processing_profile=failed_profile,
+                runtime_backend=self.requested_runtime,
+                tracker_profile=self.requested_tracker,
+                exclude=frozenset(self._failed_candidates),
+            )
+            if selection.model_path is None:
+                # Nothing left to try; never keep the instance that just failed for a later start.
                 self._clear_loaded_model_locked()
-                return True
-        return False
+                return False
+            fallback_reason = (
+                f"{failed_profile} on {failed_runtime} failed during model startup: {exc}. "
+                f"Fell back to {selection.effective_profile} on {selection.runtime_backend}."
+            )
+            chain = (
+                self.fallback_chain
+                if selection.effective_profile in self.fallback_chain
+                else (*self.fallback_chain, selection.effective_profile)
+            )
+            self._apply_selection_locked(
+                replace(
+                    selection,
+                    requested_profile=self.requested_profile,
+                    normalized_profile=self.normalized_profile,
+                    fallback_reason=fallback_reason,
+                    fallback_chain=chain,
+                )
+            )
+            self._clear_loaded_model_locked()
+            return True
 
     def _fallback_tracker_after_failure(self, exc: Exception) -> bool:
         with self._lock:
@@ -451,9 +473,14 @@ class YoloPersonTracker:
             "detector_model_availability": availability,
         }
 
-    def _record_inference_time(self, started_at: float, completed_at: float) -> None:
+    def _record_inference_time(
+        self, started_at: float, completed_at: float, locked_at: float | None = None
+    ) -> None:
         with self._telemetry_lock:
             self._inference_times_ms.append((completed_at - started_at) * 1000.0)
+            if locked_at is not None:
+                self._lock_wait_ms.append((locked_at - started_at) * 1000.0)
+                self._locked_inference_ms.append((completed_at - locked_at) * 1000.0)
             if self._last_inference_at is not None:
                 self._inference_intervals.append(completed_at - self._last_inference_at)
             self._last_inference_at = completed_at
@@ -461,14 +488,21 @@ class YoloPersonTracker:
     def _telemetry(self) -> dict[str, float | None]:
         with self._telemetry_lock:
             inference_times = sorted(self._inference_times_ms)
+            lock_waits = sorted(self._lock_wait_ms)
+            locked = sorted(self._locked_inference_ms)
             average_interval = (
                 sum(self._inference_intervals) / len(self._inference_intervals)
                 if self._inference_intervals
                 else None
             )
         return {
+            # Wait for the shared detector plus inference, as before.
             "detector_p50_ms": _percentile(inference_times, 0.50),
             "detector_p95_ms": _percentile(inference_times, 0.95),
+            "detector_lock_wait_p50_ms": _percentile(lock_waits, 0.50),
+            "detector_lock_wait_p95_ms": _percentile(lock_waits, 0.95),
+            "detector_inference_p50_ms": _percentile(locked, 0.50),
+            "detector_inference_p95_ms": _percentile(locked, 0.95),
             "analytics_fps": 1.0 / average_interval
             if average_interval and average_interval > 0
             else None,
@@ -501,6 +535,7 @@ def resolve_detector_selection(
     tracker_profile: str = "auto",
     capabilities: dict[str, Any] | None = None,
     models_root: Path | None = None,
+    exclude: frozenset[tuple[str, str]] = frozenset(),
 ) -> DetectorSelection:
     return select_detector(
         processing_profile=processing_profile,
@@ -509,11 +544,16 @@ def resolve_detector_selection(
         capabilities=capabilities or get_runtime_capabilities(),
         models_root=models_root or _models_root(),
         tracker_config_path=_tracker_config_path,
+        exclude=exclude,
     )
 
 
 def get_detector_model_availability(models_root: Path | None = None) -> dict[str, Any]:
     return detector_model_availability(models_root or _models_root())
+
+
+# Status polls (several per second per camera) read the bundled models' availability.
+_STATUS_AVAILABILITY = TimedValue(get_detector_model_availability)
 
 
 def _resolve_model_path_for(

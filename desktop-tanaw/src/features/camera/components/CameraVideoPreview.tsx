@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type 
 import type { Camera } from "../../../types/enterprise";
 import type { MlAreaState, MlCounts, MlDetections, MlHealth } from "../services/ml-service";
 import { canRetryPreview, getPreviewRetryDelayMs, hasRenderablePreviewFrame, isCurrentPreviewRequest, withPreviewRetryVersion } from "../utils/camera-preview-recovery";
-import { OpenSpaceOverlay } from "./OpenSpaceOverlay";
+import { OpenSpaceOverlay, type ZonePointFocusRequest } from "./OpenSpaceOverlay";
 import { CameraOverlayConfig } from "./CameraOverlayConfig";
 import { Video, Wifi, WifiOff, CircleAlert, RefreshCw } from "lucide-react";
 
@@ -21,6 +21,8 @@ type CameraVideoPreviewProps = {
   onEditCheckpoint?: () => void;
   selectedZonePoint?: number | null;
   onSelectZonePoint?: (index: number | null) => void;
+  onAddZonePoint?: () => void;
+  zonePointFocus?: ZonePointFocusRequest | null;
   activeCam: Camera;
   area?: MlAreaState | null;
   counts: MlCounts;
@@ -49,6 +51,8 @@ export function CameraVideoPreview({
   onEditCheckpoint,
   selectedZonePoint,
   onSelectZonePoint,
+  onAddZonePoint,
+  zonePointFocus,
   area,
   activeCam,
   counts,
@@ -301,6 +305,8 @@ export function CameraVideoPreview({
               onEditCheckpoint={onEditCheckpoint}
               selectedPoint={selectedZonePoint}
               onSelectPoint={onSelectZonePoint}
+              onAddPoint={onAddZonePoint}
+              pointFocus={zonePointFocus}
               onChange={(openSpace) => onEditFormChange((current) => (current?.analysisMode === "open_space" ? { ...current, openSpace } : current))}
             />
           ) : (

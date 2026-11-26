@@ -1,3 +1,4 @@
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Event
@@ -114,10 +115,20 @@ def test_summaries_are_checkpointed_without_dashboard_requests_and_worker_closes
         ):
             pipelines._start_summary_worker()
             assert checkpointed.wait(timeout=5)
-        with repository.database.connection() as db:
-            assert (
-                db.execute("select count(*) from establishment_daily_summaries").fetchone()[0] == 1
-            )
+
+            # The checkpoint only records the interval; the same worker then rebuilds the day.
+            def summaries() -> int:
+                with repository.database.connection() as db:
+                    return int(
+                        db.execute("select count(*) from establishment_daily_summaries").fetchone()[
+                            0
+                        ]
+                    )
+
+            deadline = time.monotonic() + 5
+            while summaries() == 0 and time.monotonic() < deadline:
+                time.sleep(0.05)
+            assert summaries() == 1
     finally:
         pipelines.close()
     assert pipelines._summary_thread is not None

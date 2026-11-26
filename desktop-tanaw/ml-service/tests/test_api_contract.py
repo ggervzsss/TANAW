@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 from fastapi.testclient import TestClient
 
 from app.camera.pipeline_manager import CameraPipelineRegistry
+from app.config.camera_config import HealthResponse
 from app.config.service_settings import ServiceSettings
 from app.main import (
     API_CONTRACT_VERSION,
@@ -38,8 +39,12 @@ class ApiContractTest(unittest.TestCase):
         self.assertIn(("GET", "/cameras/runtime"), http_routes)
         self.assertIn(("POST", "/context/enterprise/reset-local-data"), http_routes)
         self.assertIn(("GET", "/backup/local"), http_routes)
-        self.assertIn(("POST", "/backup/local/restore"), http_routes)
-        self.assertIn(("POST", "/backup/local/revision"), http_routes)
+        self.assertIn(("POST", "/backup/local/ledger/restore"), http_routes)
+        self.assertIn(("POST", "/backup/local/ledger/revision"), http_routes)
+        self.assertIn(("POST", "/backup/local/ledger/pending"), http_routes)
+        # Contract 2's paths are gone, so a contract-3 desktop never reaches them.
+        self.assertNotIn(("POST", "/backup/local/restore"), http_routes)
+        self.assertNotIn(("POST", "/backup/local/revision"), http_routes)
         self.assertIn(("POST", "/camera/start"), http_routes)
         self.assertIn(("PATCH", "/camera/{camera_id}/counting-config"), http_routes)
         self.assertIn(("GET", "/camera/{camera_id}/stream"), http_routes)
@@ -60,7 +65,10 @@ class ApiContractTest(unittest.TestCase):
 
         self.assertEqual(health["service_version"], SERVICE_VERSION)
         self.assertEqual(health["api_contract_version"], API_CONTRACT_VERSION)
-        self.assertEqual(API_CONTRACT_VERSION, 2)
+        self.assertEqual(API_CONTRACT_VERSION, 3)
+        self.assertEqual(
+            HealthResponse.model_fields["api_contract_version"].default, API_CONTRACT_VERSION
+        )
         self.assertTrue(health["tripwire_hot_update"])
         self.assertTrue(health["live_stream_frames_only"])
         self.assertEqual(health["max_configured_cameras"], 6)

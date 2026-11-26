@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { mlResponse, mockMlRequest, switchTheme } from "./support/preload";
 import type { Camera } from "../../../src/types/enterprise";
 
@@ -166,7 +166,7 @@ async function setup(page: Page, configured = true, mixed = false, frame = { wid
     const health = {
       status: "ok",
       running,
-      api_contract_version: 2,
+      api_contract_version: 3,
       tripwire_hot_update: true,
       max_configured_cameras: 6,
       max_concurrent_cameras: 6,
@@ -328,7 +328,7 @@ for (const { viewport, frame, theme } of [
     const point = (index: number) => svg.getByRole("button", { name: `Zone vertex ${index}`, exact: true });
     const points = svg.getByRole("button", { name: /Zone vertex/ });
     const undo = dialog.getByRole("button", { name: "Undo", exact: true });
-    const remove = tools.getByRole("button", { name: "Delete Point", exact: true });
+    const remove = tools.getByRole("button", { name: "Delete point", exact: true });
     const reset = tools.getByRole("button", { name: "Reset box", exact: true });
     const useArea = dialog.getByRole("button", { name: "Use this Area", exact: true });
     const coordinate = async (index: number, axis: "x" | "y") => Number(await point(index).getAttribute(`c${axis}`)) / 100;
@@ -420,6 +420,87 @@ for (const { viewport, frame, theme } of [
     expect(state.profiles()[0].openSpace?.polygon[3].y).toBeCloseTo(0.9, 2);
     await expect.poll(() => state.starts.length).toBe(1);
     expect(state.starts[0]).toMatchObject({ analysis_mode: "open_space", preview_only: false, open_space: { zone_id: "main" } });
+  });
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`creates and saves an Open Space polygon by keyboard in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1024, height: 768 });
+    const state = await setup(page, false);
+    await switchTheme(page, theme);
+    await page.goto("/#/enterprise/cameras");
+    if (theme === "dark") await page.evaluate(() => { document.documentElement.style.zoom = "125%"; });
+
+    const tabTo = async (control: Locator) => {
+      await expect(control).toBeEnabled();
+      for (let index = 0; index < 32 && !await control.evaluate((el) => el === document.activeElement); index += 1) {
+        await page.keyboard.press("Tab");
+      }
+      await expect(control).toBeFocused();
+    };
+    await tabTo(page.getByRole("button", { name: "Edit configuration" }));
+    await page.keyboard.press("Enter");
+    const settings = page.getByRole("region", { name: "Camera Settings", exact: true });
+    await tabTo(settings.getByRole("tab", { name: "Information", exact: true }));
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(settings.getByRole("tab", { name: "Counting Area", exact: true })).toBeFocused();
+    await tabTo(settings.getByRole("button", { name: "Edit Counting Area", exact: true }));
+    await page.keyboard.press("Enter");
+
+    const dialog = page.getByRole("dialog", { name: "Edit Counting Area", exact: true });
+    const preview = dialog.getByRole("group", { name: "Monitored area polygon" });
+    const vertices = preview.getByRole("button", { name: /Zone vertex/ });
+    const vertex = (index: number) => preview.getByRole("button", { name: `Zone vertex ${index}`, exact: true });
+    const start = dialog.getByRole("button", { name: "Start zone", exact: true });
+    const add = dialog.getByRole("button", { name: "Add point", exact: true });
+    const useArea = dialog.getByRole("button", { name: "Use this Area", exact: true });
+    await expect(vertices).toHaveCount(4);
+    await tabTo(dialog.getByRole("button", { name: "Clear zone", exact: true }));
+    await page.keyboard.press("Enter");
+    await expect(vertices).toHaveCount(0);
+    await expect(useArea).toBeDisabled();
+    await expect(add).toBeDisabled();
+    await expect(start).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(vertex(1)).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await expect(vertices).toHaveCount(5);
+    await expect(vertex(2)).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await tabTo(add);
+    await page.keyboard.press("Enter");
+    await expect(vertex(6)).toBeFocused();
+    await expect(vertex(6)).toHaveAttribute("aria-pressed", "true");
+    const { box, handle } = await preview.evaluate((svg) => {
+      const bounds = svg.getBoundingClientRect();
+      const point = svg.querySelector('[data-zone-point="5"]')!.getBoundingClientRect();
+      return {
+        box: { left: bounds.left, top: bounds.top, width: bounds.width, height: bounds.height },
+        handle: { x: point.left + point.width / 2, y: point.top + point.height / 2 },
+      };
+    });
+    expect((handle.x - box.left) / box.width).toBeCloseTo(0.25, 2);
+    expect((handle.y - box.top) / box.height).toBeCloseTo(0.5, 2);
+    await dialog.screenshot({ path: testInfo.outputPath(`open-space-keyboard-${theme}.png`) });
+
+    await page.keyboard.press("Backspace");
+    await expect(vertices).toHaveCount(5);
+    await expect(vertex(5)).toBeFocused();
+    await tabTo(useArea);
+    await page.keyboard.press("Enter");
+    await expect(dialog).toHaveCount(0);
+    await tabTo(settings.getByRole("button", { name: "Save Changes", exact: true }));
+    await page.keyboard.press("Enter");
+    await expect.poll(() => state.profiles()[0].openSpace?.polygon).toEqual([
+      { x: 0.25, y: 0.25 },
+      { x: 0.5, y: 0.255 },
+      { x: 0.75, y: 0.25 },
+      { x: 0.75, y: 0.75 },
+      { x: 0.25, y: 0.75 },
+    ]);
   });
 }
 

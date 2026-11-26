@@ -94,7 +94,7 @@ async function setup(page: Page, mode: "open_space" | "entrance_exit" | "mixed",
       return reply({
         status: "ok",
         service_version: "fixture",
-        api_contract_version: 2,
+        api_contract_version: 3,
         tripwire_hot_update: true,
         running: false,
         active_camera_count: 0,

@@ -1,7 +1,7 @@
 import os
 import sqlite3
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
@@ -40,6 +40,9 @@ class LocalDatabase:
         self._transaction: ContextVar[sqlite3.Connection | None] = ContextVar(
             "local_database_transaction", default=None
         )
+        self._after_commit: ContextVar[list[Callable[[], None]] | None] = ContextVar(
+            "local_database_after_commit", default=None
+        )
 
     @contextmanager
     def connection(self) -> Iterator[sqlite3.Connection]:
@@ -75,13 +78,29 @@ class LocalDatabase:
         if active is not None:
             yield active
             return
-        with self.connection() as connection:
-            connection.execute("begin immediate")
-            token = self._transaction.set(connection)
-            try:
-                yield connection
-            finally:
-                self._transaction.reset(token)
+        callbacks: list[Callable[[], None]] = []
+        callbacks_token = self._after_commit.set(callbacks)
+        try:
+            with self.connection() as connection:
+                connection.execute("begin immediate")
+                token = self._transaction.set(connection)
+                try:
+                    yield connection
+                finally:
+                    self._transaction.reset(token)
+        finally:
+            self._after_commit.reset(callbacks_token)
+        # Reached only when the transaction committed.
+        for callback in callbacks:
+            callback()
+
+    def after_commit(self, callback: Callable[[], None]) -> None:
+        """Run ``callback`` once the current transaction commits (now, outside one)."""
+        pending = self._after_commit.get()
+        if pending is None:
+            callback()
+        else:
+            pending.append(callback)
 
     @property
     def in_transaction(self) -> bool:

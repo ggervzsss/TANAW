@@ -4,8 +4,10 @@ import logging
 import os
 import threading
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, cast
+from uuid import uuid4
 
 from app.camera.camera_manager import CameraProcessingManager
 from app.camera.contracts import CameraCounts, CountingConfigResult, EnterpriseBinding
@@ -61,6 +63,14 @@ class TripwireWorkerUpdateError(RuntimeError):
     pass
 
 
+@dataclass(frozen=True, eq=False)
+class _PendingStart:
+    """One accepted start request. Identity, not configuration, decides who owns it."""
+
+    operation_id: str
+    fingerprint: str
+
+
 class CameraPipelineRegistry:
     """Owns one isolated processing pipeline per physical camera."""
 
@@ -83,8 +93,16 @@ class CameraPipelineRegistry:
         self._lifecycle_lock = threading.RLock()
         self._pipelines: dict[int, CameraProcessingManager] = {}
         self._config_fingerprints: dict[int, str] = {}
-        self._pending_starts: dict[int, str] = {}
+        self._pending_starts: dict[int, _PendingStart] = {}
+        # Enterprise each registered pipeline's stores were bound to.
+        self._pipeline_scopes: dict[int, str] = {}
         self._start_locks: dict[int, threading.Lock] = {}
+        # Held while a Stop or Stop All stops a camera; a start activates only between stops.
+        # Cameras a Stop or Stop All is stopping right now, marked in the same locked step that
+        # revokes their pending starts. They still look running, but a Start for one is a new
+        # request: it waits on ``_stops_finished`` and then runs, so no Stop can undo it.
+        self._stopping: set[int] = set()
+        self._stops_finished = threading.Condition(self._lock)
         self._context_generation = 0
         self._switching_context = False
         self._enterprise_id: str | None = None
@@ -93,6 +111,7 @@ class CameraPipelineRegistry:
         self._reporting = reporting_manager or LocalOperationsService(app_data_dir)
         self._establishment_registry: EstablishmentRegistry | None = None
         self._summary_stop = threading.Event()
+        self._summary_lock = threading.Lock()
         self._summary_thread: threading.Thread | None = None
         self._summary_last_cleanup: datetime | None = None
 
@@ -172,9 +191,15 @@ class CameraPipelineRegistry:
             raise ValueError("Select an enterprise before querying establishment analytics.")
         return self._establishment_registry.repository
 
-    def establishment_summary(self, start: datetime, end: datetime) -> dict[str, Any]:
+    def establishment_summary(
+        self, start: datetime, end: datetime, *, fresh: bool = False
+    ) -> dict[str, Any]:
+        """Live views (``fresh=False``): today's peak and coverage may lag by a few seconds.
+
+        Report periods pass ``fresh=True`` so their snapshot matches what submission computes.
+        """
         with self._lifecycle_lock:
-            return self.establishment_repository().summary(start, end)
+            return self.establishment_repository().summary(start, end, fresh=fresh)
 
     def establishment_hourly(self, start: datetime, end: datetime) -> dict[str, Any]:
         with self._lifecycle_lock:
@@ -226,20 +251,22 @@ class CameraPipelineRegistry:
             if (
                 existing is not None
                 and existing.running
+                and camera_id not in self._stopping
                 and self._config_fingerprints.get(camera_id) == fingerprint
             ):
                 logger.info("Ignored duplicate start for camera %s.", camera_id)
                 return False
-            pending_fingerprint = self._pending_starts.get(camera_id)
-            if pending_fingerprint == fingerprint:
+            pending = self._pending_starts.get(camera_id)
+            if pending is not None and pending.fingerprint == fingerprint:
                 logger.info("Ignored in-flight duplicate start for camera %s.", camera_id)
                 return False
             self._raise_if_capacity_reached_locked(camera_id)
-            self._pending_starts[camera_id] = fingerprint
+            operation = _PendingStart(operation_id=uuid4().hex, fingerprint=fingerprint)
+            self._pending_starts[camera_id] = operation
 
         thread = threading.Thread(
             target=self._run_requested_start,
-            args=(config, fingerprint, generation),
+            args=(config, operation, generation),
             name=f"tanaw-camera-{camera_id}-startup",
             daemon=True,
         )
@@ -247,13 +274,13 @@ class CameraPipelineRegistry:
             thread.start()
         except Exception:
             with self._lock:
-                if self._pending_starts.get(camera_id) == fingerprint:
+                if self._pending_starts.get(camera_id) is operation:
                     self._pending_starts.pop(camera_id, None)
             raise
         return True
 
     def _run_requested_start(
-        self, config: CameraStartRequest, fingerprint: str, generation: int
+        self, config: CameraStartRequest, operation: _PendingStart, generation: int
     ) -> None:
         camera_id = config.camera_id
         if camera_id is None:
@@ -261,8 +288,10 @@ class CameraPipelineRegistry:
 
         def still_requested() -> bool:
             # Read without the registry lock: a camera calls this while holding its own lock.
+            # Only this exact operation counts: a Stop followed by an identical Start is a new
+            # operation, so the superseded worker can never act or clean up on its behalf.
             return (
-                self._pending_starts.get(camera_id) == fingerprint
+                self._pending_starts.get(camera_id) is operation
                 and generation == self._context_generation
                 and not self._switching_context
             )
@@ -274,54 +303,120 @@ class CameraPipelineRegistry:
             if not still_requested():
                 return
             try:
-                self._start_locked(config, should_continue=still_requested)
+                self._start_locked(config, should_continue=still_requested, generation=generation)
             except Exception:
                 logger.exception("Camera %s failed during requested startup.", camera_id)
             finally:
                 with self._lock:
-                    if self._pending_starts.get(camera_id) == fingerprint:
+                    if self._pending_starts.get(camera_id) is operation:
                         self._pending_starts.pop(camera_id, None)
 
     def _camera_start_lock(self, camera_id: int) -> threading.Lock:
         with self._lock:
             return self._start_locks.setdefault(camera_id, threading.Lock())
 
+    def _wait_for_stop(self, camera_id: int) -> None:
+        with self._stops_finished:
+            self._stops_finished.wait_for(lambda: camera_id not in self._stopping)
+
+    def _finish_stopping(self, camera_ids: list[int]) -> None:
+        with self._stops_finished:
+            self._stopping.difference_update(camera_ids)
+            self._stops_finished.notify_all()
+
     def _start_locked(
         self,
         config: CameraStartRequest,
         should_continue: Callable[[], bool] | None = None,
+        generation: int | None = None,
     ) -> bool:
+        """Start one camera for the enterprise bound when this start was accepted.
+
+        The enterprise, its establishment registry, and the context generation are captured
+        together. A pipeline built for that scope is published, activated, and recorded only
+        while the same scope is still current, so a start that raced an enterprise switch can
+        never leave a pipeline bound to the previous establishment.
+        """
         camera_id = config.camera_id
         if camera_id is None:
             raise ValueError("Camera ID is required to start camera processing.")
         fingerprint = config.model_dump_json()
+        # Let a Stop already stopping this camera finish before deciding anything.
+        self._wait_for_stop(camera_id)
 
-        with self._lock:
-            self._require_enterprise_locked()
-            existing = self._pipelines.get(camera_id)
-            if (
-                existing is not None
-                and existing.running
-                and self._config_fingerprints.get(camera_id) == fingerprint
-            ):
-                logger.info("Ignored duplicate start for camera %s.", camera_id)
-                return False
-            self._raise_if_capacity_reached_locked(camera_id)
-            enterprise_id = self._enterprise_id
-            enterprise_name = self._enterprise_name
+        stale: CameraProcessingManager | None = None
+        try:
+            with self._lock:
+                self._require_enterprise_locked()
+                if self._switching_context:
+                    raise ValueError(
+                        "Enterprise context is changing. Retry after sign-in completes."
+                    )
+                if generation is not None and generation != self._context_generation:
+                    return False
+                generation = self._context_generation
+                enterprise_id = self._enterprise_id or ""
+                enterprise_name = self._enterprise_name
+                establishment_registry = self._establishment_registry
+                existing = self._pipelines.get(camera_id)
+                if existing is not None and self._pipeline_scopes.get(camera_id) != enterprise_id:
+                    # Bound to another establishment's stores: never reuse it, even if running.
+                    stale, existing = existing, None
+                    self._pipelines.pop(camera_id, None)
+                    self._pipeline_scopes.pop(camera_id, None)
+                    self._config_fingerprints.pop(camera_id, None)
+                if (
+                    existing is not None
+                    and existing.running
+                    and self._config_fingerprints.get(camera_id) == fingerprint
+                ):
+                    logger.info("Ignored duplicate start for camera %s.", camera_id)
+                    return False
+                self._raise_if_capacity_reached_locked(camera_id)
+        finally:
+            if stale is not None:
+                self._close_quietly(camera_id, stale)
+
+        def scope_is_current() -> bool:
+            return (
+                generation == self._context_generation
+                and self._enterprise_id == enterprise_id
+                and not self._switching_context
+                and (should_continue is None or should_continue())
+            )
 
         if existing is None:
-            existing = self._pipeline_factory(self._app_data_dir, camera_id=camera_id)
-            existing.bind_enterprise(enterprise_id or "", enterprise_name, restore_session=False)
-            if (
-                isinstance(existing, CameraProcessingManager)
-                and self._establishment_registry is not None
-            ):
-                existing.use_establishment_registry(self._establishment_registry)
-            with self._lock:
-                self._pipelines[camera_id] = existing
+            created = self._pipeline_factory(self._app_data_dir, camera_id=camera_id)
+            published = False
+            try:
+                created.bind_enterprise(enterprise_id, enterprise_name, restore_session=False)
+                if (
+                    isinstance(created, CameraProcessingManager)
+                    and establishment_registry is not None
+                    and establishment_registry.database.enterprise_id == enterprise_id
+                ):
+                    created.use_establishment_registry(establishment_registry)
+                with self._lock:
+                    if scope_is_current() and camera_id not in self._pipelines:
+                        self._pipelines[camera_id] = created
+                        self._pipeline_scopes[camera_id] = enterprise_id
+                        published = True
+            finally:
+                if not published:
+                    self._close_quietly(camera_id, created)
+            if not published:
+                logger.info(
+                    "Discarded a camera %s start that its scope no longer wants.", camera_id
+                )
+                return False
+            existing = created
 
         self._start_summary_worker()
+        # A Stop already stopping this camera finishes first, so it can never stop this newer
+        # start; a Stop that begins later revokes it through ``should_continue``.
+        self._wait_for_stop(camera_id)
+        if not scope_is_current():
+            return False
         try:
             if should_continue is None:
                 existing.start(config)
@@ -329,13 +424,23 @@ class CameraPipelineRegistry:
                 existing.start(config, should_continue=should_continue)
         except Exception:
             with self._lock:
-                self._config_fingerprints.pop(camera_id, None)
+                # Only the start that still owns the camera clears its recorded configuration.
+                if self._pipelines.get(camera_id) is existing and scope_is_current():
+                    self._config_fingerprints.pop(camera_id, None)
             raise
 
         with self._lock:
+            if self._pipelines.get(camera_id) is not existing or not scope_is_current():
+                return False
             self._config_fingerprints[camera_id] = fingerprint
         logger.info("Started isolated processing pipeline for camera %s.", camera_id)
         return True
+
+    def _close_quietly(self, camera_id: int, pipeline: CameraProcessingManager) -> None:
+        try:
+            pipeline.close()
+        except Exception:
+            logger.exception("Unable to close a discarded pipeline for camera %s.", camera_id)
 
     def _require_enterprise_locked(self) -> None:
         if self._enterprise_id is None:
@@ -368,12 +473,16 @@ class CameraPipelineRegistry:
             with self._lock:
                 self._pending_starts.pop(camera_id, None)
                 pipeline = self._pipelines.get(camera_id)
-            if pipeline is None:
-                return False
-            was_running = pipeline.running
-            pipeline.stop()
-            with self._lock:
-                self._config_fingerprints.pop(camera_id, None)
+                if pipeline is None:
+                    return False
+                self._stopping.add(camera_id)
+            try:
+                was_running = pipeline.running
+                pipeline.stop()
+                with self._lock:
+                    self._config_fingerprints.pop(camera_id, None)
+            finally:
+                self._finish_stopping([camera_id])
             logger.info("Stopped processing pipeline for camera %s.", camera_id)
             return was_running
 
@@ -405,22 +514,32 @@ class CameraPipelineRegistry:
 
     def _stop_all_locked(self) -> int:
         with self._lock:
+            # Revoke pending starts and gate every camera in one step, so a Start accepted
+            # while Stop All runs waits for it instead of being stopped afterwards.
             self._pending_starts.clear()
             pipelines = list(self._pipelines.items())
+            camera_ids = [camera_id for camera_id, _ in pipelines]
+            self._stopping.update(camera_ids)
         stopped = 0
         errors: list[Exception] = []
-        for camera_id, pipeline in pipelines:
-            if pipeline.running:
-                stopped += 1
-            try:
-                pipeline.stop()
-            except Exception as exc:
-                errors.append(exc)
-                logger.exception("Unable to stop camera %s during cleanup.", camera_id)
-            else:
-                logger.info("Stopped processing pipeline for camera %s during cleanup.", camera_id)
-        with self._lock:
-            self._config_fingerprints.clear()
+        try:
+            for camera_id, pipeline in pipelines:
+                if pipeline.running:
+                    stopped += 1
+                try:
+                    pipeline.stop()
+                except Exception as exc:
+                    errors.append(exc)
+                    logger.exception("Unable to stop camera %s during cleanup.", camera_id)
+                else:
+                    logger.info(
+                        "Stopped processing pipeline for camera %s during cleanup.", camera_id
+                    )
+                with self._lock:
+                    # Only what this Stop All stopped; a start accepted meanwhile keeps its own.
+                    self._config_fingerprints.pop(camera_id, None)
+        finally:
+            self._finish_stopping(camera_ids)
         if errors:
             raise ExceptionGroup("Some camera pipelines could not be stopped.", errors)
         return stopped
@@ -444,6 +563,7 @@ class CameraPipelineRegistry:
             else:
                 with self._lock:
                     self._pipelines.pop(camera_id, None)
+                    self._pipeline_scopes.pop(camera_id, None)
                 logger.info("Disposed processing pipeline for camera %s.", camera_id)
         if errors:
             raise ExceptionGroup("Some camera pipelines could not be disposed.", errors)
@@ -465,16 +585,18 @@ class CameraPipelineRegistry:
             self._summary_thread.join(timeout=5)
 
     def _start_summary_worker(self) -> None:
-        if self._summary_thread is not None:
-            return
-        self._summary_thread = threading.Thread(
-            target=self._summary_loop, name="tanaw-establishment-summaries", daemon=True
-        )
-        try:
-            self._summary_thread.start()
-        except Exception:
-            self._summary_thread = None
-            raise
+        # Concurrent camera starts must create one summary worker, not one each.
+        with self._summary_lock:
+            if self._summary_thread is not None:
+                return
+            self._summary_thread = threading.Thread(
+                target=self._summary_loop, name="tanaw-establishment-summaries", daemon=True
+            )
+            try:
+                self._summary_thread.start()
+            except Exception:
+                self._summary_thread = None
+                raise
 
     def _summary_loop(self) -> None:
         while not self._summary_stop.wait(1):
@@ -486,7 +608,7 @@ class CameraPipelineRegistry:
                     snapshot = self.establishment_live()
                     now = datetime.now(UTC)
                     self.establishment_repository().checkpoint_occupancy(snapshot, now)
-                    self.establishment_repository().rebuild_changed_days()
+                    self.establishment_repository().rebuild_changed_days(fresh=False)
                     if (
                         self._summary_last_cleanup is None
                         or (now - self._summary_last_cleanup).total_seconds() >= 60
@@ -775,9 +897,12 @@ class CameraPipelineRegistry:
                     with self._lock:
                         self._config_fingerprints.pop(camera_id, None)
             with self._lock:
-                removed_ids = [
-                    camera_id for camera_id in self._pipelines if camera_id not in retained_ids
-                ]
+                # A removed camera may still be starting without a pipeline yet: cancel it too.
+                removed_ids = sorted(
+                    camera_id
+                    for camera_id in set(self._pipelines) | set(self._pending_starts)
+                    if camera_id not in retained_ids
+                )
             errors: list[Exception] = []
             for camera_id in removed_ids:
                 with self._lock:
@@ -793,6 +918,7 @@ class CameraPipelineRegistry:
                     else:
                         with self._lock:
                             self._pipelines.pop(camera_id, None)
+                            self._pipeline_scopes.pop(camera_id, None)
             if errors:
                 raise ExceptionGroup("Some removed cameras could not be closed.", errors)
             for camera_id in sorted(retained_ids - previous_ids):
@@ -894,7 +1020,10 @@ class CameraPipelineRegistry:
 
     def export_local_backup(self) -> dict[str, Any]:
         with self._lifecycle_lock:
-            database = self.establishment_repository().database
+            repository = self.establishment_repository()
+            # The backup carries materialized days: bring every changed day up to date first.
+            repository.rebuild_changed_days()
+            database = repository.database
             return {
                 **export_local_backup(database, datetime.now(UTC)),
                 "enterprise_id": self._enterprise_id,
@@ -920,6 +1049,7 @@ class CameraPipelineRegistry:
         expected_revision: int | None,
         server_revision: int,
         days: list[dict[str, Any]],
+        ledger_id: str | None = None,
         drafts: list[dict[str, Any]],
         submissions: list[dict[str, Any]],
         cameras: list[dict[str, Any]],
@@ -931,17 +1061,23 @@ class CameraPipelineRegistry:
         """
         with self._lifecycle_lock:
             self._require_bound(enterprise_id)
-            restored = restore_local_backup(
-                self.establishment_repository().database,
-                expected_revision=expected_revision,
-                server_revision=server_revision,
-                days=days,
-                drafts=drafts,
-                submissions=submissions,
-                cameras=cameras,
-                max_cameras=self._max_configured_cameras,
-                now=datetime.now(UTC),
-            )
+            repository = self.establishment_repository()
+            # Local days with pending inputs are rebuilt in the same transaction first, so the
+            # restore sees them as local days and never finalizes a server day over them.
+            with repository.database.transaction():
+                repository.rebuild_changed_days()
+                restored = restore_local_backup(
+                    repository.database,
+                    ledger_id=ledger_id,
+                    expected_revision=expected_revision,
+                    server_revision=server_revision,
+                    days=days,
+                    drafts=drafts,
+                    submissions=submissions,
+                    cameras=cameras,
+                    max_cameras=self._max_configured_cameras,
+                    now=datetime.now(UTC),
+                )
         if restored["restored"]:
             logger.info(
                 "Local data merged from the server backup.",

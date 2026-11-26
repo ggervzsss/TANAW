@@ -6,9 +6,12 @@ import {
   DEFAULT_ML_SERVICE_BASE_URL,
   exportLocalBackup,
   getMlServiceStatus,
+  recordLocalBackupPendingUpload,
   recordLocalBackupRevision,
   restoreLocalBackup,
   type LocalBackup,
+  type LocalBackupLedgerRequest,
+  type LocalBackupPendingUpload,
   type LocalBackupRestoreRequest,
   type LocalBackupRestoreResult,
 } from "../../camera/services/ml-service";
@@ -110,9 +113,10 @@ export function toBackupUpload(local: LocalBackup, deviceId: string, capturedAt:
   };
 }
 
-export function toRestoreRequest(backup: ApiDesktopBackup, enterpriseId: string, expectedRevision: number | null): LocalBackupRestoreRequest {
+export function toRestoreRequest(backup: ApiDesktopBackup, enterpriseId: string, ledgerId: string, expectedRevision: number | null): LocalBackupRestoreRequest {
   return {
     enterprise_id: enterpriseId,
+    ledger_id: ledgerId,
     expected_revision: expectedRevision,
     server_revision: backup.revision,
     days: (backup.days ?? []).map((day) => ({ business_date: day.businessDate, finalized: day.finalized, metrics: day.metrics })),
@@ -149,7 +153,7 @@ export function toRestoreRequest(backup: ApiDesktopBackup, enterpriseId: string,
 
 /** Identifies a backup's contents and base, so an unchanged backup is not uploaded again. */
 export function backupFingerprint(upload: ApiDesktopBackupUpload) {
-  return stableStringify({ base: upload.baseRevision, days: upload.days, drafts: upload.drafts, submissions: upload.submissions, cameras: upload.cameras });
+  return fingerprintAtRevision(canonicalBackupContents(upload), upload.baseRevision ?? null);
 }
 
 function hasBackupContent(upload: ApiDesktopBackupUpload) {
@@ -160,6 +164,8 @@ function restoredSomething(result: LocalBackupRestoreResult) {
   return result.restored && result.days + result.drafts + result.submissions + result.cameras > 0;
 }
 
+const OUTDATED_LOCAL_SERVICE_MESSAGE = "The local ML service is out of date for cloud backup. Restart TANAW to update it.";
+
 async function localServiceBaseUrl() {
   const status = await getMlServiceStatus();
   return status.baseUrl || DEFAULT_ML_SERVICE_BASE_URL;
@@ -168,9 +174,13 @@ async function localServiceBaseUrl() {
 /** Reads local data and checks it belongs to the session's establishment. */
 async function exportForSession(session: BackupSession) {
   const baseUrl = await localServiceBaseUrl();
+  assertSessionCurrent(session);
   const local = await exportLocalBackup(baseUrl);
   assertSessionCurrent(session);
   if (local.enterprise_id !== session.enterpriseId) throw new Error("Local data belongs to a different establishment.");
+  // An older service (API contract 2) exports no ledger or pending-upload marker.
+  // Without them recovery cannot tell this computer's own upload from another's.
+  if (typeof local.ledger_id !== "string" || local.pending_upload === undefined) throw new Error(OUTDATED_LOCAL_SERVICE_MESSAGE);
   return { baseUrl, local };
 }
 
@@ -188,55 +198,141 @@ async function fetchServerBackup(session: BackupSession): Promise<ApiDesktopBack
   }
 }
 
-/**
- * Reconciles local data with the server copy: merges a server revision this
- * computer has not seen yet, or records that there is none. Nothing already on
- * this computer is overwritten. Returns what was restored, or null.
- */
-export async function reconcileDesktopBackup(session: BackupSession): Promise<LocalBackupRestoreResult | null> {
-  const { baseUrl, local } = await exportForSession(session);
-  const backup = await fetchServerBackup(session);
-  const expected = local.state.server_revision;
-  if (!backup) {
-    if (!local.state.reconciled || expected !== null) {
-      assertSessionCurrent(session);
-      await recordLocalBackupRevision(baseUrl, { enterprise_id: session.enterpriseId, expected_revision: expected, server_revision: null });
-    }
-    return null;
+const backupWorkByEnterprise = new Map<string, Promise<unknown>>();
+
+async function serializeBackupWork<T>(session: BackupSession, work: () => Promise<T>): Promise<T> {
+  const previous = backupWorkByEnterprise.get(session.enterpriseId);
+  const next = (previous ?? Promise.resolve()).catch(() => undefined).then(() => {
+    assertSessionCurrent(session);
+    return work();
+  });
+  backupWorkByEnterprise.set(session.enterpriseId, next);
+  try {
+    return await next;
+  } finally {
+    if (backupWorkByEnterprise.get(session.enterpriseId) === next) backupWorkByEnterprise.delete(session.enterpriseId);
   }
-  if (local.state.reconciled && backup.revision === expected) return null;
-  // The local service also refuses a restore for an establishment it is not bound to.
+}
+
+type LocalBackupScope = Awaited<ReturnType<typeof exportForSession>>;
+
+function ledgerRequest(session: BackupSession, local: LocalBackup, pending = local.pending_upload): LocalBackupLedgerRequest {
+  return {
+    enterprise_id: session.enterpriseId,
+    ledger_id: local.ledger_id,
+    expected_revision: local.state.server_revision,
+    expected_pending_upload: pending,
+  };
+}
+
+async function acknowledgeBackup(session: BackupSession, scope: LocalBackupScope, revision: number | null, pending = scope.local.pending_upload) {
   assertSessionCurrent(session);
-  const result = await restoreLocalBackup(baseUrl, toRestoreRequest(backup, session.enterpriseId, expected));
-  return restoredSomething(result) ? result : null;
+  await recordLocalBackupRevision(scope.baseUrl, { ...ledgerRequest(session, scope.local, pending), server_revision: revision });
+}
+
+type BackupReconciliation = {
+  restored: LocalBackupRestoreResult | null;
+  fingerprint?: string;
+  pendingAtBase?: boolean;
+};
+
+async function reconcileBackup(session: BackupSession, scope: LocalBackupScope): Promise<BackupReconciliation> {
+  const { baseUrl, local } = scope;
+  const backup = await fetchServerBackup(session);
+  const revision = backup?.revision ?? null;
+  const expected = local.state.server_revision;
+  const pending = local.pending_upload;
+
+  if (local.state.reconciled && revision === expected) {
+    // A timed-out PUT can still arrive. Keep its marker until a revision resolves it
+    // or the next PUT atomically replaces it at the same base.
+    return pending ? { restored: null, pendingAtBase: true } : {
+      restored: null,
+      fingerprint: backup ? fingerprintAtRevision(canonicalBackupContents(backup), revision) : undefined,
+    };
+  }
+  if (pending) {
+    if (backup && backup.deviceId === pending.device_id && backup.revision === (pending.base_revision ?? 0) + 1 &&
+        normalizeBackupTimestamp(backup.capturedAt) === normalizeBackupTimestamp(pending.captured_at)) {
+      const contents = canonicalBackupContents(backup);
+      if (await backupDigest(contents) === pending.digest) {
+        await acknowledgeBackup(session, scope, backup.revision);
+        return { restored: null, fingerprint: fingerprintAtRevision(contents, backup.revision) };
+      }
+    }
+    await acknowledgeBackup(session, scope, revision);
+    console.warn("Could not verify the pending desktop backup. Kept local data and reconciled the server revision.", revision);
+    return { restored: null };
+  }
+  if (!backup) {
+    await acknowledgeBackup(session, scope, null);
+    return { restored: null };
+  }
+
+  assertSessionCurrent(session);
+  const result = await restoreLocalBackup(baseUrl, toRestoreRequest(backup, session.enterpriseId, local.ledger_id, expected));
+  return { restored: restoredSomething(result) ? result : null };
+}
+
+/** Reconciles with the current server copy and returns the records restored, if any. */
+export function reconcileDesktopBackup(session: BackupSession): Promise<LocalBackupRestoreResult | null> {
+  return serializeBackupWork(session, async () => (await reconcileBackup(session, await exportForSession(session))).restored);
 }
 
 /**
- * Uploads the local backup when it changed since `lastFingerprint`. Nothing is
- * uploaded until local data is reconciled with the server copy, and the server
+ * Uploads changed local data after resolving any outstanding attempt. The server
  * refuses an upload that was not based on the copy it holds.
  */
-export async function uploadDesktopBackup(session: BackupSession, lastFingerprint: string | null, now = new Date()): Promise<BackupUploadResult> {
-  const { baseUrl, local } = await exportForSession(session);
+export function uploadDesktopBackup(session: BackupSession, lastFingerprint: string | null, now = new Date()): Promise<BackupUploadResult> {
+  return serializeBackupWork(session, () => uploadBackup(session, lastFingerprint, now));
+}
+
+async function uploadBackup(session: BackupSession, lastFingerprint: string | null, now: Date): Promise<BackupUploadResult> {
+  let scope = await exportForSession(session);
+  if (scope.local.pending_upload) {
+    const recovery = await reconcileBackup(session, scope);
+    if (!recovery.pendingAtBase) {
+      lastFingerprint = recovery.fingerprint ?? lastFingerprint;
+      scope = await exportForSession(session);
+      if (scope.local.pending_upload) return { status: "recovery_pending", fingerprint: lastFingerprint };
+    }
+  }
+
+  const { baseUrl, local } = scope;
   if (!local.state.reconciled) return { status: "recovery_pending", fingerprint: lastFingerprint };
 
-  const upload = toBackupUpload(local, getDesktopDeviceId(session.enterpriseId), now);
-  const fingerprint = backupFingerprint(upload);
-  if (fingerprint === lastFingerprint) return { status: "unchanged", fingerprint };
+  const deviceId = getDesktopDeviceId(session.enterpriseId);
+  const upload = toBackupUpload(local, deviceId, now);
+  const baseRevision = upload.baseRevision ?? null;
+  const contents = canonicalBackupContents(upload);
+  const fingerprint = fingerprintAtRevision(contents, baseRevision);
+  const previous = local.pending_upload;
+  if (!previous && fingerprint === lastFingerprint) return { status: "unchanged", fingerprint };
   // Nothing set up here and nothing on the server: there is nothing to keep yet.
-  if (!hasBackupContent(upload) && upload.baseRevision === null) return { status: "unchanged", fingerprint: lastFingerprint };
+  if (!hasBackupContent(upload) && baseRevision === null) return { status: "unchanged", fingerprint: lastFingerprint };
+
+  const digest = await backupDigest(contents);
+  if (previous?.digest === digest && previous.device_id === deviceId) upload.capturedAt = previous.captured_at;
+  const pending: LocalBackupPendingUpload = { device_id: deviceId, base_revision: baseRevision, captured_at: upload.capturedAt, digest };
+  assertSessionCurrent(session);
+  await recordLocalBackupPendingUpload(baseUrl, { ...ledgerRequest(session, local), pending_upload: pending });
+  assertSessionCurrent(session);
 
   let summary: ApiDesktopBackupSummary;
   try {
     summary = (await staffApi.put<ApiDesktopBackupSummary>(apiPaths.desktopBackup, upload, pinned(session))).data;
   } catch (error) {
     assertSessionCurrent(session);
-    if (isAxiosError(error) && error.response?.status === 409) return { status: "conflict", fingerprint: lastFingerprint };
-    throw error;
+    if (!isAxiosError(error) || error.response?.status !== 409) throw error;
+    // The server rejected this PUT. A prior timed-out attempt may still have committed.
+    await recordLocalBackupPendingUpload(baseUrl, { ...ledgerRequest(session, local, pending), pending_upload: previous });
+    return { status: "conflict", fingerprint: lastFingerprint };
   }
+
   assertSessionCurrent(session);
-  await recordLocalBackupRevision(baseUrl, { enterprise_id: session.enterpriseId, expected_revision: upload.baseRevision ?? null, server_revision: summary.revision });
-  return { status: "uploaded", fingerprint };
+  if (summary.revision !== (baseRevision ?? 0) + 1) throw new Error("The saved desktop backup revision did not match its upload.");
+  await acknowledgeBackup(session, scope, summary.revision, pending);
+  return { status: "uploaded", fingerprint: fingerprintAtRevision(contents, summary.revision) };
 }
 
 export type DesktopBackupRunner = {
@@ -268,26 +364,114 @@ export function createDesktopBackupRunner(session: BackupSession, { onRestored, 
       if (running || !isBackupSessionCurrent(session)) return;
       running = true;
       try {
-        if (!reconciled) {
-          const restored = await reconcileDesktopBackup(session);
-          reconciled = true;
-          if (restored && isBackupSessionCurrent(session)) onRestored(restored);
-          onReconciled();
-        }
-        const result = await uploadDesktopBackup(session, fingerprint);
-        if (result.status === "conflict" || result.status === "recovery_pending") {
-          reconciled = false;
-          return;
-        }
-        fingerprint = result.fingerprint;
-        lastBackupAt = Date.now();
+        await serializeBackupWork(session, async () => {
+          if (!reconciled) {
+            const recovery = await reconcileBackup(session, await exportForSession(session));
+            assertSessionCurrent(session);
+            reconciled = true;
+            fingerprint = recovery.fingerprint ?? fingerprint;
+            if (recovery.restored) onRestored(recovery.restored);
+            onReconciled();
+          }
+          const result = await uploadBackup(session, fingerprint, new Date());
+          if (result.status === "conflict" || result.status === "recovery_pending") {
+            reconciled = false;
+            return;
+          }
+          fingerprint = result.fingerprint;
+          lastBackupAt = Date.now();
+        });
       } catch {
         // Offline, or the account changed: the desktop keeps working and the next run retries.
+        reconciled = false;
       } finally {
         running = false;
       }
     },
   };
+}
+
+function fingerprintAtRevision(contents: string, revision: number | null) {
+  return `${revision}:${contents}`;
+}
+
+async function backupDigest(contents: string) {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(contents));
+  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** Pydantic emits typed timestamps with up to six fractional digits. */
+function normalizeBackupTimestamp(timestamp: string) {
+  const parts = /^(\d{4}-\d{2}-\d{2})[Tt ](\d{2}:\d{2})(?::(\d{2})(?:[.,](\d+))?)?([Zz]|[+-]\d{2}:?\d{2})?$/.exec(timestamp);
+  if (!parts) return timestamp;
+  const [, date, time, seconds = "00", fraction = "", zone] = parts;
+  const micros = fraction.padEnd(6, "0").slice(0, 6);
+  if (!zone) return `${date}T${time}:${seconds}.${micros}`;
+  const instant = new Date(`${date}T${time}:${seconds}${zone.toUpperCase()}`);
+  return Number.isNaN(instant.valueOf()) ? timestamp : instant.toISOString().replace(".000Z", `.${micros}Z`);
+}
+
+type BackupCamera = NonNullable<ApiDesktopBackupUpload["cameras"]>[number];
+type BackupTripwires = NonNullable<BackupCamera["config"]["tripwires"]>;
+
+function normalizeTripwire(wire: BackupTripwires["entry"]) {
+  return { ...wire, points: wire.points ?? null, curve: wire.curve ?? null, sampledPoints: wire.sampledPoints ?? null };
+}
+
+function normalizeBackupCamera(camera: BackupCamera) {
+  const { config, openSpace } = camera;
+  return {
+    ...camera,
+    zone: camera.zone ?? "",
+    cameraBrand: camera.cameraBrand ?? "tapo",
+    connectionProfile: camera.connectionProfile ?? null,
+    rtspStream: camera.rtspStream ?? null,
+    trackingConfidence: camera.trackingConfidence ?? null,
+    reidMode: camera.reidMode ?? null,
+    uniqueCountingMode: camera.uniqueCountingMode ?? null,
+    analysisMode: camera.analysisMode ?? null,
+    openSpace: openSpace ? {
+      ...openSpace,
+      entry_confirmation_seconds: openSpace.entry_confirmation_seconds ?? null,
+      exit_confirmation_seconds: openSpace.exit_confirmation_seconds ?? null,
+      minimum_visit_seconds: openSpace.minimum_visit_seconds ?? null,
+      gap_grace_seconds: openSpace.gap_grace_seconds ?? null,
+      boundary_tolerance: openSpace.boundary_tolerance ?? null,
+    } : null,
+    config: {
+      tripwire: config.tripwire ?? null,
+      tripwires: config.tripwires ? {
+        entry: normalizeTripwire(config.tripwires.entry),
+        exit: normalizeTripwire(config.tripwires.exit),
+      } : null,
+      roi: config.roi ?? null,
+      reverse: config.reverse ?? null,
+    },
+  };
+}
+
+/** Compare the server's validated fields, preserving list order and opaque JSON verbatim. */
+function canonicalBackupContents(backup: Pick<ApiDesktopBackupUpload, "schemaVersion" | "days" | "drafts" | "submissions" | "cameras">) {
+  return stableStringify({
+    schemaVersion: backup.schemaVersion,
+    days: (backup.days ?? []).map(({ businessDate, finalized, metrics }) => ({ businessDate, finalized, metrics })),
+    drafts: (backup.drafts ?? []).map(({ draftKey, period, reportId, payload, updatedAt }) => ({
+      draftKey, period, reportId: reportId ?? null, payload, updatedAt: normalizeBackupTimestamp(updatedAt),
+    })),
+    submissions: (backup.submissions ?? []).map((submission) => ({
+      ...submission,
+      submittedAt: normalizeBackupTimestamp(submission.submittedAt),
+      entries: submission.entries ?? null,
+      exits: submission.exits ?? null,
+      peakOccupancy: submission.peakOccupancy ?? null,
+      uniqueCount: submission.uniqueCount ?? 0,
+      notes: submission.notes ?? null,
+      cameraBreakdown: (submission.cameraBreakdown ?? []).map((total) => ({
+        ...total, cameraId: total.cameraId ?? null, cameraName: total.cameraName ?? null,
+      })),
+    })),
+    cameras: (backup.cameras ?? []).map(normalizeBackupCamera),
+  });
 }
 
 function stableStringify(value: unknown): string {

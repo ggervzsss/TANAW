@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import type { OpenSpaceSettings } from "../../../types/enterprise";
 import { validateOpenSpace } from "../utils/open-space";
 import { clamp, insertZonePoint, MAX_ZONE_POINTS, moveZone, withZonePolygon, type ZonePoint, type ZoneTarget } from "../utils/open-space-editor";
 
 type Polygon = OpenSpaceSettings["polygon"];
+export type ZonePointFocusRequest = { index: number; onFocused: () => void };
 type Gesture = {
   pointerId: number;
   start: ZonePoint;
@@ -20,15 +21,26 @@ type Props = {
   onEditCheckpoint?: () => void;
   selectedPoint?: number | null;
   onSelectPoint?: (index: number | null) => void;
+  onAddPoint?: () => void;
+  pointFocus?: ZonePointFocusRequest | null;
 };
 
-export function OpenSpaceOverlay({ value, editable, onChange, onEditCheckpoint, selectedPoint, onSelectPoint }: Props) {
+export function OpenSpaceOverlay({ value, editable, onChange, onEditCheckpoint, selectedPoint, onSelectPoint, onAddPoint, pointFocus }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const [draft, setDraft] = useState<Polygon | null>(null);
   const [activeEdge, setActiveEdge] = useState<number | null>(null);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const points = draft ?? value?.polygon ?? [];
+  const hasHandles = editable && size !== null;
+
+  useLayoutEffect(() => {
+    if (!hasHandles || !pointFocus) return;
+    const point = svg.current?.querySelector<SVGElement>(`[data-zone-point="${pointFocus.index}"]`);
+    if (!point) return;
+    point.focus();
+    pointFocus.onFocused();
+  }, [hasHandles, pointFocus]);
 
   useEffect(() => {
     const element = svg.current;
@@ -179,11 +191,17 @@ export function OpenSpaceOverlay({ value, editable, onChange, onEditCheckpoint, 
               data-zone-point={i}
               role="button"
               aria-label={`Zone vertex ${i + 1}`}
+              aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Delete Backspace"
               aria-pressed={selectedPoint === i}
               tabIndex={0}
               onFocus={() => onSelectPoint?.(i)}
               onPointerDown={(event) => begin(event, { type: "point", index: i })}
               onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  if (!event.repeat) onAddPoint?.();
+                  return;
+                }
                 const dx = event.key === "ArrowLeft" ? -0.005 : event.key === "ArrowRight" ? 0.005 : 0;
                 const dy = event.key === "ArrowUp" ? -0.005 : event.key === "ArrowDown" ? 0.005 : 0;
                 if (!dx && !dy) return;
@@ -193,6 +211,14 @@ export function OpenSpaceOverlay({ value, editable, onChange, onEditCheckpoint, 
               }}
             />
             <ellipse cx={p.x * 100} cy={p.y * 100} rx={(5 / size.width) * 100} ry={(5 / size.height) * 100} vectorEffect="non-scaling-stroke" className="open-space-point-mark" />
+            <ellipse
+              cx={p.x * 100}
+              cy={p.y * 100}
+              rx={(9 / size.width) * 100}
+              ry={(9 / size.height) * 100}
+              vectorEffect="non-scaling-stroke"
+              className="open-space-point-focus"
+            />
           </g>
         ))}
     </svg>
