@@ -5,6 +5,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.config.api_contract import API_CONTRACT_VERSION
 from app.config.open_space_config import OpenSpaceConfig
 from app.config.rtsp_source import normalize_rtsp_source as _normalize_rtsp_source
 
@@ -229,7 +230,7 @@ class CameraTestResponse(BaseModel):
 class HealthResponse(BaseModel):
     status: Literal["ok"] = "ok"
     service_version: str = "0.1.0"
-    api_contract_version: int = 2
+    api_contract_version: int = API_CONTRACT_VERSION
     live_stream_frames_only: bool = True
     analysis_modes: list[str] = Field(default_factory=lambda: ["entrance_exit", "open_space"])
     tripwire_hot_update: bool = True
@@ -286,8 +287,17 @@ class HealthResponse(BaseModel):
     target_processing_fps: float | None = None
     detector_p50_ms: float | None = None
     detector_p95_ms: float | None = None
+    detector_lock_wait_p50_ms: float | None = None
+    detector_lock_wait_p95_ms: float | None = None
+    detector_inference_p50_ms: float | None = None
+    detector_inference_p95_ms: float | None = None
     analytics_fps: float | None = None
     processing_frame_age_ms: float | None = None
+    processing_latency_ms: float | None = None
+    processing_frame_age_p50_ms: float | None = None
+    processing_frame_age_p95_ms: float | None = None
+    frames_analysed: int = 0
+    low_processing_rate: bool = False
     processing_frames_skipped: int = 0
     raw_frame_id: int = 0
     processed_frame_id: int = 0

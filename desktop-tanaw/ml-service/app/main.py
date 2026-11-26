@@ -27,6 +27,7 @@ from app.camera.pipeline_manager import (
     TripwirePersistenceError,
     TripwireWorkerUpdateError,
 )
+from app.config.api_contract import API_CONTRACT_VERSION
 from app.config.camera_config import (
     CameraCountingConfigUpdate,
     CameraProfilesRequest,
@@ -54,7 +55,6 @@ CAMERA_WS_FRAME_INTERVAL_SECONDS = 0.20
 CAMERA_WS_IDLE_INTERVAL_SECONDS = 1.00
 CAMERA_WS_HEARTBEAT_INTERVAL_SECONDS = 15.00
 SERVICE_VERSION = "0.1.0"
-API_CONTRACT_VERSION = 2
 logger = logging.getLogger(__name__)
 
 
@@ -349,21 +349,28 @@ async def stream(
 
     async def frames():
         cursor = (-1, 0)
-        while generation is None or pipeline.is_stream_generation_current(generation):
-            frame, cursor = await asyncio.to_thread(
-                pipeline.wait_for_stream_frame, cursor, 1.0, overlay
-            )
-            if frame is None:
-                continue
-            if not pipeline.is_stream_generation_current(cursor[0]) or (
-                generation is not None and cursor[0] != generation
-            ):
-                continue
-            yield (
-                f"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {len(frame)}\r\n\r\n".encode()
-                + frame
-                + b"\r\n"
-            )
+        # A raw subscriber keeps capture converting frames until it disconnects.
+        if not overlay:
+            pipeline.raw_viewer_started()
+        try:
+            while generation is None or pipeline.is_stream_generation_current(generation):
+                frame, cursor = await asyncio.to_thread(
+                    pipeline.wait_for_stream_frame, cursor, 1.0, overlay, not overlay
+                )
+                if frame is None:
+                    continue
+                if not pipeline.is_stream_generation_current(cursor[0]) or (
+                    generation is not None and cursor[0] != generation
+                ):
+                    continue
+                yield (
+                    f"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {len(frame)}\r\n\r\n".encode()
+                    + frame
+                    + b"\r\n"
+                )
+        finally:
+            if not overlay:
+                pipeline.raw_viewer_stopped()
 
     return StreamingResponse(
         frames(),

@@ -8,11 +8,13 @@ from typing import Any
 from unittest.mock import patch
 
 import pytest
+from fastapi.testclient import TestClient
 from support.cameras import FakePipeline
 
 from app.analytics.restored_day import RESTORED_BASELINE_KEY
 from app.camera.pipeline_manager import CameraPipelineRegistry
 from app.identity.establishment_registry import EstablishmentRegistry
+from app.main import create_app
 from app.storage.backup_camera_policy import backup_camera_profile
 from app.storage.local_data_store import LocalDataStore
 from app.storage.repositories import local_backup_repository
@@ -102,6 +104,168 @@ def test_export_covers_undelivered_months_and_their_drafts(tmp_path: Path) -> No
         "report:REP-9",
     }
     assert backup["submissions"] == []
+
+
+def test_pending_upload_survives_restart_and_acknowledges_without_restoring(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = str(tmp_path)
+    original = CameraPipelineRegistry(root)
+    original.bind_enterprise("park")
+    service = EstablishmentRegistry(root, "park")
+    prepare(service, "November 2026")
+    summaries = daily_summaries(service)
+    original.record_backup_revision(enterprise_id="park", expected_revision=None, server_revision=3)
+
+    marker = {
+        "device_id": "desktop-1",
+        "base_revision": 3,
+        "captured_at": "2026-11-16T04:00:00.000Z",
+        "digest": "a" * 64,
+    }
+    with TestClient(create_app(original)) as client:
+        exported = client.get("/backup/local").json()
+        guard = {
+            "enterprise_id": "park",
+            "ledger_id": exported["ledger_id"],
+            "expected_revision": 3,
+            "expected_pending_upload": None,
+        }
+        assert exported["pending_upload"] is None
+        saved = client.post(
+            "/backup/local/ledger/pending", json={**guard, "pending_upload": marker}
+        )
+        assert saved.status_code == 200
+        assert saved.json() == marker
+        stale = client.post("/backup/local/ledger/pending", json={**guard, "pending_upload": None})
+        assert stale.status_code == 409
+        assert daily_summaries(service) == summaries
+
+    restarted = CameraPipelineRegistry(root)
+    restarted.bind_enterprise("park")
+    summaries_after_restart = daily_summaries(service)
+    with TestClient(create_app(restarted), raise_server_exceptions=False) as client:
+        exported = client.get("/backup/local").json()
+        assert exported["ledger_id"] == guard["ledger_id"]
+        assert exported["pending_upload"] == marker
+
+        revision = {**guard, "expected_pending_upload": marker, "server_revision": 4}
+        restore = client.post(
+            "/backup/local/ledger/restore",
+            json={
+                "enterprise_id": "park",
+                "ledger_id": guard["ledger_id"],
+                "expected_revision": 3,
+                "server_revision": 4,
+            },
+        )
+        assert restore.status_code == 409
+
+        write_state = local_backup_repository._write_state
+
+        def lose_transaction(db: sqlite3.Connection, revision: int | None, now: datetime) -> None:
+            write_state(db, revision, now)
+            raise sqlite3.OperationalError("disk I/O error")
+
+        with monkeypatch.context() as fault:
+            fault.setattr(local_backup_repository, "_write_state", lose_transaction)
+            assert client.post("/backup/local/ledger/revision", json=revision).status_code == 500
+
+        exported = client.get("/backup/local").json()
+        assert exported["state"] == {"reconciled": True, "server_revision": 3}
+        assert exported["pending_upload"] == marker
+
+        acknowledgement = client.post("/backup/local/ledger/revision", json=revision)
+        assert acknowledgement.status_code == 200
+        assert acknowledgement.json() == {"reconciled": True, "server_revision": 4}
+        assert client.get("/backup/local").json()["pending_upload"] is None
+        assert client.post("/backup/local/ledger/revision", json=revision).status_code == 409
+
+    assert daily_summaries(service) == summaries_after_restart
+
+
+def test_restore_requires_the_ledger_it_was_decided_from(tmp_path: Path) -> None:
+    registry = CameraPipelineRegistry(str(tmp_path))
+    registry.bind_enterprise("park")
+    with TestClient(create_app(registry)) as client:
+        ledger_id = client.get("/backup/local").json()["ledger_id"]
+        restore = {"enterprise_id": "park", "expected_revision": None, "server_revision": 1}
+
+        # Another database (a reset or replaced local service) refuses the restore.
+        other = client.post("/backup/local/ledger/restore", json={**restore, "ledger_id": "f" * 32})
+        assert other.status_code == 409
+        assert client.get("/backup/local").json()["state"]["server_revision"] is None
+        # A restore without a ledger is not a contract-3 request.
+        assert client.post("/backup/local/ledger/restore", json=restore).status_code == 422
+        # Contract 2's paths are refused, so an older desktop cannot mutate without a ledger.
+        assert client.post("/backup/local/restore", json=restore).status_code in {404, 405}
+
+        same = client.post("/backup/local/ledger/restore", json={**restore, "ledger_id": ledger_id})
+        assert same.status_code == 200
+        assert client.get("/backup/local").json()["state"] == {
+            "reconciled": True,
+            "server_revision": 1,
+        }
+
+
+def test_pending_upload_write_rejects_stale_ledger_and_other_establishment(tmp_path: Path) -> None:
+    original = CameraPipelineRegistry(str(tmp_path / "original"))
+    original.bind_enterprise("park")
+    original_id = original.export_local_backup()["ledger_id"]
+    reset = CameraPipelineRegistry(str(tmp_path / "reset"))
+    reset.bind_enterprise("park")
+    marker = {
+        "device_id": "desktop-1",
+        "base_revision": None,
+        "captured_at": "2026-11-16T04:00:00.000Z",
+        "digest": "b" * 64,
+    }
+    with TestClient(create_app(reset)) as client:
+        exported = client.get("/backup/local").json()
+        assert exported["ledger_id"] != original_id
+        assert exported["pending_upload"] is None
+        assert exported["state"] == {"reconciled": False, "server_revision": None}
+
+        guard = {
+            "enterprise_id": "park",
+            "ledger_id": exported["ledger_id"],
+            "expected_revision": None,
+            "expected_pending_upload": None,
+        }
+        prior_ledger = {**guard, "ledger_id": original_id}
+        for rejected in ({**guard, "enterprise_id": "museum"}, prior_ledger):
+            assert (
+                client.post(
+                    "/backup/local/ledger/pending", json={**rejected, "pending_upload": marker}
+                ).status_code
+                == 409
+            )
+            assert (
+                client.post(
+                    "/backup/local/ledger/revision", json={**rejected, "server_revision": 1}
+                ).status_code
+                == 409
+            )
+
+        assert (
+            client.post(
+                "/backup/local/ledger/pending", json={**guard, "pending_upload": marker}
+            ).status_code
+            == 409
+        )
+        assert (
+            client.post(
+                "/backup/local/ledger/revision", json={**guard, "server_revision": None}
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post(
+                "/backup/local/ledger/pending", json={**guard, "pending_upload": marker}
+            ).status_code
+            == 200
+        )
+        assert client.get("/backup/local").json()["pending_upload"] == marker
 
 
 def test_restore_closes_earlier_days_and_keeps_counting_today(tmp_path: Path) -> None:

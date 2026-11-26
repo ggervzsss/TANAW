@@ -1,7 +1,11 @@
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, HTTPException, Request
 
 from app.api.dependencies import registry
 from app.config.report_config import (
+    LocalBackupPendingUpload,
+    LocalBackupPendingUploadRequest,
     LocalBackupResponse,
     LocalBackupRestoreRequest,
     LocalBackupRestoreResponse,
@@ -18,6 +22,11 @@ from app.config.report_config import (
     SamplePrepareRequest,
     SamplePrepareResponse,
     SyncMarkResponse,
+)
+from app.storage.local_database import LocalDatabase
+from app.storage.repositories.local_backup_repository import (
+    record_server_revision,
+    set_pending_upload,
 )
 
 router = APIRouter(tags=["reporting"])
@@ -146,7 +155,7 @@ def export_local_backup(request: Request) -> LocalBackupResponse:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-@router.post("/backup/local/restore", response_model=LocalBackupRestoreResponse)
+@router.post("/backup/local/ledger/restore", response_model=LocalBackupRestoreResponse)
 def restore_local_backup(
     payload: LocalBackupRestoreRequest, request: Request
 ) -> LocalBackupRestoreResponse:
@@ -155,6 +164,7 @@ def restore_local_backup(
         return LocalBackupRestoreResponse(
             **registry(request).restore_local_backup(
                 enterprise_id=payload.enterprise_id,
+                ledger_id=payload.ledger_id,
                 expected_revision=payload.expected_revision,
                 server_revision=payload.server_revision,
                 days=[day.model_dump(mode="json") for day in payload.days],
@@ -167,17 +177,43 @@ def restore_local_backup(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-@router.post("/backup/local/revision", response_model=LocalBackupState)
+def _backup_database(request: Request, enterprise_id: str) -> LocalDatabase:
+    database = registry(request).establishment_repository().database
+    if database.enterprise_id != enterprise_id:
+        raise ValueError("The desktop is bound to a different establishment.")
+    return database
+
+
+@router.post("/backup/local/ledger/pending", response_model=LocalBackupPendingUpload | None)
+def record_local_backup_pending(
+    payload: LocalBackupPendingUploadRequest, request: Request
+) -> LocalBackupPendingUpload | None:
+    try:
+        return set_pending_upload(
+            _backup_database(request, payload.enterprise_id),
+            ledger_id=payload.ledger_id,
+            expected_revision=payload.expected_revision,
+            expected_pending_upload=payload.expected_pending_upload,
+            pending_upload=payload.pending_upload,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@router.post("/backup/local/ledger/revision", response_model=LocalBackupState)
 def record_local_backup_revision(
     payload: LocalBackupRevisionRequest, request: Request
 ) -> LocalBackupState:
     """Record that local data is reconciled with a server backup revision."""
     try:
         return LocalBackupState(
-            **registry(request).record_backup_revision(
-                enterprise_id=payload.enterprise_id,
+            **record_server_revision(
+                _backup_database(request, payload.enterprise_id),
+                ledger_id=payload.ledger_id,
                 expected_revision=payload.expected_revision,
+                expected_pending_upload=payload.expected_pending_upload,
                 server_revision=payload.server_revision,
+                now=datetime.now(UTC),
             )
         )
     except ValueError as exc:

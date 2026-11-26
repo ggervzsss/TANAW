@@ -22,11 +22,12 @@ restore can simply run again.
 """
 
 import json
+import sqlite3
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 from app.analytics.restored_day import RESTORED_BASELINE_KEY, merge_restored_day
-from app.config.report_config import reporting_period_key
+from app.config.report_config import LocalBackupPendingUpload, reporting_period_key
 from app.storage.backup_camera_policy import backup_camera_profile
 from app.storage.local_data_serialization import _load_json_object
 from app.storage.local_database import LocalDatabase
@@ -59,12 +60,7 @@ def period_label(day: date) -> str:
 
 def backup_state(database: LocalDatabase) -> dict[str, Any]:
     with database.connection() as db:
-        row = db.execute(
-            "select reconciled, server_revision from server_backup_state where singleton_id=1"
-        ).fetchone()
-    if row is None:
-        return {"reconciled": False, "server_revision": None}
-    return {"reconciled": bool(row["reconciled"]), "server_revision": row["server_revision"]}
+        return _public_state(_read_state(db))
 
 
 def record_server_revision(
@@ -73,22 +69,45 @@ def record_server_revision(
     expected_revision: int | None,
     server_revision: int | None,
     now: datetime,
+    ledger_id: str | None = None,
+    expected_pending_upload: LocalBackupPendingUpload | None = None,
 ) -> dict[str, Any]:
-    """Mark this database reconciled with ``server_revision``.
-
-    Used when the server holds nothing new to merge, and after an upload is saved.
-    Refused when another restore or upload changed the state since it was read.
-    """
+    """Acknowledge the server revision and clear its pending upload in one transaction."""
     with database.transaction() as db:
-        _expect_revision(db, expected_revision)
+        row = _expect_revision(db, expected_revision)
+        _expect_pending_upload(row, ledger_id, expected_pending_upload)
         _write_state(db, server_revision, now)
     return {"reconciled": True, "server_revision": server_revision}
+
+
+def set_pending_upload(
+    database: LocalDatabase,
+    *,
+    ledger_id: str,
+    expected_revision: int | None,
+    expected_pending_upload: LocalBackupPendingUpload | None,
+    pending_upload: LocalBackupPendingUpload | None,
+) -> LocalBackupPendingUpload | None:
+    """Persist one attempt before sending it to the server."""
+    with database.transaction() as db:
+        row = _expect_revision(db, expected_revision)
+        _expect_pending_upload(row, ledger_id, expected_pending_upload)
+        if pending_upload is not None and (
+            not row["reconciled"] or pending_upload.base_revision != expected_revision
+        ):
+            raise BackupStateChangedError("Reconcile the local backup before uploading it.")
+        db.execute(
+            "update server_backup_state set pending_upload_json=? where singleton_id=1",
+            (pending_upload.model_dump_json() if pending_upload is not None else None,),
+        )
+    return pending_upload
 
 
 def export_local_backup(database: LocalDatabase, now: datetime) -> dict[str, Any]:
     today = now.astimezone(TIMEZONE).date()
     start = backup_window_start(today)
     with database.connection() as db:
+        state = _read_state(db)
         # Only a report the server confirmed is safe to leave out of the backup.
         delivered = {
             str(row["period"])
@@ -169,7 +188,9 @@ def export_local_backup(database: LocalDatabase, now: datetime) -> dict[str, Any
         "drafts": drafts,
         "submissions": submissions,
         "cameras": cameras,
-        "state": backup_state(database),
+        "state": _public_state(state),
+        "ledger_id": state["ledger_id"],
+        "pending_upload": _pending_upload(state),
     }
 
 
@@ -209,6 +230,7 @@ def restore_local_backup(
     cameras: list[dict[str, Any]] | None = None,
     max_cameras: int = 32,
     now: datetime,
+    ledger_id: str | None = None,
 ) -> dict[str, Any]:
     """Merge a server backup into this computer's local data, in one transaction.
 
@@ -221,6 +243,7 @@ def restore_local_backup(
     today = now.astimezone(TIMEZONE).date()
     with database.transaction() as db:
         state = _expect_revision(db, expected_revision)
+        _expect_pending_upload(state, ledger_id, None)
         if state["reconciled"] and state["server_revision"] == server_revision:
             return {"restored": False, **dict.fromkeys(_COUNT_KEYS, 0)}
         restored_days = sum(_restore_day(db, day, today, now) for day in days)
@@ -371,26 +394,49 @@ def _restore_cameras(
     return added
 
 
-def _expect_revision(db: Any, expected_revision: int | None) -> dict[str, Any]:
-    row = db.execute(
-        "select reconciled, server_revision from server_backup_state where singleton_id=1"
-    ).fetchone()
-    state = (
-        {"reconciled": bool(row["reconciled"]), "server_revision": row["server_revision"]}
-        if row is not None
-        else {"reconciled": False, "server_revision": None}
+def _read_state(db: sqlite3.Connection) -> sqlite3.Row:
+    row = cast(
+        sqlite3.Row | None,
+        db.execute("select * from server_backup_state where singleton_id=1").fetchone(),
     )
-    if state["server_revision"] != expected_revision:
+    if row is None:
+        raise BackupStateChangedError("The local backup state is missing.")
+    return row
+
+
+def _public_state(row: sqlite3.Row) -> dict[str, Any]:
+    return {"reconciled": bool(row["reconciled"]), "server_revision": row["server_revision"]}
+
+
+def _pending_upload(row: sqlite3.Row) -> LocalBackupPendingUpload | None:
+    stored = row["pending_upload_json"]
+    return LocalBackupPendingUpload.model_validate_json(stored) if stored is not None else None
+
+
+def _expect_revision(db: sqlite3.Connection, expected_revision: int | None) -> sqlite3.Row:
+    row = _read_state(db)
+    if row["server_revision"] != expected_revision:
         raise BackupStateChangedError(
             "The local backup state changed since it was read. Check the server backup again."
         )
-    return state
+    return row
 
 
-def _write_state(db: Any, server_revision: int | None, now: datetime) -> None:
+def _expect_pending_upload(
+    row: sqlite3.Row,
+    ledger_id: str | None,
+    expected_pending_upload: LocalBackupPendingUpload | None,
+) -> None:
+    same_ledger = ledger_id is None or row["ledger_id"] == ledger_id
+    if not same_ledger or _pending_upload(row) != expected_pending_upload:
+        raise BackupStateChangedError(
+            "The local backup ledger or pending upload changed. Check the server backup again."
+        )
+
+
+def _write_state(db: sqlite3.Connection, server_revision: int | None, now: datetime) -> None:
     db.execute(
-        "insert into server_backup_state (singleton_id, reconciled, server_revision, updated_at) "
-        "values (1, 1, ?, ?) on conflict(singleton_id) do update set reconciled=1, "
-        "server_revision=excluded.server_revision, updated_at=excluded.updated_at",
+        "update server_backup_state set reconciled=1, server_revision=?, "
+        "pending_upload_json=null, updated_at=? where singleton_id=1",
         (server_revision, timestamp(now)),
     )

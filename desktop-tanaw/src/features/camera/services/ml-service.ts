@@ -4,12 +4,14 @@ import type { EstablishmentReportPeriod } from "./establishment.types";
 import type { Camera } from "../../../types/enterprise";
 import { getMemoryCameraCredential } from "./camera-credentials";
 import { devicePerformanceRuntime, readDevicePerformanceProfile, writeDevicePerformanceProfile, type DevicePerformanceProfile } from "../model/device-performance";
-import { getTripwireAnchors, getTripwireSampledPoints, normalizeTripwireLine } from "../utils/tripwire-path";
+import { buildCameraStartPayload, toMlRoi, toMlTripwireLine } from "../../../shared/camera-start-request";
 import { assertUniqueCameraIps, canonicalizeCameraIp } from "../utils/camera-ip-uniqueness";
 import {
   MlServiceRequestError,
   type CameraTestResult,
   type LocalBackup,
+  type LocalBackupPendingUpload,
+  type LocalBackupPendingUploadRequest,
   type LocalBackupRestoreRequest,
   type LocalBackupRestoreResult,
   type LocalBackupRevisionRequest,
@@ -280,12 +282,16 @@ export async function exportLocalBackup(baseUrl: string): Promise<LocalBackup> {
 }
 
 export async function restoreLocalBackup(baseUrl: string, payload: LocalBackupRestoreRequest): Promise<LocalBackupRestoreResult> {
-  return requestJson<LocalBackupRestoreResult>(`${baseUrl}/backup/local/restore`, { method: "POST", body: JSON.stringify(payload) }, 15_000);
+  return requestJson<LocalBackupRestoreResult>(`${baseUrl}/backup/local/ledger/restore`, { method: "POST", body: JSON.stringify(payload) }, 15_000);
+}
+
+export async function recordLocalBackupPendingUpload(baseUrl: string, payload: LocalBackupPendingUploadRequest): Promise<LocalBackupPendingUpload | null> {
+  return requestJson<LocalBackupPendingUpload | null>(`${baseUrl}/backup/local/ledger/pending`, { method: "POST", body: JSON.stringify(payload) }, 10_000);
 }
 
 /** Records that local data is reconciled with a server backup revision; refused if the state moved on. */
 export async function recordLocalBackupRevision(baseUrl: string, payload: LocalBackupRevisionRequest): Promise<LocalBackupState> {
-  return requestJson<LocalBackupState>(`${baseUrl}/backup/local/revision`, { method: "POST", body: JSON.stringify(payload) }, 10_000);
+  return requestJson<LocalBackupState>(`${baseUrl}/backup/local/ledger/revision`, { method: "POST", body: JSON.stringify(payload) }, 10_000);
 }
 
 export async function prepareLocalSampleCounts(baseUrl: string, payload: SamplePreparationRequest): Promise<SamplePreparationResult> {
@@ -337,35 +343,7 @@ export async function testCameraConnection(baseUrl: string, camera: Camera, cred
 
 export async function startCameraProcessing(baseUrl: string, camera: Camera, credentialScope?: string): Promise<{ message: string }> {
   const credential = credentialScope ? getMemoryCameraCredential(credentialScope, camera.id) : undefined;
-  const payload = {
-    auto_reconnect: true,
-    analysis_mode: camera.analysisMode ?? "entrance_exit",
-    open_space: camera.analysisMode === "open_space" ? (camera.openSpace ?? null) : null,
-    preview_only: camera.analysisMode === "open_space" && !camera.openSpace,
-    camera_name: camera.name,
-    camera_zone: camera.zone,
-    camera_id: camera.id,
-    camera_host: camera.cameraHost || null,
-    counting_confidence: camera.confidence,
-    entry_line: toMlTripwireLine(camera.config.tripwires.entry),
-    event_cooldown_seconds: 3.6,
-    exit_line: toMlTripwireLine(camera.config.tripwires.exit),
-    paired_line_max_gap_seconds: 18,
-    // Detector and appearance models follow this computer's performance profile.
-    ...devicePerformanceRuntime(readDevicePerformanceProfile()),
-    runtime_backend: "auto",
-    tracker_profile: "auto",
-    pending_reid_wait_seconds: 2,
-    reverse_direction: camera.config.reverse,
-    roi: toMlRoi(camera.config.roi),
-    stream_fps: 24,
-    stream_url: camera.rtsp,
-    camera_brand: camera.cameraBrand ?? "tapo",
-    tracking_confidence: camera.trackingConfidence ?? 0.15,
-    track_ttl_seconds: 9,
-    tripwire_position: camera.config.tripwire / 100,
-    unique_counting_mode: camera.uniqueCountingMode ?? "estimated_reid",
-  };
+  const payload = buildCameraStartPayload(camera, devicePerformanceRuntime(readDevicePerformanceProfile()));
   if (credentialScope && window.tanawCameraCredentials) {
     return window.tanawCameraCredentials.request(camera.id, "start", payload) as Promise<{ message: string }>;
   }
@@ -442,33 +420,6 @@ export function getMlCameraWebSocketUrl(baseUrl: string) {
 
 export function getPreviewStreamUrl(baseUrl: string, camera: Camera | undefined, version: number, isReady: boolean, generation?: number) {
   return camera && isReady ? getStreamUrl(baseUrl, camera.id, version, false, generation) : "";
-}
-
-function toMlTripwireLine(line: Camera["config"]["tripwires"]["entry"]) {
-  const normalized = normalizeTripwireLine(line);
-  const anchors = getTripwireAnchors(normalized).map(toMlTripwirePoint);
-  const sampledPoints = getTripwireSampledPoints(normalized).map(toMlTripwirePoint);
-
-  return {
-    start: toMlTripwirePoint(normalized.start),
-    end: toMlTripwirePoint(normalized.end),
-    points: anchors,
-    curve: normalized.curve ?? "smooth",
-    sampled_points: sampledPoints,
-  };
-}
-
-function toMlTripwirePoint(point: Camera["config"]["tripwires"]["entry"]["start"]) {
-  return { x: point.x / 100, y: point.y / 100 };
-}
-
-function toMlRoi(roi: Camera["config"]["roi"]) {
-  return {
-    top: roi.top / 100,
-    left: roi.left / 100,
-    width: roi.width / 100,
-    height: roi.height / 100,
-  };
 }
 
 function queryFromOptions(options: { includeSubmitted?: boolean }) {

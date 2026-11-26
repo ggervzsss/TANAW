@@ -1,5 +1,6 @@
 import threading
 from dataclasses import dataclass
+from datetime import datetime
 
 import numpy as np
 
@@ -51,3 +52,5 @@ class PendingEntryEvent:
     direction: str
     created_at: float
     expires_at: float
+    # When the crossing's frame was received; the entry is dated by it, however late it settles.
+    observed_wall: datetime | None = None

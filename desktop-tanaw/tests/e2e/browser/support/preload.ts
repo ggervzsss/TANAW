@@ -77,7 +77,7 @@ export async function mockCameraSetup(page: Page, enterpriseId: string) {
     running: false,
     error: null,
     service_version: "e2e",
-    api_contract_version: 2,
+    api_contract_version: 3,
     tripwire_hot_update: true,
     active_camera_count: 0,
     max_configured_cameras: 4,

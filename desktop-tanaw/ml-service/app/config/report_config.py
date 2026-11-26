@@ -291,11 +291,20 @@ class LocalBackupState(BaseModel):
     server_revision: int | None
 
 
+class LocalBackupPendingUpload(BaseModel):
+    device_id: str = Field(min_length=1, max_length=120)
+    base_revision: int | None = Field(ge=1)
+    captured_at: str = Field(pattern=r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$")
+    digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
 class LocalBackupResponse(BaseModel):
     """Unsubmitted report data and allowlisted camera settings for the server backup."""
 
     enterprise_id: str | None
     state: LocalBackupState
+    ledger_id: str
+    pending_upload: LocalBackupPendingUpload | None
     days: list[LocalBackupDay]
     drafts: list[LocalBackupDraft]
     submissions: list[LocalBackupSubmission]
@@ -304,6 +313,8 @@ class LocalBackupResponse(BaseModel):
 
 class LocalBackupRestoreRequest(BaseModel):
     enterprise_id: str = Field(min_length=1, max_length=160)
+    # The ledger of the export the restore was decided from; another database refuses it.
+    ledger_id: str = Field(pattern=r"^[0-9a-f]{32}$")
     expected_revision: int | None = Field(ge=1)
     server_revision: int = Field(ge=1)
     days: list[LocalBackupDay] = Field(default_factory=list, max_length=62)
@@ -321,7 +332,16 @@ class LocalBackupRestoreResponse(BaseModel):
     custom_cameras: int
 
 
-class LocalBackupRevisionRequest(BaseModel):
+class LocalBackupLedgerRequest(BaseModel):
     enterprise_id: str = Field(min_length=1, max_length=160)
+    ledger_id: str = Field(pattern=r"^[0-9a-f]{32}$")
     expected_revision: int | None = Field(ge=1)
+    expected_pending_upload: LocalBackupPendingUpload | None
+
+
+class LocalBackupPendingUploadRequest(LocalBackupLedgerRequest):
+    pending_upload: LocalBackupPendingUpload | None
+
+
+class LocalBackupRevisionRequest(LocalBackupLedgerRequest):
     server_revision: int | None = Field(ge=1)

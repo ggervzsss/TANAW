@@ -13,7 +13,7 @@ describe("ML service request policy", () => {
 
   it("accepts the local backup export and restore", () => {
     expect(validateMlServiceRequest({ url: `${origin}/backup/local` }, origin).method).toBe("GET");
-    expect(validateMlServiceRequest({ method: "POST", url: `${origin}/backup/local/restore` }, origin).method).toBe("POST");
+    expect(validateMlServiceRequest({ method: "POST", url: `${origin}/backup/local/ledger/restore` }, origin).method).toBe("POST");
   });
 
   it("rejects arbitrary origins and non-runtime paths", () => {

@@ -7,11 +7,12 @@ import { CAMERA_MODE_LABEL, CAMERA_MODE_OPTIONS, CAMERA_PLACEMENT_NOTE, cameraMo
 import { DEFAULT_ROI, FIXED_DETECTION_SETTINGS, getDefaultTripwires } from "../model/camera-management";
 import { cameraDisplayKey, readCameraDisplay } from "../model/camera-display";
 import { validateOpenSpace } from "../utils/open-space";
-import { centeredZone, deleteZonePoint, withZonePolygon } from "../utils/open-space-editor";
+import { centeredZone, deleteZonePoint, insertZonePointAfter, withZonePolygon } from "../utils/open-space-editor";
 import { CameraConnectionFields } from "./CameraConnectionFields";
 import { CameraMonitoringPanel } from "./CameraMonitoringPanel";
 import { CameraVideoPreview, type CameraPreviewState } from "./CameraVideoPreview";
 import { OpenSpaceZoneControls } from "./OpenSpaceZoneControls";
+import type { ZonePointFocusRequest } from "./OpenSpaceOverlay";
 import { PasswordVisibilityInput } from "./PasswordVisibilityInput";
 import { CameraDialog } from "./CameraDialog";
 import { getMlCameraStates, getMlHealth, getMlServiceStatus, testCameraConnection } from "../services/ml-service";
@@ -34,6 +35,7 @@ export function CameraSettingsPanel(props: Props) {
   const [tab, setTab] = useState<Tab>("information");
   const [editorForm, setEditorForm] = useState<Camera | null>(null);
   const [selectedZonePoint, setSelectedZonePoint] = useState<number | null>(null);
+  const [zonePointFocus, setZonePointFocus] = useState<ZonePointFocusRequest | null>(null);
   const [previewState, setPreviewState] = useState<CameraPreviewState>(props.initialPreviewState ?? "connecting");
   const editorHistory = useRef<Camera[]>([]);
   const editorInitial = useRef<Camera | null>(null);
@@ -80,8 +82,9 @@ export function CameraSettingsPanel(props: Props) {
                   ? "Connected"
                   : activeCam.status;
   const isLive = videoStatus === "Live";
-  const ready = counts.running && previewState === "live" && (detections.frame_width ?? 0) > 0 && (detections.frame_height ?? 0) > 0;
+  const ready = previewState === "live";
   const zoneError = editorForm?.analysisMode === "open_space" ? (editorForm.openSpace ? validateOpenSpace(editorForm.openSpace) : "Draw a monitored area first.") : null;
+  const zoneAfterInsertion = editorForm?.openSpace && selectedZonePoint !== null ? insertZonePointAfter(editorForm.openSpace, selectedZonePoint) : null;
   const zoneAfterDeletion = editorForm?.openSpace && selectedZonePoint !== null ? deleteZonePoint(editorForm.openSpace, selectedZonePoint) : null;
   const cancelSettings = () => {
     if (!busy) {
@@ -137,27 +140,35 @@ export function CameraSettingsPanel(props: Props) {
     editorInitial.current = structuredClone(draft);
     editorHistory.current = [];
     setSelectedZonePoint(null);
+    setZonePointFocus(null);
     setEditorForm(draft);
   };
   const checkpoint = () => {
     if (editorForm) editorHistory.current.push(structuredClone(editorForm));
   };
   const updateEditor: Dispatch<SetStateAction<Camera | null>> = (next) => setEditorForm((current) => (typeof next === "function" ? next(current) : next));
-  const changeZone = (openSpace: OpenSpaceSettings) => {
+  const changeZone = (openSpace: OpenSpaceSettings, pointToFocus: number | null = null) => {
     if (editorForm?.analysisMode !== "open_space") return;
     if (JSON.stringify(openSpace) === JSON.stringify(editorForm.openSpace)) return;
     checkpoint();
     setEditorForm({ ...editorForm, openSpace });
-    setSelectedZonePoint(null);
+    setSelectedZonePoint(pointToFocus);
+    setZonePointFocus(pointToFocus === null ? null : { index: pointToFocus, onFocused: () => setZonePointFocus(null) });
   };
   const removeZonePoint = () => {
-    if (zoneAfterDeletion) changeZone(zoneAfterDeletion);
+    if (zoneAfterDeletion && selectedZonePoint !== null) {
+      changeZone(zoneAfterDeletion, Math.min(selectedZonePoint, zoneAfterDeletion.polygon.length - 1));
+    }
+  };
+  const addZonePoint = () => {
+    if (ready && zoneAfterInsertion && selectedZonePoint !== null) changeZone(zoneAfterInsertion, selectedZonePoint + 1);
   };
   const undoEditor = () => {
     let previous = editorHistory.current.pop();
     while (previous && JSON.stringify(previous) === JSON.stringify(editorForm)) previous = editorHistory.current.pop();
     if (previous) {
       setSelectedZonePoint(null);
+      setZonePointFocus(null);
       setEditorForm(previous);
     }
   };
@@ -573,6 +584,8 @@ export function CameraSettingsPanel(props: Props) {
               onEditCheckpoint={checkpoint}
               selectedZonePoint={selectedZonePoint}
               onSelectZonePoint={setSelectedZonePoint}
+              onAddZonePoint={addZonePoint}
+              zonePointFocus={zonePointFocus}
               onPreviewStateChange={setPreviewState}
               streamUrl={streamUrl}
               displayPreferences={display}
@@ -584,11 +597,13 @@ export function CameraSettingsPanel(props: Props) {
               pointCount={editorForm.openSpace?.polygon.length ?? 0}
               previewReady={ready}
               selectedPoint={selectedZonePoint}
+              canAdd={Boolean(zoneAfterInsertion)}
               canDelete={Boolean(zoneAfterDeletion)}
               error={zoneError}
+              onAdd={addZonePoint}
               onDelete={removeZonePoint}
               onClear={() => changeZone(withZonePolygon(editorForm.openSpace, []))}
-              onReset={() => changeZone(centeredZone(editorForm.openSpace))}
+              onReset={(focusFirstPoint) => changeZone(centeredZone(editorForm.openSpace), focusFirstPoint ? 0 : null)}
             />
           )}
           {!counts.running && (

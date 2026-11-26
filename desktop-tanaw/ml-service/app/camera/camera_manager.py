@@ -2,11 +2,12 @@ import logging
 import os
 import threading
 import time
+from collections import deque
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
 from copy import deepcopy
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 from uuid import uuid4
 
@@ -57,6 +58,7 @@ from app.reid import (
     sex_head_path,
 )
 from app.runtime.hardware import cached_runtime_capabilities
+from app.runtime.status_cache import TimedValue
 from app.storage.local_database import LocalDatabase
 from app.storage.repositories.area_repository import AreaRepository
 from app.storage.repositories.area_repository import parse as parse_area_timestamp
@@ -72,6 +74,8 @@ from app.tracking import (
 )
 
 logger = logging.getLogger(__name__)
+# Status polls read the bundled ReID models' availability several times a second per camera.
+_REID_AVAILABILITY = TimedValue(lambda: get_reid_model_availability())
 FAST_REID_RESULT_MAX_AGE_SECONDS = 2.5
 # Crowds submit several crops per frame; a short queue would drop the people behind the first.
 FAST_REID_QUEUE_SIZE = 8
@@ -85,6 +89,25 @@ PENDING_IDENTITY_SWEEP_SECONDS = 2.0
 MAX_REMEMBERED_TRACK_KEYS = 512
 # An open zone visit whose identity evidence is unchanged is saved again at most this often.
 AREA_VISIT_REFRESH_SECONDS = 10.0
+# A camera analysing fewer frames per second than this, for LOW_PROCESSING_SECONDS, shows a
+# low processing rate notice. 3 fps is the lowest rate the recorded evaluations cover; slower
+# analysis is unverified for counting. The notice clears at LOW_PROCESSING_CLEAR_FPS.
+LOW_PROCESSING_FPS = 3.0
+LOW_PROCESSING_CLEAR_FPS = 3.5
+LOW_PROCESSING_SECONDS = 30.0
+# A slot frame is handed to analysis only while it is at most this many source frame
+# intervals old (and at least MIN_FRESH_FRAME_SECONDS); FRESH_FRAME_FALLBACK_SECONDS applies
+# before the camera's frame rate is known. An older frame waits for its replacement.
+FRESH_FRAME_INTERVALS = 3.0
+MIN_FRESH_FRAME_SECONDS = 0.15
+FRESH_FRAME_FALLBACK_SECONDS = 0.5
+# A direct raw-frame request (not a stream subscriber) keeps capture converting this long.
+RAW_DEMAND_SECONDS = 1.0
+# Completed frames kept for the low-rate window and the per-frame age figures.
+RATE_WINDOW_SECONDS = 30.0
+# Without a completed frame for this long the low-rate notice is withdrawn (a stall shows as
+# stale frames instead).
+RATE_SAMPLE_MAX_GAP_SECONDS = 15.0
 # Overlay frames are drawn and JPEG-encoded only while a viewer asked for one this recently.
 STREAM_DEMAND_SECONDS = 5.0
 # Placeholder decision: the establishment gallery identifies this entry when it is saved.
@@ -114,6 +137,32 @@ class CameraProcessingManager:
         self._latest_raw_frame: np.ndarray | None = None
         self._latest_raw_frame_id = 0
         self._latest_raw_frame_captured_at: float | None = None
+        self._latest_raw_frame_captured_wall: datetime | None = None
+        self._latest_raw_frame_source_index = 0
+        # Set while the processing loop waits for its next frame: capture converts one then.
+        self._processing_waiting = False
+        # A raw preview request arrived this recently (monotonic time), and how many raw
+        # stream subscribers are connected now.
+        self._raw_demand_at: float | None = None
+        self._raw_viewers = 0
+        # Serializes raw JPEG encoding, so concurrent viewers wait for one encode per frame.
+        self._raw_encode_lock = threading.Lock()
+        # Smoothed interval between frames the camera delivers (seconds), for frame freshness.
+        self._source_interval: float | None = None
+        self._last_grab_at: float | None = None
+        # Completed analyses in the current stream: (monotonic completion time, frame age ms).
+        self._completed_frames: deque[tuple[float, float]] = deque(maxlen=512)
+        self._frames_analysed = 0
+        self._low_rate_active = False
+        # Set when the detector ran on the frame being processed.
+        self._frame_analysed = False
+        # When capture last converted a frame for raw preview viewers (monotonic).
+        self._viewer_grant_at: float | None = None
+        # One JPEG per raw frame, shared by every raw preview viewer.
+        self._raw_jpeg: tuple[tuple[int, int], bytes] | None = None
+        # Business day of the latest frame this camera analysed as a doorway; evidence that a
+        # zero Entry / Exit is measured. Open Space frames are no evidence for doorway figures.
+        self._last_analysed_business_date: str | None = None
         self._latest_processed_at: float | None = None
         self._latest_stream_encoded_at: float | None = None
         self._latest_stream_jpeg: bytes | None = None
@@ -166,12 +215,15 @@ class CameraProcessingManager:
             ),
             publish_frame=self._publish_raw_frame,
             mark_reconnecting=self._mark_reconnecting,
+            wants_frame=self._capture_wants_frame,
         )
         self._session_updated_at: str | None = None
         self._restoring_session = False
         self._effective_profile = "emergency"
         self._effective_reid_mode = "fast"
         self._processing_frame_age_ms: float | None = None
+        # Capture to counted: frame age at analysis plus the analysis itself.
+        self._processing_latency_ms: float | None = None
         self._processing_frames_skipped = 0
         self._reid_results_stale = 0
         self._enterprise_id: str | None = None
@@ -296,6 +348,7 @@ class CameraProcessingManager:
             )
             self._state = RuntimeState()
             self._config = None
+            self._last_analysed_business_date = None
             self._area_tracker = None
             self._area_snapshot = None
             self._area_snapshot_at = None
@@ -324,12 +377,20 @@ class CameraProcessingManager:
             raise ValueError("Camera ID is required to start camera processing.")
         if self._camera_id_scope is not None and config.camera_id != self._camera_id_scope:
             raise ValueError("Camera configuration does not match this camera pipeline.")
-        self.stop()
+        if self._start_revoked(should_continue):
+            # Revoked before it began: the Stop, newer start, or sign-out owns the state.
+            return
+        # Every startup write checks ownership where it happens, under the camera lock that
+        # close() takes: a pipeline closed by an enterprise switch, or a start revoked by Stop,
+        # must not write to its database again.
+        self.stop(persist_if=lambda: not self._start_revoked_locked(should_continue))
         saved_snapshot = self._session_store.load_session()
-        if config.analysis_mode == "entrance_exit":
-            self._restore_saved_snapshot(saved_snapshot)
-            self._session_store.finalize_pending_entries()
         with self._raw_frame_condition:
+            if self._start_revoked_locked(should_continue):
+                return
+            if config.analysis_mode == "entrance_exit":
+                self._restore_saved_snapshot(saved_snapshot)
+                self._session_store.finalize_pending_entries()
             self._area_tracker = None
             self._area_snapshot = None
             self._config = config
@@ -340,6 +401,8 @@ class CameraProcessingManager:
         ok, message = self._validate_config_stream(config)
         if not ok:
             with self._raw_frame_condition:
+                if self._start_revoked_locked(should_continue):
+                    return
                 self._state = RuntimeState(running=False, status="failed", error=message)
                 self._persist_session_locked()
                 self._raw_frame_condition.notify_all()
@@ -348,6 +411,8 @@ class CameraProcessingManager:
             return
 
         with self._lock:
+            if self._start_revoked_locked(should_continue):
+                return
             self._effective_profile = self._tracker.configure(
                 config.processing_profile, config.runtime_backend, config.tracker_profile
             )
@@ -388,6 +453,9 @@ class CameraProcessingManager:
                 )
             self._visitor_registry.reset_session_tracks()
             self._processing_frame_age_ms = None
+            self._processing_latency_ms = None
+            self._completed_frames.clear()
+            self._low_rate_active = False
             self._processing_frames_skipped = 0
             self._reid_results_stale = 0
             # Starting is an active lifecycle state. Publishing it before model
@@ -399,6 +467,9 @@ class CameraProcessingManager:
         try:
             if not config.preview_only:
                 self._tracker.warmup()
+                # Warmup may have fallen back to another profile or runtime; everything that
+                # depends on the profile follows the detector that will actually run.
+                self._adopt_detector_selection(config)
             if _fast_reid_enabled(self._effective_reid_mode):
                 self._reidentifier.warmup()
             if _quality_reid_enabled(self._effective_reid_mode):
@@ -406,6 +477,8 @@ class CameraProcessingManager:
         except Exception as exc:
             safe_message = redact_stream_credentials(f"Unable to initialize ML model: {exc}")
             with self._raw_frame_condition:
+                if self._start_revoked_locked(should_continue):
+                    return
                 self._state = RuntimeState(running=False, status="failed", error=safe_message)
                 self._persist_session_locked()
                 self._raw_frame_condition.notify_all()
@@ -464,15 +537,46 @@ class CameraProcessingManager:
             self._stream_thread.start()
             self._persist_session_locked()
 
+    def _adopt_detector_selection(self, config: CameraStartRequest) -> None:
+        """Derive profile-dependent settings from the detector's final selection."""
+        with self._lock:
+            effective = self._tracker.effective_profile
+            if effective == self._effective_profile:
+                return
+            self._effective_profile = effective
+            self._configure_reid_locked(config)
+            processing_fps = _processing_fps(
+                config.processing_fps, self._tracker.target_processing_fps
+            )
+            self._counter.event_cooldown_frames = _seconds_to_frames(
+                config.event_cooldown_seconds, processing_fps
+            )
+            self._counter.track_ttl_frames = _seconds_to_frames(
+                config.track_ttl_seconds, processing_fps
+            )
+            self._counter.paired_line_max_gap_frames = _seconds_to_frames(
+                config.paired_line_max_gap_seconds, processing_fps
+            )
+            self._configure_tracking_locked(config, processing_fps)
+
     def _start_cancelled(self, should_continue: Callable[[], bool] | None) -> bool:
         with self._raw_frame_condition:
             return self._start_cancelled_locked(should_continue)
 
+    def _start_revoked(self, should_continue: Callable[[], bool] | None) -> bool:
+        with self._lock:
+            return self._start_revoked_locked(should_continue)
+
+    def _start_revoked_locked(self, should_continue: Callable[[], bool] | None) -> bool:
+        """Whether this start lost ownership while it ran outside the lock."""
+        return self._closed or (should_continue is not None and not should_continue())
+
     def _start_cancelled_locked(self, should_continue: Callable[[], bool] | None) -> bool:
-        if not self._closed and (should_continue is None or should_continue()):
+        if not self._start_revoked_locked(should_continue):
             return False
         self._state = RuntimeState(running=False, status="stopped", error=None)
-        if self._enterprise_id is not None or self._config is not None:
+        # A closed pipeline belongs to a retired scope: it must not write there again.
+        if not self._closed and (self._enterprise_id is not None or self._config is not None):
             self._persist_session_locked()
         self._raw_frame_condition.notify_all()
         return True
@@ -547,7 +651,8 @@ class CameraProcessingManager:
                     "counts": self._counter.counts.as_dict(),
                 }
 
-    def stop(self) -> None:
+    def stop(self, *, persist_if: Callable[[], bool] | None = None) -> None:
+        """Stop the running session. ``persist_if`` (checked under the lock) can veto saving."""
         threads: list[threading.Thread]
         session: ProcessingSession | None
         with self._lock:
@@ -589,6 +694,7 @@ class CameraProcessingManager:
             self._processing_thread = None
             self._stream_thread = None
             self._latest_raw_frame_id = 0
+            self._latest_raw_frame_source_index = 0
             self._latest_processed_frame_id = 0
             self._latest_stream_frame_id = 0
             self._latest_tracks = []
@@ -596,7 +702,9 @@ class CameraProcessingManager:
             self._state.running = False
             if self._state.status not in {"error", "failed"}:
                 self._state.status = "stopped"
-            if self._enterprise_id is not None or self._config is not None:
+            if (persist_if is None or persist_if()) and (
+                self._enterprise_id is not None or self._config is not None
+            ):
                 self._persist_session_locked()
 
     def close(self) -> None:
@@ -622,10 +730,24 @@ class CameraProcessingManager:
             status = self._state.status
             error = redact_stream_credentials(self._state.error) if self._state.error else None
             has_enterprise_context = self._enterprise_id is not None
+            analysed_on = self._last_analysed_business_date
         if has_enterprise_context and (
             self._config is None or self._config.analysis_mode == "entrance_exit"
         ):
             snapshot["occupancy"] = self._session_store.enterprise_occupancy()
+            registry = self._establishment_registry
+            camera_id = self._config.camera_id if self._config else self._camera_id_scope
+            if registry is not None and camera_id is not None:
+                # Today's movements for this doorway, as Reports count them. The session
+                # counter keeps running totals for crossing detection and never resets.
+                today = establishment_business_date(datetime.now(UTC))
+                movements = registry.repository.camera_day_movements(camera_id, today)
+                # Zero is a measurement only once this doorway has evidence for today: a saved
+                # crossing, a restored day, or a frame analysed today (even if it stopped since).
+                if movements is None and analysed_on != today:
+                    snapshot["entry"] = snapshot["exit"] = None
+                else:
+                    snapshot["entry"], snapshot["exit"] = movements or (0, 0)
         return cast(
             CameraCounts,
             {
@@ -685,8 +807,9 @@ class CameraProcessingManager:
             }
 
     def session(self) -> CameraSessionState:
+        # Reads the day's figures from the database; never while holding the camera lock.
+        counts = self.counts()
         with self._lock:
-            counts = self.counts()
             return cast(
                 CameraSessionState,
                 {
@@ -744,6 +867,11 @@ class CameraProcessingManager:
             now = time.monotonic()
             runtime_status = {
                 "processing_frame_age_ms": self._processing_frame_age_ms,
+                "processing_latency_ms": self._processing_latency_ms,
+                "low_processing_rate": self._low_processing_rate_locked(now),
+                "frames_analysed": self._frames_analysed,
+                "processing_frame_age_p50_ms": self._frame_age_percentiles_locked()[0],
+                "processing_frame_age_p95_ms": self._frame_age_percentiles_locked()[1],
                 "processing_frames_skipped": self._processing_frames_skipped,
                 "raw_frame_id": self._latest_raw_frame_id,
                 "processed_frame_id": self._latest_processed_frame_id,
@@ -814,7 +942,7 @@ class CameraProcessingManager:
             "confirmed_unique_count": summary["confirmed_unique_count"],
             "degraded_unique_count": summary["degraded_unique_count"],
             "repeat_entry_count": summary["repeat_entry_count"],
-            "reid_model_availability": get_reid_model_availability(),
+            "reid_model_availability": _REID_AVAILABILITY.get(),
             "runtime_capabilities": cached_runtime_capabilities(),
         }
 
@@ -871,6 +999,11 @@ class CameraProcessingManager:
         self._stream_generation += 1
         self._latest_raw_frame = None
         self._latest_raw_frame_captured_at = None
+        self._latest_raw_frame_captured_wall = None
+        self._raw_jpeg = None
+        # A new connection starts a new rate window: earlier samples say nothing about it.
+        self._completed_frames.clear()
+        self._low_rate_active = False
         self._latest_processed_frame = None
         self._latest_processed_at = None
         self._latest_tracks = []
@@ -878,8 +1011,15 @@ class CameraProcessingManager:
         self._latest_stream_encoded_at = None
 
     def wait_for_stream_frame(
-        self, cursor: tuple[int, int], timeout: float = 1.0, overlay: bool = True
+        self,
+        cursor: tuple[int, int],
+        timeout: float = 1.0,
+        overlay: bool = True,
+        subscriber: bool = False,
     ) -> tuple[bytes | None, tuple[int, int]]:
+        """The next frame after ``cursor``. A ``subscriber`` (an open raw stream, counted by
+        raw_viewer_started) does not extend the short demand window of a direct request."""
+
         def has_new_frame() -> bool:
             if overlay:
                 return (
@@ -894,6 +1034,8 @@ class CameraProcessingManager:
         with self._raw_frame_condition:
             if overlay:
                 self._stream_demand_at = time.monotonic()
+            elif not subscriber:
+                self._raw_demand_at = time.monotonic()
             if not self._raw_frame_condition.wait_for(has_new_frame, timeout=timeout):
                 return None, cursor
             if overlay:
@@ -901,15 +1043,68 @@ class CameraProcessingManager:
                     self._stream_generation,
                     self._latest_stream_frame_id,
                 )
-            assert self._latest_raw_frame is not None
-            frame = self._latest_raw_frame.copy()
-            next_cursor = (self._stream_generation, self._latest_raw_frame_id)
+            cached = self._raw_jpeg
+            if cached is not None and cached[0] == (
+                self._stream_generation,
+                self._latest_raw_frame_id,
+            ):
+                return cached[1], cached[0]
 
-        encoded = self._frame_renderer.encode_frame(frame)
-        with self._lock:
-            if self._stream_generation != next_cursor[0]:
-                return None, cursor
+        # Encoded outside the camera lock, once per frame. The frame is chosen after taking
+        # the encode lock, so a viewer that waited encodes the newest frame (or reuses it),
+        # never an older one over a newer cached frame.
+        with self._raw_encode_lock:
+            with self._lock:
+                if self._latest_raw_frame is None:
+                    return None, cursor
+                next_cursor = (self._stream_generation, self._latest_raw_frame_id)
+                if self._raw_jpeg is not None and self._raw_jpeg[0] >= next_cursor:
+                    return self._raw_jpeg[1], self._raw_jpeg[0]
+                frame = self._latest_raw_frame.copy()
+            encoded = self._frame_renderer.encode_frame(frame)
+            with self._lock:
+                if self._stream_generation != next_cursor[0]:
+                    return None, cursor
+                if self._raw_jpeg is None or self._raw_jpeg[0] < next_cursor:
+                    self._raw_jpeg = (next_cursor, encoded)
         return encoded, next_cursor
+
+    def _capture_wants_frame(self, session: ProcessingSession) -> bool:
+        """Whether capture should convert the frame it just received.
+
+        The processing loop takes the newest frame when it is ready, so a frame converted
+        while it is still busy would be replaced unseen. One is converted when the loop is
+        waiting (keeping its frame fresh), before the first frame, or for a raw preview viewer
+        at the preview rate.
+        """
+        with self._lock:
+            if not self._is_current_session_locked(session):
+                return False
+            now = time.monotonic()
+            # Called once per frame the camera delivers: learn its cadence.
+            if self._last_grab_at is not None:
+                interval = now - self._last_grab_at
+                if 0 < interval < 5:
+                    self._source_interval = (
+                        interval
+                        if self._source_interval is None
+                        else 0.9 * self._source_interval + 0.1 * interval
+                    )
+            self._last_grab_at = now
+            if self._processing_waiting or self._latest_raw_frame is None:
+                return True
+            viewer = self._raw_viewers > 0 or (
+                self._raw_demand_at is not None and now - self._raw_demand_at <= RAW_DEMAND_SECONDS
+            )
+            if not viewer:
+                return False
+            # Compared grab to grab: the previous frame's publish happens after its retrieve
+            # and resize, so measuring from it would skip every other frame at the source rate.
+            interval = 1.0 / max(session.config.stream_fps, 1.0)
+            due = self._viewer_grant_at is None or now - self._viewer_grant_at >= 0.9 * interval
+            if due:
+                self._viewer_grant_at = now
+            return due
 
     def is_stream_generation_current(self, generation: int) -> bool:
         with self._lock:
@@ -957,16 +1152,25 @@ class CameraProcessingManager:
         )
 
     def _publish_raw_frame(
-        self, session: ProcessingSession, frame: np.ndarray, captured_at: float | None = None
+        self,
+        session: ProcessingSession,
+        frame: np.ndarray,
+        captured_at: float | None = None,
+        captured_wall: datetime | None = None,
+        source_index: int | None = None,
     ) -> None:
         with self._raw_frame_condition:
             if not self._is_current_session_locked(session):
                 return
             self._latest_raw_frame = frame
             self._latest_raw_frame_id += 1
+            self._latest_raw_frame_source_index = (
+                source_index if source_index is not None else self._latest_raw_frame_id
+            )
             self._latest_raw_frame_captured_at = (
                 captured_at if captured_at is not None else time.monotonic()
             )
+            self._latest_raw_frame_captured_wall = captured_wall
             self._state.status = "running"
             self._state.error = None
             self._raw_frame_condition.notify_all()
@@ -977,6 +1181,7 @@ class CameraProcessingManager:
             return
 
         last_processed_frame_id = 0
+        last_source_index = 0
         frame_interval = 1.0 / _processing_fps(
             config.processing_fps, self._tracker.target_processing_fps
         )
@@ -997,8 +1202,8 @@ class CameraProcessingManager:
                     self._visitor_registry.cleanup_expired()
                     last_cleanup_at = time.monotonic()
 
-                frame, frame_id, captured_at, generation = self._wait_for_latest_frame(
-                    session, last_processed_frame_id
+                frame, frame_id, captured_at, generation, captured_wall, source_index = (
+                    self._wait_for_latest_frame(session, last_processed_frame_id)
                 )
                 if frame is None:
                     with self._counting_lock:
@@ -1006,6 +1211,12 @@ class CameraProcessingManager:
                     continue
 
                 started_at = time.monotonic()
+                self._frame_analysed = False
+                # Counting and the saved crossing use the frame's moment, not when inference
+                # finished. Capture records it at decode; otherwise derive it from the frame age.
+                observed_wall = captured_wall or datetime.now(UTC) - timedelta(
+                    seconds=max(0.0, started_at - captured_at) if captured_at is not None else 0.0
+                )
                 tracks = self._detect_and_count(
                     session,
                     frame,
@@ -1013,9 +1224,12 @@ class CameraProcessingManager:
                     config.counting_confidence,
                     observed_at=captured_at,
                     generation=generation,
+                    observed_wall=observed_wall,
                 )
-                skipped_frames = max(0, frame_id - last_processed_frame_id - 1)
+                # Camera frames received but not analysed, published or not.
+                skipped_frames = max(0, source_index - last_source_index - 1)
                 last_processed_frame_id = frame_id
+                last_source_index = source_index
 
                 with self._lock:
                     if not self._is_current_session_locked(session):
@@ -1025,14 +1239,24 @@ class CameraProcessingManager:
                     self._latest_processed_frame = frame
                     self._latest_processed_frame_id = frame_id
                     self._latest_processed_at = time.monotonic()
+                    if config.analysis_mode == "entrance_exit":
+                        self._last_analysed_business_date = establishment_business_date(
+                            observed_wall
+                        )
                     self._latest_tracks = tracks
                     self._state.status = "running"
                     self._state.error = None
                     self._processing_frames_skipped += skipped_frames
+                    frame_age_ms = None
                     if captured_at is not None:
-                        self._processing_frame_age_ms = max(
-                            0.0, (started_at - captured_at) * 1000.0
+                        frame_age_ms = max(0.0, (started_at - captured_at) * 1000.0)
+                        self._processing_frame_age_ms = frame_age_ms
+                        self._processing_latency_ms = max(
+                            0.0, (time.monotonic() - captured_at) * 1000.0
                         )
+                    if self._frame_analysed:
+                        # Only frames the detector analysed (not calibration preview frames).
+                        self._record_completed_frame_locked(time.monotonic(), frame_age_ms)
                     self._raw_frame_condition.notify_all()
 
                 elapsed = time.monotonic() - started_at
@@ -1129,6 +1353,60 @@ class CameraProcessingManager:
         except Exception as exc:
             self._set_session_error(session, str(exc))
 
+    def _record_completed_frame_locked(self, now: float, frame_age_ms: float | None) -> None:
+        """Record one completed analysis and update the sustained low-rate notice.
+
+        The rate comes from frames actually completed in the current stream over the last
+        ``RATE_WINDOW_SECONDS``, so a stall adds no samples and a reconnect starts again.
+        The notice turns on below LOW_PROCESSING_FPS once that much history exists, and off
+        at LOW_PROCESSING_CLEAR_FPS, so it does not flicker around one threshold.
+        """
+        if self._completed_frames and now - self._completed_frames[-1][0] > (
+            RATE_SAMPLE_MAX_GAP_SECONDS
+        ):
+            # A gap (stall or pause) starts a new window: older samples say nothing about now.
+            self._completed_frames.clear()
+            self._low_rate_active = False
+        self._frames_analysed += 1
+        self._completed_frames.append((now, frame_age_ms if frame_age_ms is not None else -1.0))
+        rate = self._windowed_rate_locked(now)
+        if rate is None:
+            return
+        if rate < LOW_PROCESSING_FPS:
+            self._low_rate_active = True
+        elif rate >= LOW_PROCESSING_CLEAR_FPS:
+            self._low_rate_active = False
+
+    def _windowed_rate_locked(self, now: float) -> float | None:
+        """Completed analyses per second over the window, once the window is full."""
+        if not self._completed_frames:
+            return None
+        if now - self._completed_frames[0][0] < LOW_PROCESSING_SECONDS:
+            return None
+        recent = [at for at, _ in self._completed_frames if now - at <= RATE_WINDOW_SECONDS]
+        if len(recent) < 2 or recent[-1] <= recent[0]:
+            return 0.0
+        return (len(recent) - 1) / (recent[-1] - recent[0])
+
+    def _low_processing_rate_locked(self, now: float) -> bool:
+        """The notice, while running and still completing analyses (not stalled or starting)."""
+        last = self._completed_frames[-1][0] if self._completed_frames else None
+        return bool(
+            self._low_rate_active
+            and self._state.running
+            and self._state.status == "running"
+            and self._config is not None
+            and not self._config.preview_only
+            and last is not None
+            and now - last <= RATE_SAMPLE_MAX_GAP_SECONDS
+        )
+
+    def _frame_age_percentiles_locked(self) -> tuple[float | None, float | None]:
+        ages = sorted(age for _, age in self._completed_frames if age >= 0)
+        if not ages:
+            return None, None
+        return ages[len(ages) // 2], ages[min(len(ages) - 1, round(0.95 * (len(ages) - 1)))]
+
     def _overlay_stream_wanted(self) -> bool:
         with self._lock:
             demand_at = self._stream_demand_at
@@ -1173,31 +1451,73 @@ class CameraProcessingManager:
 
     def _wait_for_latest_frame(
         self, session: ProcessingSession, last_processed_frame_id: int
-    ) -> tuple[np.ndarray | None, int, float | None, int]:
+    ) -> tuple[np.ndarray | None, int, float | None, int, datetime | None, int]:
         with self._raw_frame_condition:
-            self._raw_frame_condition.wait_for(
-                lambda: (
-                    session.stop_event.is_set()
-                    or not self._is_current_session_locked(session)
-                    or self._latest_raw_frame_id > last_processed_frame_id
-                ),
-                timeout=1.0,
-            )
+            # Capture converts a frame for the loop only while it waits here.
+            self._processing_waiting = True
+            try:
+                self._raw_frame_condition.wait_for(
+                    lambda: (
+                        session.stop_event.is_set()
+                        or not self._is_current_session_locked(session)
+                        or self._fresh_frame_ready_locked(last_processed_frame_id)
+                    ),
+                    timeout=1.0,
+                )
+            finally:
+                self._processing_waiting = False
 
             if (
                 session.stop_event.is_set()
                 or not self._is_current_session_locked(session)
-                or self._latest_raw_frame is None
-                or self._latest_raw_frame_id <= last_processed_frame_id
+                or not self._fresh_frame_ready_locked(last_processed_frame_id)
             ):
-                return None, last_processed_frame_id, None, self._stream_generation
+                return (
+                    None,
+                    last_processed_frame_id,
+                    None,
+                    self._stream_generation,
+                    None,
+                    self._latest_raw_frame_source_index,
+                )
 
+            frame = self._latest_raw_frame
+            assert frame is not None  # checked by _fresh_frame_ready_locked
             return (
-                self._latest_raw_frame.copy(),
+                frame.copy(),
                 self._latest_raw_frame_id,
                 self._latest_raw_frame_captured_at,
                 self._stream_generation,
+                self._latest_raw_frame_captured_wall,
+                self._latest_raw_frame_source_index,
             )
+
+    def _fresh_frame_ready_locked(self, last_processed_frame_id: int) -> bool:
+        """A newer frame is in the slot and recent enough to analyse.
+
+        A frame converted while analysis was busy can wait in the slot through a whole
+        inference; it is skipped, and capture converts its replacement while the loop waits.
+        """
+        if self._latest_raw_frame is None or self._latest_raw_frame_id <= last_processed_frame_id:
+            return False
+        captured_at = self._latest_raw_frame_captured_at
+        if captured_at is None:
+            return True
+        interval = self._source_interval
+        limit = (
+            max(MIN_FRESH_FRAME_SECONDS, FRESH_FRAME_INTERVALS * interval)
+            if interval is not None
+            else FRESH_FRAME_FALLBACK_SECONDS
+        )
+        return time.monotonic() - captured_at <= limit
+
+    def raw_viewer_started(self) -> None:
+        with self._lock:
+            self._raw_viewers += 1
+
+    def raw_viewer_stopped(self) -> None:
+        with self._lock:
+            self._raw_viewers = max(0, self._raw_viewers - 1)
 
     def _detect_and_count(
         self,
@@ -1207,6 +1527,7 @@ class CameraProcessingManager:
         counting_confidence: float | None = None,
         observed_at: float | None = None,
         generation: int | None = None,
+        observed_wall: datetime | None = None,
     ) -> list[DisplayTrack]:
         with self._counting_lock:
             if not self._is_current_session(session):
@@ -1218,7 +1539,12 @@ class CameraProcessingManager:
             self._counting_generation = generation
             try:
                 return self._detect_and_count_for_mode(
-                    session, frame, tracking_confidence, counting_confidence, observed_at
+                    session,
+                    frame,
+                    tracking_confidence,
+                    counting_confidence,
+                    observed_at,
+                    observed_wall,
                 )
             finally:
                 self._counting_generation = None
@@ -1247,6 +1573,7 @@ class CameraProcessingManager:
         tracking_confidence: float,
         counting_confidence: float | None,
         observed_at: float | None,
+        observed_wall: datetime | None = None,
     ) -> list[DisplayTrack]:
         if session.config.analysis_mode == "open_space":
             return self._detect_area(
@@ -1261,6 +1588,8 @@ class CameraProcessingManager:
             frame,
             tracking_confidence,
             counting_confidence,
+            observed_at=observed_at,
+            observed_wall=observed_wall,
         )
 
     def _detect_and_count_locked(
@@ -1269,21 +1598,30 @@ class CameraProcessingManager:
         frame: np.ndarray,
         tracking_confidence: float,
         counting_confidence: float | None = None,
+        *,
+        observed_at: float | None = None,
+        observed_wall: datetime | None = None,
     ) -> list[DisplayTrack]:
         counting_confidence = (
             counting_confidence if counting_confidence is not None else tracking_confidence
         )
         frame_height, frame_width = frame.shape[:2]
+        # ReID deadlines and queues run on processing time; crossings use the frame's time.
         now = time.monotonic()
+        frame_at = observed_at if observed_at is not None and observed_at <= now else now
+        frame_wall = observed_wall or datetime.now(UTC)
         self._apply_reid_results(session, now)
         self._flush_pending_entry_events(session, now)
         source_tracks = self._tracker.track_people(frame, tracking_confidence)
+        self._frame_analysed = True
         with self._lock:
             if not self._is_current_session_locked(session) or not self._frame_is_current_locked():
                 return []
         tracks = self._identity_resolver.resolve(source_tracks, now, frame_width, frame_height)
+        # Physical continuity follows the frames' own timing, so a slow dispatch between two
+        # frames captured close together does not break a crossing into two tracks.
         counting_tracks = self._counting_track_resolver.resolve(
-            source_tracks, now, frame_width, frame_height
+            source_tracks, frame_at, frame_width, frame_height
         )
         counting_track_ids = {track.source_track_id: track.track_id for track in counting_tracks}
         for track in tracks:
@@ -1295,11 +1633,11 @@ class CameraProcessingManager:
             self._establishment_registry.update_present_tracks(
                 session.config.camera_id,
                 {f"{session.event_scope}:{track.source_track_id}" for track in tracks},
-                datetime.now(UTC),
+                frame_wall,
             )
 
         display_tracks: list[DisplayTrack] = []
-        self._counter.begin_frame(now)
+        self._counter.begin_frame(frame_at)
         self._appearance_buffer.begin_frame(self._counter.frame_index)
         self._quality_appearance_buffer.begin_frame(self._counter.frame_index)
 
@@ -1342,7 +1680,7 @@ class CameraProcessingManager:
                     self._establishment_registry.refresh_track(
                         camera_id=session.config.camera_id,
                         track_key=f"{session.event_scope}:{track.source_track_id}",
-                        observed_at=datetime.now(UTC),
+                        observed_at=frame_wall,
                         embedding=embedding,
                         model_name=self._reidentifier.embedding_space,
                         quality_embedding=self._quality_appearance_buffer.embedding_for_track(
@@ -1373,7 +1711,7 @@ class CameraProcessingManager:
                 event_decision = None
                 if direction == "entry":
                     event_decision = self._resolve_or_queue_unique_entry(
-                        session, track, now, event_id
+                        session, track, now, event_id, observed_wall=frame_wall
                     )
                     if event_decision is None:
                         pending_unique_entry = True
@@ -1387,13 +1725,19 @@ class CameraProcessingManager:
                                 None,
                                 "pending",
                                 "pending",
-                                self._visitor_registry.business_date_for(datetime.now(UTC)),
+                                self._visitor_registry.business_date_for(frame_wall),
                             ),
                             event_id=event_id,
+                            observed_wall=frame_wall,
                         )
                         continue
                 saved = self._persist_count_event(
-                    session, track, direction, event_decision, event_id=event_id
+                    session,
+                    track,
+                    direction,
+                    event_decision,
+                    event_id=event_id,
+                    observed_wall=frame_wall,
                 )
                 if direction == "entry":
                     resolved = saved or (
@@ -1660,6 +2004,7 @@ class CameraProcessingManager:
             return []
         height, width = frame.shape[:2]
         source_tracks = self._tracker.track_people(frame, tracking_confidence)
+        self._frame_analysed = True
         with self._lock:
             if not self._is_current_session_locked(session) or not self._frame_is_current_locked():
                 return []
@@ -1879,7 +2224,10 @@ class CameraProcessingManager:
                 self._quality_appearance_buffer.mark_sample_requested(track.track_id, frame_index)
 
     def _resolve_unique_entry(
-        self, session: ProcessingSession, track: ResolvedTrack
+        self,
+        session: ProcessingSession,
+        track: ResolvedTrack,
+        observed_wall: datetime | None = None,
     ) -> VisitorDecision:
         embedding = self._appearance_buffer.embedding_for_track(track.track_id)
         quality_embedding = self._quality_appearance_buffer.embedding_for_track(track.track_id)
@@ -1894,7 +2242,9 @@ class CameraProcessingManager:
                 reid_score=None,
                 reid_decision="stale_session",
                 identity_confidence="degraded",
-                business_date=self._visitor_registry.business_date_for(datetime.now(UTC)),
+                business_date=self._visitor_registry.business_date_for(
+                    observed_wall or datetime.now(UTC)
+                ),
             )
 
         if self._establishment_registry is not None and camera_id is not None:
@@ -1911,20 +2261,26 @@ class CameraProcessingManager:
         )
 
     def _resolve_or_queue_unique_entry(
-        self, session: ProcessingSession, track: ResolvedTrack, now: float, event_id: str
+        self,
+        session: ProcessingSession,
+        track: ResolvedTrack,
+        now: float,
+        event_id: str,
+        *,
+        observed_wall: datetime | None = None,
     ) -> VisitorDecision | None:
         if session.config.unique_counting_mode == "entry_only":
-            return self._degraded_unique_entry_decision("entry_only")
+            return self._degraded_unique_entry_decision("entry_only", observed_wall)
 
         if not _fast_reid_enabled(self._effective_reid_mode):
-            return self._degraded_unique_entry_decision("reid_off")
+            return self._degraded_unique_entry_decision("reid_off", observed_wall)
 
         if self._track_has_reid_consensus(track.track_id):
-            return self._resolve_unique_entry(session, track)
+            return self._resolve_unique_entry(session, track, observed_wall)
 
         with self._lock:
             if not self._is_current_session_locked(session):
-                return self._resolve_unique_entry(session, track)
+                return self._resolve_unique_entry(session, track, observed_wall)
 
             key = (session.session_id, event_id)
             if key not in self._pending_entry_events:
@@ -1935,17 +2291,23 @@ class CameraProcessingManager:
                     direction="entry",
                     created_at=now,
                     expires_at=now + session.config.pending_reid_wait_seconds,
+                    observed_wall=observed_wall,
                 )
         return None
 
-    def _degraded_unique_entry_decision(self, reason: str) -> VisitorDecision:
+    def _degraded_unique_entry_decision(
+        self, reason: str, observed_wall: datetime | None = None
+    ) -> VisitorDecision:
+        """An entry counted without identity, dated by its crossing when that is known."""
         return VisitorDecision(
             visitor_id=None,
             is_unique_entry=True,
             reid_score=None,
             reid_decision=reason,
             identity_confidence="degraded",
-            business_date=self._visitor_registry.business_date_for(datetime.now(UTC)),
+            business_date=self._visitor_registry.business_date_for(
+                observed_wall or datetime.now(UTC)
+            ),
         )
 
     def _flush_pending_entry_events(
@@ -1968,13 +2330,20 @@ class CameraProcessingManager:
         for event in ready_events:
             if not self._is_current_session(session):
                 continue
-            visitor_decision = self._resolve_unique_entry(session, event.track)
+            visitor_decision = self._resolve_unique_entry(session, event.track, event.observed_wall)
             with self._atomic():
                 saved = self._observe_establishment_crossing(
-                    session, event.track, "entry", event.event_id, final=True
+                    session,
+                    event.track,
+                    "entry",
+                    event.event_id,
+                    final=True,
+                    observed_wall=event.observed_wall,
                 )
                 if visitor_decision is ESTABLISHMENT_DECIDES:
-                    visitor_decision = saved or self._degraded_unique_entry_decision("unidentified")
+                    visitor_decision = saved or self._degraded_unique_entry_decision(
+                        "unidentified", event.observed_wall
+                    )
                 self._session_store.update_event_identity(
                     event.event_id, visitor_decision.as_event_fields()
                 )
@@ -2135,6 +2504,7 @@ class CameraProcessingManager:
         visitor_decision: VisitorDecision | None = None,
         *,
         event_id: str | None = None,
+        observed_wall: datetime | None = None,
     ) -> VisitorDecision | None:
         """Save a crossing to the camera ledger and the establishment, in one transaction.
 
@@ -2146,7 +2516,9 @@ class CameraProcessingManager:
 
             counts = self._counter.counts.as_dict()
             stable_event_id = event_id or uuid4().hex
-            saved = self._observe_establishment_crossing(session, track, direction, stable_event_id)
+            saved = self._observe_establishment_crossing(
+                session, track, direction, stable_event_id, observed_wall=observed_wall
+            )
             if visitor_decision is ESTABLISHMENT_DECIDES:
                 visitor_decision = saved
             visitor_fields = visitor_decision.as_event_fields() if visitor_decision else {}
@@ -2165,6 +2537,7 @@ class CameraProcessingManager:
                     "identity_source": track.identity_source,
                     **visitor_fields,
                     "counts": counts,
+                    **({"recorded_at": observed_wall.isoformat()} if observed_wall else {}),
                 }
             )
             self._persist_session_locked()
@@ -2178,12 +2551,17 @@ class CameraProcessingManager:
         event_id: str,
         *,
         final: bool = False,
+        observed_wall: datetime | None = None,
     ) -> VisitorDecision | None:
-        """Save a doorway crossing; ``final`` uses whatever appearance the track has by then."""
+        """Save a doorway crossing; ``final`` uses whatever appearance the track has by then.
+
+        The crossing is dated by its frame (``observed_wall``), so an entry identified later,
+        even after midnight, still belongs to the hour and day it happened.
+        """
         registry = self._establishment_registry
         if registry is None or session.config.camera_id is None:
             return None
-        now = datetime.now(UTC)
+        now = observed_wall or datetime.now(UTC)
         has_evidence = self._track_has_reid_consensus(track.track_id) or (
             final and self._appearance_buffer.sample_count_for_track(track.track_id) > 0
         )

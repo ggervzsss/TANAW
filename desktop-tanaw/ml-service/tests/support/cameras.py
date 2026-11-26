@@ -2,6 +2,7 @@
 
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -80,7 +81,7 @@ class FakePipeline(CameraProcessingManager):
         self.start_calls += 1
         self.running_value = True
 
-    def stop(self) -> None:
+    def stop(self, *, persist_if: Callable[[], bool] | None = None) -> None:
         self.stop_calls += 1
         self.running_value = False
 

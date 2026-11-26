@@ -42,7 +42,8 @@ def establishment_summary(
             stop = datetime(
                 year + (month == 12), 1 if month == 12 else month + 1, 1, tzinfo=TIMEZONE
             )
-        return registry(request).establishment_summary(begin, stop)
+        # A report period reads fresh: its snapshot must match what submission computes.
+        return registry(request).establishment_summary(begin, stop, fresh=period is not None)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

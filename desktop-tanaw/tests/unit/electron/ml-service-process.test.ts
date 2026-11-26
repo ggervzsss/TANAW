@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildWindowsListenerPidScript,
   buildWindowsProcessInfoScript,
@@ -70,7 +70,14 @@ describe("Windows ML listener discovery", () => {
   it("waits for the listening socket to disappear instead of relying on HTTP health", async () => {
     const listenerPids = [13972, 13972, null];
 
-    await expect(waitForListenerRelease(async () => listenerPids.shift() ?? null, 100, 0)).resolves.toBe(true);
+    vi.useFakeTimers();
+    try {
+      const release = waitForListenerRelease(async () => listenerPids.shift() ?? null, 100, 0);
+      await vi.runAllTimersAsync();
+      await expect(release).resolves.toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("terminates a compatible workspace service inherited from an earlier desktop process", () => {

@@ -37,9 +37,13 @@ class SessionStore:
         return self._data_store.replace_camera_profiles(cameras)
 
     def append_event(self, payload: dict[str, Any]) -> None:
+        # A crossing carries the time its frame was received; other events are dated now.
+        recorded_at = payload.get("recorded_at")
         event = {
             **payload,
-            "recorded_at": datetime.now(UTC).isoformat(),
+            "recorded_at": recorded_at
+            if isinstance(recorded_at, str)
+            else datetime.now(UTC).isoformat(),
         }
         self._data_store.append_count_event(event, event["recorded_at"])
 

@@ -39,7 +39,7 @@ export function themeServiceFixture() {
     running: false,
     model_ready: true,
     service_version: "theme-test",
-    api_contract_version: 2,
+    api_contract_version: 3,
     live_stream_frames_only: true,
     tripwire_hot_update: true,
     active_camera_count: 0,

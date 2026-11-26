@@ -10,6 +10,7 @@ import json
 import threading
 from collections import Counter
 from datetime import UTC, datetime, timedelta
+from time import monotonic
 from typing import Any
 from uuid import uuid4
 from zoneinfo import ZoneInfo
@@ -27,11 +28,12 @@ COUNTING_BASIS = "sum_of_daily_establishment_unique_visitors"
 RETENTION_DAYS = 30
 HOURLY_MAX_DAYS = 31
 
-# Days whose observations changed since their summary was last rebuilt, per database file.
-# Rebuilding replays a whole day, so cameras only mark a day here and the summary worker (or
-# the next summary read) rebuilds it once, off the camera processing threads.
-_CHANGED_DAYS: dict[str, dict[str, datetime]] = {}
-_CHANGED_DAYS_LOCK = threading.Lock()
+# When each day's summary was last rebuilt (monotonic), per database file; updated on commit.
+_LAST_REBUILT: dict[str, dict[str, float]] = {}
+_LAST_REBUILT_LOCK = threading.Lock()
+# A day whose only change is the 1 Hz occupancy checkpoint (peak occupancy and coverage) is
+# rebuilt at most this often by live reads; reports and exports always rebuild it.
+INTERVAL_REBUILD_SECONDS = 15.0
 
 
 def snapshot_digest(value: dict[str, Any]) -> str:
@@ -53,6 +55,18 @@ def snapshot_digest(value: dict[str, Any]) -> str:
     ).hexdigest()
 
 
+# Live camera figures are rescanned at most this often while the database keeps changing.
+CAMERA_FIGURES_MAX_AGE_SECONDS = 2.0
+_EMPTY_CAMERA_FIGURES = {
+    "entries": 0,
+    "exits": 0,
+    "estimated_unique_count": 0,
+    "confirmed_unique_count": 0,
+    "degraded_unique_count": 0,
+    "repeat_entry_count": 0,
+}
+
+
 def timestamp(value: datetime) -> str:
     if value.tzinfo is None:
         raise ValueError("Establishment observations require timezone-aware timestamps.")
@@ -68,29 +82,86 @@ class EstablishmentRepository:
         self.database = database
         self._changed_key = str(database.path.resolve())
         self._balance_cache: tuple[tuple[str, int], int] | None = None
-        self._camera_estimates: dict[tuple[int, str], tuple[int, dict[str, int]]] = {}
+        self._camera_figures: (
+            tuple[str, int, int, float, dict[tuple[int, str], dict[str, int]]] | None
+        ) = None
+        # Bumped after every committed observation change (see mark_day_changed).
+        self._observation_version = 0
 
-    def mark_day_changed(self, business_date: str, now: datetime) -> None:
-        """Note that a day's observations changed; its summary is rebuilt before it is read."""
-        with _CHANGED_DAYS_LOCK:
-            days = _CHANGED_DAYS.setdefault(self._changed_key, {})
-            days[business_date] = max(now, days.get(business_date, now))
+    def mark_day_changed(
+        self, business_date: str, now: datetime, *, observations: bool = True
+    ) -> None:
+        """Note that a day's inputs changed; its summary is rebuilt before it is read.
 
-    def rebuild_changed_days(self) -> int:
-        """Rebuild every day marked as changed; returns how many days were rebuilt."""
-        with _CHANGED_DAYS_LOCK:
-            pending = _CHANGED_DAYS.pop(self._changed_key, {})
-        for index, (business_date, now) in enumerate(sorted(pending.items())):
-            try:
-                self.rebuild_day(business_date, now)
-            except Exception:
-                for day, at in list(pending.items())[index:]:
-                    self.mark_day_changed(day, at)
-                raise
-        return len(pending)
+        Recorded in the caller's transaction, so it commits or rolls back with the inputs.
+        ``observations=False`` marks a change to occupancy intervals only (the checkpoint).
+        """
+        if observations:
+            # Live camera figures are recomputed once this change is visible to other readers.
+            self.database.after_commit(self._observations_changed)
+        with self.database.connection() as db:
+            db.execute(
+                "insert into establishment_dirty_days (business_date,marked_at,observations) "
+                "values (?,?,?) on conflict(business_date) do update set "
+                "marked_at=max(marked_at,excluded.marked_at),"
+                "observations=max(observations,excluded.observations)",
+                (business_date, timestamp(now), int(observations)),
+            )
+
+    def rebuild_changed_days(self, *, fresh: bool = True) -> int:
+        """Rebuild the days marked as changed; returns how many days were rebuilt.
+
+        With ``fresh=False`` (live views), a day whose only change is new occupancy intervals
+        waits until ``INTERVAL_REBUILD_SECONDS`` after its last rebuild. Reports, exports, and
+        finalization use the default and always see every change.
+
+        The marks are cleared in the same transaction as the rebuilt summaries: a failure or
+        an outer rollback keeps every mark for the next attempt, and a reader that still sees
+        a mark waits on the SQLite writer until the rebuild has committed.
+        """
+        with self.database.connection() as db:
+            if not self._due_days(db, fresh):
+                return 0
+        with self.database.transaction() as db:
+            due = self._due_days(db, fresh)
+            for business_date, marked_at in due:
+                self.rebuild_day(business_date, datetime.fromisoformat(marked_at))
+                db.execute(
+                    "delete from establishment_dirty_days where business_date=?",
+                    (business_date,),
+                )
+            rebuilt_days = [day for day, _ in due]
+            self.database.after_commit(lambda: self._record_rebuilt(rebuilt_days))
+        return len(due)
+
+    def _due_days(self, db: Any, fresh: bool) -> list[tuple[str, str]]:
+        rows = db.execute(
+            "select business_date,marked_at,observations from establishment_dirty_days "
+            "order by business_date"
+        ).fetchall()
+        if fresh:
+            return [(str(row[0]), str(row[1])) for row in rows]
+        with _LAST_REBUILT_LOCK:
+            rebuilt = dict(_LAST_REBUILT.get(self._changed_key, {}))
+        now = monotonic()
+        return [
+            (str(row[0]), str(row[1]))
+            for row in rows
+            if row[2] or now - rebuilt.get(str(row[0]), float("-inf")) >= INTERVAL_REBUILD_SECONDS
+        ]
+
+    def _record_rebuilt(self, days: list[str]) -> None:
+        with _LAST_REBUILT_LOCK:
+            rebuilt = _LAST_REBUILT.setdefault(self._changed_key, {})
+            for day in days:
+                rebuilt[day] = monotonic()
 
     def rebuild_recent_days(self, now: datetime) -> None:
-        """Rebuild today and yesterday, whose pending rebuilds a crash may have lost."""
+        """Rebuild today and yesterday from their observations.
+
+        Pending work, including interval-only days, is kept in ``establishment_dirty_days``
+        across restarts; this also refreshes days whose summaries predate a policy change.
+        """
         yesterday = (now.astimezone(TIMEZONE).date() - timedelta(days=1)).isoformat()
         with self.database.connection() as db:
             days = [
@@ -105,28 +176,131 @@ class EstablishmentRepository:
             self.rebuild_day(business_date, now)
 
     def camera_visitor_estimate(self, camera_id: int, business_date: str) -> dict[str, int]:
-        """A doorway camera's visitors today, counted as the establishment report counts them."""
-        version = self.database.change_version
-        cached = self._camera_estimates.get((camera_id, business_date))
-        if cached is not None and cached[0] == version:
-            return dict(cached[1])
-        with self.database.connection() as db:
-            rows = db.execute(
-                "select visitor_id,identity_confidence,track_key from establishment_observations "
-                "where business_date=? and camera_id=? and qualified=1 and kind!='exit'",
-                (business_date, camera_id),
-            ).fetchall()
-        confirmed = {row[0] for row in rows if row[0] is not None and row[1] == "high"}
-        degraded = {row[2] for row in rows if row[0] is None}
-        pending = sum(row[0] is not None and row[1] != "high" for row in rows)
-        estimate = {
-            "estimated_unique_count": len(confirmed) + len(degraded),
-            "confirmed_unique_count": len(confirmed),
-            "degraded_unique_count": len(degraded),
-            "repeat_entry_count": max(0, len(rows) - len(confirmed) - len(degraded) - pending),
+        """A doorway camera's visitors that day, counted as the establishment report counts them."""
+        figures = self.camera_day_figures(camera_id, business_date, "entrance_exit")
+        return {
+            key: int(figures[key])
+            for key in (
+                "estimated_unique_count",
+                "confirmed_unique_count",
+                "degraded_unique_count",
+                "repeat_entry_count",
+            )
         }
-        self._camera_estimates[(camera_id, business_date)] = (version, estimate)
-        return dict(estimate)
+
+    def camera_day_figures(
+        self, camera_id: int, business_date: str, analysis_mode: str = "entrance_exit"
+    ) -> dict[str, int]:
+        """One camera's figures for a business day, on the same rules as the daily report.
+
+        Only the camera's observations in ``analysis_mode`` count, so a camera switched from
+        doorway to zone today keeps the two measurements apart. Entries and exits are its
+        doorway movements on that Asia/Manila day, plus the camera's share of a day restored
+        from a backup. Visitors use the report's visitor units: a confirmed visitor (confirmed
+        anywhere that day) or, for an observation never identified, its physical track counted
+        once. Uncertain identities waiting for a decision are left out, and exits never add
+        visitors. Camera figures are not additive: one visitor seen by two cameras is on both.
+        """
+        figures = self._camera_day_figures(business_date).get((camera_id, analysis_mode))
+        return dict(figures) if figures is not None else dict(_EMPTY_CAMERA_FIGURES)
+
+    def camera_day_movements(self, camera_id: int, business_date: str) -> tuple[int, int] | None:
+        """A doorway camera's entries and exits that day, or None without any evidence yet."""
+        figures = self._camera_day_figures(business_date).get((camera_id, "entrance_exit"))
+        return None if figures is None else (figures["entries"], figures["exits"])
+
+    def _camera_day_figures(self, business_date: str) -> dict[tuple[int, str], dict[str, int]]:
+        """Every camera's figures for a day, from one scan, reused while nothing changed.
+
+        Live views poll several times a second, and the 1 Hz occupancy checkpoint changes the
+        database every second; a day-long scan per camera per change would grow with the day.
+        So one scan serves all cameras. A change to observations (``mark_day_changed``) forces
+        a fresh scan; any other write is picked up within ``CAMERA_FIGURES_MAX_AGE_SECONDS``.
+        """
+        version = self.database.change_version
+        observations = self._observation_version
+        cached = self._camera_figures
+        if cached is not None and cached[0] == business_date and cached[1] == observations:
+            _, _, cached_version, computed_at, cached_figures = cached
+            if cached_version == version or (
+                monotonic() - computed_at < CAMERA_FIGURES_MAX_AGE_SECONDS
+            ):
+                return cached_figures
+        begin, end = day_bounds(business_date)
+        # One read snapshot for movements, identities, and a restored baseline; only the
+        # columns the figures need.
+        with self.database.connection() as db:
+            if not self.database.in_transaction:
+                db.execute("begin")
+            rows = db.execute(
+                "select camera_id,analysis_mode,kind,arrival_observed,departure_observed,"
+                "first_at,coalesce(ended_at,last_at),visitor_id,track_key,identity_confidence "
+                "from establishment_observations where business_date=? and qualified=1",
+                (business_date,),
+            ).fetchall()
+            restored = db.execute(
+                "select metrics_json from establishment_daily_summaries "
+                "where business_date=? and finalized=0",
+                (business_date,),
+            ).fetchone()
+        day_confirmed = {row[7] for row in rows if row[7] is not None and row[9] == "high"}
+        tallies: dict[tuple[int, str], dict[str, Any]] = {}
+        for camera, mode, kind, arrived, departed, first_at, left_at, visitor, track, _ in rows:
+            tally = tallies.setdefault(
+                (int(camera), str(mode)),
+                {
+                    "entries": 0,
+                    "exits": 0,
+                    "confirmed": set(),
+                    "degraded": set(),
+                    "pending": 0,
+                    "identifiable": 0,
+                },
+            )
+            if mode == "entrance_exit":
+                # Timestamps are stored as UTC ISO strings, so day bounds compare as text.
+                if (kind == "entry" or arrived) and begin <= first_at < end:
+                    tally["entries"] += 1
+                if (kind == "exit" or departed) and begin <= left_at < end:
+                    tally["exits"] += 1
+            if kind == "exit":
+                continue
+            tally["identifiable"] += 1
+            if visitor is None:
+                tally["degraded"].add(track)
+            elif visitor in day_confirmed:
+                tally["confirmed"].add(visitor)
+            else:
+                tally["pending"] += 1
+        figures: dict[tuple[int, str], dict[str, int]] = {}
+        for key, tally in tallies.items():
+            confirmed, degraded = len(tally["confirmed"]), len(tally["degraded"])
+            figures[key] = {
+                "entries": tally["entries"],
+                "exits": tally["exits"],
+                "estimated_unique_count": confirmed + degraded,
+                "confirmed_unique_count": confirmed,
+                "degraded_unique_count": degraded,
+                "repeat_entry_count": max(
+                    0, tally["identifiable"] - confirmed - degraded - tally["pending"]
+                ),
+            }
+        for source in _restored_sources(restored):
+            camera = source.get("camera_id")
+            if not isinstance(camera, int) or "entrance_exit" not in source.get(
+                "analysis_modes", ["entrance_exit"]
+            ):
+                continue
+            target = figures.setdefault((camera, "entrance_exit"), dict(_EMPTY_CAMERA_FIGURES))
+            target["entries"] += int(source.get("entries") or 0)
+            target["exits"] += int(source.get("exits") or 0)
+        # Published with the observation version read before the scan: a change committed
+        # meanwhile makes this result stale at once.
+        self._camera_figures = (business_date, observations, version, monotonic(), figures)
+        return figures
+
+    def _observations_changed(self) -> None:
+        self._observation_version += 1
 
     def save_observation(self, record: dict[str, Any]) -> bool:
         with self.database.connection() as db:
@@ -259,15 +433,10 @@ class EstablishmentRepository:
         return rows, corrections
 
     def camera_unique_count(self, camera_id: int, business_date: str) -> int:
-        """Establishment visitors identified on one camera that day, as Reports counts them."""
-        with self.database.connection() as db:
-            row = db.execute(
-                "select count(distinct visitor_id) from establishment_observations "
-                "where business_date=? and camera_id=? and qualified=1 "
-                "and visitor_id is not null and identity_confidence='high'",
-                (business_date, camera_id),
-            ).fetchone()
-        return int(row[0])
+        """Estimated visitors on one camera that day, as Reports counts them."""
+        return self.camera_day_figures(camera_id, business_date, "open_space")[
+            "estimated_unique_count"
+        ]
 
     def today_balance(self, now: datetime | None = None) -> int:
         """The shared Entry / Exit balance since the start of today's business day."""
@@ -468,7 +637,7 @@ class EstablishmentRepository:
             )
         return metrics
 
-    def summary(self, start: datetime, end: datetime) -> dict[str, Any]:
+    def summary(self, start: datetime, end: datetime, *, fresh: bool = True) -> dict[str, Any]:
         begin, stop = timestamp(start), timestamp(end)
         if begin >= stop or end - start > timedelta(days=180):
             raise ValueError("Select an increasing report range of at most 180 days.")
@@ -479,7 +648,7 @@ class EstablishmentRepository:
             or stop != day_bounds(end.astimezone(TIMEZONE).date().isoformat())[0]
         ):
             raise ValueError("Daily summaries require Asia/Manila midnight boundaries.")
-        self.rebuild_changed_days()
+        self.rebuild_changed_days(fresh=fresh)
         with self.database.connection() as db:
             days = [
                 {**json.loads(row["metrics_json"]), "finalized": bool(row["finalized"])}
@@ -753,14 +922,27 @@ class EstablishmentRepository:
                     "(start_at,end_at,occupancy,completeness,sources_json,end_sources_json) values (?,?,?,?,?,?)",
                     (at, at, snapshot["occupancy"], snapshot["state"], sources, sources),
                 )
+            # The day's peak and coverage are rebuilt by the summary worker or the next read,
+            # not here: rebuilding the whole day every second grew with the day's data.
             day = now.astimezone(TIMEZONE).date()
-            self.rebuild_day(day.isoformat(), now)
+            self.mark_day_changed(day.isoformat(), now, observations=False)
             if previous is not None and continuous:
                 previous_day = (
                     datetime.fromisoformat(previous["end_at"]).astimezone(TIMEZONE).date()
                 )
                 if previous_day != day:
-                    self.rebuild_day(previous_day.isoformat(), now)
+                    # The interval crossed midnight: yesterday's coverage changed as well.
+                    self.mark_day_changed(previous_day.isoformat(), now, observations=False)
+
+
+def _restored_sources(restored: Any) -> list[dict[str, Any]]:
+    """The per-camera parts of a day restored from a backup, if today has one."""
+    if restored is None:
+        return []
+    baseline = json.loads(restored["metrics_json"]).get(RESTORED_BASELINE_KEY)
+    if not isinstance(baseline, dict):
+        return []
+    return [item for item in baseline.get("source_breakdown") or [] if isinstance(item, dict)]
 
 
 def _visitor_unit(row: dict[str, Any], identities: set[str]) -> str | None:

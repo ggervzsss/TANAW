@@ -66,8 +66,15 @@ export type MlHealth = {
   target_processing_fps: number | null;
   detector_p50_ms: number | null;
   detector_p95_ms: number | null;
+  detector_lock_wait_p50_ms?: number | null;
+  detector_lock_wait_p95_ms?: number | null;
+  detector_inference_p50_ms?: number | null;
+  detector_inference_p95_ms?: number | null;
   analytics_fps: number | null;
   processing_frame_age_ms: number | null;
+  processing_latency_ms?: number | null;
+  /** Analysing below the rate the recorded evaluations cover, for at least 30 seconds. */
+  low_processing_rate?: boolean;
   processing_frames_skipped: number;
   raw_frame_id: number;
   processed_frame_id: number;
@@ -348,10 +355,19 @@ export type LocalBackupState = {
   server_revision: number | null;
 };
 
+export type LocalBackupPendingUpload = {
+  device_id: string;
+  base_revision: number | null;
+  captured_at: string;
+  digest: string;
+};
+
 /** Unsubmitted report data and allowlisted camera settings that the server keeps as a backup. */
 export type LocalBackup = {
   enterprise_id: string | null;
   state: LocalBackupState;
+  ledger_id: string;
+  pending_upload: LocalBackupPendingUpload | null;
   days: LocalBackupDay[];
   drafts: LocalReportDraft[];
   submissions: LocalBackupSubmission[];
@@ -360,6 +376,8 @@ export type LocalBackup = {
 
 export type LocalBackupRestoreRequest = {
   enterprise_id: string;
+  /** The ledger of the export the restore was decided from. */
+  ledger_id: string;
   expected_revision: number | null;
   server_revision: number;
   days: LocalBackupDay[];
@@ -377,9 +395,18 @@ export type LocalBackupRestoreResult = {
   custom_cameras: number;
 };
 
-export type LocalBackupRevisionRequest = {
+export type LocalBackupLedgerRequest = {
   enterprise_id: string;
+  ledger_id: string;
   expected_revision: number | null;
+  expected_pending_upload: LocalBackupPendingUpload | null;
+};
+
+export type LocalBackupPendingUploadRequest = LocalBackupLedgerRequest & {
+  pending_upload: LocalBackupPendingUpload | null;
+};
+
+export type LocalBackupRevisionRequest = LocalBackupLedgerRequest & {
   server_revision: number | null;
 };
 

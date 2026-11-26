@@ -198,6 +198,26 @@ test("uses the preview toolbar and keeps the selected stream aligned while resiz
   await expect(settings(page).getByRole("tab", { name: "Connection", selected: true })).toBeVisible();
 });
 
+test("Live Metrics explains a sustained low processing rate and clears it on recovery", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const state = await setup(page);
+  const metrics = page.getByRole("region", { name: "Live Metrics" });
+  const notice = metrics.getByRole("status").filter({ hasText: "People who pass quickly may be missed" });
+  await expect(notice).toHaveCount(0);
+
+  state.setLowRate(0.4);
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText("about once every 3 seconds");
+  await expect(notice).toContainText("lighter performance profile");
+  await notice.screenshot({ path: info.outputPath("low-processing-rate-light.png") });
+  await switchTheme(page, "dark");
+  await expect(notice).toBeVisible();
+  await notice.screenshot({ path: info.outputPath("low-processing-rate-dark.png") });
+
+  state.setLowRate(null);
+  await expect(notice).toHaveCount(0);
+});
+
 test("Live Metrics aims its lines at the pointer and pauses ambient motion when hidden", async ({ page }, info) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const state = await setup(page);
