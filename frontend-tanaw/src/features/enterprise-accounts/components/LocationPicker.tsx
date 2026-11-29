@@ -283,7 +283,7 @@ export function LocationPicker({
       <div className="rounded-tanaw-lg overflow-hidden border border-(--tanaw-border-soft) bg-(--tanaw-surface-inset)">
         <div id={mapId} className={`${mapHeightClassName} w-full`} />
       </div>
-      <p className="flex items-center gap-2 text-[13px] text-(--tanaw-text-secondary) max-sm:items-start">
+      <p className="flex items-center gap-2 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary) max-sm:items-start">
         <MapPin size={14} aria-hidden="true" className="shrink-0 text-(--tanaw-accent-ink) max-sm:mt-0.5" />
         <span className="min-w-0 sm:truncate">{getFooterText(isBoundaryLoading, isBoundaryError, showBoundaries)}</span>
       </p>

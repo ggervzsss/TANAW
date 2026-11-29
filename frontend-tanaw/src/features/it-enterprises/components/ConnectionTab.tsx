@@ -36,7 +36,7 @@ function AppFacts({ row, formats }: { row: EnterpriseRow; formats: DisplayFormat
   const status = appCell(row, formats);
   const version = app ? appVersion(app) : { version: "Not reported", note: null };
   const cell = "min-w-0 px-5 py-4 first:pl-0 max-lg:px-0 max-lg:py-3";
-  const term = "text-[13px] text-(--tanaw-text-muted)";
+  const term = "text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)";
   const value = "mt-1 font-semibold text-(--tanaw-text)";
   return (
     <dl className="grid grid-cols-4 border-y border-(--tanaw-border-soft) max-lg:grid-cols-2 max-lg:gap-x-6 lg:[&>div+div]:border-l lg:[&>div+div]:border-(--tanaw-border-soft)">
@@ -46,7 +46,7 @@ function AppFacts({ row, formats }: { row: EnterpriseRow; formats: DisplayFormat
           <StateText tone={status.tone} dot className="font-semibold">
             {status.label}
           </StateText>
-          {status.label === "Closed" && status.sub && <span className="mt-0.5 block text-[13px] text-(--tanaw-text-muted)">{status.sub}</span>}
+          {status.label === "Closed" && status.sub && <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">{status.sub}</span>}
         </dd>
       </div>
       <div className={cell}>
@@ -80,11 +80,11 @@ function CamerasToday({ row, formats }: { row: EnterpriseRow; formats: DisplayFo
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <SectionHeading id="ite-cameras-today">Cameras today</SectionHeading>
-          <p className="mt-1 text-[13px] text-(--tanaw-text-secondary)">{today.data ? stripIntro(today.data, formats.timeFormat) : "Each block is one hour of today."}</p>
+          <p className="mt-1 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">{today.data ? stripIntro(today.data, formats.timeFormat) : "Each block is one hour of today."}</p>
         </div>
         <ul aria-label="Legend" className="flex flex-wrap gap-x-3.5 gap-y-1.5">
           {STRIP_LEGEND.map((item) => (
-            <li key={item.state} className="inline-flex items-center gap-1.5 text-[13px] text-(--tanaw-text-secondary)">
+            <li key={item.state} className="inline-flex items-center gap-1.5 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
               <span aria-hidden="true" data-state={item.state} className="ite-slot h-3! w-3 rounded-[3px]!" />
               {item.label}
             </li>
@@ -137,7 +137,7 @@ export function CameraRowsSkeleton() {
           </div>
           <div>
             <Skeleton className="h-5.5 w-full" />
-            <span aria-hidden="true" className="mt-1 flex h-4 items-center justify-between">
+            <span aria-hidden="true" className="mt-1 flex h-5 items-center justify-between">
               <Skeleton className="h-2.5 w-8" />
               <Skeleton className="h-2.5 w-8" />
               <Skeleton className="h-2.5 w-8" />
@@ -161,8 +161,8 @@ function CameraRow({ camera, live, hours, formats }: { camera: CameraDayStrip; l
     <div className="grid grid-cols-[minmax(12rem,1fr)_minmax(0,2.2fr)] items-center gap-x-7 gap-y-2.5 border-b border-(--tanaw-border-soft) py-4 max-lg:grid-cols-1">
       <div className="min-w-0">
         <p className="font-semibold text-(--tanaw-text)">{camera.name}</p>
-        {kind && <p className="mt-0.5 text-[13px] text-(--tanaw-text-secondary)">{kind}</p>}
-        <StateText tone={state.tone} dot className="mt-1.5 text-sm">
+        {kind && <p className="mt-0.5 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{kind}</p>}
+        <StateText tone={state.tone} dot className="mt-1.5">
           {state.text}
         </StateText>
       </div>
@@ -172,7 +172,7 @@ function CameraRow({ camera, live, hours, formats }: { camera: CameraDayStrip; l
             <span key={hour} data-state={slots.get(hour) ?? "future"} className="ite-slot" />
           ))}
         </div>
-        <div aria-hidden="true" className="relative mt-1 h-4 text-xs text-(--tanaw-text-muted)">
+        <div aria-hidden="true" className="relative mt-1 h-5 text-(length:--tanaw-fs-caption,0.8125rem) text-(--tanaw-text-muted)">
           {ticks.map((tick, index) => (
             <span
               key={tick.hour}
@@ -183,7 +183,7 @@ function CameraRow({ camera, live, hours, formats }: { camera: CameraDayStrip; l
             </span>
           ))}
         </div>
-        <p className="mt-1.5 text-sm text-(--tanaw-text-secondary)">{camera.note}</p>
+        <p className="mt-1.5 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{camera.note}</p>
       </div>
     </div>
   );
@@ -216,7 +216,7 @@ function RequestsFromPlace({ row, formats }: { row: EnterpriseRow; formats: Disp
           ))}
         </div>
       ) : requests.isError ? (
-        <p className="mt-3 text-sm text-(--tanaw-warn-ink)">Requests could not be loaded.</p>
+        <p className="mt-3 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-warn-ink)">Requests could not be loaded.</p>
       ) : items.length === 0 ? (
         <EmptyState icon={<Inbox size={22} />} title="No requests from this place" description="Requests the enterprise sends from the desktop app show here." minHeightClassName="min-h-40" />
       ) : (
@@ -225,23 +225,23 @@ function RequestsFromPlace({ row, formats }: { row: EnterpriseRow; formats: Disp
             const status = requestStatus(request);
             return (
               <li key={request.id} className="border-b border-(--tanaw-border-soft) py-3.5">
-                <span className="flex justify-between gap-3 text-[13px] text-(--tanaw-text-secondary)">
+                <span className="flex justify-between gap-3 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
                   <span>
                     {request.group} · {requestWhen(request.createdAt, formats.now, formats.dateFormat, formats.timeFormat)}
                   </span>
                   <span className="shrink-0 whitespace-nowrap text-(--tanaw-text-muted) tabular-nums">{request.code}</span>
                 </span>
-                <Link to={requestPath(request.id)} className="mt-1 block font-semibold pointer-coarse:py-1 text-(--tanaw-accent-ink) no-underline underline-offset-4 hover:underline">
+                <Link to={requestPath(request.id)} className="mt-1 block font-semibold text-(--tanaw-accent-ink) no-underline underline-offset-4 hover:underline pointer-coarse:py-1">
                   {request.title}
                 </Link>
-                <span className={cn("mt-0.5 block text-sm font-semibold", toneText[status.tone])}>{status.text}</span>
+                <span className={cn("mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) font-semibold", toneText[status.tone])}>{status.text}</span>
               </li>
             );
           })}
         </ul>
       )}
       {(requests.data?.length ?? 0) > REQUESTS_SHOWN && (
-        <p className="mt-2 text-[13px] text-(--tanaw-text-muted)">
+        <p className="mt-2 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">
           Showing the newest {REQUESTS_SHOWN} of {requests.data?.length.toLocaleString("en-US")} requests.
         </p>
       )}
@@ -278,7 +278,7 @@ function NoticeForm({ row }: { row: EnterpriseRow }) {
     return (
       <section aria-labelledby="ite-notice">
         <SectionHeading id="ite-notice">Send a notice</SectionHeading>
-        <p className="mt-1 text-sm text-(--tanaw-text-secondary)">
+        <p className="mt-1 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
           {row.accountState === "deactivated" ? "Activate the enterprise to send it notices." : "Notices reach the desktop app once the owner signs in."}
         </p>
       </section>
@@ -288,7 +288,7 @@ function NoticeForm({ row }: { row: EnterpriseRow }) {
   return (
     <section aria-labelledby="ite-notice">
       <SectionHeading id="ite-notice">Send a notice</SectionHeading>
-      <p className="mt-1 text-sm text-(--tanaw-text-secondary)">It shows in the desktop app's notifications. Use it for quick fixes they can do on site.</p>
+      <p className="mt-1 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">It shows in the desktop app's notifications. Use it for quick fixes they can do on site.</p>
       <form noValidate onSubmit={submit} className="mt-3 grid gap-3">
         <div>
           <FieldLabel htmlFor={titleId}>Title</FieldLabel>
@@ -323,7 +323,7 @@ function NoticeForm({ row }: { row: EnterpriseRow }) {
           <FieldError id={`${messageId}-error`}>{errors.message}</FieldError>
         </div>
         <div>
-          <Button type="submit" className="pointer-coarse:min-h-11 max-sm:w-full" loading={send.isPending}>
+          <Button type="submit" className="max-sm:w-full pointer-coarse:min-h-11" loading={send.isPending}>
             Send to {row.name}
           </Button>
         </div>

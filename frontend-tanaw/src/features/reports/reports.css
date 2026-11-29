@@ -43,7 +43,7 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
     width: 100%;
     height: 48px;
     padding-inline: 12px;
-    font-size: 0.9375rem;
+    font-size: var(--tanaw-fs-body, 1rem);
   }
 
   /* The decision actions take the full width; the primary one comes first. */
@@ -77,7 +77,7 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
 
   /* 16px keeps phone browsers from zooming into the reason as it is typed. */
   .tanaw-report-sheet textarea {
-    font-size: 1rem;
+    font-size: max(16px, var(--tanaw-fs-body, 1rem));
   }
 
   .tanaw-report-preview .tanaw-dialog-close,
@@ -98,7 +98,7 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
   border-collapse: separate;
   border-spacing: 0;
   color: var(--tanaw-text);
-  font-size: 0.90625rem;
+  font-size: var(--tanaw-fs-body, 1rem);
   text-align: left;
 }
 
@@ -107,7 +107,7 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
   border-bottom: 1px solid var(--tanaw-border-soft);
   background: transparent;
   color: var(--tanaw-label);
-  font-size: 0.75rem;
+  font-size: var(--tanaw-fs-caption, 0.8125rem);
   font-weight: 600;
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
@@ -210,6 +210,24 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
 }
 
 /*
+ * Laptops and tablets (40rem to 72rem): the report ID leaves its column and joins the barangay under
+ * the enterprise name, so the remaining columns keep room for the larger type and IDs never break.
+ */
+.tanaw-staff-table .tanaw-fold-md {
+  display: none;
+}
+
+@media (40rem <= width < 72rem) {
+  .tanaw-staff-table .tanaw-hide-md {
+    display: none;
+  }
+
+  .tanaw-staff-table .tanaw-fold-md {
+    display: inline;
+  }
+}
+
+/*
  * Phones (under 640px): each table row becomes a stacked entry, split from the next by a hairline.
  * The name (and its barangay) leads with the row's chevron at the end; the status pills follow;
  * then a secondary line ("RPT-2026-10-003 · Sent Nov 9") or the labelled figures; and a Remind
@@ -270,7 +288,7 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
     order: 1;
     flex: 1 1 calc(100% - 32px);
     min-width: 0;
-    font-size: 0.9375rem;
+    font-size: var(--tanaw-fs-body, 1rem);
     font-weight: 600;
     overflow-wrap: break-word;
   }
@@ -299,7 +317,7 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
   .tanaw-staff-table--stack tbody td.tanaw-hide-sm[data-cell="meta"] {
     display: block;
     color: var(--tanaw-text-secondary);
-    font-size: 0.8125rem;
+    font-size: var(--tanaw-fs-meta, 0.875rem);
   }
 
   .tanaw-staff-table--stack tbody td[data-cell="meta"][data-empty] {
@@ -330,7 +348,7 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
     flex: 1 1 0;
     min-width: 0;
     text-align: left;
-    font-size: 0.9375rem;
+    font-size: var(--tanaw-fs-body, 1rem);
     font-variant-numeric: tabular-nums;
   }
 
@@ -339,7 +357,7 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
     display: block;
     margin-bottom: 2px;
     color: var(--tanaw-text-muted);
-    font-size: 0.8125rem;
+    font-size: var(--tanaw-fs-meta, 0.875rem);
     font-weight: 500;
   }
 
@@ -357,7 +375,7 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
   .tanaw-staff-table--stack tr[data-remind] [data-cell="action"] .tanaw-button {
     width: 100%;
     height: 44px;
-    font-size: 0.875rem;
+    font-size: var(--tanaw-fs-body, 1rem);
   }
 
   .tanaw-staff-table--stack tbody tr.tanaw-row-link:active {
@@ -427,7 +445,7 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
     border-radius: var(--radius-tanaw-md, 12px);
     background: var(--tanaw-control-bg);
     color: var(--tanaw-text);
-    font-size: 0.875rem;
+    font-size: var(--tanaw-fs-body, 1rem);
     font-weight: 600;
     transition:
       background-color var(--tanaw-duration-fast) var(--ease-tanaw-out),
@@ -462,14 +480,14 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
 
   .tanaw-staff-filters-count {
     display: inline-grid;
-    min-width: 20px;
-    height: 20px;
+    min-width: 22px;
+    height: 22px;
     place-items: center;
     padding-inline: 6px;
     border-radius: 999px;
     background: var(--tanaw-action);
     color: var(--tanaw-on-action);
-    font-size: 0.75rem;
+    font-size: var(--tanaw-fs-caption, 0.8125rem);
     font-variant-numeric: tabular-nums;
     line-height: 1;
   }
@@ -480,7 +498,7 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
 
   /* 16px keeps phone browsers from zooming into the search as it is typed. */
   .tanaw-staff-filters input {
-    font-size: 1rem;
+    font-size: max(16px, var(--tanaw-fs-body, 1rem));
   }
 }
 
@@ -545,7 +563,7 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
   max-width: 68ch;
   margin-top: 12px;
   color: var(--tanaw-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--tanaw-fs-meta, 0.875rem);
   line-height: 1.5;
   animation: tanaw-staff-note-in var(--tanaw-duration-base) var(--ease-tanaw-out) both;
 }
@@ -609,7 +627,7 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
   .tanaw-staff-generate > .tanaw-button {
     width: 100%;
     height: 48px;
-    font-size: 0.9375rem;
+    font-size: var(--tanaw-fs-body, 1rem);
   }
 
   .tanaw-staff-generate[data-ready] {
@@ -879,7 +897,7 @@ html.dark .tanaw-var-sheet {
     gap: 8px;
     margin-bottom: 10px;
     color: var(--tanaw-text-secondary);
-    font-size: 0.8125rem;
+    font-size: var(--tanaw-fs-meta, 0.875rem);
   }
 
   .tanaw-var-scroll-hint > svg {

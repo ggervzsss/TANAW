@@ -54,7 +54,7 @@
     padding: 0.3rem max(1rem, env(safe-area-inset-right)) 0.3rem max(1rem, env(safe-area-inset-left));
     border-width: 0 0 1px;
     border-radius: 0;
-    font-size: 0.75rem;
+    font-size: var(--tanaw-fs-caption);
     line-height: 1.25rem;
     box-shadow: 0 6px 14px -10px rgb(146 84 8 / 0.45);
   }
@@ -68,6 +68,11 @@
   body:has(:is([data-dialog], [data-sheet], [data-portal-nav-sheet], .tanaw-picker-panel)) .tanaw-connection-notice {
     display: none;
   }
+}
+
+/* Wider screens: an open dialog or the menu sheet rises above the pill, so it never covers their buttons. */
+body:has(:is([data-dialog], [data-portal-nav-sheet])) .tanaw-connection-notice {
+  z-index: 980;
 }
 
 /*
@@ -92,7 +97,7 @@
 .tanaw-page-title {
   color: var(--tanaw-text);
   font-family: var(--font-display);
-  font-size: clamp(1.75rem, 1.35rem + 1.1vw, 2.25rem);
+  font-size: var(--tanaw-fs-page-title);
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -116,7 +121,7 @@
   max-width: 68ch;
   color: var(--tanaw-text-secondary);
   font-family: var(--font-sans);
-  font-size: 0.9375rem;
+  font-size: var(--tanaw-fs-lead);
   line-height: 1.55;
 }
 

@@ -27,7 +27,7 @@ export function NotificationList({ isLoading, notifications, onOpen }: Notificat
 
 /**
  * One notification as a quiet row: a tone disc, the title (bold with a dot while unread), the
- * message, and its source, time and status as a 13px caption. Shared by the page and the topbar menu.
+ * message, and its source, time and status as a 13px caption under a 14px message. Shared by the page and the topbar menu.
  */
 export function NotificationRow({ notification, onOpen, compact = false }: { notification: PortalNotification; onOpen: (notification: PortalNotification) => void; compact?: boolean }) {
   const classes = notificationToneClasses[notification.tone];
@@ -48,7 +48,7 @@ export function NotificationRow({ notification, onOpen, compact = false }: { not
         <span className="flex min-w-0 items-start gap-2">
           <span
             className={cn(
-              "text-sm leading-snug transition-colors duration-200 ease-tanaw-out group-hover:text-(--tanaw-accent-ink)",
+              "text-(length:--tanaw-fs-body,1rem) leading-snug transition-colors duration-200 ease-tanaw-out group-hover:text-(--tanaw-accent-ink)",
               compact ? "truncate" : "line-clamp-2",
               notification.read ? "font-medium text-(--tanaw-text-secondary)" : "font-[650] text-(--tanaw-text)",
             )}
@@ -57,8 +57,8 @@ export function NotificationRow({ notification, onOpen, compact = false }: { not
           </span>
           {!notification.read && <span aria-hidden="true" className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", classes.dot)} />}
         </span>
-        <span className="mt-1 line-clamp-2 block text-[13px] leading-relaxed text-(--tanaw-text-secondary)">{notification.message}</span>
-        <span className="mt-2 flex flex-wrap items-center gap-2 text-xs text-(--tanaw-text-muted)">
+        <span className="mt-1 line-clamp-2 block text-(length:--tanaw-fs-meta,0.875rem) leading-relaxed text-(--tanaw-text-secondary)">{notification.message}</span>
+        <span className="mt-2 flex flex-wrap items-center gap-2 text-(length:--tanaw-fs-caption,0.8125rem) text-(--tanaw-text-muted)">
           <span>{notification.source}</span>
           <span aria-hidden="true" className="h-1 w-1 rounded-full bg-(--tanaw-border)" />
           <span className="tabular-nums">{notification.time}</span>
@@ -82,13 +82,13 @@ export function NotificationSkeleton({ rows = 4, label = "Loading notifications"
             <span className={cn("flex gap-3", compact ? "px-3 py-3" : "px-4 py-4")}>
               <Skeleton shape="circle" className={cn("mt-0.5 shrink-0", compact ? "h-9 w-9" : "h-10 w-10")} />
               <span className="min-w-0 flex-1">
-                <span className="flex h-[1.203rem] items-center">
+                <span className="flex h-5.5 items-center">
                   <Skeleton className="h-3.5 w-3/5" />
                 </span>
-                <span className="mt-1 flex h-[1.32rem] items-center">
+                <span className="mt-1 flex h-[1.422rem] items-center">
                   <Skeleton className="h-3 w-11/12" />
                 </span>
-                <span className="mt-2 flex h-5 items-center">
+                <span className="mt-2 flex h-6 items-center">
                   <Skeleton className="h-3 w-32" />
                 </span>
               </span>
@@ -107,8 +107,8 @@ export function NotificationEmptyState({ compact = false }: { compact?: boolean 
       <span aria-hidden="true" className="flex h-12 w-12 items-center justify-center rounded-full bg-(--tanaw-selected-bg) text-(--tanaw-accent-ink)">
         <Inbox size={20} />
       </span>
-      <p className="mt-4 text-sm font-[650] text-(--tanaw-text)">No notifications</p>
-      <p className="mt-1 max-w-80 text-[13px] leading-relaxed text-(--tanaw-text-secondary)">New activity relevant to your account will appear here.</p>
+      <p className="mt-4 text-(length:--tanaw-fs-body,1rem) font-[650] text-(--tanaw-text)">No notifications</p>
+      <p className="mt-1 max-w-80 text-(length:--tanaw-fs-meta,0.875rem) leading-relaxed text-(--tanaw-text-secondary)">New activity relevant to your account will appear here.</p>
     </div>
   );
 }

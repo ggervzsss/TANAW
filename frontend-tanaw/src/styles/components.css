@@ -691,7 +691,7 @@ html.dark .tanaw-activation-banner__copy {
   box-sizing: border-box;
   width: fit-content;
   min-width: min(18rem, calc(100vw - 2rem));
-  max-width: min(28rem, calc(100vw - 2rem));
+  max-width: min(30rem, calc(100vw - 2rem));
   overflow: hidden;
   padding: 10px 10px 10px 12px;
   border: 1px solid var(--toast-edge);
@@ -703,7 +703,7 @@ html.dark .tanaw-activation-banner__copy {
   backdrop-filter: blur(22px) saturate(1.7);
   color: var(--tanaw-text);
   font-family: var(--font-sans);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.4;
   letter-spacing: -0.003em;

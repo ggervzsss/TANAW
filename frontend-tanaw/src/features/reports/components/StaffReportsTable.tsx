@@ -24,7 +24,7 @@ export function StaffReportsTable({ rows, emptyMessage, remindingId, wasReminded
           <thead>
             <tr>
               <th scope="col">Enterprise</th>
-              <th scope="col" className="tanaw-hide-sm">
+              <th scope="col" className="tanaw-hide-sm tanaw-hide-md">
                 Report ID
               </th>
               <th scope="col" className="tanaw-hide-sm">
@@ -56,15 +56,26 @@ export function StaffReportsTable({ rows, emptyMessage, remindingId, wasReminded
                     ) : (
                       <span className="block font-semibold text-(--tanaw-text)">{row.name}</span>
                     )}
-                    {row.barangay && <span className="mt-0.5 block text-[0.8125rem] font-normal text-(--tanaw-text-muted)">{row.barangay}</span>}
+                    {/* Laptops and tablets fold the report ID under the name (reports.css, .tanaw-fold-md). */}
+                    {(row.barangay || row.report) && (
+                      <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) font-normal text-(--tanaw-text-muted)">
+                        {row.barangay}
+                        {row.report && (
+                          <span className="tanaw-fold-md tabular-nums">
+                            {row.barangay ? " · " : ""}
+                            {row.report.code}
+                          </span>
+                        )}
+                      </span>
+                    )}
                   </th>
-                  <td data-cell="meta" data-empty={row.report ? undefined : ""} className="tanaw-hide-sm text-(--tanaw-text-secondary) tabular-nums">
+                  <td data-cell="meta" data-empty={row.report ? undefined : ""} className="tanaw-hide-sm tanaw-hide-md whitespace-nowrap text-(--tanaw-text-secondary) tabular-nums">
                     {row.report?.code ?? "No report yet"}
                   </td>
                   <td data-cell="meta" data-label={row.sent ? "Sent" : undefined} className="tanaw-hide-sm">
                     <span className="block">{row.sent ?? "Not sent"}</span>
                     {row.note && (
-                      <span className={row.submission === "Missing" ? "block text-[0.8125rem] text-(--tanaw-st-missing)" : "block text-[0.8125rem] text-(--tanaw-st-pending)"}>{row.note}</span>
+                      <span className={row.submission === "Missing" ? "block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-st-missing)" : "block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-st-pending)"}>{row.note}</span>
                     )}
                   </td>
                   <td data-cell="pill">
@@ -87,7 +98,7 @@ export function StaffReportsTable({ rows, emptyMessage, remindingId, wasReminded
         </table>
       </div>
       {rows.length === 0 && (
-        <p role="status" className="mt-3.5 text-sm text-(--tanaw-text-secondary)">
+        <p role="status" className="mt-3.5 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
           {emptyMessage}
         </p>
       )}

@@ -15,7 +15,7 @@
   width: 100%;
   max-width: 75rem;
   margin-inline: auto;
-  padding: 4px 0 40px;
+  padding: 0.25rem 0 2.5rem;
   color: var(--tanaw-text);
   font-family: var(--font-sans);
 }
@@ -37,7 +37,7 @@
 }
 
 .help-title {
-  margin-top: 4px;
+  margin-top: 0.25rem;
   color: var(--tanaw-text);
   font-family: var(--font-display);
   font-size: clamp(1.75rem, 1.2rem + 1.4vw, 2.25rem);
@@ -49,9 +49,9 @@
 /* Green, Seal Gold, green: the same civic line that signs the Dashboard and Settings titles. */
 .help-title::after {
   display: block;
-  width: 56px;
-  height: 4px;
-  margin-top: 12px;
+  width: 3.5rem;
+  height: 0.25rem;
+  margin-top: 0.75rem;
   border-radius: 999px;
   background: linear-gradient(
     90deg,
@@ -78,7 +78,7 @@
 
 .help-lede {
   max-width: 62ch;
-  margin-top: 12px;
+  margin-top: 0.75rem;
   color: var(--tanaw-text-secondary);
   font-size: 0.9375rem;
   line-height: 1.6;
@@ -92,7 +92,7 @@
 
 .help-search {
   max-width: 46rem;
-  margin-top: 32px;
+  margin-top: 2rem;
 }
 .help-search-title {
   color: var(--tanaw-text);
@@ -102,12 +102,12 @@
 }
 .help-search-field {
   position: relative;
-  margin-top: 12px;
+  margin-top: 0.75rem;
 }
 .help-search-icon {
   position: absolute;
   top: 50%;
-  left: 16px;
+  left: 1rem;
   color: var(--tanaw-text-muted);
   translate: 0 -50%;
   pointer-events: none;
@@ -118,8 +118,8 @@
 }
 .help-search-input {
   width: 100%;
-  height: 52px;
-  padding-inline: 48px;
+  height: 3.25rem;
+  padding-inline: 3rem;
   border: 1px solid var(--tanaw-control-border);
   border-radius: var(--help-radius);
   background: var(--tanaw-control-bg);
@@ -148,12 +148,12 @@
 .help-search-clear {
   position: absolute;
   top: 50%;
-  right: 10px;
+  right: 0.625rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 2rem;
+  height: 2rem;
   border-radius: 999px;
   color: var(--tanaw-text-muted);
   translate: 0 -50%;
@@ -174,9 +174,9 @@
 
 .help-layout {
   display: grid;
-  gap: 40px;
-  margin-top: 40px;
-  padding-top: 32px;
+  gap: 2.5rem;
+  margin-top: 2.5rem;
+  padding-top: 2rem;
   border-top: 1px solid var(--help-line);
 }
 .help-main,
@@ -187,7 +187,7 @@
 @media (width >= 64rem) {
   .help-layout {
     grid-template-columns: minmax(15rem, 18rem) minmax(0, 1fr);
-    gap: 40px 32px;
+    gap: 2.5rem 2rem;
     align-items: start;
   }
   /* Categories lead in the left column, past a hairline; article sections stack on the right. */
@@ -197,7 +197,7 @@
   .help-aside {
     grid-row: 1 / span 2;
     grid-column: 1;
-    padding-right: 32px;
+    padding-right: 2rem;
     border-right: 1px solid var(--help-line);
   }
 }
@@ -207,14 +207,14 @@
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px 16px;
-  margin-bottom: 8px;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.5rem;
 }
 .help-section-heading {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 12px;
+  gap: 0.25rem 0.75rem;
   min-width: 0;
 }
 .help-section-title {
@@ -234,7 +234,7 @@
 /* Rows bleed 12px past the column so their text lines up with the headings and the tint has room. */
 .help-list,
 .help-topics {
-  margin-inline: -12px;
+  margin-inline: -0.75rem;
   padding: 0;
   list-style: none;
 }
@@ -244,8 +244,8 @@
 .help-list > li + li::before {
   position: absolute;
   top: 0;
-  right: 12px;
-  left: 12px;
+  right: 0.75rem;
+  left: 0.75rem;
   height: 1px;
   background: var(--help-line);
   transition: opacity var(--tanaw-duration-fast) var(--help-ease);
@@ -264,9 +264,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 16px;
+  gap: 1rem;
   width: 100%;
-  padding: 16px 12px;
+  padding: 1rem 0.75rem;
   border-radius: var(--help-radius);
   color: inherit;
   text-align: left;
@@ -288,9 +288,9 @@
   min-width: 0;
 }
 .help-row-category {
-  margin-bottom: 4px;
+  margin-bottom: 0.25rem;
   color: var(--tanaw-text-secondary);
-  font-size: 0.75rem;
+  font-size: var(--tanaw-fs-caption);
   font-weight: 500;
   line-height: 1.4;
 }
@@ -306,7 +306,7 @@
 }
 .help-row-snippet {
   display: -webkit-box;
-  margin-top: 4px;
+  margin-top: 0.25rem;
   overflow: hidden;
   color: var(--tanaw-text-secondary);
   font-size: 0.875rem;
@@ -336,10 +336,10 @@
 .help-topic {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 0.75rem;
   width: 100%;
-  min-height: 48px;
-  padding: 8px 12px;
+  min-height: 3rem;
+  padding: 0.5rem 0.75rem;
   border-radius: var(--help-radius);
   color: var(--tanaw-text);
   text-align: left;
@@ -360,8 +360,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 2rem;
+  height: 2rem;
   border-radius: 8px;
   background: var(--tanaw-surface-inset);
   color: var(--tanaw-text-secondary);
@@ -389,7 +389,7 @@
 .help-topic-count {
   min-width: 1.5rem;
   color: var(--tanaw-text-muted);
-  font-size: 0.75rem;
+  font-size: var(--tanaw-fs-caption);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -400,24 +400,24 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 48px 16px;
+  padding: 3rem 1rem;
   text-align: center;
 }
 .help-empty--page {
-  padding-block: 64px;
+  padding-block: 4rem;
 }
 .help-empty-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  width: 3rem;
+  height: 3rem;
   border-radius: 999px;
   background: var(--tanaw-selected-bg);
   color: var(--tanaw-accent-ink);
 }
 .help-empty-title {
-  margin-top: 16px;
+  margin-top: 1rem;
   color: var(--tanaw-text);
   font-size: 1rem;
   font-weight: 650;
@@ -429,7 +429,7 @@
 }
 .help-empty-text {
   max-width: 40ch;
-  margin-top: 4px;
+  margin-top: 0.25rem;
   color: var(--tanaw-text-secondary);
   font-size: 0.875rem;
   line-height: 1.55;
@@ -440,10 +440,10 @@
 .help-back {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  margin-inline-start: -10px;
-  padding-inline: 10px 12px;
+  gap: 0.375rem;
+  min-height: 2.25rem;
+  margin-inline-start: -0.625rem;
+  padding-inline: 0.625rem 0.75rem;
   border-radius: 999px;
   color: var(--tanaw-accent-ink);
   font-size: 0.875rem;
@@ -465,15 +465,15 @@
 }
 
 .help-article-header {
-  margin-top: 16px;
-  padding-bottom: 28px;
+  margin-top: 1rem;
+  padding-bottom: 1.75rem;
   border-bottom: 1px solid var(--help-line);
 }
 
 .help-article-body {
   display: grid;
-  gap: 32px;
-  padding-block: 32px;
+  gap: 2rem;
+  padding-block: 2rem;
 }
 .help-article-heading {
   color: var(--tanaw-text);
@@ -483,7 +483,7 @@
 }
 .help-article-paragraph {
   max-width: 68ch;
-  margin-top: 8px;
+  margin-top: 0.5rem;
   color: var(--tanaw-text-secondary);
   font-size: 0.9375rem;
   line-height: 1.75;
@@ -492,14 +492,14 @@
 /* Numbered steps: a small green figure on a thread that runs to the next step. */
 .help-steps {
   max-width: 68ch;
-  margin-top: 16px;
+  margin-top: 1rem;
   padding: 0;
   list-style: none;
   counter-reset: help-step;
 }
 .help-steps > li {
   position: relative;
-  padding: 0 0 16px 40px;
+  padding: 0 0 1rem 2.5rem;
   color: var(--tanaw-text-secondary);
   font-size: 0.9375rem;
   line-height: 1.6;
@@ -515,12 +515,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 1.5rem;
+  height: 1.5rem;
   border-radius: 999px;
   background: var(--tanaw-selected-bg);
   color: var(--tanaw-accent-ink);
-  font-size: 0.75rem;
+  font-size: var(--tanaw-fs-caption);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -528,9 +528,9 @@
 }
 .help-steps > li:not(:last-child)::after {
   position: absolute;
-  top: 28px;
-  bottom: 4px;
-  left: 11.5px;
+  top: 1.75rem;
+  bottom: 0.25rem;
+  left: 0.7188rem;
   width: 1px;
   background: var(--help-line);
   content: "";
@@ -540,8 +540,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px 20px;
-  padding-block: 24px;
+  gap: 1rem 1.25rem;
+  padding-block: 1.5rem;
   border-top: 1px solid var(--help-line);
 }
 .help-support-icon {
@@ -549,8 +549,8 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 2.5rem;
+  height: 2.5rem;
   border-radius: 999px;
   background: var(--tanaw-selected-bg);
   color: var(--tanaw-accent-ink);
@@ -573,7 +573,7 @@
 }
 
 .help-related {
-  padding-top: 32px;
+  padding-top: 2rem;
   border-top: 1px solid var(--help-line);
 }
 

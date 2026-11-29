@@ -9,11 +9,11 @@ export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "childre
   children: ReactNode;
   /** primary: the one Civic Green action; secondary: a quiet tint; danger: a red tint for destructive actions; destructive: solid red, for the confirm button of a destructive confirmation; ghost: no fill until hovered; link: inline text. */
   variant?: ButtonVariant;
-  /** sm 34px, md 42px (default), lg 48px; on touch screens sm and md are 44px. */
+  /** sm 40px (14px text), md 44px (15px, the default), lg 48px (16px); on touch screens sm is 44px too. */
   size?: ButtonSize;
   /** Shows a spinner, keeps the width and blocks presses. */
   loading?: boolean;
-  /** An icon before the label (lucide icons at 16px fit). */
+  /** An icon before the label (lucide icons at 16-18px fit). */
   leadingIcon?: ReactNode;
   /** An icon after the label. */
   trailingIcon?: ReactNode;
@@ -45,11 +45,11 @@ const variants: Record<ButtonVariant, string> = {
   link: "h-auto! px-0! text-(--tanaw-accent-ink) underline-offset-4 hover:underline active:scale-100",
 };
 
-/* On touch screens sm and md grow to 44px, so every button is an easy press. */
+/* On touch screens sm grows to 44px like md, so every button is an easy press. */
 const sizes: Record<ButtonSize, string> = {
-  sm: "h-8.5 px-3.5 text-[0.8125rem] pointer-coarse:h-11 pointer-coarse:px-4",
-  md: "h-10.5 px-4.5 text-sm pointer-coarse:h-11",
-  lg: "h-12 px-6 text-[0.9375rem]",
+  sm: "h-10 px-4 text-(length:--tanaw-fs-meta) pointer-coarse:h-11",
+  md: "h-11 px-5 text-[0.9375rem]",
+  lg: "h-12 px-6 text-(length:--tanaw-fs-body)",
 };
 
 /**
@@ -70,7 +70,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       className={cn(base, variants[variant], sizes[size], fullWidth && "w-full", className)}
       {...props}
     >
-      {loading ? <Spinner size={size === "sm" ? 14 : 16} label="" /> : leadingIcon}
+      {loading ? <Spinner size={size === "sm" ? 15 : 17} label="" /> : leadingIcon}
       <span className="min-w-0 truncate">{children}</span>
       {!loading && trailingIcon}
     </button>

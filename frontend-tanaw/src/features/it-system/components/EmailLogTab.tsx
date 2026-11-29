@@ -25,7 +25,7 @@ const RESULT_TONE: Record<EmailResult, { text: string; dot: string }> = {
 };
 
 const linkButton = "font-semibold text-(--tanaw-accent-ink) underline-offset-2 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring)";
-const headCell = "px-4 py-2.5 text-xs font-semibold tracking-label text-(--tanaw-label) uppercase";
+const headCell = "px-4 py-3 text-(length:--tanaw-fs-caption,0.8125rem) leading-5 font-semibold tracking-label text-(--tanaw-label) uppercase";
 
 type EmailLogTabProps = {
   deliveries: readonly EmailLogEntry[];
@@ -50,7 +50,7 @@ export function EmailLogTab({ deliveries, isLoading, isError, onRefresh, retryin
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <SegmentedControl className="it-system__pills" ariaLabel="Email result" options={options} value={filter} onChange={(value) => setFilter(parseEmailLogFilter(value))} />
-        <p className="text-[0.84375rem] text-(--tanaw-text-secondary)">Every email TANAW sent in the last 7 days.</p>
+        <p className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">Every email TANAW sent in the last 7 days.</p>
       </div>
 
       {isError && (
@@ -68,7 +68,7 @@ export function EmailLogTab({ deliveries, isLoading, isError, onRefresh, retryin
 
       {isLoading ? (
         <div role="status" aria-label="Loading the email log" aria-busy="true" className="mt-3.5">
-          <Skeleton className="h-9 w-full rounded-[10px]" />
+          <Skeleton className="h-11 w-full rounded-[10px]" />
           {[0, 1, 2, 3].map((index) => (
             <div key={index} className="grid grid-cols-[16%_30%_20%_minmax(0,1fr)] items-start border-b border-(--tanaw-border-soft) py-3.5">
               <span className="flex h-5 items-center pr-4 pl-3">
@@ -108,7 +108,7 @@ export function EmailLogTab({ deliveries, isLoading, isError, onRefresh, retryin
         )
       ) : (
         <div className="relative mt-3.5 overflow-x-auto max-lg:overflow-visible">
-          <table className="it-system__table it-system__email-table w-full min-w-200 border-separate border-spacing-0 text-left text-sm">
+          <table className="it-system__table it-system__email-table w-full min-w-200 border-separate border-spacing-0 text-left text-(length:--tanaw-fs-body,1rem)">
             <caption className="sr-only">{filter === "problems" ? "Emails that were not delivered in the last 7 days" : "Emails sent in the last 7 days"}</caption>
             <thead>
               <tr>
@@ -137,24 +137,24 @@ export function EmailLogTab({ deliveries, isLoading, isError, onRefresh, retryin
                 const who = emailRecipientLine(delivery);
                 return (
                   <tr key={delivery.id} data-email-row={delivery.id}>
-                    <td className="py-3.5 pr-4 pl-3 align-top text-(--tanaw-text-secondary) tabular-nums">
+                    <td className="py-4 pr-4 pl-3 align-top text-(--tanaw-text-secondary) tabular-nums">
                       {activityDayLabel(delivery.createdAt, now, dateFormat)}, {formatPhilippineTime(delivery.createdAt, timeFormat)}
                     </td>
-                    <th scope="row" className="px-4 py-3.5 align-top font-normal">
+                    <th scope="row" className="px-4 py-4 align-top font-normal">
                       <span className="block font-semibold wrap-anywhere text-(--tanaw-text)">{delivery.recipient}</span>
-                      {who && <span className="mt-0.5 block text-[0.8125rem] text-(--tanaw-text-secondary)">{who}</span>}
+                      {who && <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{who}</span>}
                     </th>
-                    <td data-email-kind="" className="px-4 py-3.5 align-top text-(--tanaw-text)">
+                    <td data-email-kind="" className="px-4 py-4 align-top text-(--tanaw-text)">
                       {emailKindLabel(delivery.purpose)}
                     </td>
-                    <td className="px-4 py-3.5 align-top">
+                    <td className="px-4 py-4 align-top">
                       <span className={cn("inline-flex items-center gap-1.5 font-semibold", tone.text)}>
                         <span aria-hidden="true" className={cn("size-2 rounded-full", tone.dot)} />
                         {EMAIL_RESULT_LABELS[result]}
                       </span>
-                      {detail && <span className="mt-0.5 block text-[0.8125rem] text-(--tanaw-text-muted)">{detail}</span>}
+                      {detail && <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">{detail}</span>}
                     </td>
-                    <td data-email-actions={delivery.canRetry ? "" : undefined} className="py-3.5 pr-3 pl-4 text-right align-top">
+                    <td data-email-actions={delivery.canRetry ? "" : undefined} className="py-4 pr-3 pl-4 text-right align-top">
                       {delivery.canRetry && (
                         <Button
                           variant="secondary"

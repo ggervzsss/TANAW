@@ -22,10 +22,10 @@ export function EmailChangeCallouts({ callouts, resolvingAccountId, onResolve }:
             className="rounded-tanaw-md flex flex-wrap items-center justify-between gap-x-6 gap-y-3 bg-(--tanaw-warning-surface) py-3.5 pr-4 pl-5 shadow-[inset_3px_0_0_var(--tanaw-gold-line)]"
           >
             <div className="min-w-0 flex-1 basis-80">
-              <h2 id={titleId} className="text-base font-[650] text-(--tanaw-text)">
+              <h2 id={titleId} className="text-(length:--tanaw-fs-lead,1.0625rem) leading-snug font-[650] text-(--tanaw-text)">
                 {callout.title}
               </h2>
-              <p className="mt-1 text-sm wrap-anywhere text-(--tanaw-text-secondary)">
+              <p className="mt-1 text-(length:--tanaw-fs-body,1rem) wrap-anywhere text-(--tanaw-text-secondary)">
                 From {callout.from} to {callout.to}. {callout.status}
               </p>
             </div>

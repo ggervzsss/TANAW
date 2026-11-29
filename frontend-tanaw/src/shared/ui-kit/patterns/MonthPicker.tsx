@@ -74,7 +74,7 @@ export function MonthPicker({ value, onChange, label, hideLabel = false, min, ma
 
   return (
     <div className={cn("relative", className)}>
-      <span id={labelId} className={hideLabel ? "sr-only" : "mb-1.5 block text-xs font-semibold text-(--tanaw-text-secondary)"}>
+      <span id={labelId} className={hideLabel ? "sr-only" : "mb-1.5 block text-(length:--tanaw-fs-meta) font-semibold text-(--tanaw-text-secondary)"}>
         {label}
       </span>
       <button
@@ -86,11 +86,11 @@ export function MonthPicker({ value, onChange, label, hideLabel = false, min, ma
         aria-labelledby={`${labelId} ${valueId}`}
         onClick={() => (open ? close() : openPanel())}
         className={cn(
-          "tanaw-picker-trigger inline-flex h-11 w-full items-center gap-2 rounded-tanaw-md border border-(--tanaw-control-border) bg-(--tanaw-control-bg) px-3.5 text-sm font-medium text-(--tanaw-text) outline-none transition-[border-color,background-color,box-shadow,scale] duration-200 ease-tanaw-out hover:border-(--tanaw-control-border-hover) hover:bg-(--tanaw-control-bg-hover) focus-visible:border-(--tanaw-accent-ink) focus-visible:shadow-(--tanaw-field-ring) active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
+          "tanaw-picker-trigger inline-flex h-11 w-full items-center gap-2 rounded-tanaw-md border border-(--tanaw-control-border) bg-(--tanaw-control-bg) px-3.5 text-(length:--tanaw-fs-body) font-medium text-(--tanaw-text) outline-none transition-[border-color,background-color,box-shadow,scale] duration-200 ease-tanaw-out hover:border-(--tanaw-control-border-hover) hover:bg-(--tanaw-control-bg-hover) focus-visible:border-(--tanaw-accent-ink) focus-visible:shadow-(--tanaw-field-ring) active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
           open && "border-(--tanaw-accent-ink) bg-(--tanaw-control-bg-focus) shadow-(--tanaw-field-ring)",
         )}
       >
-        <CalendarDays size={16} className="shrink-0 text-(--tanaw-accent-ink)" aria-hidden="true" />
+        <CalendarDays size={17} className="shrink-0 text-(--tanaw-accent-ink)" aria-hidden="true" />
         <span id={valueId} className="min-w-0 flex-1 truncate text-left tabular-nums">
           {pickerMonthLabel(value)}
         </span>
@@ -102,7 +102,7 @@ export function MonthPicker({ value, onChange, label, hideLabel = false, min, ma
           ref={panelRef}
           role="dialog"
           aria-label={`Choose the ${label.toLowerCase()}`}
-          className={cn("shadow-tanaw-dialog absolute top-full z-1100", align === "right" ? "right-0" : "left-0", "tanaw-picker-panel tanaw-enter mt-2 w-72 rounded-tanaw-lg border border-(--tanaw-border-soft) bg-(--tanaw-surface-raised) p-3.5 text-(--tanaw-text)")}
+          className={cn("shadow-tanaw-dialog absolute top-full z-1100", align === "right" ? "right-0" : "left-0", "tanaw-picker-panel tanaw-enter mt-2 w-76 rounded-tanaw-lg border border-(--tanaw-border-soft) bg-(--tanaw-surface-raised) p-3.5 text-(--tanaw-text)")}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.stopPropagation();
@@ -112,13 +112,13 @@ export function MonthPicker({ value, onChange, label, hideLabel = false, min, ma
         >
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <button type="button" aria-label="Previous year" disabled={!canYearBack} onClick={() => setYear(year - 1)} className={navButtonClass}>
-              <ChevronLeft size={16} aria-hidden="true" />
+              <ChevronLeft size={17} aria-hidden="true" />
             </button>
-            <p className="font-display text-[1.0625rem] font-bold tabular-nums" aria-live="polite">
+            <p className="font-display text-(length:--tanaw-fs-lead) font-bold tabular-nums" aria-live="polite">
               {year}
             </p>
             <button type="button" aria-label="Next year" disabled={!canYearForward} onClick={() => setYear(year + 1)} className={navButtonClass}>
-              <ChevronRight size={16} aria-hidden="true" />
+              <ChevronRight size={17} aria-hidden="true" />
             </button>
           </div>
           <div ref={gridRef} role="group" aria-label={`Months of ${year}`} className="grid grid-cols-4 gap-1.5" onKeyDown={moveFocus}>
@@ -136,7 +136,7 @@ export function MonthPicker({ value, onChange, label, hideLabel = false, min, ma
                   title={marked ? highlightLabel : undefined}
                   onClick={() => choose(month)}
                   className={cn(
-                    "relative h-10 rounded-lg text-sm font-semibold transition-colors pointer-coarse:h-12 disabled:cursor-not-allowed disabled:text-(--tanaw-interactive-disabled-text) disabled:opacity-60",
+                    "relative h-11 rounded-lg text-[0.9375rem] font-semibold transition-colors pointer-coarse:h-12 disabled:cursor-not-allowed disabled:text-(--tanaw-interactive-disabled-text) disabled:opacity-60",
                     selected ? "bg-(--tanaw-action) text-(--tanaw-on-action)" : "hover:bg-(--tanaw-control-hover) disabled:hover:bg-transparent",
                   )}
                 >
@@ -147,7 +147,7 @@ export function MonthPicker({ value, onChange, label, hideLabel = false, min, ma
             })}
           </div>
           {highlight && highlightLabel && (
-            <p className="mt-3 flex items-center gap-2 border-t border-(--tanaw-border-soft) pt-2.5 text-xs text-(--tanaw-text-muted)">
+            <p className="mt-3 flex items-center gap-2 border-t border-(--tanaw-border-soft) pt-2.5 text-(length:--tanaw-fs-meta) text-(--tanaw-text-muted)">
               <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-(--tanaw-accent-ink)" />
               {highlightLabel}: {pickerMonthLabel(highlight)}
             </p>
@@ -159,4 +159,4 @@ export function MonthPicker({ value, onChange, label, hideLabel = false, min, ma
 }
 
 const navButtonClass =
-  "grid size-8.5 place-items-center rounded-[9px] pointer-coarse:size-11 border border-(--tanaw-border) text-(--tanaw-text-secondary) hover:bg-(--tanaw-control-hover) disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
+  "grid size-9 place-items-center rounded-[10px] pointer-coarse:size-11 border border-(--tanaw-border) text-(--tanaw-text-secondary) hover:bg-(--tanaw-control-hover) disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";

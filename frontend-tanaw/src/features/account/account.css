@@ -65,15 +65,15 @@
 
 /* ---------- Read-only facts: label and value on one row, rows split by hairlines ---------- */
 
+/* A long value wraps within its own column, right-aligned, rather than dropping under the label. */
 .tanaw-account-facts {
   display: grid;
   margin: 0;
 }
 .tanaw-account-facts > div {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: baseline;
-  justify-content: space-between;
   gap: 0.25rem 1rem;
   min-width: 0;
   padding-block: 0.8rem;
@@ -88,14 +88,13 @@
 .tanaw-account-facts dt {
   flex: none;
   color: var(--tanaw-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--tanaw-fs-meta);
   font-weight: 550;
 }
 .tanaw-account-facts dd {
   min-width: 0;
-  margin-left: auto;
   color: var(--tanaw-text);
-  font-size: 0.875rem;
+  font-size: var(--tanaw-fs-body);
   font-weight: 550;
   text-align: end;
   overflow-wrap: anywhere;
@@ -133,7 +132,7 @@
 }
 .tanaw-account-security-section > h4 {
   color: var(--tanaw-text);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 650;
   line-height: 1.4;
 }
@@ -164,14 +163,14 @@
   align-items: center;
   gap: 0.35rem 0.5rem;
   color: var(--tanaw-text);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.4;
 }
 .tanaw-account-status-detail {
   margin-top: 0.15rem;
   color: var(--tanaw-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--tanaw-fs-meta);
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
 }
@@ -189,7 +188,7 @@
   display: grid;
   gap: 1rem;
   color: var(--tanaw-text-secondary);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.55;
 }
 .tanaw-two-factor-steps ol {
@@ -218,7 +217,7 @@
   min-width: 0;
   color: var(--tanaw-text);
   font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace;
-  font-size: 0.9375rem;
+  font-size: var(--tanaw-fs-body);
   font-weight: 600;
   letter-spacing: 0.04em;
   overflow-wrap: anywhere;
@@ -262,7 +261,7 @@
   gap: 0.6rem;
   color: var(--tanaw-text);
   font-family: ui-monospace, "Cascadia Mono", "SFMono-Regular", Menlo, Consolas, monospace;
-  font-size: 0.9375rem;
+  font-size: var(--tanaw-fs-body);
   font-weight: 600;
   letter-spacing: 0.03em;
   counter-increment: recovery;
@@ -272,7 +271,7 @@
   min-width: 1.1rem;
   color: var(--tanaw-text-muted);
   font-family: var(--font-sans);
-  font-size: 0.8125rem;
+  font-size: var(--tanaw-fs-caption);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   text-align: end;
@@ -288,7 +287,7 @@
   align-items: center;
   gap: 0.6rem;
   color: var(--tanaw-text);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 550;
   cursor: pointer;
 }

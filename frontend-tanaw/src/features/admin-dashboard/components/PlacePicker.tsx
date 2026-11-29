@@ -109,7 +109,7 @@ export function PlacePicker({ places, value, onChange, monitoredCount }: PlacePi
           <LayoutGroup id={listId}>
             <ul id={listId} role="listbox" aria-label="Places" className="mt-2.5 max-h-72 list-none overflow-y-auto overscroll-contain p-0">
               {options.length === 0 && (
-                <li role="presentation" className="px-3 py-3 text-sm text-(--tanaw-text-secondary)">
+                <li role="presentation" className="px-3 py-3 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
                   No enterprise or barangay matches “{query.trim()}”. Check the spelling or clear the search.
                 </li>
               )}
@@ -129,8 +129,8 @@ export function PlacePicker({ places, value, onChange, monitoredCount }: PlacePi
                   >
                     {isActive && <motion.span layoutId="place-picker-highlight" aria-hidden="true" className="tanaw-dashboard-option__glide" transition={reduceMotion ? { duration: 0 } : GLIDE} />}
                     <span className="min-w-0 flex-1">
-                      <span className={`tanaw-dashboard-option__name block truncate text-sm text-(--tanaw-text) ${option === null ? "font-[650]" : "font-semibold"}`}>{option?.name ?? "All of San Pedro"}</span>
-                      <span className="mt-0.5 block truncate text-[13px] text-(--tanaw-text-muted)">
+                      <span className={`tanaw-dashboard-option__name block truncate text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) ${option === null ? "font-[650]" : "font-semibold"}`}>{option?.name ?? "All of San Pedro"}</span>
+                      <span className="mt-0.5 block truncate text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">
                         {option ? `Barangay ${option.barangay}` : `All ${monitoredCount} monitored ${monitoredCount === 1 ? "enterprise" : "enterprises"} combined`}
                       </span>
                     </span>

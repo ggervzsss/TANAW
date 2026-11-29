@@ -21,8 +21,8 @@ export function EmptyState({ icon, title, description, action, minHeightClassNam
       <span aria-hidden="true" className="tanaw-data-empty-icon flex h-12 w-12 items-center justify-center rounded-full bg-(--tanaw-selected-bg) text-(--tanaw-accent-ink)">
         {icon}
       </span>
-      <p className="mt-4 text-base font-semibold text-(--tanaw-text)">{title}</p>
-      <div className="mt-1.5 max-w-md text-sm leading-relaxed text-(--tanaw-text-muted)">{description}</div>
+      <p className="mt-4 text-(length:--tanaw-fs-lead) font-semibold text-(--tanaw-text)">{title}</p>
+      <div className="mt-1.5 max-w-md text-[0.9375rem] leading-relaxed text-(--tanaw-text-muted)">{description}</div>
       {action && <div className="mt-5">{action}</div>}
     </div>
   );

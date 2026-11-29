@@ -61,7 +61,7 @@ export function MostVisited({ range, onRangeChange, today }: MostVisitedProps) {
       <SegmentedControl ariaLabel="Rank by" options={scopeOptions} value={scope} onChange={(value) => setScope(value as RankScope)} className="mt-4 grid w-full grid-cols-3 [&>button]:justify-center" />
 
       {rankingQuery.isError ? (
-        <p role="status" className="mt-4 flex flex-wrap items-center gap-2 text-sm text-(--tanaw-text-secondary)">
+        <p role="status" className="mt-4 flex flex-wrap items-center gap-2 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
           Visitor counts could not be loaded.
           <button type="button" className="tanaw-dashboard-link" onClick={() => void rankingQuery.refetch()}>
             Try again
@@ -75,19 +75,19 @@ export function MostVisited({ range, onRangeChange, today }: MostVisitedProps) {
           <span aria-hidden="true" className="tanaw-dashboard-empty__icon">
             <ChartBarDecreasing size={18} />
           </span>
-          <p className="m-0 text-sm text-(--tanaw-text-secondary)">No visitors were counted for this range yet.</p>
+          <p className="m-0 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">No visitors were counted for this range yet.</p>
         </div>
       ) : (
         <ol key={scope} className="tanaw-dashboard-fade mt-3 list-none space-y-1 p-0" aria-label={`Most visited ${scope}`}>
           {rows.map((row, index) => {
             const content = (
               <>
-                <span className="text-[13px] font-semibold text-(--tanaw-text-muted) tabular-nums">{index + 1}</span>
-                <span className="tanaw-rank-label truncate text-sm font-medium text-(--tanaw-text)">{row.label}</span>
+                <span className="text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-muted) tabular-nums">{index + 1}</span>
+                <span className="tanaw-rank-label truncate text-(length:--tanaw-fs-body,1rem) font-medium text-(--tanaw-text)">{row.label}</span>
                 <span className="tanaw-rank-bar" aria-hidden="true">
                   <span style={{ width: `${top > 0 ? Math.max(2, (row.visitors / top) * 100) : 0}%`, background: `var(--dash-r${index + 1})` }} />
                 </span>
-                <span className="text-right text-sm font-semibold text-(--tanaw-text) tabular-nums" title={`${row.visitors.toLocaleString("en-US")} visitors`}>
+                <span className="text-right text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text) tabular-nums" title={`${row.visitors.toLocaleString("en-US")} visitors`}>
                   {formatCompactCount(row.visitors)}
                 </span>
               </>

@@ -6,11 +6,16 @@ import {
   sameDisplayPreferences,
   textSizePreferences,
   textSizeRootValue,
+  textSizeScale,
 } from "../../../../src/shared/providers/systemDisplayPreferences";
 
 describe("display preference root sizing", () => {
   it("keeps the presets ordered and leaves browser zoom available", () => {
     expect(textSizePreferences.map((value) => Number.parseInt(textSizeRootValue(value), 10))).toEqual([14, 16, 18, 20]);
+  });
+
+  it("scales the fluid root size by the chosen text size", () => {
+    expect(textSizePreferences.map(textSizeScale)).toEqual([0.875, 1, 1.125, 1.25]);
   });
 });
 

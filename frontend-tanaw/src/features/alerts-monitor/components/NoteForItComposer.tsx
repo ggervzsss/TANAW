@@ -42,7 +42,7 @@ export function NoteForItComposer({ request, recipients }: NoteForItComposerProp
       toast.success(
         <>
           <span className="block font-bold">Note sent to IT</span>
-          <span className="mt-0.5 block text-[0.8125rem] font-normal">
+          <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) font-normal">
             {sentenceCase(recipients)} will see it on {request.code}.
           </span>
         </>,
@@ -54,7 +54,7 @@ export function NoteForItComposer({ request, recipients }: NoteForItComposerProp
       toast.error(
         <>
           <span className="block font-bold">Note not sent</span>
-          <span className="mt-0.5 block text-[0.8125rem] font-normal">{failureMessage}</span>
+          <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) font-normal">{failureMessage}</span>
         </>,
       );
     },
@@ -73,12 +73,12 @@ export function NoteForItComposer({ request, recipients }: NoteForItComposerProp
 
   return (
     <section aria-labelledby={`${labelId}-heading`} className="mt-4 border-t border-(--tanaw-border-soft) pt-5">
-      <h3 id={`${labelId}-heading`} className="text-base font-[650]">
+      <h3 id={`${labelId}-heading`} className="text-(length:--tanaw-fs-lead,1.0625rem) font-[650]">
         Add a note for IT
       </h3>
-      <p className="mt-1 text-[13px] text-(--tanaw-text-secondary)">Tell IT what you need done about this request. It goes to {recipients} and is added to Latest updates. The enterprise doesn't see it.</p>
+      <p className="mt-1 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">Tell IT what you need done about this request. It goes to {recipients} and is added to Latest updates. The enterprise doesn't see it.</p>
 
-      <p id={labelId} className="mt-4 text-[13px] font-semibold text-(--tanaw-text-secondary)">
+      <p id={labelId} className="mt-4 text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-secondary)">
         Quick instructions
       </p>
       <div role="group" aria-labelledby={labelId} className="mt-2 flex flex-wrap gap-2">
@@ -93,7 +93,7 @@ export function NoteForItComposer({ request, recipients }: NoteForItComposerProp
         })}
       </div>
 
-      <label htmlFor={fieldId} className="mt-4 block text-[13px] font-semibold text-(--tanaw-text-secondary)">
+      <label htmlFor={fieldId} className="mt-4 block text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-secondary)">
         Your note
       </label>
       <Textarea
@@ -115,12 +115,12 @@ export function NoteForItComposer({ request, recipients }: NoteForItComposerProp
           aria-disabled={empty || undefined}
           loading={mutation.isPending}
           onClick={send}
-          className={cn("h-11 text-sm", empty && "cursor-default opacity-50 after:hidden! enabled:hover:translate-y-0! enabled:hover:bg-(--tanaw-action)! enabled:hover:shadow-none! active:scale-100!")}
+          className={cn("h-11 text-(length:--tanaw-fs-body,1rem)", empty && "cursor-default opacity-50 after:hidden! enabled:hover:translate-y-0! enabled:hover:bg-(--tanaw-action)! enabled:hover:shadow-none! active:scale-100!")}
         >
           Add note
         </Button>
         {error && (
-          <p id={statusId} className="text-[13px] font-semibold text-(--tanaw-error)">
+          <p id={statusId} className="text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-error)">
             {error}
           </p>
         )}

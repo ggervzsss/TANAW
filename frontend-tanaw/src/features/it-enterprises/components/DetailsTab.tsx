@@ -104,7 +104,7 @@ function DetailsForm({ account, onAccountUpdated }: { account: EnterpriseAccount
   return (
     <section aria-labelledby="ite-details">
       <SectionHeading id="ite-details">Details</SectionHeading>
-      <p className="mt-1 text-sm text-(--tanaw-text-secondary)">Changes show on the Admin map and on reports sent after today.</p>
+      <p className="mt-1 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">Changes show on the Admin map and on reports sent after today.</p>
       <form noValidate onSubmit={submit} className="mt-5 grid grid-cols-1 gap-6">
         <NameField {...fieldProps} />
         <AttractionFields {...fieldProps} />
@@ -117,7 +117,7 @@ function DetailsForm({ account, onAccountUpdated }: { account: EnterpriseAccount
         </div>
         {!account.isActivated && <EmailField {...fieldProps} hint="The owner has not signed in yet. Changing the email sends a new invitation to the new address." />}
         <div>
-          <Button type="submit" className="pointer-coarse:min-h-11 max-sm:w-full" loading={save.isPending}>
+          <Button type="submit" className="max-sm:w-full pointer-coarse:min-h-11" loading={save.isPending}>
             Save details
           </Button>
         </div>
@@ -154,7 +154,7 @@ function SignInAccount({ row, formats }: { row: EnterpriseRow; formats: DisplayF
   const canReset = row.accountState === "active";
   const canDeactivate = canDeactivateAccount(account);
   const emailRequest = account.profileChangeRequests?.find((request) => request.type === "businessEmail" && request.status !== "expired");
-  const term = "text-[13px] text-(--tanaw-text-muted)";
+  const term = "text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)";
 
   return (
     // Stays in view beside the longer details form, so the account and its actions are always one glance away.
@@ -178,14 +178,16 @@ function SignInAccount({ row, formats }: { row: EnterpriseRow; formats: DisplayF
           <dd className="mt-0.5 font-semibold text-(--tanaw-text)">{account.lastLoginAt ? formatPhilippineDateAndTime(account.lastLoginAt, formats.dateFormat, formats.timeFormat) : "Never"}</dd>
         </div>
       </dl>
-      <p className="mt-3.5 text-sm text-(--tanaw-text-secondary)">To change the owner email, the enterprise sends an account change request from the desktop app. You approve it in Requests.</p>
+      <p className="mt-3.5 text-(length:--tanaw-fs-meta,0.875rem) leading-relaxed text-(--tanaw-text-secondary)">
+        To change the owner email, the enterprise sends an account change request from the desktop app. You approve it in Requests.
+      </p>
       {emailRequest && (
-        <p className="mt-2 text-sm font-semibold text-(--tanaw-warn-ink)">
+        <p className="mt-2 text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-warn-ink)">
           An email change to {emailRequest.requestedValue} is waiting {emailRequest.status === "pending_verification" ? "for the owner to verify it" : "for approval in Requests"}.
         </p>
       )}
 
-      <div className="mt-4 flex flex-wrap gap-2.5 pointer-coarse:*:min-h-11 max-sm:*:w-full">
+      <div className="mt-4 flex flex-wrap gap-2.5 max-sm:*:w-full pointer-coarse:*:min-h-11">
         {canReset && (
           <Button variant="secondary" size="sm" loading={reset.isPending} disabled={reset.secondsLeft > 0} onClick={reset.send}>
             {reset.secondsLeft > 0 ? `Send again in ${reset.secondsLeft} s` : "Send a password reset email"}
@@ -208,12 +210,14 @@ function SignInAccount({ row, formats }: { row: EnterpriseRow; formats: DisplayF
         )}
       </div>
       {reset.message && (
-        <p role="status" className="mt-2.5 text-[13px] text-(--tanaw-text-secondary)">
+        <p role="status" className="mt-2.5 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
           {reset.message}
         </p>
       )}
-      {canDeactivate && <p className="mt-2.5 text-[13px] text-(--tanaw-text-muted)">Deactivating signs the desktop app out and stops its counts. Past reports stay.</p>}
-      {account.status === "inactive" && !account.isActivated && <p className="mt-2.5 text-[13px] text-(--tanaw-text-muted)">Activating sends the owner a new sign-in invitation.</p>}
+      {canDeactivate && <p className="mt-2.5 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">Deactivating signs the desktop app out and stops its counts. Past reports stay.</p>}
+      {account.status === "inactive" && !account.isActivated && (
+        <p className="mt-2.5 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">Activating sends the owner a new sign-in invitation.</p>
+      )}
 
       {confirmDeactivate && (
         <ConfirmDialog

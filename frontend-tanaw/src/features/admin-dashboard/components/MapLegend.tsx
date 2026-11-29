@@ -21,7 +21,7 @@ export function MapLegend() {
         Map key
         <ChevronDown size={16} aria-hidden="true" className="tanaw-map-legend__chevron" />
       </button>
-      <ul id={listId} aria-label="Map legend" className="tanaw-map-legend__list m-0 mb-3 flex list-none flex-wrap gap-x-4 gap-y-2 p-0 text-[13px] text-(--tanaw-text-secondary)">
+      <ul id={listId} aria-label="Map legend" className="tanaw-map-legend__list m-0 mb-3 flex list-none flex-wrap gap-x-4 gap-y-2 p-0 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
         {MAP_PIN_STATES.map((state) => (
           <li key={state} className="inline-flex items-center gap-1.5" data-legend-state={state}>
             <span aria-hidden="true" className="inline-flex size-5 items-center justify-center rounded-full text-white" style={{ background: mapPinColors[state], opacity: state === "closed" ? 0.45 : 1 }}>

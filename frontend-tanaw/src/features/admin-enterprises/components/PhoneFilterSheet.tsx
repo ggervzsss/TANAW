@@ -67,10 +67,10 @@ export function PhoneFilterSheet({ activeCount, children, onClear, noun, resultL
               <span aria-hidden="true" className="tanaw-phone-filters__grip" />
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <h2 id={titleId} className="m-0 text-lg font-[650] text-(--tanaw-text)">
+                  <h2 id={titleId} className="m-0 text-(length:--tanaw-fs-heading,1.25rem) font-[650] text-(--tanaw-text)">
                     Filters
                   </h2>
-                  <p className="mt-0.5 text-[13px] text-(--tanaw-text-secondary)">Choose which {noun} to show.</p>
+                  <p className="mt-0.5 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">Choose which {noun} to show.</p>
                 </div>
                 <button type="button" aria-label="Close filters" onClick={close} className="tanaw-phone-filters__close">
                   <X size={18} aria-hidden="true" />
@@ -79,7 +79,7 @@ export function PhoneFilterSheet({ activeCount, children, onClear, noun, resultL
             </div>
             <div className="tanaw-phone-filters__body">{children}</div>
             <div className="tanaw-phone-filters__foot">
-              {resultLabel && <p className="min-w-0 flex-1 text-sm font-semibold text-(--tanaw-text) tabular-nums">{resultLabel}</p>}
+              {resultLabel && <p className="min-w-0 flex-1 text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text) tabular-nums">{resultLabel}</p>}
               {onClear && activeCount > 0 && (
                 <Button variant="ghost" onClick={onClear} className="min-h-11">
                   Clear

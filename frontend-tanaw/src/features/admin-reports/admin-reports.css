@@ -13,7 +13,7 @@
 /* Column headers: the one place uppercase tracked labels stay. */
 .tanaw-er-head {
   color: var(--tanaw-label);
-  font-size: 12px;
+  font-size: var(--tanaw-fs-caption, 0.8125rem);
   font-weight: 600;
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
@@ -36,7 +36,7 @@
   border-radius: 12px;
   text-align: left;
   color: var(--tanaw-text);
-  font-size: 0.875rem;
+  font-size: var(--tanaw-fs-body, 1rem);
   transition: background-color 200ms var(--ease-tanaw-out);
 }
 
@@ -135,7 +135,7 @@
 
   .tanaw-er-row .tanaw-er-cell--submission > span:not(:first-child) {
     margin-top: 0;
-    font-size: 13px;
+    font-size: var(--tanaw-fs-meta, 0.875rem);
   }
 
   .tanaw-er-row .tanaw-er-cell--review {
@@ -144,7 +144,7 @@
 
   .tanaw-er-row :is(.tanaw-er-cell--sent, .tanaw-er-cell--reviewer) {
     margin-top: 8px;
-    font-size: 13px;
+    font-size: var(--tanaw-fs-meta, 0.875rem);
   }
 
   .tanaw-er-row .tanaw-er-cell--sent {
@@ -261,13 +261,17 @@
 /* Month list columns: chevron, period, report ID, sent, submission, staff review, reviewed by. */
 .tanaw-er-month-cols {
   display: grid;
-  grid-template-columns: 18px minmax(7.5rem, 1.05fr) minmax(9.5rem, 1.2fr) minmax(6.5rem, 0.85fr) minmax(6.5rem, 0.8fr) minmax(7rem, 0.85fr) minmax(6rem, 0.9fr);
+  grid-template-columns: 18px minmax(7.5rem, 1.05fr) minmax(8.5rem, 1.1fr) minmax(6rem, 0.8fr) minmax(7rem, 0.85fr) minmax(7.5rem, 0.9fr) minmax(6rem, 0.9fr);
   align-items: center;
   column-gap: 14px;
 }
 
-/* Narrow dialogs drop the report ID and reviewer columns; the report log still names both. */
-@media (width < 52rem) {
+.tanaw-er-month-head > * {
+  white-space: nowrap;
+}
+
+/* Narrower dialogs drop the report ID and reviewer columns; the report log still names both. */
+@media (width < 60rem) {
   .tanaw-er-month-cols {
     grid-template-columns: 18px minmax(7rem, 1.2fr) minmax(5.5rem, 0.9fr) minmax(6rem, 0.9fr) minmax(6.5rem, 0.9fr);
   }
@@ -323,7 +327,7 @@
   padding: 10px 12px;
   border-radius: 12px;
   text-align: left;
-  font-size: 0.875rem;
+  font-size: var(--tanaw-fs-body, 1rem);
   color: var(--tanaw-text);
   transition: background-color 160ms var(--ease-tanaw-out);
 }

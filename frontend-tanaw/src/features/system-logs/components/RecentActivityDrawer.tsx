@@ -16,7 +16,7 @@ import {
 } from "../model/recentActivity";
 import { ACTIVITY_DRAWER_ID, ActivityTypeChip } from "./RecentActivityList";
 
-const sectionLabel = "text-[15px] font-[650] text-(--tanaw-text)";
+const sectionLabel = "text-(length:--tanaw-fs-lead,1.0625rem) font-[650] text-(--tanaw-text)";
 
 /** The activity details drawer, docked right. Escape, the scrim and the close button close it. */
 export function RecentActivityDrawer({
@@ -60,7 +60,7 @@ export function RecentActivityDrawer({
           aria-describedby={whenId}
           tabIndex={-1}
           data-activity-kind={activityKind(log)}
-          className="tanaw-activity-drawer__panel absolute inset-y-0 right-0 flex w-[min(540px,100%)] flex-col border-l border-(--tanaw-border-soft) bg-(--tanaw-surface-raised) text-base text-(--tanaw-text) shadow-tanaw-dialog outline-none"
+          className="tanaw-activity-drawer__panel absolute inset-y-0 right-0 flex w-[min(540px,100%)] flex-col border-l border-(--tanaw-border-soft) bg-(--tanaw-surface-raised) text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) shadow-tanaw-dialog outline-none"
         >
           <header
             data-scrolled={scrolled || undefined}
@@ -82,7 +82,7 @@ export function RecentActivityDrawer({
             <h2 id={titleId} className="mt-2.5 font-display text-2xl leading-tight font-bold tracking-[-0.015em] wrap-break-word">
               {activityTitle(log)}
             </h2>
-            <p id={whenId} className="mt-2 text-sm text-(--tanaw-text-secondary) tabular-nums">
+            <p id={whenId} className="mt-2 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary) tabular-nums">
               {formatActivityDate(log.timestamp)}
               {time && ` at ${time}`} · {activityReference(log)}
             </p>
@@ -103,7 +103,7 @@ export function RecentActivityDrawer({
                 </span>
                 <span className="min-w-0">
                   <span className="block font-semibold wrap-break-word">{log.actor}</span>
-                  <span className="block text-sm text-(--tanaw-text-secondary)">{actorRoleLabel(log.actorRole)}</span>
+                  <span className="block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{actorRoleLabel(log.actorRole)}</span>
                 </span>
               </div>
             </section>
@@ -120,7 +120,7 @@ export function RecentActivityDrawer({
                 <h3 id={`${titleId}-it`} className={sectionLabel}>
                   Technical details
                 </h3>
-                <p className="mt-2 border-l-2 border-(--tanaw-border) py-0.5 pl-4 text-[0.9375rem] leading-relaxed wrap-break-word text-(--tanaw-text-secondary)">{log.itDetail}</p>
+                <p className="mt-2 border-l-2 border-(--tanaw-border) py-0.5 pl-4 text-(length:--tanaw-fs-body,1rem) leading-relaxed wrap-break-word text-(--tanaw-text-secondary)">{log.itDetail}</p>
               </section>
             )}
 
@@ -129,7 +129,7 @@ export function RecentActivityDrawer({
                 <h3 id={`${titleId}-details`} className={sectionLabel}>
                   Details
                 </h3>
-                <dl className="mt-2 border-t border-(--tanaw-border-soft) text-[0.9375rem]">
+                <dl className="mt-2 border-t border-(--tanaw-border-soft) text-(length:--tanaw-fs-body,1rem)">
                   {fields.map((field) => (
                     <div key={field.label} className="grid grid-cols-[11rem_minmax(0,1fr)] gap-3 border-b border-(--tanaw-border-soft) py-3 max-sm:grid-cols-1 max-sm:gap-1">
                       <dt className="text-(--tanaw-text-muted)">{field.label}</dt>
@@ -146,7 +146,7 @@ export function RecentActivityDrawer({
                   <Link
                     key={`${link.label}-${link.to}`}
                     to={link.to}
-                    className="tanaw-activity-link group mt-0.5 flex min-h-12 items-center justify-between gap-3 rounded-tanaw-md px-3 text-[0.9375rem] font-semibold text-(--tanaw-accent-ink) no-underline hover:bg-(--tanaw-control-bg-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)"
+                    className="tanaw-activity-link group mt-0.5 flex min-h-12 items-center justify-between gap-3 rounded-tanaw-md px-3 text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-accent-ink) no-underline hover:bg-(--tanaw-control-bg-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)"
                   >
                     {link.label}
                     <ChevronRight size={16} aria-hidden="true" className="transition-transform duration-200 ease-tanaw-out group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0" />
@@ -165,7 +165,7 @@ export function RecentActivityDrawer({
                 Next
               </Button>
             </div>
-            <p className={cn("text-sm text-(--tanaw-text-secondary) tabular-nums")} aria-live="polite">
+            <p className={cn("text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary) tabular-nums")} aria-live="polite">
               {position >= 0 ? `${position + 1} of ${total}` : "Not in the current list"}
             </p>
           </footer>

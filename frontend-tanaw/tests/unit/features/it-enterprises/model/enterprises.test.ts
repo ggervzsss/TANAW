@@ -145,7 +145,7 @@ describe("account status filter and search", () => {
   );
 
   it("counts each account status", () => {
-    expect(statusCounts(rows)).toEqual({ all: 7, attention: 2, pending: 2, sending: 2 });
+    expect(statusCounts(rows)).toEqual({ all: 7, attention: 2, pending: 2 });
   });
 
   it("never flags a closed place, an invited account or a deactivated one", () => {
@@ -166,9 +166,13 @@ describe("account status filter and search", () => {
     expect(parseStatusFilter(null)).toBe("all");
   });
 
-  it("offers the four account statuses, All first", () => {
-    expect(STATUS_FILTERS.map((filter) => filter.label)).toEqual(["All", "Needs Attention", "Invitation Pending", "Sending Data"]);
-    expect(STATUS_FILTERS.map((filter) => filter.key)).toEqual(["all", "attention", "pending", "sending"]);
+  it("reads an old Sending Data link as All", () => {
+    expect(parseStatusFilter("sending")).toBe("all");
+  });
+
+  it("offers the three account statuses, All first", () => {
+    expect(STATUS_FILTERS.map((filter) => filter.label)).toEqual(["All", "Needs Attention", "Invitation Pending"]);
+    expect(STATUS_FILTERS.map((filter) => filter.key)).toEqual(["all", "attention", "pending"]);
   });
 
   it("sums the three figures", () => {

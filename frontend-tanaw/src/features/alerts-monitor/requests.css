@@ -61,7 +61,7 @@
  */
 .tanaw-requests-chip {
   display: inline-flex;
-  min-height: 36px;
+  min-height: 2.5rem;
   cursor: pointer;
   align-items: center;
   gap: 6px;
@@ -70,7 +70,7 @@
   border-radius: 999px;
   background: var(--tanaw-control-bg);
   color: var(--tanaw-text);
-  font-size: 13px;
+  font-size: var(--tanaw-fs-meta, 0.875rem);
   font-weight: 600;
   transition:
     background-color 200ms var(--ease-tanaw-out),
@@ -169,7 +169,7 @@
     padding: 0 12px 0 8px;
     border-radius: 12px;
     color: var(--tanaw-accent-ink);
-    font-size: 15px;
+    font-size: var(--tanaw-fs-body, 1rem);
     font-weight: 650;
     transition:
       background-color 160ms var(--ease-tanaw-out),

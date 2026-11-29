@@ -58,25 +58,25 @@ export function RequestDetail({ request, detail, detailLoading, timeFormat, now 
 
   return (
     <article aria-labelledby="request-detail-title" className="tanaw-requests-detail min-w-0 py-1.5">
-      <p className={cn("text-[13px] font-semibold", progressTextClass[progress])}>{progress}</p>
+      <p className={cn("text-(length:--tanaw-fs-meta,0.875rem) font-semibold", progressTextClass[progress])}>{progress}</p>
       <h2 id="request-detail-title" className="mt-2 font-display text-[1.875rem] leading-[1.15] font-bold text-(--tanaw-text) max-sm:text-2xl">
         {request.title}
       </h2>
-      <p className="mt-2.5 flex items-center gap-2 text-[0.90625rem] text-(--tanaw-text-secondary)">
+      <p className="mt-2.5 flex items-center gap-2 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
         <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", progressDotClass[progress])} />
         {requestStatusNote(request, handler, (value) => formatWhen(value))}
       </p>
 
-      <h3 className="mt-6 text-base font-[650]">What happened</h3>
-      <p className="mt-1.5 max-w-[68ch] leading-relaxed whitespace-pre-line text-(--tanaw-text-secondary)">{request.description}</p>
+      <h3 className="mt-6 text-(length:--tanaw-fs-lead,1.0625rem) font-[650]">What happened</h3>
+      <p className="mt-1.5 max-w-[68ch] text-(length:--tanaw-fs-body,1rem) leading-relaxed whitespace-pre-line text-(--tanaw-text-secondary)">{request.description}</p>
       {change && (
-        <p className="mt-2 max-w-[68ch] text-sm leading-relaxed text-(--tanaw-text-secondary)">
+        <p className="mt-2 max-w-[68ch] text-(length:--tanaw-fs-body,1rem) leading-relaxed text-(--tanaw-text-secondary)">
           <span className="font-semibold text-(--tanaw-text)">Change asked for: </span>
           {change}
         </p>
       )}
 
-      <h3 className="mt-6 text-base font-[650]">Details</h3>
+      <h3 className="mt-6 text-(length:--tanaw-fs-lead,1.0625rem) font-[650]">Details</h3>
       <dl className="mt-2 grid grid-cols-2 border-t border-(--tanaw-border-soft) max-sm:grid-cols-1">
         <DetailItem label="Location">
           {request.enterpriseId ? (
@@ -104,7 +104,7 @@ export function RequestDetail({ request, detail, detailLoading, timeFormat, now 
 
       <RequestPhotos attachments={request.attachments ?? []} />
 
-      <h3 className="mt-6 text-base font-[650]">Latest updates</h3>
+      <h3 className="mt-6 text-(length:--tanaw-fs-lead,1.0625rem) font-[650]">Latest updates</h3>
       <ol aria-busy={detailLoading || undefined} className="mt-2.5 list-none pl-2">
         {updates.map((update, index) => (
           <li key={update.id} className="relative border-l-2 border-(--tanaw-border-soft) pb-3.5 pl-5.5 last:pb-1">
@@ -113,9 +113,9 @@ export function RequestDetail({ request, detail, detailLoading, timeFormat, now 
               className={cn("absolute top-0.5 -left-1.75 size-3 rounded-full border-2", dotBorder[update.kind], index === 0 ? dotFill[update.kind] : "bg-(--tanaw-page)")}
             />
             <p className="font-semibold text-(--tanaw-text)">
-              {update.title} {update.at && <span className="text-[13px] font-medium text-(--tanaw-text-muted)">{formatWhen(update.at)}</span>}
+              {update.title} {update.at && <span className="text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-text-muted)">{formatWhen(update.at)}</span>}
             </p>
-            <p className="mt-0.5 text-sm wrap-break-word whitespace-pre-line text-(--tanaw-text-secondary)">{update.detail}</p>
+            <p className="mt-0.5 text-(length:--tanaw-fs-body,1rem) wrap-break-word whitespace-pre-line text-(--tanaw-text-secondary)">{update.detail}</p>
           </li>
         ))}
       </ol>
@@ -125,7 +125,7 @@ export function RequestDetail({ request, detail, detailLoading, timeFormat, now 
             <Skeleton className="h-4 w-44" />
             <Skeleton className="mt-2 h-3.5 w-64 max-w-full" />
           </span>
-          <p className="mt-2 text-[13px] text-(--tanaw-text-muted)">Loading the request's updates.</p>
+          <p className="mt-2 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">Loading the request's updates.</p>
         </div>
       )}
 
@@ -137,8 +137,8 @@ export function RequestDetail({ request, detail, detailLoading, timeFormat, now 
 function DetailItem({ label, children }: { label: string; children: ReactNode }) {
   return (
     // Phones: the label and its value side by side on one line, as compact rows.
-    <div className="border-b border-(--tanaw-border-soft) py-3 pr-4 even:pr-0 max-sm:grid max-sm:grid-cols-[7.5rem_minmax(0,1fr)] max-sm:items-baseline max-sm:gap-3 max-sm:py-2.5 max-sm:pr-0">
-      <dt className="text-[13px] text-(--tanaw-text-muted)">{label}</dt>
+    <div className="border-b border-(--tanaw-border-soft) py-3 pr-4 even:pr-0 max-sm:grid max-sm:grid-cols-[8.5rem_minmax(0,1fr)] max-sm:items-baseline max-sm:gap-3 max-sm:py-2.5 max-sm:pr-0">
+      <dt className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">{label}</dt>
       <dd className="mt-1 font-semibold wrap-break-word text-(--tanaw-text) max-sm:mt-0">{children}</dd>
     </div>
   );

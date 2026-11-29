@@ -17,8 +17,10 @@ import { getPortalTopbarThemeClasses } from "./portalTopbarTheme";
 import { publishSessionEvent } from "@/shared/utils/sessionSync";
 import { TopbarAccount } from "@/shared/ui-kit/patterns/TopbarAccount";
 import type { ResolvedTheme, ThemePreference } from "@/shared/utils/theme";
+import { useMediaQuery } from "@/shared/ui-kit/lib/media";
 import { DesktopPortalNavigation, PortalNavigationSheet } from "./PortalNavigation";
 import { useNavigationBadges } from "./hooks/useNavigationBadges";
+import { useTopbarNavFits } from "./hooks/useTopbarNavFits";
 import { getPortalNavigation, getTopbarEntries } from "./portalNavigationModel";
 import "./portal-topbar-glass.css";
 
@@ -39,13 +41,14 @@ type PortalTopbarProps = {
 
 export function PortalBrand({ role }: { role: UserRole }) {
   return (
-    <div className="flex shrink-0 items-center gap-4">
-      <div className="flex items-center gap-4 max-sm:min-h-11 max-sm:gap-2.5">
-        <img src={TANAW_LOGO} alt="" className="size-12 shrink-0 rounded-full bg-white object-cover shadow-[0_0_0_2px_rgb(255_255_255/0.35),0_8px_20px_rgb(0_0_0/0.24)] max-sm:size-9" />
-        <span className="font-display text-2xl font-bold tracking-wide drop-shadow-sm max-sm:text-xl">TANAW</span>
+    <div className="flex shrink-0 items-center gap-3.5">
+      <div className="flex items-center gap-3 max-sm:min-h-11 max-sm:gap-2.5">
+        <img src={TANAW_LOGO} alt="" className="size-10 shrink-0 rounded-full bg-white object-cover shadow-[0_0_0_2px_rgb(255_255_255/0.35),0_6px_16px_rgb(0_0_0/0.22)] max-sm:size-9" />
+        <span className="font-display text-[1.375rem] leading-none font-bold tracking-wide drop-shadow-sm max-sm:text-xl">TANAW</span>
       </div>
-      <span className="h-9 w-px bg-white/18 max-sm:hidden" aria-hidden="true" />
-      <span data-portal-role-label className="text-[11px] font-semibold tracking-[0.28em] text-emerald-100/90 uppercase max-sm:hidden">
+      {/* The portal name gives way to the links on narrow desktops, where the page title says the rest. */}
+      <span className="h-7 w-px bg-white/18 max-sm:hidden" aria-hidden="true" />
+      <span data-portal-role-label className="text-(length:--tanaw-fs-caption) font-semibold tracking-[0.16em] whitespace-nowrap text-emerald-100/90 uppercase max-sm:hidden">
         {rolePortalLabel[role]}
       </span>
     </div>
@@ -70,6 +73,7 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const notificationMenuRef = useRef<HTMLDivElement>(null);
   const navMenuRef = useRef<HTMLDivElement>(null);
+  const topbarRowRef = useRef<HTMLDivElement>(null);
   const { isLoading: isLoadingNotifications, markAllAsRead, markAsRead, notifications, unreadCount, viewAllPath } = usePortalNotifications(role);
   // The Admin hears about a camera that stops counting while signed in, beside the alerts button.
   useCameraAlertToasts({ enabled: role === "admin", dashboardPath: routes.admin.dashboard });
@@ -155,16 +159,13 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [openMenuId, showMobileNav, showNotifications]);
 
-  // Widening the window to the desktop topbar puts the links back in the bar.
-  useEffect(() => {
-    if (!showMobileNav) return undefined;
-    const desktop = window.matchMedia("(min-width: 80rem)");
-    const close = () => {
-      if (desktop.matches) setShowMobileNav(false);
-    };
-    desktop.addEventListener("change", close);
-    return () => desktop.removeEventListener("change", close);
-  }, [showMobileNav]);
+  // From 1280px the links sit in the bar, as long as they fit beside the brand and the account
+  // controls; otherwise (a narrow desktop, or a larger text size) the menu button keeps them.
+  const desktopWidth = useMediaQuery("(width >= 80rem)");
+  const navFits = useTopbarNavFits(topbarRowRef, navMenuRef, desktopWidth);
+  const desktopNav = desktopWidth && navFits;
+  // Once the links are back in the bar, the menu sheet has nothing left to offer.
+  if (desktopNav && showMobileNav) setShowMobileNav(false);
 
   const navigation = useMemo(() => getPortalNavigation(role, showDevLog), [role, showDevLog]);
   const topbarItems = useMemo(() => getTopbarEntries(role, navigation), [navigation, role]);
@@ -209,17 +210,19 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
         <div className="portal-topbar__edge portal-topbar__edge--bottom" aria-hidden="true" />
 
         <div
-          className={`relative z-10 flex h-22 items-center gap-5 px-8 max-2xl:gap-4 max-xl:px-6 max-sm:h-16 max-sm:gap-2 max-sm:pr-[max(1rem,env(safe-area-inset-right))] max-sm:pl-[max(1rem,env(safe-area-inset-left))]${role === "admin" ? "xl:max-[1340px]:gap-3 xl:max-[1340px]:px-5" : ""}`}
+          ref={topbarRowRef}
+          className="relative z-10 flex h-(--tanaw-topbar-height) items-center gap-5 px-8 max-2xl:gap-4 max-xl:px-6 max-sm:h-16 max-sm:gap-2 max-sm:pr-[max(1rem,env(safe-area-inset-right))] max-sm:pl-[max(1rem,env(safe-area-inset-left))]"
         >
           <PortalBrand role={role} />
 
-          <span className="hidden h-9 w-px shrink-0 bg-white/16 xl:block" />
+          <span className={`hidden h-7 w-px shrink-0 bg-white/16 ${navFits ? "xl:block" : ""}`} />
 
-          <div ref={navMenuRef} className="hidden xl:block">
+          {/* Links that do not fit stay laid out, hidden and out of the row, so they can be measured. */}
+          <div ref={navMenuRef} data-topbar-nav-slot className={navFits ? "hidden shrink-0 xl:block" : "pointer-events-none invisible absolute top-0 left-0 hidden xl:block"} aria-hidden={navFits ? undefined : true}>
             <DesktopPortalNavigation entries={topbarItems} isDark={isDarkTopbar} openMenuId={openMenuId} pathname={pathname} role={role} onMenuChange={setOpenMenuId} badges={navigationBadges} />
           </div>
 
-          <div className="relative ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1">
+          <div data-topbar-actions className="relative ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1">
             {role === "admin" && (
               <AlertsButton dashboardPath={routes.admin.dashboard} className={"tanaw-topbar-compact-control " + topbarIconButton} />
             )}
@@ -260,9 +263,10 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
               />
             </div>
 
-            {/* Below the desktop breakpoint the pages open from here, at the thumb's side of the bar. */}
+            {/* Below the desktop breakpoint, or when the links do not fit, the pages open from here, at the thumb's side of the bar. */}
             <button
               type="button"
+              data-topbar-menu-button
               aria-label={showMobileNav ? "Close navigation" : "Open navigation"}
               aria-expanded={showMobileNav}
               aria-haspopup="dialog"
@@ -272,7 +276,7 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
                 setOpenMenuId(null);
                 setShowMobileNav((current) => !current);
               }}
-              className={`tanaw-topbar-compact-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full border shadow-sm backdrop-blur-md transition hover:-translate-y-0.5 hover:shadow-lg xl:hidden ${topbarIconButton}`}
+              className={`tanaw-topbar-compact-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full border shadow-sm backdrop-blur-md transition hover:-translate-y-0.5 hover:shadow-lg ${navFits ? "xl:hidden" : ""} ${topbarIconButton}`}
             >
               {showMobileNav ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
             </button>

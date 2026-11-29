@@ -36,7 +36,7 @@ function NavBadge({ badge }: { badge?: NavigationBadge }) {
   if (!badge || badge.count < 1) return null;
   return (
     <>
-      <span aria-hidden="true" data-topbar-badge className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-xs leading-none font-bold text-amber-950 tabular-nums">
+      <span aria-hidden="true" data-topbar-badge className="inline-flex h-5.5 min-w-5.5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-(length:--tanaw-fs-caption) leading-none font-bold text-amber-950 tabular-nums">
         {badge.count > 99 ? "99+" : badge.count}
       </span>
       <span className="sr-only">, {badge.label}</span>
@@ -62,14 +62,13 @@ export function DesktopPortalNavigation({ entries, isDark, openMenuId, pathname,
   const selected = entries.find((entry) => (entry.type === "link" ? matchesItem(entry.item, pathname) : entry.children.some((child) => matchesItem(child, pathname))));
   const activeId = selected?.type === "link" ? selected.item.id : selected?.id ?? null;
   const base =
-    "relative z-10 isolate flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition-colors duration-200 max-2xl:px-3.5";
-  const tabClass = role === "admin" ? `${base} whitespace-nowrap max-[1440px]:px-2 max-[1440px]:text-xs` : base;
+    "relative z-10 isolate flex items-center gap-2 rounded-full px-3.5 py-2 text-[0.9375rem] font-semibold whitespace-nowrap transition-colors duration-200 max-2xl:px-3";
   const active = "text-white";
   const inactive = isDark ? "text-white/72" : "text-white/84";
   return (
     <TopbarNavigation
       activeId={activeId}
-      className={`relative isolate hidden flex-none items-center justify-start gap-3 xl:flex 2xl:gap-4 ${role === "admin" ? "max-[1440px]:gap-1" : ""}`}
+      className="relative isolate hidden flex-none items-center justify-start gap-2 xl:flex 2xl:gap-3"
       aria-label={`${rolePortalLabel[role]} navigation`}
       onDragStart={(event) => event.preventDefault()}
     >
@@ -83,10 +82,10 @@ export function DesktopPortalNavigation({ entries, isDark, openMenuId, pathname,
               data-topbar-navigation={entry.item.id}
               onClick={() => onMenuChange(null)}
               {...routeIntentHandlers(queryClient, entry.item.path)}
-              className={(state) => [tabClass, navLinkActive(entry.item, pathname)(state) ? active : inactive].join(" ")}
+              className={(state) => [base, navLinkActive(entry.item, pathname)(state) ? active : inactive].join(" ")}
             >
               <span className="relative z-10 flex items-center gap-2">
-                <Icon size={16} className="shrink-0" />
+                <Icon size={17} className="shrink-0" />
                 <span data-topbar-label>{entry.item.label}</span>
                 <NavBadge badge={badges[entry.item.id]} />
               </span>
@@ -108,7 +107,7 @@ export function DesktopPortalNavigation({ entries, isDark, openMenuId, pathname,
               className={[base, isActive || isOpen ? active : inactive].join(" ")}
             >
               <span className="relative z-10 flex items-center gap-2">
-                <Icon size={16} />
+                <Icon size={17} />
                 <span data-topbar-label>{entry.label}</span>
                 <ChevronDown size={14} className={`ml-1 transition-transform ${isOpen ? "rotate-180" : ""}`} />
               </span>
@@ -120,7 +119,7 @@ export function DesktopPortalNavigation({ entries, isDark, openMenuId, pathname,
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 4, scale: 0.98 }}
                   transition={{ duration: 0.18, ease: easeOut }}
-                  className="absolute top-full left-0 z-1001 mt-4 w-64 origin-top-left overflow-hidden rounded-tanaw-lg border border-(--tanaw-border-soft) bg-(--tanaw-surface-raised) p-2 text-(--tanaw-text) shadow-tanaw-dialog"
+                  className="absolute top-full left-0 z-1001 mt-3.5 w-68 origin-top-left overflow-hidden rounded-tanaw-lg border border-(--tanaw-border-soft) bg-(--tanaw-surface-raised) p-2 text-(--tanaw-text) shadow-tanaw-dialog"
                 >
                   {entry.children.map((child) => {
                     const ChildIcon = child.icon;
@@ -131,10 +130,10 @@ export function DesktopPortalNavigation({ entries, isDark, openMenuId, pathname,
                         onClick={() => onMenuChange(null)}
                         {...routeIntentHandlers(queryClient, child.path)}
                         className={({ isActive }) =>
-                          `flex min-h-10 items-center gap-3 rounded-tanaw-md px-3.5 py-2 text-sm font-semibold transition-colors duration-150 ${isActive ? "bg-(--tanaw-selected-bg) text-(--tanaw-accent-ink)" : "text-(--tanaw-text-secondary) hover:bg-(--tanaw-control-hover) hover:text-(--tanaw-text)"}`
+                          `flex min-h-11 items-center gap-3 rounded-tanaw-md px-3.5 py-2 text-[0.9375rem] font-semibold transition-colors duration-150 ${isActive ? "bg-(--tanaw-selected-bg) text-(--tanaw-accent-ink)" : "text-(--tanaw-text-secondary) hover:bg-(--tanaw-control-hover) hover:text-(--tanaw-text)"}`
                         }
                       >
-                        <ChildIcon size={15} />
+                        <ChildIcon size={16} />
                         {child.label}
                       </NavLink>
                     );

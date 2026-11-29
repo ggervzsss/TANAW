@@ -118,7 +118,7 @@
   background: var(--tanaw-control-bg);
   box-shadow: none;
   color: var(--tanaw-text);
-  font-size: 0.9375rem;
+  font-size: var(--tanaw-fs-body, 1rem);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   transition:
@@ -252,7 +252,7 @@
   .it-system__email-table tbody tr {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    padding-block: 0.875rem;
+    padding-block: 1rem;
     border-bottom: 1px solid var(--tanaw-border-soft);
   }
 
@@ -273,7 +273,7 @@
     grid-column: 1;
     margin-top: 0.375rem;
     color: var(--tanaw-text-secondary);
-    font-size: 0.8125rem;
+    font-size: var(--tanaw-fs-meta, 0.875rem);
   }
 
   .it-system__email-table tbody td[data-email-kind]::after {
@@ -285,7 +285,7 @@
     grid-row: 2;
     grid-column: 2;
     margin-top: 0.375rem;
-    font-size: 0.8125rem;
+    font-size: var(--tanaw-fs-meta, 0.875rem);
   }
 
   .it-system__email-table tbody td:nth-last-child(2) {

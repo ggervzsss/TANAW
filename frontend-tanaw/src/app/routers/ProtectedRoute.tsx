@@ -14,7 +14,7 @@ export function ProtectedRoute({ allowedRoles, children }: ProtectedRouteProps) 
   const status = useAuthStore((state) => state.status);
 
   if (status === "checking") {
-    return <div className="grid min-h-svh place-items-center bg-[#f4f8f5] text-sm font-semibold text-emerald-700 dark:bg-(--tanaw-page-bg) dark:text-emerald-200">Restoring your TANAW session...</div>;
+    return <div className="grid min-h-svh place-items-center bg-[#f4f8f5] text-(length:--tanaw-fs-body) font-semibold text-emerald-700 dark:bg-(--tanaw-page-bg) dark:text-emerald-200">Restoring your TANAW session...</div>;
   }
 
   if (!user || !allowedRoles.includes(user.role)) {

@@ -54,9 +54,9 @@
 }
 
 .tanaw-map-marker-summary {
-  width: min(15rem, 62vw);
+  width: min(17rem, 70vw);
   color: var(--tanaw-text);
-  font: 500 0.8125rem/1.4 var(--font-sans);
+  font: 500 var(--tanaw-fs-meta, 0.875rem)/1.45 var(--font-sans);
   white-space: normal;
   overflow-wrap: anywhere;
 }
@@ -64,7 +64,7 @@
 .tanaw-map-marker-summary strong {
   display: block;
   margin-bottom: 0.2rem;
-  font-size: 0.9375rem;
+  font-size: var(--tanaw-fs-body, 1rem);
 }
 
 .tanaw-map-marker-summary p {
@@ -112,8 +112,8 @@
 
 .tanaw-map-marker-summary__note {
   margin: 0.35rem 0 0;
-  font-size: 0.8125rem;
-  line-height: 1.4;
+  font-size: var(--tanaw-fs-meta, 0.875rem);
+  line-height: 1.45;
 }
 
 .tanaw-map-marker-summary dl {
@@ -132,7 +132,7 @@
 
 .tanaw-map-marker-summary dt {
   color: var(--tanaw-text-secondary);
-  font-size: 0.75rem;
+  font-size: var(--tanaw-fs-caption, 0.8125rem);
 }
 
 .tanaw-map-marker-summary dd {
@@ -175,12 +175,12 @@
 
 .tanaw-enterprise-callout__link {
   display: block;
-  max-width: 18rem;
-  padding: 9px 12px;
+  max-width: min(20rem, 70vw);
+  padding: 10px 14px;
   overflow: hidden;
   border-radius: 8px;
   color: #ffffff !important;
-  font: 600 13px/1.3 var(--font-sans);
+  font: 600 var(--tanaw-fs-meta, 0.875rem)/1.3 var(--font-sans);
   text-decoration: none;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -290,7 +290,7 @@
   min-width: auto;
   padding: 2px 4px;
   color: var(--tanaw-text);
-  font-size: 12px;
+  font-size: var(--tanaw-fs-caption, 0.8125rem);
   font-weight: 800;
   text-transform: none;
 }
@@ -298,14 +298,14 @@
 .tanaw-map-tooltip__title {
   margin: 0;
   color: var(--tanaw-text);
-  font-size: 12px;
+  font-size: var(--tanaw-fs-caption, 0.8125rem);
   font-weight: 800;
 }
 
 .tanaw-map-tooltip__meta {
   margin: 2px 0 0;
   color: var(--tanaw-text-muted);
-  font-size: 12px;
+  font-size: var(--tanaw-fs-caption, 0.8125rem);
   text-transform: none;
 }
 
@@ -318,14 +318,14 @@
 .tanaw-map-popup__title {
   margin: 0 0 4px;
   color: var(--tanaw-text);
-  font-size: 13px;
+  font-size: var(--tanaw-fs-body, 1rem);
   font-weight: 800;
 }
 
 .tanaw-map-popup__meta {
   margin: 0 0 10px;
   color: var(--tanaw-text-muted);
-  font-size: 12px;
+  font-size: var(--tanaw-fs-meta, 0.875rem);
   letter-spacing: 0;
   text-transform: none;
 }
@@ -333,7 +333,7 @@
 .tanaw-map-popup__metric {
   margin: 0 0 8px;
   color: var(--tanaw-text);
-  font-size: 12px;
+  font-size: var(--tanaw-fs-meta, 0.875rem);
   font-weight: 800;
 }
 
@@ -344,7 +344,7 @@
   border: 1px solid var(--color-tanaw-civic);
   border-radius: 999px;
   color: var(--color-tanaw-civic);
-  font-size: 12px;
+  font-size: var(--tanaw-fs-caption, 0.8125rem);
   font-weight: 800;
 }
 

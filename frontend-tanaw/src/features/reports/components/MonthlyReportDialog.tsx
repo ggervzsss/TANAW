@@ -35,7 +35,7 @@ export function MonthlyReportDialog({ report, onClose }: MonthlyReportDialogProp
       onDownload={() => downloadFinalReportPdf(report)}
       onPrint={() => printFinalReportPdf(report)}
     >
-      {draft && <p className="max-w-[72ch] text-sm leading-relaxed text-(--tanaw-text-secondary)">{draftReportSummary(report)}</p>}
+      {draft && <p className="max-w-[72ch] text-(length:--tanaw-fs-body,1rem) leading-relaxed text-(--tanaw-text-secondary)">{draftReportSummary(report)}</p>}
       <Var2mSheet form={var2mFromFinalReport(report)} label={`VAR 2M ${report.period}`} />
     </ReportPreviewDialog>
   );

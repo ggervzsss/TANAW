@@ -90,7 +90,7 @@ export function RegisteredEnterprisesPage() {
           />
 
           {directory.accountsFailed && (
-            <p role="status" className="mt-4 text-[13px] text-(--tanaw-warn-ink)">
+            <p role="status" className="mt-4 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-warn-ink)">
               Enterprise account details could not be loaded, so attraction codes and addresses may be missing.
             </p>
           )}
@@ -98,11 +98,11 @@ export function RegisteredEnterprisesPage() {
           <form
             role="search"
             aria-label="Filter enterprises"
-            className="mt-6 grid grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))] gap-3 max-xl:grid-cols-3 max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-end"
+            className="mt-6 grid grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))] gap-3 max-xl:grid-cols-4 max-lg:grid-cols-2 max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-end"
             onSubmit={(event) => event.preventDefault()}
           >
-            <div className="min-w-0 max-xl:col-span-3 max-md:col-span-1">
-              <label htmlFor="enterprise-search" className="mb-2 block text-[13px] font-semibold text-(--tanaw-text-secondary)">
+            <div className="min-w-0 max-xl:col-span-4 max-lg:col-span-2 max-md:col-span-1">
+              <label htmlFor="enterprise-search" className="mb-2 block text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-secondary)">
                 Search
               </label>
               <SearchField id="enterprise-search" value={filters.search} onChange={(search) => update({ search }, { page: 1 })} placeholder="Enterprise, category or barangay" label="Search enterprises" />
@@ -132,7 +132,7 @@ export function RegisteredEnterprisesPage() {
           </form>
 
           <div className="mt-3 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
-            <p role="status" className="text-sm font-semibold text-(--tanaw-text) tabular-nums">
+            <p role="status" className="text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text) tabular-nums">
               {directory.isLoading ? "Loading enterprises" : resultLine(filtered.length, directory.rows.length, filters)}
             </p>
             {filters.attention && (
@@ -140,13 +140,13 @@ export function RegisteredEnterprisesPage() {
                 type="button"
                 aria-label="Remove filter: Needs attention"
                 onClick={() => update({ attention: false }, { page: 1 })}
-                className="ae-chip inline-flex min-h-8 items-center gap-1.5 rounded-full bg-(--ae-chip) px-3 text-[13px] font-semibold text-(--tanaw-accent-ink) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)"
+                className="ae-chip inline-flex min-h-8 items-center gap-1.5 rounded-full bg-(--ae-chip) px-3 text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-accent-ink) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)"
               >
                 Needs attention <X size={14} aria-hidden="true" />
               </button>
             )}
             {hasActiveFilters(filters) && (
-              <button type="button" onClick={() => update(DEFAULT_FILTERS, { page: 1 })} className="ae-text-action rounded-sm text-sm font-semibold text-(--tanaw-accent-ink) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)">
+              <button type="button" onClick={() => update(DEFAULT_FILTERS, { page: 1 })} className="ae-text-action rounded-sm text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-accent-ink) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)">
                 Clear filters
               </button>
             )}
@@ -197,7 +197,7 @@ function Header({ updatedAt, now, isLoading }: { updatedAt: number; now: Date; i
       title="Registered Enterprises"
       description="View and manage the enterprises monitored by TANAW."
       actions={
-        <p role="status" className="text-[13px] text-(--tanaw-text-secondary)">
+        <p role="status" className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
           {status}
         </p>
       }
@@ -233,25 +233,25 @@ function FigureStrip({
     ) : (
       <div className={cn("ae-fade mt-3 font-display text-4xl leading-none font-bold text-(--tanaw-text) tabular-nums max-md:mt-2 max-md:text-[1.875rem]", className)}>{content}</div>
     );
-  const note = "mt-2 block text-[13px] text-(--tanaw-text-muted) max-md:mt-1.5";
+  const note = "mt-2 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted) max-md:mt-1.5";
   return (
     <dl className="grid grid-cols-3 border-y border-(--tanaw-border-soft) max-md:grid-cols-2">
       <div className={cn(cell, "max-md:pr-4")}>
-        <dt className="text-sm font-semibold text-(--tanaw-text)">Registered enterprises</dt>
+        <dt className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text)">Registered enterprises</dt>
         <dd>
           {value(enterprises.toLocaleString("en-US"))}
           <span className={note}>Active enterprise accounts monitored by TANAW</span>
         </dd>
       </div>
       <div className={cn(cell, "border-l max-md:pr-0 max-md:pl-4")}>
-        <dt className="text-sm font-semibold text-(--tanaw-text)">Listed cameras</dt>
+        <dt className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text)">Listed cameras</dt>
         <dd>
           {value(cameras.toLocaleString("en-US"))}
           <span className={note}>{isLoading ? " " : camerasNote}</span>
         </dd>
       </div>
       <div className={cn(cell, "border-l max-md:col-span-2 max-md:border-t max-md:border-l-0 max-md:px-0")}>
-        <dt className="text-sm font-semibold text-(--tanaw-text)">Needs attention</dt>
+        <dt className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text)">Needs attention</dt>
         <dd>
           {value(attention.toLocaleString("en-US"), attention > 0 ? "text-(--tanaw-danger)" : undefined)}
           <span className={note}>
@@ -288,11 +288,11 @@ const statusColor: Record<CameraState, string> = {
 };
 
 function EnterpriseTable({ rows, isLoading, sort, onSort, empty, listSearch }: { rows: EnterpriseRow[]; isLoading: boolean; sort: SortDirection; onSort: () => void; empty: ReactNode; listSearch: string }) {
-  const header = "px-4 py-3 text-left text-xs font-semibold tracking-label whitespace-nowrap text-(--tanaw-label) uppercase first:pl-3 last:pr-3";
+  const header = "px-4 py-3 text-left text-(length:--tanaw-fs-caption,0.8125rem) font-semibold tracking-label whitespace-nowrap text-(--tanaw-label) uppercase first:pl-3 last:pr-3";
   const cell = "px-4 py-4 align-top first:pl-3 last:pr-3";
   return (
     <div className="mt-2 overflow-x-auto">
-      <table className="ae-table ae-table--stack w-full text-sm text-(--tanaw-text) min-[60rem]:min-w-240">
+      <table className="ae-table ae-table--stack w-full text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text)">
         <caption className="sr-only">Registered enterprises with their attraction classification and camera status</caption>
         <thead>
           <tr>
@@ -305,7 +305,7 @@ function EnterpriseTable({ rows, isLoading, sort, onSort, empty, listSearch }: {
             <th scope="col" className={cn(header, "w-[12%]")}>
               Barangay
             </th>
-            <th scope="col" className={cn(header, "w-[11%]")}>
+            <th scope="col" data-cell="code" className={cn(header, "w-[11%]")}>
               Attraction code
             </th>
             <th scope="col" className={cn(header, "w-[21%]")}>
@@ -321,40 +321,40 @@ function EnterpriseTable({ rows, isLoading, sort, onSort, empty, listSearch }: {
         </thead>
         <tbody>
           {isLoading
-            ? // One page of rows, each bar in the box of the line it stands for (16px name line 24px tall, 14px text 20px, 13px notes 19.5px).
+            ? // One page of rows, each bar in the box of the line it stands for (the 17px name line, 16px cell text and 14px notes, each 1.5 lines tall).
               Array.from({ length: PAGE_SIZE }, (_, index) => (
                 <tr key={index}>
                   <td className={cell}>
-                    <span className="flex h-6 items-center">
+                    <span className="flex h-[1.59375rem] items-center">
                       <Skeleton className="h-4 w-44" label={index === 0 ? "Loading enterprises" : undefined} />
                     </span>
-                    <span className="mt-0.5 flex h-[19.5px] items-center">
+                    <span className="mt-0.5 flex h-5.25 items-center">
                       <Skeleton className="h-3 w-60 max-w-full" />
                     </span>
                   </td>
                   <td className={cell}>
-                    <span className="flex h-5 items-center">
+                    <span className="flex h-6 items-center">
                       <Skeleton className="h-3.5 w-20" />
                     </span>
                   </td>
-                  <td className={cell}>
-                    <span className="flex h-5 items-center">
+                  <td className={cell} data-cell="code">
+                    <span className="flex h-6 items-center">
                       <Skeleton className="h-3.5 w-14" />
                     </span>
                   </td>
                   <td className={cell}>
-                    <span className="flex h-5 items-center">
+                    <span className="flex h-6 items-center">
                       <Skeleton className="h-3.5 w-32" />
                     </span>
-                    <span className="mt-0.5 flex h-[19.5px] items-center">
+                    <span className="mt-0.5 flex h-5.25 items-center">
                       <Skeleton className="h-3 w-20" />
                     </span>
                   </td>
                   <td className={cell}>
-                    <span className="flex h-5 items-center">
+                    <span className="flex h-6 items-center">
                       <Skeleton className="h-3.5 w-20" />
                     </span>
-                    <span className="mt-1 flex h-[19.5px] items-center">
+                    <span className="mt-1 flex h-5.25 items-center">
                       <Skeleton className="h-3 w-28" />
                     </span>
                   </td>
@@ -364,10 +364,10 @@ function EnterpriseTable({ rows, isLoading, sort, onSort, empty, listSearch }: {
             : rows.map((row) => (
                 <tr key={row.id} onClick={openRowFromClick} className="tanaw-row-link">
                   <th scope="row" className={cn(cell, "text-left font-normal")}>
-                    <Link data-row-primary to={adminEnterpriseDetailsPath(row.id)} state={{ listSearch }} className="block text-base font-semibold">
+                    <Link data-row-primary to={adminEnterpriseDetailsPath(row.id)} state={{ listSearch }} className="block text-(length:--tanaw-fs-lead,1.0625rem) font-semibold">
                       {row.name}
                     </Link>
-                    <span className="mt-0.5 line-clamp-2 block text-[13px] text-(--tanaw-text-secondary)">{[row.portfolio, row.address].filter(Boolean).join(". ") || "No address on record"}</span>
+                    <span className="mt-0.5 line-clamp-2 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{[row.portfolio, row.address].filter(Boolean).join(". ") || "No address on record"}</span>
                   </th>
                   <td className={cell} data-cell="barangay" data-label="Barangay">
                     {row.barangay}
@@ -376,12 +376,12 @@ function EnterpriseTable({ rows, isLoading, sort, onSort, empty, listSearch }: {
                     {row.attractionCode ?? "—"}
                   </td>
                   <td className={cell} data-cell="category" data-label="Category">
-                    <span className="block">{row.attractionCategory}</span>
-                    {row.attractionType && <span className="mt-0.5 block text-[13px] text-(--tanaw-text-muted)">{row.attractionType}</span>}
+                    <span className="block">{row.attractionCode && <span className="ae-code-inline tabular-nums">{row.attractionCode} · </span>}{row.attractionCategory}</span>
+                    {row.attractionType && <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">{row.attractionType}</span>}
                   </td>
                   <td className={cell} data-cell="cameras">
                     <span className="block font-semibold tabular-nums">{row.camera.cameraCount === null ? "Cameras unknown" : plural(row.camera.cameraCount, "camera")}</span>
-                    <span className={cn("mt-1 flex items-start gap-1.5 text-[13px] font-semibold", statusColor[row.camera.state])}>
+                    <span className={cn("mt-1 flex items-start gap-1.5 text-(length:--tanaw-fs-meta,0.875rem) font-semibold", statusColor[row.camera.state])}>
                       <span className="mt-0.5 shrink-0">{statusIcon[row.camera.state]}</span>
                       {row.camera.label}
                     </span>

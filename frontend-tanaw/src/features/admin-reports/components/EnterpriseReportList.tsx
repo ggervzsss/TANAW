@@ -17,7 +17,7 @@ type EnterpriseReportListProps = {
 export function EnterpriseReportList({ rows, openEnterpriseId, onOpen }: EnterpriseReportListProps) {
   return (
     <div className="mt-3.5 overflow-x-auto max-md:mt-2 max-[60rem]:overflow-x-visible">
-      <div className="min-[60rem]:min-w-225">
+      <div>
         <div className="tanaw-er-cols tanaw-er-head border-b border-(--tanaw-border-soft) px-3 py-3 max-md:hidden" aria-hidden="true">
           <span>Enterprise</span>
           <span>Sent on</span>
@@ -38,7 +38,7 @@ export function EnterpriseReportList({ rows, openEnterpriseId, onOpen }: Enterpr
               >
                 <span className="tanaw-er-cell--name min-w-0">
                   <span className="tanaw-er-row__name block font-semibold">{enterprise.name}</span>
-                  <span className="mt-0.5 block text-[13px] text-(--tanaw-text-secondary) tabular-nums">
+                  <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary) tabular-nums">
                     {enterprise.barangay} · {entry.reportCode ?? "No report yet"}
                   </span>
                 </span>
@@ -51,7 +51,7 @@ export function EnterpriseReportList({ rows, openEnterpriseId, onOpen }: Enterpr
                     <span className="sr-only">Submission: </span>
                     {entry.submission}
                   </StatusPill>
-                  {entry.submissionNote && <span className="mt-1 block text-xs text-(--tanaw-text-secondary)">{entry.submissionNote}</span>}
+                  {entry.submissionNote && <span className="mt-1 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{entry.submissionNote}</span>}
                 </span>
                 <span className="tanaw-er-cell--review">
                   <StatusPill tone={reviewTone[entry.review]}>

@@ -35,8 +35,8 @@ export function ReportActionConfirmDialog({ title, message, detail, confirmLabel
         </>
       }
     >
-      <p className="text-sm leading-relaxed text-(--tanaw-text-secondary)">{message}</p>
-      {detail && <p className="mt-3 border-t border-(--tanaw-border-soft) pt-3 text-[0.8125rem] leading-relaxed text-(--tanaw-text-muted) tabular-nums">{detail}</p>}
+      <p className="text-(length:--tanaw-fs-body,1rem) leading-relaxed text-(--tanaw-text-secondary)">{message}</p>
+      {detail && <p className="mt-3 border-t border-(--tanaw-border-soft) pt-3 text-(length:--tanaw-fs-meta,0.875rem) leading-relaxed text-(--tanaw-text-muted) tabular-nums">{detail}</p>}
     </Dialog>
   );
 }

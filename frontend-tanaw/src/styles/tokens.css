@@ -222,9 +222,24 @@
   --tanaw-chart-tooltip-bg: #ffffff;
   --tanaw-chart-tooltip-text: #1f2937;
 
+  /*
+   * Type scale (web portal; the desktop app keeps its own). In rem, so every size follows the
+   * fluid root size (foundation.css) and the reader's text size choice. 13px is the floor.
+   */
+  --tanaw-fs-caption: 0.8125rem; /* 13px: uppercase table headers, tiny captions */
+  --tanaw-fs-meta: 0.875rem; /* 14px: secondary lines, status pills, filter labels, helper text */
+  --tanaw-fs-body: 1rem; /* 16px: body, table primary text, inputs, md buttons */
+  --tanaw-fs-lead: 1.0625rem; /* 17px: emphasised body, section intros, group titles */
+  --tanaw-fs-heading: 1.25rem; /* 20px: section headings, Inter 650 */
+  --tanaw-fs-heading-lg: 1.5rem; /* 24px: dialog titles, large section heads */
+  /* Page titles, Bai Jamjuree 700: 28px on phones, 30-38px from tablets up. */
+  --tanaw-fs-page-title: clamp(1.75rem, 1.35rem + 1.2vw, 2.375rem);
+
   /* Layout */
-  --tanaw-topbar-height: 5.5rem;
-  --tanaw-content-max: 1880px;
+  /* The green portal topbar: 68px from tablets up (64px plus the notch on phones, below). */
+  --tanaw-topbar-height: 4.25rem;
+  /* Page content is centred within this width; rem, so it grows a little with the root size. */
+  --tanaw-content-max: 105rem;
 }
 
 /* ---- Dark theme: same names, deepened surfaces, lighter greens for text. */

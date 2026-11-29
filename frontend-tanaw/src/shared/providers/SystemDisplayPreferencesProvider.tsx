@@ -9,7 +9,7 @@ import {
   sameDisplayPreferences,
   systemSettingsQueryKey,
   SystemDisplayPreferencesContext,
-  textSizeRootValue,
+  textSizeScale,
   type DisplayPreferences,
   type PreferenceSaveStatus,
 } from "./systemDisplayPreferences";
@@ -65,7 +65,7 @@ export function SystemDisplayPreferencesProvider({ authenticated, accountId, chi
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.textSize = displayPreferences.textSize;
-    root.style.setProperty("--tanaw-root-font-size", textSizeRootValue(displayPreferences.textSize));
+    root.style.setProperty("--tanaw-text-scale", String(textSizeScale(displayPreferences.textSize)));
   }, [displayPreferences]);
 
   const persist = useCallback((snapshot: DisplayPreferences, targetAccountId?: string) => {

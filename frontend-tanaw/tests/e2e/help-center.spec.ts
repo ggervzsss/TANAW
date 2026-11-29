@@ -37,7 +37,8 @@ test("filters Staff guidance and supports title, keyword, content, empty, articl
   await mockPortal(page, "staff");
   await page.goto("/staff/help");
   await expect(page.getByRole("heading", { name: "Help Center" })).toBeVisible();
-  await expect(page.getByText("Review submissions for a reporting period")).toBeVisible();
+  // Start here and Browse by topic both list it.
+  await expect(page.getByText("Review submissions for a reporting period").first()).toBeVisible();
   await expect(page.getByText("Navigate enterprises on the city map")).toHaveCount(0);
 
   const search = page.getByRole("searchbox", { name: "Search help articles" });
@@ -52,7 +53,7 @@ test("filters Staff guidance and supports title, keyword, content, empty, articl
   await expect(page.getByText("No help articles found")).toBeVisible();
   await page.getByRole("button", { name: "Clear help search" }).click();
 
-  await page.getByText("Review submissions for a reporting period").click();
+  await page.getByText("Review submissions for a reporting period").first().click();
   await expect(page).toHaveURL(/\/staff\/help\/staff-submit-reports$/);
   await expect(page.getByRole("heading", { name: "Review submissions", exact: true })).toBeVisible();
   await page.getByText("Generate and download DOT reports").click();
@@ -65,8 +66,34 @@ test("offers the Requests path from Admin help", async ({ page }) => {
   await mockPortal(page, "admin");
   await page.goto("/admin/help/admin-operations-center");
   await expect(page.getByRole("heading", { name: "Follow up a request in Requests" })).toBeVisible();
-  await page.getByRole("link", { name: "Open Requests" }).click();
-  await expect(page).toHaveURL(/\/admin\/settings\/support$/);
-  await page.getByRole("button", { name: "Back from General Settings" }).click();
+  await page.getByRole("region", { name: "Still stuck?" }).getByRole("link", { name: "Open Requests" }).click();
+  await expect(page).toHaveURL(/\/admin\/requests$/);
+  await page.goBack();
   await expect(page).toHaveURL(/\/admin\/help\/admin-operations-center$/);
+});
+
+test("browses Admin topics, opens a question from the keyboard and highlights search matches", async ({ page }) => {
+  await mockPortal(page, "admin");
+  await page.goto("/admin/help");
+  await expect(page.getByRole("heading", { name: "Start here" })).toBeVisible();
+  await page.getByRole("button", { name: /^Troubleshooting/ }).click();
+  await expect(page).toHaveURL(/\/admin\/help\?topic=troubleshooting$/);
+  await expect(page.getByRole("heading", { name: "Troubleshooting", level: 2 })).toBeVisible();
+  const question = page.getByRole("button", { name: "When does a place show as offline?" });
+  await expect(question).toHaveAttribute("aria-expanded", "false");
+  await question.press("Enter");
+  await expect(question).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("region", { name: "When does a place show as offline?" })).toContainText("about 10 minutes");
+
+  await page.getByRole("searchbox", { name: "Search help articles" }).fill("recovery code");
+  await expect(page.getByRole("heading", { name: "Results for “recovery code”" })).toBeVisible();
+  await expect(page.locator("mark.help-mark").first()).toBeVisible();
+  await page
+    .getByRole("link", { name: /Turn on two-step verification/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/admin\/help\/account-two-step$/);
+  await expect(page.getByRole("navigation", { name: "On this page" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("searchbox", { name: "Search help articles" })).toHaveValue("recovery code");
 });

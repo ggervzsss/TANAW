@@ -134,7 +134,7 @@ export function AddressFields({ form, errors, onChange }: FieldsProps) {
 export function ManagerFields(props: FieldsProps) {
   return (
     <fieldset className="min-w-0">
-      <legend className="mb-1.5 text-[13px] font-medium text-(--tanaw-text-secondary)">Owner or manager</legend>
+      <legend className="mb-1.5 text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-text-secondary)">Owner or manager</legend>
       <div className="grid grid-cols-[minmax(0,1fr)_7rem_minmax(0,1fr)] gap-x-4 gap-y-6 max-sm:grid-cols-[minmax(0,1fr)_5rem] max-sm:items-end">
         <TextInput {...props} field="managerFirstName" label="First name" autoComplete="given-name" maxLength={PERSON_NAME_MAX_LENGTH} />
         <TextInput {...props} field="managerMiddleInitial" label="M.I." optional autoComplete="additional-name" maxLength={1} normalize={normalizeMiddleInitial} />
@@ -173,7 +173,7 @@ export function ContactNumberInput({ form, errors, onChange }: FieldsProps) {
       >
         <span
           aria-hidden="true"
-          className="ease-tanaw-out flex items-center pr-2.5 pl-3.5 text-sm font-semibold text-(--tanaw-text-secondary) tabular-nums transition-colors duration-200 group-focus-within:text-(--tanaw-accent-ink)"
+          className="ease-tanaw-out flex items-center pr-2.5 pl-3.5 text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text-secondary) tabular-nums transition-colors duration-200 group-focus-within:text-(--tanaw-accent-ink)"
         >
           +63
         </span>
@@ -191,7 +191,7 @@ export function ContactNumberInput({ form, errors, onChange }: FieldsProps) {
           maxLength={10}
           placeholder="9171234567"
           onChange={(event) => update(event.target.value)}
-          className="min-w-0 flex-1 bg-transparent px-3 text-sm text-(--tanaw-text) outline-none placeholder:text-(--tanaw-text-placeholder)"
+          className="min-w-0 flex-1 bg-transparent px-3 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) outline-none placeholder:text-(--tanaw-text-placeholder)"
         />
       </div>
       <FieldError id={errorId}>{error}</FieldError>
@@ -203,7 +203,7 @@ export function EmailField({ hint, ...props }: FieldsProps & { hint?: ReactNode 
   return (
     <div>
       <TextInput {...props} field="email" label="Owner email" type="email" inputMode="email" autoComplete="email" placeholder="The sign-in invitation goes here" maxLength={254} />
-      {hint && <p className="mt-1.5 text-[13px] text-(--tanaw-text-muted)">{hint}</p>}
+      {hint && <p className="mt-1.5 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">{hint}</p>}
     </div>
   );
 }

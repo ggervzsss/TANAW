@@ -94,7 +94,7 @@ export function StaffConsolidatedReportsPage() {
         {isLoading ? (
           <StaffTableSkeleton label="Loading consolidated reports…" columns={tab === "monthly" ? MONTHLY_COLUMNS : ANNUAL_COLUMNS} />
         ) : isError ? (
-          <p role="alert" className="mt-3.5 text-sm text-(--tanaw-text-secondary)">
+          <p role="alert" className="mt-3.5 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
             Consolidated reports could not be loaded. Refresh the page to try again.
           </p>
         ) : tab === "monthly" ? (
@@ -167,7 +167,7 @@ function MonthlyTable({ reports, year, onOpen }: { reports: readonly FinalReport
         </table>
       </div>
       {reports.length === 0 && (
-        <p role="status" className="mt-3.5 text-sm text-(--tanaw-text-secondary)">
+        <p role="status" className="mt-3.5 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
           No monthly reports for {year} yet. Generate one from Reports once a month&apos;s reports are accepted.
         </p>
       )}
@@ -205,7 +205,7 @@ function AnnualTable({ rows, onOpen }: { rows: readonly AnnualReportRow[]; onOpe
                 </th>
                 <td data-cell="stat" data-label="Months included" className="tanaw-num">
                   {row.monthsIncluded} of 12
-                  {draftMonthsNote(row.draftMonths) && <span className="block text-[0.8125rem] font-normal text-(--tanaw-text-secondary)">{draftMonthsNote(row.draftMonths)}</span>}
+                  {draftMonthsNote(row.draftMonths) && <span className="block text-(length:--tanaw-fs-meta,0.875rem) font-normal text-(--tanaw-text-secondary)">{draftMonthsNote(row.draftMonths)}</span>}
                 </td>
                 <td data-cell="stat" data-label="Visitors" className="tanaw-num font-semibold">
                   {formatCount(row.visitors)}
@@ -222,11 +222,11 @@ function AnnualTable({ rows, onOpen }: { rows: readonly AnnualReportRow[]; onOpe
         </table>
       </div>
       {rows.length === 0 && (
-        <p role="status" className="mt-3.5 text-sm text-(--tanaw-text-secondary)">
+        <p role="status" className="mt-3.5 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
           No annual report yet. It starts once a monthly report is finalized.
         </p>
       )}
-      <p className="mt-3 text-[0.84375rem] text-(--tanaw-text-secondary)">The annual report adds up the finalized monthly reports; a month that is still a draft is not counted until it is final. It shows Waiting until all 12 months are consolidated.</p>
+      <p className="mt-3 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">The annual report adds up the finalized monthly reports; a month that is still a draft is not counted until it is final. It shows Waiting until all 12 months are consolidated.</p>
     </>
   );
 }

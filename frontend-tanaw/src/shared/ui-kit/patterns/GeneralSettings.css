@@ -56,12 +56,12 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  min-height: 2.25rem;
+  min-height: 2.5rem;
   margin-inline-start: -0.6rem;
   padding-inline: 0.6rem 0.75rem;
   border-radius: 999px;
   color: var(--tanaw-accent-ink);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   transition:
     background-color var(--tanaw-duration-fast) var(--settings-ease),
@@ -87,7 +87,7 @@
 .tanaw-settings-heading {
   margin-top: 0.35rem;
   font-family: var(--font-display);
-  font-size: clamp(1.75rem, 1.2rem + 1.4vw, 2.25rem);
+  font-size: var(--tanaw-fs-page-title);
   font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.02em;
@@ -118,7 +118,7 @@
 .tanaw-settings-lede {
   margin-top: 0.6rem;
   color: var(--tanaw-text-secondary);
-  font-size: 0.9375rem;
+  font-size: var(--tanaw-fs-lead);
 }
 
 /* ---------- Rail ---------- */
@@ -142,12 +142,12 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  min-height: 2.75rem;
+  min-height: 2.875rem;
   padding: 0.5rem 0.85rem;
   border-radius: var(--settings-radius);
   text-align: left;
   color: var(--tanaw-text-secondary);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 550;
   transition:
     background-color var(--tanaw-duration-fast) var(--settings-ease),
@@ -215,16 +215,16 @@
 }
 .tanaw-settings-panel-header h2 {
   font-family: var(--font-sans);
-  font-size: 1.375rem;
+  font-size: var(--tanaw-fs-heading-lg);
   font-weight: 650;
-  line-height: 1.75rem;
+  line-height: 2rem;
   letter-spacing: -0.01em;
 }
 .tanaw-settings-panel-header p {
   max-width: 68ch;
   margin-top: 0.3rem;
   color: var(--tanaw-text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--tanaw-fs-body);
   line-height: 1.5;
 }
 
@@ -270,7 +270,7 @@
   align-items: center;
   gap: 0.5rem;
   color: var(--tanaw-text);
-  font-size: 0.9375rem;
+  font-size: var(--tanaw-fs-lead);
   font-weight: 650;
   line-height: 1.4;
 }
@@ -282,7 +282,7 @@
   max-width: 68ch;
   margin-top: 0.25rem;
   color: var(--tanaw-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--tanaw-fs-meta);
   line-height: 1.5;
 }
 /* A group whose status and actions (save state, Reset) sit level with its title. */
@@ -318,7 +318,7 @@
   display: block;
   margin-bottom: 0.4rem;
   color: var(--tanaw-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--tanaw-fs-meta);
   font-weight: 550;
 }
 
@@ -333,7 +333,7 @@
   border-radius: var(--settings-radius);
   background: var(--tanaw-control-bg);
   color: var(--tanaw-text);
-  font-size: 0.9375rem;
+  font-size: var(--tanaw-fs-body);
   font-weight: 500;
   outline: 2px solid transparent;
   outline-offset: 1px;
@@ -404,7 +404,7 @@
 .tanaw-account-field-hint {
   display: block;
   margin-top: 0.4rem;
-  font-size: 0.8125rem;
+  font-size: var(--tanaw-fs-meta);
   line-height: 1.45;
 }
 .tanaw-account-field-error {
@@ -430,13 +430,13 @@
 }
 .tanaw-settings-readonly dt {
   color: var(--tanaw-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--tanaw-fs-meta);
   font-weight: 550;
 }
 .tanaw-settings-readonly dd {
   margin-top: 0.15rem;
   color: var(--tanaw-text);
-  font-size: 0.9375rem;
+  font-size: var(--tanaw-fs-body);
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -454,7 +454,7 @@
   background: color-mix(in srgb, var(--tanaw-warning-bg) 70%, transparent);
   box-shadow: inset 3px 0 0 var(--tanaw-gold-line);
   color: var(--tanaw-text);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   line-height: 1.5;
 }
 .tanaw-settings-note > svg {
@@ -507,20 +507,20 @@
   overflow-wrap: anywhere;
 }
 .tanaw-settings-identity h3 {
-  font-size: 1.125rem;
+  font-size: var(--tanaw-fs-heading);
   font-weight: 650;
   line-height: 1.35;
 }
 .tanaw-settings-identity-role {
   margin-top: 0.1rem;
   color: var(--tanaw-accent-ink);
-  font-size: 0.8125rem;
+  font-size: var(--tanaw-fs-meta);
   font-weight: 600;
 }
 .tanaw-settings-identity-email {
   margin-top: 0.15rem;
   color: var(--tanaw-text-secondary);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
 }
 
 .tanaw-settings-upload-tools {
@@ -530,7 +530,7 @@
 .tanaw-settings-upload-tools p {
   margin-top: 0.3rem;
   color: var(--tanaw-text-secondary);
-  font-size: 0.75rem;
+  font-size: var(--tanaw-fs-caption);
 }
 .tanaw-settings-upload-actions {
   display: flex;
@@ -544,13 +544,13 @@
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  min-height: 2.25rem;
+  min-height: 2.5rem;
   padding: 0.3rem 0.9rem;
   border: 1px solid transparent;
   border-radius: 999px;
   background: var(--tanaw-control-bg);
   color: var(--tanaw-accent-ink);
-  font-size: 0.8125rem;
+  font-size: var(--tanaw-fs-meta);
   font-weight: 600;
   transition:
     background-color var(--tanaw-duration-fast) var(--settings-ease),
@@ -633,7 +633,7 @@
   align-items: center;
   gap: 0.45rem;
   color: var(--tanaw-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--tanaw-fs-meta);
   font-weight: 550;
 }
 .tanaw-settings-action-status svg {
@@ -753,7 +753,7 @@ body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice 
   align-items: center;
   gap: 0.45rem;
   padding-inline: 0.15rem;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   transition: color var(--tanaw-duration-fast) var(--settings-ease);
 }
@@ -828,7 +828,7 @@ body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice 
   align-items: center;
   gap: 0.5rem;
   color: var(--tanaw-text);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 600;
 }
 .tanaw-choice:has(input:checked) .tanaw-choice-title {
@@ -838,7 +838,7 @@ body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice 
   display: block;
   margin-top: 0.15rem;
   color: var(--tanaw-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--tanaw-fs-meta);
   line-height: 1.45;
 }
 
@@ -874,14 +874,14 @@ body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice 
 .tanaw-display-column-title {
   padding: 0;
   color: var(--tanaw-text);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   line-height: 1.4;
 }
 .tanaw-display-help {
   margin: 0.15rem 0 0.75rem;
   color: var(--tanaw-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--tanaw-fs-meta);
   line-height: 1.45;
 }
 
@@ -1004,7 +1004,7 @@ body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice 
   gap: 0.4rem;
   min-height: 2.75rem;
   color: var(--tanaw-text-secondary);
-  font-size: 0.8125rem;
+  font-size: var(--tanaw-fs-meta);
   font-weight: 600;
 }
 .tanaw-display-status svg {
@@ -1139,7 +1139,7 @@ body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice 
     padding-top: 1.25rem;
   }
   .tanaw-settings-panel-header h2 {
-    font-size: 1.25rem;
+    font-size: var(--tanaw-fs-heading);
   }
   .tanaw-settings-group-actions {
     justify-content: flex-start;
@@ -1163,7 +1163,7 @@ body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice 
 
 @media (width >= 60rem) {
   .tanaw-settings-grid {
-    grid-template-columns: clamp(15rem, 19%, 18rem) minmax(0, 1fr);
+    grid-template-columns: clamp(16.5rem, 20%, 19.5rem) minmax(0, 1fr);
   }
   .tanaw-settings-rail {
     padding: 1.6rem 1rem 1.6rem var(--settings-gutter);
@@ -1179,7 +1179,7 @@ body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice 
   }
   .tanaw-settings-heading {
     margin-top: 0.15rem;
-    font-size: 1.75rem;
+    font-size: min(var(--tanaw-fs-page-title), 2rem);
   }
   .tanaw-settings-heading::after {
     margin-top: 0.45rem;

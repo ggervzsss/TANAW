@@ -174,12 +174,12 @@ function RouteLoadingFallback() {
   const isSettings = pathname.split("/")[2] === "settings";
   return (
     <div className="flex min-h-svh flex-col bg-(--tanaw-page-bg)">
-      <div aria-hidden="true" className={`h-22 shrink-0 max-sm:h-18 ${getPortalTopbarThemeClasses(resolvedTheme).frame}`} />
+      <div aria-hidden="true" className={`h-(--tanaw-topbar-height) shrink-0 ${getPortalTopbarThemeClasses(resolvedTheme).frame}`} />
       {isSettings ? (
         <PortalRouteSkeleton pathname={pathname} label={label} className="flex-1" />
       ) : (
         <div className="tanaw-portal-content flex-1 px-[clamp(1.5rem,4vw,4.5rem)] pt-9 pb-14 max-sm:px-4 max-sm:pt-6 max-sm:pb-8">
-          <PortalRouteSkeleton pathname={pathname} label={label} className="mx-auto max-w-420" />
+          <PortalRouteSkeleton pathname={pathname} label={label} className="mx-auto max-w-(--tanaw-content-max)" />
         </div>
       )}
     </div>

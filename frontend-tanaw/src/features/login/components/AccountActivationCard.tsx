@@ -104,7 +104,7 @@ function ActivationForm({ details, errors, isSubmitting, pageMessage, values, on
         />
       </div>
       <PasswordRequirements password={values.newPassword} className="mt-3" showTip={false} />
-      <p id="activation-password-tip" className="mt-2 mb-6 text-[0.8125rem] leading-5 text-(--tanaw-text-muted)">
+      <p id="activation-password-tip" className="mt-2 mb-6 text-(length:--tanaw-fs-meta) leading-5 text-(--tanaw-text-muted)">
         <strong className="font-semibold text-(--tanaw-text-secondary)">Tip:</strong> Spaces and Unicode characters are allowed. Password managers are supported. Special characters are optional.
       </p>
       {pageMessage && (
@@ -189,7 +189,7 @@ function PasswordField({
           aria-invalid={Boolean(error)}
           aria-describedby={[error ? errorId : null, guidanceId].filter(Boolean).join(" ") || undefined}
           data-form-error-focus
-          className="tanaw-auth-input h-full w-full rounded-tanaw-md bg-transparent pr-22 pl-12 text-[0.9375rem] outline-none"
+          className="tanaw-auth-input h-full w-full rounded-tanaw-md bg-transparent pr-22 pl-12 text-(length:--tanaw-fs-body) outline-none"
         />
         {error && <AlertCircle className="absolute right-12 h-5 w-5 text-(--tanaw-error)" strokeWidth={2.2} aria-hidden="true" />}
         <button

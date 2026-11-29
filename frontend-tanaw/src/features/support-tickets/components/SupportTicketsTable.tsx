@@ -31,7 +31,7 @@ export function SupportTicketsTable({ isItResponder, isLoading, onOpenTicket, ti
         </p>
       )}
       <div className="mt-4 overflow-x-auto">
-        <table className="support-tickets__table w-full min-w-260 table-fixed border-separate border-spacing-0 text-left text-sm">
+        <table className="support-tickets__table w-full min-w-260 table-fixed border-separate border-spacing-0 text-left text-(length:--tanaw-fs-body,1rem)">
           <colgroup>
             <col className="w-[12%]" />
             <col className="w-[20%]" />
@@ -40,10 +40,10 @@ export function SupportTicketsTable({ isItResponder, isLoading, onOpenTicket, ti
             <col className="w-[12%]" />
             <col className="w-[14%]" />
           </colgroup>
-          <thead className="text-xs font-semibold tracking-label text-(--tanaw-label) uppercase">
+          <thead className="tracking-label text-(length:--tanaw-fs-caption,0.8125rem) leading-5 font-semibold text-(--tanaw-label) uppercase">
             <tr>
               {HEADINGS.map((heading) => (
-                <th key={heading} className="px-4 py-2.5 whitespace-nowrap">
+                <th key={heading} className="px-4 py-3 whitespace-nowrap">
                   {heading}
                 </th>
               ))}
@@ -65,7 +65,7 @@ export function SupportTicketsTable({ isItResponder, isLoading, onOpenTicket, ti
         </table>
       </div>
 
-      <div className="mt-3 flex items-center justify-between gap-3 text-[13px] text-(--tanaw-text-secondary)">
+      <div className="mt-3 flex items-center justify-between gap-3 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
         <span className="tabular-nums">Showing {tickets.length} requests</span>
         <span>{isItResponder ? "IT request queue" : "Read only"}</span>
       </div>
@@ -116,14 +116,14 @@ function TicketRow({ ticket, onOpen, timeFormat }: { ticket: Request; onOpen: ()
   const attachments = ticket.attachments ?? [];
   return (
     <tr onClick={onOpen} className="group cursor-pointer">
-      <td className="px-4 py-4 align-top font-mono text-[13px] font-semibold text-(--tanaw-accent-ink)">{ticket.code}</td>
+      <td className="px-4 py-4 align-top font-mono text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-accent-ink)">{ticket.code}</td>
       <td className="px-4 py-4 align-top">
         <ExpandableTableText
           primary={ticket.enterpriseName ?? ticket.requesterName}
           secondary={ticket.enterpriseId ?? ticket.requesterEmail ?? ""}
           ariaLabel="ticket enterprise and ID"
           className="font-semibold text-(--tanaw-text)"
-          secondaryClassName="font-mono text-xs text-(--tanaw-text-muted)"
+          secondaryClassName="font-mono text-(length:--tanaw-fs-caption,0.8125rem) text-(--tanaw-text-muted)"
         />
       </td>
       <td className="px-4 py-4 align-top">
@@ -132,11 +132,11 @@ function TicketRow({ ticket, onOpen, timeFormat }: { ticket: Request; onOpen: ()
           secondary={ticket.description}
           ariaLabel="ticket subject and description"
           className="font-semibold text-(--tanaw-text)"
-          secondaryClassName="text-[13px] leading-relaxed text-(--tanaw-text-secondary)"
+          secondaryClassName="text-(length:--tanaw-fs-meta,0.875rem) leading-relaxed text-(--tanaw-text-secondary)"
           twoLines
         />
         {attachments.length > 0 && (
-          <p className="rounded-tanaw-sm mt-2 inline-flex items-center gap-1 bg-(--tanaw-selected-bg) px-2 py-1 text-xs font-semibold text-(--tanaw-accent-ink)">
+          <p className="rounded-tanaw-sm mt-2 inline-flex items-center gap-1 bg-(--tanaw-selected-bg) px-2 py-1 text-(length:--tanaw-fs-caption,0.8125rem) font-semibold text-(--tanaw-accent-ink)">
             <Paperclip size={12} aria-hidden="true" />
             {attachments.length} photo{attachments.length === 1 ? "" : "s"}
           </p>
@@ -149,8 +149,8 @@ function TicketRow({ ticket, onOpen, timeFormat }: { ticket: Request; onOpen: ()
         <TicketStatusBadge status={ticket.status} />
       </td>
       <td className="px-4 py-4 align-top">
-        <p className="text-[13px] text-(--tanaw-text-secondary) tabular-nums">{formatTicketTime(ticket.createdAt, timeFormat)}</p>
-        <button type="button" className="rounded-tanaw-sm mt-2 inline-flex items-center gap-1 text-[13px] font-semibold text-(--tanaw-accent-ink) group-hover:underline">
+        <p className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary) tabular-nums">{formatTicketTime(ticket.createdAt, timeFormat)}</p>
+        <button type="button" className="rounded-tanaw-sm mt-2 inline-flex items-center gap-1 text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-accent-ink) group-hover:underline">
           <Eye size={13} aria-hidden="true" />
           Inspect
         </button>

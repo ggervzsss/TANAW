@@ -117,15 +117,15 @@ export function DashboardMap({ enterprises, isEnterpriseError, onRetry }: Dashbo
               <ArrowLeft size={16} aria-hidden="true" />
               All barangays
             </button>
-            <h2 id="dashboard-map" className="m-0 flex min-w-0 items-baseline gap-2 text-base font-[650] text-(--tanaw-text)">
+            <h2 id="dashboard-map" className="m-0 flex min-w-0 items-baseline gap-2 text-(length:--tanaw-fs-lead,1.0625rem) font-[650] text-(--tanaw-text)">
               <span className="truncate">Barangay {openBarangay}</span>{" "}
-              <span className="shrink-0 text-[13px] font-medium text-(--tanaw-text-muted)">
+              <span className="shrink-0 text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-text-muted)">
                 {openCount} {openCount === 1 ? "enterprise" : "enterprises"}
               </span>
             </h2>
           </div>
         ) : (
-          <h2 id="dashboard-map" className="m-0 inline-flex items-center gap-2 text-base font-[650] text-(--tanaw-text)">
+          <h2 id="dashboard-map" className="m-0 inline-flex items-center gap-2 text-(length:--tanaw-fs-lead,1.0625rem) font-[650] text-(--tanaw-text)">
             <MapPin size={17} className="text-(--tanaw-accent-ink)" aria-hidden="true" />
             San Pedro, Laguna
           </h2>

@@ -122,7 +122,10 @@ export function ITSystemPage() {
       item.value === "email" && failedCount > 0 ? (
         <>
           {item.label}
-          <span aria-hidden="true" className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-(--tanaw-danger) px-1.5 text-xs font-bold text-(--tanaw-on-action) tabular-nums">
+          <span
+            aria-hidden="true"
+            className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-(--tanaw-danger) px-1.5 text-(length:--tanaw-fs-caption,0.8125rem) font-bold text-(--tanaw-on-action) tabular-nums"
+          >
             {failedCount}
           </span>
           <span className="sr-only">, {failedCount} not delivered</span>

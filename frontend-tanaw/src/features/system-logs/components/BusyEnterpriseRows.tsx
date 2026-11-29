@@ -23,7 +23,7 @@ export function BusyEnterpriseRows({ alerts, dashboardPath, timeFormat }: { aler
             <Link to={alertMapPath(alert, dashboardPath)} data-busy-row={alert.id} className={cn(activityColumns, activityRowClass, "tanaw-activity-row--pinned")}>
               <span className="tabular-nums">
                 <span className="block font-semibold">{formatActivityDate(alert.startedAt)}</span>
-                <span className="block text-(--tanaw-text-secondary)">Since {formatActivityTime(alert.startedAt, timeFormat)}</span>
+                <span className="block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">Since {formatActivityTime(alert.startedAt, timeFormat)}</span>
               </span>
               <span className="min-w-0">
                 <span className="tanaw-activity-title block font-semibold wrap-break-word">{alertKindLabel(alert)}</span>
@@ -37,9 +37,9 @@ export function BusyEnterpriseRows({ alerts, dashboardPath, timeFormat }: { aler
               </span>
               <span className="min-w-0">
                 <span className="block font-semibold wrap-break-word">{place}</span>
-                <span className="block text-[13px] text-(--tanaw-text-secondary)">Enterprise</span>
+                <span className="block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">Enterprise</span>
               </span>
-              <span className="line-clamp-3 min-w-0 leading-normal wrap-break-word text-(--tanaw-text-secondary)">
+              <span className="line-clamp-3 min-w-0 text-(length:--tanaw-fs-meta,0.875rem) leading-normal wrap-break-word text-(--tanaw-text-secondary)">
                 {alert.summary}
                 <span className="sr-only"> Opens {place} on the Dashboard map.</span>
               </span>

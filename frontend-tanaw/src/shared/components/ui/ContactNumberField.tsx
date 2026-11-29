@@ -28,14 +28,14 @@ export function ContactNumberField({ name, label, value, onChange, error, requir
 
   return (
     <label data-field-name={name} className="block">
-      <span className="mb-1.5 block text-[11px] font-bold tracking-wide text-slate-500 uppercase">{label}</span>
+      <span className="mb-1.5 block text-(length:--tanaw-fs-caption) font-bold tracking-wide text-slate-500 uppercase">{label}</span>
       <div
         className={[
           "focus-within:border-tanaw-green focus-within:ring-tanaw-green/15 flex w-full overflow-hidden rounded-xl border bg-white transition focus-within:ring-4 dark:bg-[#0f172a]",
           displayedError ? "border-red-300" : "border-slate-300",
         ].join(" ")}
       >
-        <span className="flex items-center border-r border-slate-200 bg-slate-50 px-4 text-sm font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">+63</span>
+        <span className="flex items-center border-r border-slate-200 bg-slate-50 px-4 text-(length:--tanaw-fs-body) font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">+63</span>
         <input
           name={`${name}Local`}
           type="tel"
@@ -54,12 +54,12 @@ export function ContactNumberField({ name, label, value, onChange, error, requir
             handleValueChange(event.clipboardData.getData("text"));
           }}
           placeholder="9171234567"
-          className="min-w-0 flex-1 px-4 py-3 text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
+          className="min-w-0 flex-1 px-4 py-3 text-(length:--tanaw-fs-body) font-medium text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500"
         />
       </div>
       <input type="hidden" name={name} value={normalizedValue} />
       {displayedError && (
-        <p id={descriptionId} role="alert" className="mt-1.5 text-xs font-semibold text-red-600">
+        <p id={descriptionId} role="alert" className="mt-1.5 text-(length:--tanaw-fs-meta) font-semibold text-red-600">
           {displayedError}
         </p>
       )}

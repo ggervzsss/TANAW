@@ -27,7 +27,7 @@ export function StaffReportsFilters({ rows, filters, onChange }: StaffReportsFil
     <div role="search" aria-label="Filter reports" className="tanaw-staff-filters mt-2 grid grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))] items-end gap-3 max-lg:grid-cols-2 max-sm:grid-cols-1">
       <div className="flex min-w-0 items-end gap-2">
         <div className="min-w-0 flex-1">
-          <span aria-hidden="true" className="mb-2 block text-[0.8125rem] font-semibold text-(--tanaw-text-secondary)">
+          <span aria-hidden="true" className="mb-2 block text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-secondary)">
             Search
           </span>
           <SearchField value={filters.query} onChange={(query) => onChange({ query })} placeholder={placeholder} label="Search reports" maxLength={120} />

@@ -14,11 +14,11 @@ export function TicketAttachments({ attachments }: { attachments: RequestAttachm
     <>
       <section className="support-tickets__section">
         <div className="flex items-center justify-between gap-3">
-          <h4 className="flex items-center gap-2 text-[0.9375rem] font-[650] text-(--tanaw-text)">
+          <h4 className="flex items-center gap-2 text-(length:--tanaw-fs-lead,1.0625rem) font-[650] text-(--tanaw-text)">
             <Paperclip size={16} aria-hidden="true" className="text-(--tanaw-accent-ink)" />
             Photos
           </h4>
-          <span className="text-[13px] text-(--tanaw-text-muted)">{attachments.length} attached</span>
+          <span className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">{attachments.length} attached</span>
         </div>
         {attachments.length > 0 ? (
           <div className="mt-3 grid gap-1 sm:grid-cols-2">
@@ -31,14 +31,14 @@ export function TicketAttachments({ attachments }: { attachments: RequestAttachm
               >
                 <TicketAttachmentImage attachment={attachment} alt="" className="rounded-tanaw-sm h-16 w-16 object-cover" />
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold text-(--tanaw-text)">{attachment.fileName}</span>
-                  <span className="mt-1 block text-xs text-(--tanaw-text-muted)">{formatFileSize(attachment.sizeBytes)}</span>
+                  <span className="block truncate text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text)">{attachment.fileName}</span>
+                  <span className="mt-1 block text-(length:--tanaw-fs-caption,0.8125rem) text-(--tanaw-text-muted)">{formatFileSize(attachment.sizeBytes)}</span>
                 </span>
               </button>
             ))}
           </div>
         ) : (
-          <p className="mt-3 text-sm text-(--tanaw-text-secondary)">No photos were attached to this request.</p>
+          <p className="mt-3 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">No photos were attached to this request.</p>
         )}
       </section>
 
@@ -52,7 +52,7 @@ function TicketAttachmentPreview({ attachment, onClose }: { attachment: RequestA
     <ModalFrame title={attachment.fileName} eyebrow="Ticket Photo" onClose={onClose} maxWidthClassName="max-w-4xl">
       <div className="rounded-tanaw-lg bg-(--tanaw-surface-inset) p-3">
         <TicketAttachmentImage attachment={attachment} alt={attachment.fileName} className="rounded-tanaw-md max-h-[70vh] w-full object-contain" isFullPreview />
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-[13px] text-(--tanaw-text-secondary)">
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
           <span className="truncate">{attachment.fileName}</span>
           <span>{formatFileSize(attachment.sizeBytes)}</span>
         </div>
@@ -77,7 +77,7 @@ function AttachmentImageFallback({ className, isFullPreview, message }: { classN
     <div className={cn(className, "flex items-center justify-center bg-(--tanaw-surface-inset) text-center text-(--tanaw-text-secondary)", isFullPreview && "min-h-72")}>
       <span className="flex max-w-full flex-col items-center gap-2 px-3">
         <ImageIcon size={isFullPreview ? 30 : 18} aria-hidden="true" className="text-(--tanaw-text-muted)" />
-        {isFullPreview && <span className="text-sm font-medium">{message}</span>}
+        {isFullPreview && <span className="text-(length:--tanaw-fs-body,1rem) font-medium">{message}</span>}
       </span>
     </div>
   );

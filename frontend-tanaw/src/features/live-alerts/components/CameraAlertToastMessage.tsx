@@ -8,11 +8,11 @@ export function CameraAlertToastMessage({ alert, since, onViewOnMap }: { alert: 
       <span className="block font-semibold">
         {alertKindLabel(alert)}: {alertPlace(alert)}
       </span>
-      {since && <span className="mt-0.5 block text-[0.8125rem] font-normal tabular-nums">{since}</span>}
+      {since && <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) font-normal tabular-nums">{since}</span>}
       <button
         type="button"
         onClick={onViewOnMap}
-        className="mt-1 inline-flex min-h-7 items-center rounded-sm text-[0.8125rem] font-semibold text-(--tanaw-accent-ink) underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)"
+        className="mt-1 inline-flex min-h-7 items-center rounded-sm text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-accent-ink) underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)"
       >
         View on map
       </button>

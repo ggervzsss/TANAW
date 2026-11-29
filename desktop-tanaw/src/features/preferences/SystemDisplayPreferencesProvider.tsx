@@ -9,7 +9,7 @@ import {
   defaultDisplayPreferences,
   sameDisplayPreferences,
   SystemDisplayPreferencesContext,
-  textSizeRootValue,
+  textSizeScale,
   toDisplayPreferences,
   type DisplayPreferences,
   type PreferenceSaveStatus,
@@ -71,7 +71,8 @@ export function SystemDisplayPreferencesProvider({ children }: { children: React
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.textSize = displayPreferences.textSize;
-    root.style.setProperty("--tanaw-root-font-size", textSizeRootValue(displayPreferences.textSize));
+    // A multiplier of the fluid root size (index.css), so the choice holds at every window size.
+    root.style.setProperty("--tanaw-text-scale", String(textSizeScale(displayPreferences.textSize)));
   }, [displayPreferences]);
 
   const persist = useCallback((snapshot: DisplayPreferences, targetAccountId?: string) => {

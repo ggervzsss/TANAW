@@ -272,7 +272,8 @@ test.describe("IT Enterprises list", () => {
     await expect(statuses.getByRole("option", { name: /^All\s*4$/ })).toHaveAttribute("aria-selected", "true");
     await expect(statuses.getByRole("option", { name: /^Needs Attention\s*1$/ })).toBeVisible();
     await expect(statuses.getByRole("option", { name: /^Invitation Pending\s*2$/ })).toBeVisible();
-    await expect(statuses.getByRole("option", { name: /^Sending Data\s*1$/ })).toBeVisible();
+    await expect(statuses.getByRole("option")).toHaveCount(3);
+    await expect(statuses.getByRole("option", { name: /Sending Data/ })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(statuses).toBeHidden();
 
@@ -321,6 +322,11 @@ test.describe("IT Enterprises list", () => {
     await page.getByRole("searchbox", { name: "Search enterprises" }).fill("nowhere");
     await expect(page.getByText("No enterprises match.")).toBeVisible();
     await page.getByRole("button", { name: "Show all enterprises" }).click();
+    await expect(page.locator("tbody tr")).toHaveCount(4);
+
+    // An old link to the removed Sending Data filter shows every enterprise.
+    await page.goto("/it/enterprises?show=sending");
+    await expect(page.getByRole("combobox", { name: "Account Status" })).toContainText("All");
     await expect(page.locator("tbody tr")).toHaveCount(4);
   });
 
