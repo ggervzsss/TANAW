@@ -66,7 +66,7 @@ export function SegmentedControl({ options, value, onChange, ariaLabel, size = "
             onKeyDown={onKeyDown}
             className={cn(
               "relative isolate inline-flex items-center gap-2 rounded-full font-semibold whitespace-nowrap transition-[color,background-color,scale] duration-200 ease-tanaw-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 motion-reduce:transition-none",
-              size === "sm" ? "px-3 py-1.5 text-[0.8125rem] pointer-coarse:min-h-11" : "px-4 py-2 text-sm pointer-coarse:min-h-11",
+              size === "sm" ? "px-3.5 py-1.5 text-(length:--tanaw-fs-meta) pointer-coarse:min-h-11" : "px-4 py-2 text-[0.9375rem] pointer-coarse:min-h-11",
               "shrink-0",
               selected ? "text-(--tanaw-accent-ink)" : "text-(--tanaw-text-secondary) hover:bg-(--tanaw-control-bg) hover:text-(--tanaw-text)",
             )}
@@ -82,7 +82,7 @@ export function SegmentedControl({ options, value, onChange, ariaLabel, size = "
             )}
             {option.label}
             {option.count !== undefined && (
-              <span className={cn("rounded-full px-1.5 text-xs tabular-nums", selected ? "bg-(--tanaw-accent-ink)/12 text-(--tanaw-accent-ink)" : "bg-(--tanaw-control-bg) text-(--tanaw-text-muted)")}>
+              <span className={cn("rounded-full px-1.5 text-(length:--tanaw-fs-caption) tabular-nums", selected ? "bg-(--tanaw-accent-ink)/12 text-(--tanaw-accent-ink)" : "bg-(--tanaw-control-bg) text-(--tanaw-text-muted)")}>
                 {option.count}
               </span>
             )}

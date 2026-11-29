@@ -31,7 +31,7 @@
     border-radius: 12px;
     background: var(--tanaw-control-bg);
     color: var(--tanaw-text);
-    font-size: 15px;
+    font-size: var(--tanaw-fs-body, 1rem);
     font-weight: 600;
     white-space: nowrap;
     transition:
@@ -57,14 +57,14 @@
   /* How many filters are on: a small Civic Green count, the one solid mark on the button. */
   .tanaw-phone-filters__count {
     display: inline-grid;
-    min-width: 20px;
-    height: 20px;
+    min-width: 22px;
+    height: 22px;
     place-items: center;
     padding: 0 6px;
     border-radius: 999px;
     background: var(--tanaw-action);
     color: var(--tanaw-on-action);
-    font-size: 12px;
+    font-size: var(--tanaw-fs-caption, 0.8125rem);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
@@ -98,7 +98,7 @@
   background: var(--tanaw-surface-raised);
   box-shadow: var(--shadow-tanaw-dialog);
   color: var(--tanaw-text);
-  font-size: 15px;
+  font-size: var(--tanaw-fs-body, 1rem);
   outline: none;
   animation: tanaw-phone-filters-rise 260ms var(--ease-tanaw-out);
 }

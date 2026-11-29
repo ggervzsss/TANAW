@@ -31,7 +31,7 @@ export function NotificationsPage({ role }: NotificationsPageProps) {
       <PageHeader title="Notifications" description={roleDescription[role]} />
       <section aria-labelledby="all-notifications-title" className="border-t border-(--tanaw-border-soft)">
         <div className="flex items-center justify-between gap-3 border-b border-(--tanaw-border-soft) py-3">
-          <h2 id="all-notifications-title" className="flex items-center gap-2 text-base font-[650] text-(--tanaw-text)">
+          <h2 id="all-notifications-title" className="flex items-center gap-2 text-(length:--tanaw-fs-lead,1.0625rem) font-[650] text-(--tanaw-text)">
             <Bell size={16} className="text-(--tanaw-accent-ink)" aria-hidden="true" />
             All Notifications
           </h2>
@@ -39,7 +39,7 @@ export function NotificationsPage({ role }: NotificationsPageProps) {
             type="button"
             disabled={allNotifications.length === 0 || unreadCount === 0}
             onClick={markAllAsRead}
-            className="group inline-flex min-h-9 shrink-0 items-center gap-2 rounded-tanaw-md px-3 text-[13px] max-md:-mr-3 max-md:min-h-11 font-semibold text-(--tanaw-accent-ink) transition-[background-color,color,scale] duration-200 ease-tanaw-out hover:bg-(--tanaw-control-bg-hover) enabled:active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) disabled:cursor-not-allowed disabled:text-(--tanaw-interactive-disabled-text) disabled:hover:bg-transparent"
+            className="group inline-flex min-h-9 shrink-0 items-center gap-2 rounded-tanaw-md px-3 text-(length:--tanaw-fs-meta,0.875rem) max-md:-mr-3 max-md:min-h-11 font-semibold text-(--tanaw-accent-ink) transition-[background-color,color,scale] duration-200 ease-tanaw-out hover:bg-(--tanaw-control-bg-hover) enabled:active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) disabled:cursor-not-allowed disabled:text-(--tanaw-interactive-disabled-text) disabled:hover:bg-transparent"
           >
             <CheckCheck size={14} aria-hidden="true" className="transition-transform duration-200 ease-tanaw-out group-enabled:group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
             Mark all read

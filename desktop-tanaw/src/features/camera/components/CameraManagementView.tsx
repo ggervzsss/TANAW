@@ -9,6 +9,7 @@ import { CameraAddModal } from "./CameraAddModal";
 import { useSkeletonReveal } from "../../../ui-kit";
 import { CameraList } from "./CameraList";
 import { CameraPreviewPanel } from "./CameraPreviewPanel";
+import { useNotificationFocus } from "../../notifications/hooks/useNotificationFocus";
 
 type CameraManagementViewProps = {
   cameras: Camera[];
@@ -63,6 +64,15 @@ export function CameraManagementView({ cameras, setCameras, storageKey }: Camera
     streamUrl,
     warnings,
   } = useCameraManagement({ cameras, setCameras, storageKey });
+  // A notification about one camera opens Camera Setup with that camera selected, once the saved
+  // cameras have loaded (loading selects the first camera).
+  useNotificationFocus("cameras", ({ cameraId }) => {
+    if (cameraId === undefined) return true;
+    if (camerasLoading || !cameras.some((camera) => camera.id === cameraId)) return false;
+    setActiveCamId(cameraId);
+    setIsEditMode(false);
+    return true;
+  });
   const showingSettings = Boolean(isEditMode && activeCam && editForm);
   // My Cameras' rows fade in where their placeholders stood, when the placeholders were seen.
   const listReveal = useSkeletonReveal(camerasLoading && cameras.length === 0);

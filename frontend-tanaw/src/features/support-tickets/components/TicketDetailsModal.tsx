@@ -19,7 +19,7 @@ type TicketDetailsModalProps = {
 };
 
 /** A section heading inside the request window: Inter 650, sentence case. */
-export const ticketSectionHeading = "flex items-center gap-2 text-[0.9375rem] font-[650] text-(--tanaw-text)";
+export const ticketSectionHeading = "flex items-center gap-2 text-(length:--tanaw-fs-lead,1.0625rem) font-[650] text-(--tanaw-text)";
 
 export function TicketDetailsModal({ mode, ticketId, timeFormat, onClose }: TicketDetailsModalProps) {
   const { detailQuery, isReplyPending, isStatusPending, reply, replyError, actionError, setReply, submitReply, updateStatus, reopen, moveToGroup } = useTicketDetails(ticketId);
@@ -103,19 +103,19 @@ function TicketDetailSkeleton() {
             <Skeleton className="h-4 w-32" />
           </span>
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
-            <Skeleton className="h-8.5 w-full rounded-tanaw-md" />
-            <Skeleton className="h-8.5 w-full rounded-tanaw-md" />
+            <Skeleton className="rounded-tanaw-md h-8.5 w-full" />
+            <Skeleton className="rounded-tanaw-md h-8.5 w-full" />
           </div>
           <span className="mt-4 mb-1.5 flex h-[19.5px] items-center">
             <Skeleton className="h-3 w-12" />
           </span>
-          <Skeleton className="h-10 w-full rounded-tanaw-md" />
+          <Skeleton className="rounded-tanaw-md h-10 w-full" />
         </div>
         <div className="support-tickets__section">
           <span className="flex h-[1.41rem] items-center">
             <Skeleton className="h-4 w-28" />
           </span>
-          <Skeleton className="mt-4 h-20 w-full rounded-tanaw-md" />
+          <Skeleton className="rounded-tanaw-md mt-4 h-20 w-full" />
         </div>
       </div>
     </div>
@@ -180,9 +180,9 @@ function TicketSummary({ ticket }: { ticket: RequestDetail }) {
     <div className="support-tickets__section">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-mono text-[13px] font-semibold text-(--tanaw-accent-ink)">{ticket.code}</p>
-          <h3 className="mt-1 text-xl leading-snug font-[650] tracking-[-0.01em] text-(--tanaw-text)">{ticket.title}</h3>
-          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-(--tanaw-text-secondary)">{ticket.description}</p>
+          <p className="font-mono text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-accent-ink)">{ticket.code}</p>
+          <h3 className="mt-1 text-(length:--tanaw-fs-heading,1.25rem) leading-snug font-[650] tracking-[-0.01em] text-(--tanaw-text)">{ticket.title}</h3>
+          <p className="mt-2 max-w-3xl text-(length:--tanaw-fs-body,1rem) leading-relaxed text-(--tanaw-text-secondary)">{ticket.description}</p>
         </div>
         <TicketStatusBadge status={ticket.status} />
       </div>
@@ -194,11 +194,16 @@ function AccountChangePanel({ ticket, isItResponder, isPending, onDecide }: { ti
   const change = ticket.accountChange;
   if (!change) return null;
   const open = ticket.status === "In Progress";
-  const waiting = change.verification === "pending_verification" ? "The new address must be verified before you can approve it." : change.verification === "expired" ? "The verification link expired. The enterprise has to ask again." : null;
+  const waiting =
+    change.verification === "pending_verification"
+      ? "The new address must be verified before you can approve it."
+      : change.verification === "expired"
+        ? "The verification link expired. The enterprise has to ask again."
+        : null;
   return (
     <section className="support-tickets__section">
       <h4 className={ticketSectionHeading}>Account change</h4>
-      <dl className="mt-3 grid gap-2 text-sm">
+      <dl className="mt-3 grid gap-2 text-(length:--tanaw-fs-body,1rem)">
         <div className="flex gap-2">
           <dt className="w-28 shrink-0 text-(--tanaw-text-muted)">{change.label}</dt>
           <dd className="font-semibold text-(--tanaw-text)">
@@ -206,7 +211,7 @@ function AccountChangePanel({ ticket, isItResponder, isPending, onDecide }: { ti
           </dd>
         </div>
       </dl>
-      {waiting && <p className="mt-3 text-sm font-medium text-(--tanaw-warn-ink)">{waiting}</p>}
+      {waiting && <p className="mt-3 text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-warn-ink)">{waiting}</p>}
       {isItResponder && open && (
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
           <Button variant="secondary" size="sm" disabled={!change.canApprove || isPending} onClick={() => onDecide("Approved")}>
@@ -237,7 +242,7 @@ function TicketStatusControl({ isItResponder, isStatusPending: isPending, onStat
       {isItResponder ? (
         <>
           {isAccountChange && (
-            <p className="mt-4 text-sm text-(--tanaw-text-secondary)">
+            <p className="mt-4 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
               {ticket.status === "In Progress" ? "Approve this change, or resolve it without approving, under Account change." : "This account change is decided."}
             </p>
           )}
@@ -257,12 +262,12 @@ function TicketStatusControl({ isItResponder, isStatusPending: isPending, onStat
           )}
           {!isAccountChange && (
             <label className="mt-4 block">
-              <span className="mb-1.5 block text-[13px] font-medium text-(--tanaw-text-secondary)">Group</span>
+              <span className="mb-1.5 block text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-text-secondary)">Group</span>
               <select
                 value={ticket.group}
                 disabled={isPending}
                 onChange={(event) => onGroupChange(event.target.value as RequestGroup)}
-                className={`${controlClassName} h-10 w-full px-3 text-sm`}
+                className={`${controlClassName} h-11 w-full px-3 text-(length:--tanaw-fs-body,1rem)`}
               >
                 {REQUEST_GROUPS.filter((group) => group !== "Account change").map((group) => (
                   <option key={group} value={group}>
@@ -272,10 +277,12 @@ function TicketStatusControl({ isItResponder, isStatusPending: isPending, onStat
               </select>
             </label>
           )}
-          {actionError && <p className="mt-2 text-[13px] font-medium text-(--tanaw-error)">{actionError}</p>}
+          {actionError && <p className="mt-2 text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-error)">{actionError}</p>}
         </>
       ) : (
-        <p className="rounded-tanaw-md mt-4 bg-(--tanaw-surface-inset) px-4 py-3 text-sm text-(--tanaw-text-secondary)">IT handles requests. You can read this request and its conversation.</p>
+        <p className="rounded-tanaw-md mt-4 bg-(--tanaw-surface-inset) px-4 py-3 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
+          IT handles requests. You can read this request and its conversation.
+        </p>
       )}
     </section>
   );

@@ -16,7 +16,7 @@
   font-family: inherit !important;
 }
 .enterprise-shell .enterprise-content:has(.camera-management) {
-  padding: 28px 36px 24px;
+  padding: 1.75rem 2.25rem 1.5rem;
   background: var(--tanaw-page-gradient);
 }
 .camera-management {
@@ -36,8 +36,8 @@
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 8px 20px;
-  margin-bottom: 20px;
+  gap: 0.5rem 1.25rem;
+  margin-bottom: 1.25rem;
   padding-inline: 2px;
 }
 .camera-page-heading h2 {
@@ -52,7 +52,7 @@
   white-space: nowrap;
 }
 .camera-page-heading p {
-  margin-top: 4px;
+  margin-top: 0.25rem;
   color: var(--tanaw-text-secondary);
   font-size: 0.875rem;
   font-weight: 400;
@@ -61,9 +61,9 @@
 .camera-page-heading > div::before {
   /* A short Seal Gold rule names the page without adding a band. */
   display: block;
-  width: 28px;
+  width: 1.75rem;
   height: 2px;
-  margin-bottom: 10px;
+  margin-bottom: 0.625rem;
   border-radius: 2px;
   background: var(--tanaw-gold-line);
   content: "";
@@ -76,9 +76,9 @@
 .camera-workspace {
   display: grid;
   flex: 1;
-  grid-template-columns: clamp(220px, 17.5vw, 264px) minmax(0, 1fr);
+  grid-template-columns: clamp(14.5rem, 17.5vw, 17rem) minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  gap: clamp(14px, 1.4vw, 24px);
+  gap: clamp(0.875rem, 1.4vw, 1.5rem);
   min-height: 0;
 }
 .camera-workspace[data-camera-view="settings"] {
@@ -88,8 +88,14 @@
   min-width: 0;
   min-height: 0;
 }
+/* Camera Settings stands as a centred dialog on the page wash rather than filling the page. */
+.camera-workspace[data-camera-view="settings"] > .camera-workspace-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 .camera-workspace[data-camera-view="monitoring"] .camera-workspace-main {
-  padding-inline-start: clamp(14px, 1.4vw, 24px);
+  padding-inline-start: clamp(0.875rem, 1.4vw, 1.5rem);
   border-inline-start: 1px solid var(--camera-hairline);
 }
 
@@ -102,15 +108,15 @@
   flex-direction: column;
   align-self: start;
   /* 6px all round keeps edge controls' 5px focus rings inside the clip. */
-  padding: 6px;
+  padding: 0.375rem;
   overflow: hidden;
 }
 .camera-list-heading {
   display: flex;
   flex: none;
   align-items: center;
-  min-height: 44px;
-  padding: 0 2px 8px 6px;
+  min-height: 2.75rem;
+  padding: 0 2px 0.5rem 0.375rem;
 }
 .camera-list-heading h3 {
   min-width: 0;
@@ -126,9 +132,9 @@
 .camera-list-items {
   display: grid;
   align-content: start;
-  gap: 4px;
+  gap: 0.25rem;
   min-height: 0;
-  padding: 4px 2px 10px;
+  padding: 0.25rem 2px 0.625rem;
   overflow: auto;
   scrollbar-width: thin;
 }
@@ -140,13 +146,13 @@
 .camera-list-item {
   position: relative;
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-columns: 2.75rem minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
+  gap: 0.625rem;
   width: 100%;
-  min-height: 64px;
+  min-height: 4rem;
   /* The end padding keeps the name and status clear of the delete button. */
-  padding: 10px 48px 10px 8px;
+  padding: 0.625rem 3rem 0.625rem 0.5rem;
   border: 0;
   border-radius: 14px;
   background: transparent;
@@ -157,10 +163,10 @@
 .camera-list-item::before {
   /* The selection mark: a short Civic Green bar that grows in on selection. */
   position: absolute;
-  top: 14px;
-  bottom: 14px;
+  top: 0.875rem;
+  bottom: 0.875rem;
   left: 0;
-  width: 3px;
+  width: 0.1875rem;
   border-radius: 3px;
   background: var(--tanaw-action);
   content: "";
@@ -192,8 +198,8 @@
 }
 .camera-list-glyph {
   display: grid;
-  width: 40px;
-  height: 40px;
+  width: 2.5rem;
+  height: 2.5rem;
   justify-self: center;
   place-items: center;
   border: 1px solid var(--camera-hairline);
@@ -210,7 +216,7 @@
 }
 .camera-list-item-copy {
   display: grid;
-  gap: 3px;
+  gap: 0.1875rem;
   min-width: 0;
 }
 .camera-list-item strong,
@@ -219,21 +225,29 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A name takes a second line in a narrow rail rather than losing its end. */
 .camera-list-item strong {
-  font-size: 0.875rem;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: var(--tanaw-fs-control);
   font-weight: 600;
   line-height: 1.3;
 }
 .camera-list-zone,
 .camera-list-item-footer {
   color: var(--tanaw-text-secondary);
-  font-size: 0.75rem;
+  font-size: var(--tanaw-fs-caption);
   line-height: 1.35;
 }
+/* In a narrow rail the status wraps under the analysis mode instead of running past the row. */
 .camera-list-item-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 0.25rem 0.375rem;
   margin-top: 2px;
   white-space: nowrap;
 }
@@ -247,10 +261,10 @@
 .camera-list-delete {
   position: absolute;
   top: 50%;
-  right: 8px;
+  right: 0.5rem;
   display: grid;
-  width: 34px;
-  height: 34px;
+  width: 2.125rem;
+  height: 2.125rem;
   place-items: center;
   border: 0;
   border-radius: 10px;
@@ -282,42 +296,42 @@
 .camera-list-empty,
 .camera-list-footer p {
   color: var(--tanaw-text-secondary);
-  font-size: 0.75rem;
+  font-size: var(--tanaw-fs-caption);
   line-height: 1.5;
 }
 .camera-list-empty {
-  padding: 10px 8px;
+  padding: 0.625rem 0.5rem;
 }
 .camera-list-placeholders {
   display: grid;
-  gap: 4px;
+  gap: 0.25rem;
 }
 .camera-list-placeholder {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-columns: 2.75rem minmax(0, 1fr);
   align-items: center;
-  gap: 10px;
-  min-height: 64px;
-  padding: 10px 10px 10px 8px;
+  gap: 0.625rem;
+  min-height: 4rem;
+  padding: 0.625rem 0.625rem 0.625rem 0.5rem;
 }
 .camera-list-placeholder-glyph {
-  width: 40px;
-  height: 40px;
+  width: 2.5rem;
+  height: 2.5rem;
   justify-self: center;
   border-radius: 12px;
 }
 /* Same rhythm as an entry's name, zone and status line, so the rows keep their height. */
 .camera-list-placeholder-copy {
   display: grid;
-  gap: 3px;
+  gap: 0.1875rem;
 }
 .camera-list-footer {
   flex: none;
-  padding-top: 10px;
+  padding-top: 0.625rem;
   border-top: 1px solid var(--camera-hairline);
 }
 .camera-list-footer p {
-  margin-top: 8px;
+  margin-top: 0.5rem;
 }
 .camera-list-footer .camera-add-button {
   border-color: transparent;
@@ -342,13 +356,13 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 14px;
+  gap: 0.625rem 0.875rem;
 }
 .camera-preview-heading {
   flex: none;
   justify-content: flex-start;
   /* 6px inline room so the edge buttons' focus rings are not clipped by the card. */
-  padding: 6px 6px 18px;
+  padding: 0.375rem 0.375rem 1.125rem;
   border-bottom: 1px solid var(--camera-hairline);
 }
 .camera-identity-icon,
@@ -369,7 +383,7 @@
 .camera-identity-title {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 0.625rem;
 }
 .camera-identity-title h3 {
   overflow: hidden;
@@ -387,8 +401,8 @@
 .camera-identity p {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 4px;
+  gap: 0.375rem;
+  margin-top: 0.25rem;
   color: var(--tanaw-text-secondary);
   font-size: 0.8125rem;
   line-height: 1.4;
@@ -404,17 +418,17 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
 }
 .camera-preview-layout {
   display: grid;
   flex: 1;
   /* The metrics column is wide enough for two tiles side by side with their titles unbroken. */
-  grid-template-columns: minmax(0, 1fr) clamp(280px, 26vw, 368px);
+  grid-template-columns: minmax(0, 1fr) clamp(17.5rem, 26vw, 23rem);
   align-content: start;
-  gap: clamp(14px, 1.5vw, 24px);
+  gap: clamp(0.875rem, 1.5vw, 1.5rem);
   min-height: 0;
-  padding: 20px 6px 6px;
+  padding: 1.25rem 0.375rem 0.375rem;
   overflow: auto;
   scrollbar-width: thin;
   container-type: size;
@@ -428,7 +442,7 @@
 }
 .camera-preview-toolbar {
   flex: none;
-  padding-bottom: 12px;
+  padding-bottom: 0.75rem;
 }
 .camera-preview-actions {
   margin-inline-start: auto;
@@ -437,7 +451,7 @@
 .camera-metrics-heading h4 {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
   color: var(--tanaw-text);
   font-size: 0.9375rem;
   font-weight: 600;
@@ -468,7 +482,7 @@
   width: 100%;
   height: 100%;
   max-height: none;
-  padding: clamp(12px, 1.25vw, 20px);
+  padding: clamp(0.75rem, 1.25vw, 1.25rem);
   background: var(--tanaw-page);
 }
 .camera-preview-surface:fullscreen .camera-preview-frame {
@@ -479,15 +493,15 @@
 .camera-preview-notices {
   display: grid;
   flex: none;
-  gap: 8px;
-  padding-bottom: 12px;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
 }
 .camera-preview-feedback {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
-  padding: 10px 12px;
+  gap: 0.5rem 0.625rem;
+  padding: 0.625rem 0.75rem;
   border: 0;
   border-radius: 12px;
   background: var(--tanaw-danger-surface);
@@ -496,24 +510,24 @@
   line-height: 1.45;
 }
 .camera-preview-feedback span {
-  flex: 1 1 170px;
+  flex: 1 1 10.625rem;
   overflow-wrap: anywhere;
 }
 .camera-preview-surface > .camera-preview-feedback {
   flex: none;
-  margin-top: 10px;
+  margin-top: 0.625rem;
 }
 .camera-preview-card--loading .camera-preview-heading {
-  gap: 14px;
+  gap: 0.875rem;
 }
 .camera-skeleton-icon {
-  width: 44px;
-  height: 44px;
+  width: 2.75rem;
+  height: 2.75rem;
   flex: none;
   border-radius: 14px;
 }
 .camera-preview-card--loading .camera-preview-toolbar {
-  min-height: 46px;
+  min-height: 2.875rem;
 }
 .camera-skeleton-stage {
   width: 100%;
@@ -527,14 +541,14 @@
   height: 100%;
   min-height: 0;
   flex-direction: column;
-  gap: 16px;
+  gap: 1rem;
 }
 .camera-empty-state > .camera-settings-error {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 16px;
+  gap: 0.625rem 1rem;
 }
 .camera-no-selection {
   display: flex;
@@ -543,16 +557,16 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 32px 24px;
+  padding: 2rem 1.5rem;
   text-align: center;
   animation: camera-rise 320ms var(--camera-ease) both;
 }
 .camera-no-selection-icon {
   display: grid;
-  width: 56px;
-  height: 56px;
+  width: 3.5rem;
+  height: 3.5rem;
   place-items: center;
-  margin-bottom: 16px;
+  margin-bottom: 1rem;
   border-radius: 18px;
   background: var(--tanaw-selected-bg);
   color: var(--tanaw-accent-ink);
@@ -565,7 +579,7 @@
 }
 .camera-no-selection p {
   max-width: 24rem;
-  margin-top: 6px;
+  margin-top: 0.375rem;
   color: var(--tanaw-text-secondary);
   font-size: 0.875rem;
   line-height: 1.5;
@@ -573,7 +587,7 @@
 
 /* Live Metrics: one soft surface beside the video. */
 .camera-live-metrics {
-  --metrics-padding: clamp(14px, 1.3vw, 18px);
+  --metrics-padding: clamp(0.875rem, 1.3vw, 1.125rem);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -673,9 +687,9 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 8px;
-  min-height: 24px;
-  margin-bottom: 14px;
+  gap: 0.5rem;
+  min-height: 1.5rem;
+  margin-bottom: 0.875rem;
 }
 /*
  * The live counts sit in a 2 x 2 grid of soft tinted tiles: Entry and Exit on top, occupancy and
@@ -712,7 +726,7 @@ html.dark .camera-live-metrics {
   display: grid;
   flex: none;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 0.625rem;
   container-type: inline-size;
 }
 .camera-metrics-grid[data-mode="open-space"] {
@@ -726,10 +740,10 @@ html.dark .camera-live-metrics {
   display: grid;
   grid-row: span 3;
   grid-template-rows: subgrid;
-  row-gap: 4px;
+  row-gap: 0.25rem;
   align-content: start;
   min-width: 0;
-  padding: 14px 14px 16px;
+  padding: 0.875rem 0.875rem 1rem;
   border-radius: 12px;
   background: var(--metric-bg);
   transition: background-color 200ms var(--camera-ease);
@@ -760,7 +774,7 @@ html.dark .camera-live-metrics {
   line-height: 1.3;
 }
 .camera-metric-label :is(button, .camera-metric-label-icon) {
-  margin-inline-start: 6px;
+  margin-inline-start: 0.375rem;
   padding: 2px;
   border-radius: 6px;
   color: color-mix(in srgb, var(--metric-ink) 72%, transparent);
@@ -777,7 +791,7 @@ html.dark .camera-live-metrics {
 .camera-metric-value,
 .camera-metric-skeleton {
   grid-row: 3;
-  margin-top: 6px;
+  margin-top: 0.375rem;
 }
 .camera-metric-value {
   color: var(--metric-ink);
@@ -795,7 +809,7 @@ html.dark .camera-live-metrics {
 }
 .camera-metric p,
 .camera-metrics-note {
-  font-size: 0.75rem;
+  font-size: var(--tanaw-fs-caption);
   line-height: 1.45;
 }
 /* Each placeholder fills the line box of the text it stands for, so tiles keep their height. */
@@ -807,8 +821,8 @@ html.dark .camera-live-metrics {
 }
 .camera-metric-skeleton-detail {
   width: 64%;
-  height: 12px;
-  margin-block: calc((0.75rem * 1.45 - 12px) / 2);
+  height: 0.75rem;
+  margin-block: calc((0.75rem * 1.45 - 0.75rem) / 2);
   border-radius: 6px;
 }
 .camera-metric-label-icon {
@@ -826,8 +840,8 @@ html.dark .camera-live-metrics {
   display: flex;
   flex: none;
   align-items: flex-start;
-  gap: 8px;
-  margin-top: 12px;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
 }
 .camera-metrics-note svg {
   flex: none;
@@ -844,8 +858,8 @@ html.dark .camera-live-metrics {
 }
 .camera-metrics-footer {
   flex: none;
-  margin-top: 12px;
-  padding-top: 12px;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
   border-top: 1px solid var(--camera-hairline);
 }
 .camera-performance-status {
@@ -853,9 +867,9 @@ html.dark .camera-live-metrics {
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 4px 12px;
+  gap: 0.25rem 0.75rem;
   color: var(--tanaw-text-secondary);
-  font-size: 0.75rem;
+  font-size: var(--tanaw-fs-caption);
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
 }
@@ -877,12 +891,42 @@ html.dark .camera-live-metrics {
   outline: 2px solid var(--tanaw-focus-ring);
   outline-offset: 2px;
 }
+/*
+ * A short window, such as 1280 x 720 at 125% scaling, keeps Live Metrics beside the preview and
+ * whole: tighter tiles and spacing, figures a step smaller.
+ */
+@media (max-height: 640px) and (min-width: 941px) {
+  .camera-live-metrics {
+    --metrics-padding: 0.75rem;
+  }
+  .camera-metrics-heading {
+    margin-bottom: 0.5rem;
+  }
+  .camera-metrics-grid {
+    gap: 0.5rem;
+  }
+  .camera-metric {
+    row-gap: 0.125rem;
+    padding: 0.625rem 0.75rem 0.75rem;
+  }
+  .camera-metric-value,
+  .camera-metric-skeleton {
+    margin-top: 0.125rem;
+  }
+  .camera-metrics-grid[data-mode="open-space"] {
+    --metric-figure: clamp(1.375rem, 20cqi - 7px, 2rem);
+  }
+  .camera-metrics-footer {
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+  }
+}
 @media (max-width: 940px) {
   .camera-preview-layout {
     grid-template-columns: minmax(0, 1fr);
   }
   .camera-metrics-grid[data-mode="open-space"] {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.375rem), 1fr));
   }
   .camera-metrics-ambience {
     display: none;
@@ -896,7 +940,7 @@ html.dark .camera-live-metrics {
   }
   .camera-workspace[data-camera-view="monitoring"] .camera-workspace-main {
     padding-inline-start: 0;
-    padding-top: 14px;
+    padding-top: 0.875rem;
     border-inline-start: 0;
     border-top: 1px solid var(--camera-hairline);
   }
@@ -908,14 +952,14 @@ html.dark .camera-live-metrics {
     display: flex;
   }
   .camera-list-row {
-    width: max(184px, 46%);
+    width: max(11.5rem, 46%);
     flex: none;
   }
   .camera-list-placeholders {
     display: flex;
   }
   .camera-list-placeholder {
-    width: max(184px, 46%);
+    width: max(11.5rem, 46%);
   }
   .camera-workspace-main {
     flex: 1 0 auto;
@@ -939,43 +983,40 @@ html.dark .camera-live-metrics {
 }
 
 /*
- * Camera Settings: one calm sheet. A quiet section list on the left, a readable form column on
- * the right, and a footer that always keeps Cancel and Save Changes in reach.
+ * Camera Settings: a centred dialog, as wide as its form needs (960px at most) and as tall as the
+ * window allows (760px at most). A quiet section list on the left, a readable form column on the
+ * right that scrolls on its own, and a footer that always keeps Cancel and Save Changes in reach.
+ * Its type sits a step heavier than body copy elsewhere, so labels and choices read at a glance.
  */
 .camera-settings {
-  --settings-gutter: clamp(20px, 2.6vw, 36px);
+  --settings-gutter: clamp(20px, 2.2vw, 28px);
+  width: min(960px, 100%);
+  height: min(760px, 100%);
   font-family: var(--font-sans) !important;
-  border-color: transparent;
+  border: 1px solid var(--camera-hairline);
   border-radius: var(--radius-tanaw-xl);
   background: var(--tanaw-surface);
-  box-shadow: 0 1px 2px rgb(16 36 27 / 0.04), 0 14px 36px rgb(16 36 27 / 0.06);
+  box-shadow: var(--shadow-tanaw-raised);
 }
 .camera-settings-heading {
   flex: 0 0 auto;
   align-items: center;
   gap: 16px;
-  padding: 26px var(--settings-gutter) 18px;
-}
-.camera-settings-heading span {
-  display: block;
-  color: var(--tanaw-gold-ink);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  line-height: 1.5;
+  padding: 20px var(--settings-gutter) 16px;
 }
 .camera-settings-heading h1 {
-  margin: 4px 0 2px;
+  margin: 0 0 2px;
   color: var(--tanaw-text);
   font-family: var(--font-display) !important;
-  font-size: 1.625rem;
+  font-size: 1.25rem;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.3;
   letter-spacing: -0.01em;
 }
 .camera-settings-heading p {
   color: var(--tanaw-text-secondary);
   font-size: 0.875rem;
+  font-weight: 450;
   line-height: 1.45;
 }
 .camera-settings-heading .design-icon-button {
@@ -993,14 +1034,14 @@ html.dark .camera-live-metrics {
   flex: 0 0 auto;
   gap: 14px;
   min-height: 0;
-  padding: 14px var(--settings-gutter);
+  padding: 12px var(--settings-gutter);
   border-block: 1px solid var(--camera-hairline);
   background: transparent;
 }
 .camera-settings-identity h2 {
   color: var(--tanaw-text);
   font-family: var(--font-display) !important;
-  font-size: 1.125rem;
+  font-size: 1.0625rem;
   font-weight: 600;
   line-height: 1.3;
 }
@@ -1008,7 +1049,9 @@ html.dark .camera-live-metrics {
   margin-top: 2px;
   color: var(--tanaw-text-secondary);
   font-size: 0.8125rem;
+  font-weight: 500;
   line-height: 1.4;
+  font-variant-numeric: tabular-nums;
 }
 .camera-settings-identity > .camera-status {
   flex: none;
@@ -1024,11 +1067,11 @@ html.dark .camera-live-metrics {
   line-height: 1.4;
 }
 .camera-settings-body {
-  grid-template-columns: clamp(200px, 19%, 248px) minmax(0, 1fr);
+  grid-template-columns: clamp(196px, 22%, 216px) minmax(0, 1fr);
 }
 .camera-settings-body > nav {
   gap: 4px;
-  padding: 20px 14px;
+  padding: 16px 12px;
   border-right-color: var(--camera-hairline);
   overscroll-behavior: contain;
 }
@@ -1042,7 +1085,7 @@ html.dark .camera-live-metrics {
   border-radius: 12px;
   color: var(--tanaw-text-secondary);
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.3;
   transition:
     background-color 180ms ease,
@@ -1061,11 +1104,12 @@ html.dark .camera-live-metrics {
   border-color: transparent;
   background: transparent;
   color: var(--tanaw-accent-ink);
-  font-weight: 600;
+  font-weight: 650;
 }
 .camera-settings-body [role="tab"]:focus-visible {
   outline-offset: 1px !important;
 }
+/* The chosen section is a green tint that glides between rows; no bar down its side. */
 .camera-settings-tab-indicator {
   position: absolute;
   z-index: -1;
@@ -1074,6 +1118,7 @@ html.dark .camera-live-metrics {
   background: var(--tanaw-selected-bg);
 }
 .camera-settings-tab-indicator::before {
+  display: none;
   position: absolute;
   top: 11px;
   bottom: 11px;
@@ -1088,7 +1133,7 @@ html.dark .camera-live-metrics {
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
   scrollbar-width: thin;
-  padding: 26px var(--settings-gutter) 40px;
+  padding: 24px var(--settings-gutter) 32px;
   animation: camera-tab-in 240ms var(--camera-ease, ease-out);
 }
 .camera-settings-content > * {
@@ -1102,7 +1147,7 @@ html.dark .camera-live-metrics {
   background-clip: padding-box;
 }
 .camera-settings .settings-section-heading {
-  margin-bottom: 22px;
+  margin-bottom: 20px;
 }
 .camera-settings .design-note + .settings-section-heading {
   margin-top: 32px;
@@ -1111,8 +1156,8 @@ html.dark .camera-live-metrics {
 }
 .camera-settings .settings-section-heading h2 {
   color: var(--tanaw-text);
-  font-size: 1.25rem;
-  font-weight: 600;
+  font-size: 1.125rem;
+  font-weight: 650;
   line-height: 1.3;
 }
 .camera-settings .settings-section-heading p,
@@ -1120,6 +1165,7 @@ html.dark .camera-live-metrics {
   margin-top: 6px;
   color: var(--tanaw-text-secondary);
   font-size: 0.875rem;
+  font-weight: 450;
   line-height: 1.5;
 }
 .camera-settings .settings-field {
@@ -1128,7 +1174,7 @@ html.dark .camera-live-metrics {
 .camera-settings .settings-field > label {
   margin-bottom: 8px;
   color: var(--tanaw-text);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.4;
 }
@@ -1152,6 +1198,10 @@ html.dark .camera-live-metrics {
     border-color 160ms ease,
     box-shadow 160ms ease;
 }
+.camera-settings .settings-field :is(input, button[aria-haspopup]) {
+  font-size: 0.9375rem;
+  font-weight: 450;
+}
 .camera-settings .settings-field :is(input, button[aria-haspopup]):hover {
   border-color: var(--tanaw-control-border-hover);
 }
@@ -1173,11 +1223,55 @@ html.dark .camera-live-metrics {
 .camera-settings .settings-field small {
   margin: 6px 2px 0;
   color: var(--tanaw-text-secondary);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
   line-height: 1.45;
 }
 .camera-settings .settings-field > label + * {
   width: 100%;
+}
+/* The camera's address (shared with Add Camera) reads like the fields around it here. */
+.camera-settings .connection-status + div {
+  margin-bottom: 20px;
+}
+.camera-settings .connection-status + div label {
+  margin-bottom: 8px;
+  color: var(--tanaw-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.camera-settings .connection-status + div input {
+  min-height: 42px;
+  padding: 9px 14px;
+  border: 1px solid var(--camera-border, var(--tanaw-control-border));
+  border-radius: 12px;
+  background: var(--enterprise-card-bg, white);
+  color: var(--tanaw-text);
+  font-size: 0.9375rem;
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+}
+.camera-settings .connection-status + div input:hover {
+  border-color: var(--tanaw-control-border-hover);
+}
+.camera-settings .connection-status + div input:focus {
+  border-color: var(--tanaw-accent-ink);
+}
+.camera-settings .connection-status + div input[aria-invalid="true"] {
+  border-color: var(--tanaw-error);
+}
+.camera-settings .connection-status + div p {
+  margin-top: 6px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+html.dark .camera-settings .connection-status + div input {
+  border-color: var(--theme-border-soft);
+  border-bottom-color: var(--theme-outline);
+  background: var(--theme-inset);
+  color: var(--theme-text);
 }
 .camera-settings .connection-status {
   display: flex;
@@ -1210,9 +1304,14 @@ html.dark .camera-live-metrics {
 }
 .camera-settings-footer > p {
   color: var(--tanaw-text-secondary);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
+  font-weight: 450;
   line-height: 1.45;
   overflow-wrap: anywhere;
+}
+.camera-settings-footer > p b {
+  color: var(--tanaw-text);
+  font-weight: 600;
 }
 .camera-settings-footer > div {
   flex: none;
@@ -1266,6 +1365,10 @@ html.dark .camera-live-metrics {
   font-size: 0.875rem;
   line-height: 1.45;
 }
+.camera-settings .design-switch-row p[id$="-description"] {
+  color: var(--tanaw-text-secondary);
+  font-weight: 450;
+}
 .camera-settings .settings-display .design-switch-row:last-of-type {
   border-bottom: 0;
 }
@@ -1273,8 +1376,12 @@ html.dark .camera-live-metrics {
   margin: 28px 0 14px;
   color: var(--tanaw-text);
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 650;
   line-height: 1.35;
+}
+/* A line under a subheading sits close to it and leaves room before its button. */
+.camera-settings .camera-settings-content > .settings-subheading + p:not([class]) {
+  margin: -8px 0 12px;
 }
 .camera-settings .counting-methods {
   gap: 10px;
@@ -1311,13 +1418,14 @@ html.dark .camera-live-metrics {
 }
 .camera-settings .counting-method strong {
   color: var(--tanaw-text);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 600;
 }
 .camera-settings .counting-method p {
   margin-top: 2px;
   color: var(--tanaw-text-secondary);
   font-size: 0.8125rem;
+  font-weight: 450;
   line-height: 1.5;
 }
 .camera-settings .design-note,
@@ -1326,6 +1434,9 @@ html.dark .camera-live-metrics {
   color: var(--tanaw-text-secondary);
   font-size: 0.8125rem;
   line-height: 1.5;
+}
+.camera-settings .design-note {
+  font-weight: 450;
 }
 .camera-settings .settings-display-note {
   align-items: flex-start;
@@ -1336,6 +1447,7 @@ html.dark .camera-live-metrics {
   background: var(--tanaw-surface-inset);
   color: var(--tanaw-text-secondary);
   font-size: 0.8125rem;
+  font-weight: 450;
   line-height: 1.5;
 }
 .camera-settings .settings-display-note svg {
@@ -1355,6 +1467,7 @@ html.dark .camera-live-metrics {
 }
 .camera-settings .maintenance-status dt {
   color: var(--tanaw-text-secondary);
+  font-weight: 500;
 }
 .camera-settings .maintenance-status dd {
   color: var(--tanaw-accent-ink);
@@ -1396,11 +1509,12 @@ html.dark .camera-live-metrics {
 }
 .camera-settings .camera-danger-zone h3 {
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 650;
 }
 .camera-settings .camera-danger-zone p {
   margin: 4px 0 14px;
   font-size: 0.8125rem;
+  font-weight: 450;
   line-height: 1.5;
 }
 .camera-settings .camera-danger-zone .design-button {
@@ -1414,12 +1528,14 @@ html.dark .camera-live-metrics {
   border: 0;
   border-radius: 12px;
   font-size: 0.8125rem;
+  font-weight: 500;
   line-height: 1.5;
 }
 .camera-settings .camera-settings-error {
   padding: 10px 14px;
   border-radius: 12px;
   font-size: 0.8125rem;
+  font-weight: 500;
   line-height: 1.5;
 }
 .camera-field-error {
@@ -1504,7 +1620,12 @@ html.dark .camera-live-metrics {
   opacity: 0.6;
 }
 
-/* Dark theme: keep the sheet flat and the selection on the moving indicator. */
+/* Dark theme: the dialog lifts off the page on a hairline and a deeper shadow; the selection
+   stays on the moving indicator. */
+html.dark .enterprise-shell .camera-management .camera-settings {
+  border-color: var(--theme-border-soft, var(--camera-hairline));
+  box-shadow: var(--shadow-tanaw-raised);
+}
 html.dark .enterprise-shell .camera-management .camera-settings-identity {
   background: transparent;
 }
@@ -1783,7 +1904,7 @@ body:has(.camera-dialog) [aria-label="Current system issues"] {
   z-index: 25;
   display: flex;
   flex-direction: column;
-  padding: 24px;
+  padding: 1.5rem;
   color: #e8f2ec;
   background: radial-gradient(ellipse at 50% 45%, #183c2e 0%, #0c211a 58%, #081610 100%);
   opacity: 1;
@@ -1800,16 +1921,16 @@ body:has(.camera-dialog) [aria-label="Current system issues"] {
 .camera-preview-state-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 0.625rem;
   color: #a1c7ae;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
   letter-spacing: 2px;
 }
 .camera-preview-state-brand span span {
-  margin-left: 8px;
+  margin-left: 0.5rem;
   color: #82a18e;
-  font-size: 12px;
+  font-size: 0.75rem;
   letter-spacing: 1.6px;
   font-weight: 400;
 }
@@ -1820,19 +1941,19 @@ body:has(.camera-dialog) [aria-label="Current system issues"] {
   flex-direction: column;
   flex: 1;
   text-align: center;
-  max-width: 420px;
-  margin: 16px auto;
+  max-width: 26.25rem;
+  margin: 1rem auto;
 }
 .camera-preview-state-icon {
   display: grid;
   place-items: center;
-  width: 66px;
-  height: 66px;
+  width: 4.125rem;
+  height: 4.125rem;
   border: 1px solid #759d8240;
   border-radius: 18px;
   color: #b7d8c0;
   background: #254b3850;
-  margin-bottom: 18px;
+  margin-bottom: 1.125rem;
 }
 .camera-preview-state-icon.is-loading {
   animation: camera-breathe 2.5s ease-in-out infinite;
@@ -1843,25 +1964,25 @@ body:has(.camera-dialog) [aria-label="Current system issues"] {
   line-height: 1.3;
 }
 .camera-preview-state p {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #a0b9aa;
   line-height: 1.65;
-  margin-top: 10px;
+  margin-top: 0.625rem;
 }
 .camera-preview-state-footer {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 6px;
-  font-size: 12px;
+  gap: 0.375rem;
+  font-size: var(--tanaw-fs-caption);
   color: #91ac9c;
   border-top: 1px solid #a0d6b018;
-  padding-top: 14px;
+  padding-top: 0.875rem;
 }
 .camera-preview-progress {
-  width: 110px;
-  height: 3px;
-  margin-top: 24px;
+  width: 6.875rem;
+  height: 0.1875rem;
+  margin-top: 1.5rem;
   border-radius: 6px;
   overflow: hidden;
   background: #a8e4b418;
@@ -1886,15 +2007,15 @@ body:has(.camera-dialog) [aria-label="Current system issues"] {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  margin-top: 20px;
-  min-height: 40px;
-  padding: 8px 16px;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 1rem;
   border: 1px solid #8cba9d70;
   border-radius: 12px;
   color: #e8f2ec;
   background: rgb(5 91 37 / 0.38);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 .camera-preview-retry:hover {
@@ -1989,10 +2110,7 @@ body:has(.camera-dialog) [aria-label="Current system issues"] {
     padding-top: 16px;
   }
   .camera-settings-heading {
-    padding-block: 18px 12px;
-  }
-  .camera-settings-heading h1 {
-    font-size: 1.375rem;
+    padding-block: 16px 12px;
   }
   .camera-settings-identity {
     padding-block: 10px;
@@ -2060,7 +2178,9 @@ body:has(.camera-dialog) [aria-label="Current system issues"] {
     width: 16px;
     height: 16px;
   }
+  /* In the row of tabs the chosen one also carries a short underline, as tabs do. */
   .camera-settings-tab-indicator::before {
+    display: block;
     top: auto;
     right: 12px;
     bottom: 0;

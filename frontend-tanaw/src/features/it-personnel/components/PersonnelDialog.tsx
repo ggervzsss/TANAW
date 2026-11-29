@@ -114,7 +114,7 @@ export function PersonnelDialog({ account, lockedRoleReason, onClose, onInvited 
 
   return (
     <Dialog
-      title={account ? `Edit ${account.displayName}` : "Invite personnel"}
+      title={account ? `Edit ${account.displayName}` : "Register personnel"}
       description={account ? "Changes take effect the next time they open TANAW." : "TANAW emails them a link to set a password. If the link expires, you can send a new one from this list."}
       onClose={close}
       closeLabel="Close"
@@ -134,7 +134,7 @@ export function PersonnelDialog({ account, lockedRoleReason, onClose, onInvited 
       }
     >
       <form id={formId} noValidate onSubmit={submit} className="grid gap-6">
-        <div className="grid grid-cols-[minmax(0,1fr)_9rem_minmax(0,1fr)] items-start gap-x-4 gap-y-5 max-sm:grid-cols-[minmax(0,1fr)_5.5rem] max-sm:items-end">
+        <div className="grid grid-cols-[minmax(0,1fr)_11rem_minmax(0,1fr)] items-start gap-x-4 gap-y-5 max-sm:grid-cols-[minmax(0,1fr)_5.5rem] max-sm:items-end">
           <PersonnelTextField
             name="firstName"
             label="First name"
@@ -172,7 +172,7 @@ export function PersonnelDialog({ account, lockedRoleReason, onClose, onInvited 
         </div>
         <RoleCards value={form.role} onChange={(role: PersonnelRole) => update("role", role)} lockedReason={lockedRoleReason} error={errors.role} />
         {nothingChanged && (
-          <p role="status" className="text-sm font-semibold text-(--tanaw-text-secondary)">
+          <p role="status" className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text-secondary)">
             Nothing has changed yet.
           </p>
         )}

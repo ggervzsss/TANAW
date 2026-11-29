@@ -49,11 +49,11 @@ export function Switch({ checked, onChange, label, description, hideLabel = fals
   return (
     <div className={cn("tanaw-switch-row flex items-start justify-between gap-4", className)}>
       <div className="min-w-0">
-        <p id={`${id}-label`} className="text-sm font-semibold text-(--tanaw-text)">
+        <p id={`${id}-label`} className="text-[0.9375rem] font-semibold text-(--tanaw-text)">
           {label}
         </p>
         {description && (
-          <p id={`${id}-description`} className="mt-0.5 text-sm leading-relaxed text-(--tanaw-text-muted)">
+          <p id={`${id}-description`} className="mt-0.5 text-(length:--tanaw-fs-meta) leading-relaxed text-(--tanaw-text-muted)">
             {description}
           </p>
         )}

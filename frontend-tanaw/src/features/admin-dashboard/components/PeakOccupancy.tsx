@@ -17,14 +17,14 @@ type PeakOccupancyProps = {
   monitoredCount: number;
 };
 
-const axisTick = { fontSize: 12, fill: "var(--tanaw-chart-axis)" };
+const axisTick = { fontSize: 13, fill: "var(--tanaw-chart-axis)" };
 
 /** The chart's shape while camera counts load: its hairline grid and a skeleton where the line goes. */
 function ChartSkeleton() {
   return (
     <div role="status" aria-label="Loading camera counts…" className="mt-3 flex flex-1 flex-col">
-      {/* The readout line above the chart: 20px tall with 4px below it, as in .tanaw-dashboard-readout. */}
-      <span className="mb-1 flex h-5 items-center">
+      {/* The readout line above the chart: a 14px line, 1.3125rem tall, with 4px below it, as in .tanaw-dashboard-readout. */}
+      <span className="mb-1 flex h-5.25 items-center">
         <Skeleton className="h-3.5 w-36" />
       </span>
       <div aria-hidden="true" className="tanaw-dashboard-chart-skeleton">
@@ -73,7 +73,7 @@ export function PeakOccupancy({ range, today, places, monitoredCount }: PeakOccu
       {peakWindow === null ? null : insightsQuery.isLoading ? (
         <ChartSkeleton />
       ) : insightsQuery.isError ? (
-        <p role="status" className="mt-4 flex flex-wrap items-center gap-2 text-sm text-(--tanaw-text-secondary)">
+        <p role="status" className="mt-4 flex flex-wrap items-center gap-2 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
           Camera counts could not be loaded.
           <button type="button" className="tanaw-dashboard-link" onClick={() => void insightsQuery.refetch()}>
             Try again
@@ -85,10 +85,10 @@ export function PeakOccupancy({ range, today, places, monitoredCount }: PeakOccu
           <span aria-hidden="true" className="tanaw-dashboard-chart-skeleton__rule" />
           <span aria-hidden="true" className="tanaw-dashboard-chart-skeleton__rule" />
           <span aria-hidden="true" className="tanaw-dashboard-chart-skeleton__rule" />
-          <p className="text-sm text-(--tanaw-text-secondary)">No camera counts for {placeName} in this range yet.</p>
+          <p className="text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">No camera counts for {placeName} in this range yet.</p>
         </div>
       ) : points.length === 1 ? (
-        <p className="tanaw-dashboard-fade mt-4 text-sm text-(--tanaw-text)">
+        <p className="tanaw-dashboard-fade mt-4 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text)">
           <strong className="font-display text-2xl font-bold tabular-nums">{peak.value.toLocaleString("en-US")}</strong>{" "}
           <span className="text-(--tanaw-text-secondary)">most people inside {peakWhen(peak, peakWindow)}</span>
         </p>

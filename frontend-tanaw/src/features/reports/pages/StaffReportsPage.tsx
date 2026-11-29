@@ -31,7 +31,7 @@ import {
 /** The columns of StaffReportsTable, for its loading rows. */
 const STAFF_REPORT_COLUMNS: readonly StaffTableSkeletonColumn[] = [
   { header: "Enterprise", width: "w-3/5" },
-  { header: "Report ID", className: "tanaw-hide-sm", width: "w-24", cell: "meta" },
+  { header: "Report ID", className: "tanaw-hide-sm tanaw-hide-md", width: "w-24", cell: "meta" },
   { header: "Sent", className: "tanaw-hide-sm", width: "w-28", cell: "meta" },
   { header: "Submission", pill: true },
   { header: "Staff review", pill: true },
@@ -130,7 +130,7 @@ export function StaffReportsPage() {
 
       <StaffReportsFilters rows={data.rows} filters={filters} onChange={changeFilters} />
 
-      <div className="mt-4 text-sm">
+      <div className="mt-4 text-(length:--tanaw-fs-meta,0.875rem)">
         <p role="status" className="flex flex-wrap items-center gap-x-3 font-semibold text-(--tanaw-text) tabular-nums">
           {data.isLoading || data.isError ? null : filtered ? `Showing ${visibleRows.length} of ${data.rows.length} enterprises` : `${data.rows.length} ${data.rows.length === 1 ? "enterprise" : "enterprises"}`}
           {filtered && (
@@ -144,7 +144,7 @@ export function StaffReportsPage() {
         {data.isLoading ? (
           <StaffTableSkeleton label="Loading reports…" columns={STAFF_REPORT_COLUMNS} subline />
         ) : data.isError ? (
-          <p role="alert" className="mt-3.5 text-sm text-(--tanaw-text-secondary)">
+          <p role="alert" className="mt-3.5 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
             Reports could not be loaded. Refresh the page to try again.
           </p>
         ) : (

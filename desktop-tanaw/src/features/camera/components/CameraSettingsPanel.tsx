@@ -122,7 +122,7 @@ export function CameraSettingsPanel(props: Props) {
     };
     const navigate = (event: MouseEvent) => {
       const target = (event.target as HTMLElement).closest<HTMLElement>(
-        '[data-topbar-navigation], [data-account-navigation], nav[aria-label="Enterprise mobile navigation"] button, a[href]',
+        '[data-topbar-navigation], [data-account-navigation], [data-notification-navigation], nav[aria-label="Enterprise mobile navigation"] button, a[href]',
       );
       if (!target || !dirtyRef.current || bypassNavigation.current || target.getAttribute("data-topbar-navigation") === "cameras") return;
       event.preventDefault();
@@ -294,7 +294,6 @@ export function CameraSettingsPanel(props: Props) {
     <section className="camera-settings design-card" aria-label="Camera Settings">
       <header className="camera-settings-heading">
         <div>
-          <span>SELECTED CAMERA ONLY</span>
           <h1>Camera Settings</h1>
           <p>Update how this camera is configured.</p>
         </div>

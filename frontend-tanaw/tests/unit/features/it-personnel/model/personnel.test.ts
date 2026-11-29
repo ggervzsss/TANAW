@@ -7,6 +7,8 @@ import {
   emailChangeEffect,
   filterPersonnel,
   lockedRoleReason,
+  parsePersonnelRoleFilter,
+  PERSONNEL_ROLE_FILTERS,
   personnelActions,
   personnelChanges,
   personnelRoleCounts,
@@ -94,6 +96,14 @@ describe("personnel filters and counts", () => {
     expect(filterPersonnel(everyone, { query: "  DELA cruz ", role: "all", showDeactivated: false }).map((a) => a.id)).toEqual(["mark"]);
     expect(filterPersonnel(everyone, { query: "carlo@lgu", role: "all", showDeactivated: false }).map((a) => a.id)).toEqual(["carlo"]);
     expect(filterPersonnel(everyone, { query: "carlo", role: "staff", showDeactivated: false })).toEqual([]);
+  });
+
+  it("offers the Role filter as All, Admin, IT and Staff, and reads anything else as All", () => {
+    expect(PERSONNEL_ROLE_FILTERS.map((filter) => filter.label)).toEqual(["All", "Admin", "IT", "Staff"]);
+    expect(PERSONNEL_ROLE_FILTERS.map((filter) => filter.value)).toEqual(["all", "admin", "it", "staff"]);
+    expect(parsePersonnelRoleFilter("it")).toBe("it");
+    expect(parsePersonnelRoleFilter("enterprise")).toBe("all");
+    expect(parsePersonnelRoleFilter(null)).toBe("all");
   });
 
   it("counts each role over the visible accounts", () => {

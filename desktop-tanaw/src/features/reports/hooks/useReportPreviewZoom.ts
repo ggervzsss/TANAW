@@ -13,6 +13,9 @@ export function useReportPreviewZoom(reduceMotion: boolean) {
   const [zoom, setZoom] = useState(1);
   const [height, setHeight] = useState(1300);
   const [fit, setFit] = useState(false);
+  // The form opens at its actual size, or as wide as the window allows when that is narrower, and
+  // follows the window until the reader picks a zoom of their own.
+  const [fitWidth, setFitWidth] = useState(true);
   const currentZoom = useRef(1);
   const targetZoom = useRef(1);
   const frame = useRef(0);
@@ -70,6 +73,7 @@ export function useReportPreviewZoom(reduceMotion: boolean) {
   const changeZoom = useCallback(
     (amount: number, pointer?: { x: number; y: number }) => {
       setFit(false);
+      setFitWidth(false);
       moveTo(Math.round((targetZoom.current + amount) * 100) / 100, pointer);
     },
     [moveTo],
@@ -78,13 +82,19 @@ export function useReportPreviewZoom(reduceMotion: boolean) {
     const area = canvas.current;
     return area ? clamp(Math.min(1, (area.clientWidth - 28) / REPORT_PAPER_WIDTH, (area.clientHeight - 44) / (paper.current?.offsetHeight ?? 1300))) : 1;
   }, []);
+  const widthZoom = useCallback(() => {
+    const area = canvas.current;
+    return area ? clamp(Math.min(1, (area.clientWidth - 28) / REPORT_PAPER_WIDTH)) : 1;
+  }, []);
   const fitToPage = () => {
     setFit(true);
+    setFitWidth(false);
     moveTo(pageZoom(), undefined, false, false);
     canvas.current?.scrollTo({ top: 0, left: 0 });
   };
   const actualSize = () => {
     setFit(false);
+    setFitWidth(false);
     moveTo(1, undefined, true);
   };
 
@@ -126,12 +136,13 @@ export function useReportPreviewZoom(reduceMotion: boolean) {
     const update = () => {
       setHeight(paper.current?.offsetHeight ?? 1300);
       if (fit && Math.abs(pageZoom() - targetZoom.current) > 0.0001) moveTo(pageZoom(), undefined, true, false);
+      else if (fitWidth && Math.abs(widthZoom() - targetZoom.current) > 0.0001) moveTo(widthZoom(), undefined, true, false);
     };
     const observer = new ResizeObserver(update);
     if (canvas.current) observer.observe(canvas.current);
     if (paper.current) observer.observe(paper.current);
     update();
     return () => observer.disconnect();
-  }, [ready, fit, moveTo, pageZoom]);
+  }, [ready, fit, fitWidth, moveTo, pageZoom, widthZoom]);
   return { canvas, paper, ready, attachCanvas, zoom, height, changeZoom, fitToPage, actualSize, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM };
 }

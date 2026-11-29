@@ -32,7 +32,7 @@ export function Alert({ tone = "info", title, children, action, icon, className 
           {icon ?? style.icon}
         </span>
       )}
-      <div className="min-w-0 flex-1 text-sm leading-relaxed text-(--tanaw-text-secondary)">
+      <div className="min-w-0 flex-1 text-[0.9375rem] leading-relaxed text-(--tanaw-text-secondary)">
         {title && <p className={cn("font-bold", style.title)}>{title}</p>}
         {children && <div className={cn(title ? "mt-0.5" : undefined)}>{children}</div>}
       </div>

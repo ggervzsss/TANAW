@@ -523,8 +523,8 @@ export function ThemeSelector({
 
 export function SettingsReadOnly({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-(--tanaw-text-muted)">
-      <LockKeyhole size={13} aria-hidden="true" />
+    <span className="inline-flex items-center gap-1.5 text-(length:--tanaw-fs-caption) font-semibold text-(--tanaw-text-muted)">
+      <LockKeyhole size={14} aria-hidden="true" />
       {children}
     </span>
   );

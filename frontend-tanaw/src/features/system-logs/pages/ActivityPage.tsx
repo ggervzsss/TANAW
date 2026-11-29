@@ -132,7 +132,7 @@ export function ActivityPage() {
         <DateRangePicker value={range} onChange={changeRange} variant="field" ariaLabel={`Choose a date range for ${PAGE_TITLE}`} today={now} />
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[13px] text-(--tanaw-text-secondary)">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
         <p role="status" className="tabular-nums">
           <span className="font-semibold text-(--tanaw-text)">{summary.label}</span> · {isLoading ? "Loading records" : summary.count}
           {pinnedLabel && ` · ${pinnedLabel}`} · {rangeText}
@@ -168,7 +168,7 @@ export function ActivityPage() {
             isLoading ? (
               <RecentActivitySkeleton />
             ) : (
-            <p className="tanaw-activity-fade border-b border-(--tanaw-border-soft) px-3 py-10 text-center text-sm text-(--tanaw-text-secondary)">
+            <p className="tanaw-activity-fade border-b border-(--tanaw-border-soft) px-3 py-10 text-center text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
               {emptyMessage}{" "}
               {filtered && !isLoading && (
                 <button type="button" onClick={showAll} className={linkButton}>

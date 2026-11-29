@@ -27,6 +27,7 @@ import { SkeletonScreenReveal } from "../../ui-kit/lib/skeleton";
 import { enterpriseFrameClassNames } from "./enterprise-frame";
 import { EnterpriseViewSkeleton } from "./EnterpriseViewSkeleton";
 import { buildEnterpriseNotifications, readStoredNotificationIds, upsertBackendNotification, writeStoredNotificationIds } from "../../features/notifications/model/enterprise-notifications";
+import { notificationFocusState, withoutNotificationFocus } from "../../features/notifications/model/notification-target";
 import {
   CameraManagementView,
   DashboardView,
@@ -234,16 +235,19 @@ export function EnterpriseShell({ activeView }: EnterpriseShellProps) {
     }
   };
 
-  const navigateToView = (view: EnterpriseView) => {
+  /** Opens a page; `itemState` asks the page to open one item there (see `notificationFocusState`). */
+  const openView = (view: EnterpriseView, itemState: Record<string, unknown> | null) => {
     setIsNotificationsOpen(false);
     void preloadEnterpriseView(view);
     const path = viewRouteById[view];
     if (path.startsWith(routePaths.enterpriseSettings)) {
-      navigate(path, { state: activeView === "settings" ? state : { returnTo: pathname + search + hash } });
+      const settingsState = activeView === "settings" ? withoutNotificationFocus(state) : { returnTo: pathname + search + hash };
+      navigate(path, { state: itemState ? { ...settingsState, ...itemState } : settingsState });
     } else {
-      navigate(path);
+      navigate(path, itemState ? { state: itemState } : undefined);
     }
   };
+  const navigateToView = (view: EnterpriseView) => openView(view, null);
 
   const notifications = useMemo(
     () => buildEnterpriseNotifications(reportsHistory, readNotificationIds, backendNotifications, timeFormat),
@@ -268,6 +272,20 @@ export function EnterpriseShell({ activeView }: EnterpriseShellProps) {
     });
   };
 
+  /**
+   * Marks a notification read and opens what it is about: the reporting month, the report, the
+   * camera or the request, on its page. One the Notifications page can't place stays there.
+   */
+  const openNotification = (notification: EnterpriseNotification) => {
+    markNotificationsRead([notification]);
+    const { target } = notification;
+    if (target.view === "notifications" && activeView === "notifications") {
+      setIsNotificationsOpen(false);
+      return;
+    }
+    openView(target.view, notificationFocusState(target));
+  };
+
   return (
     <div className="enterprise-shell relative flex h-screen flex-col overflow-hidden bg-[#eef5f0] transition-colors duration-300 dark:bg-(--enterprise-app-bg)">
       <ThemedEnterpriseTopbar
@@ -282,10 +300,7 @@ export function EnterpriseShell({ activeView }: EnterpriseShellProps) {
         onNavigate={navigateToView}
         onOpenSettings={(profile) => navigateToView(profile ? "profile" : "settings")}
         onNavigateIntent={(view) => void preloadEnterpriseView(view)}
-        onNotificationSelect={(notification) => {
-          markNotificationsRead([notification]);
-          navigateToView(notification.target);
-        }}
+        onNotificationSelect={openNotification}
         onNotificationsClose={() => setIsNotificationsOpen(false)}
         onNotificationsToggle={() => setIsNotificationsOpen((current) => !current)}
       />
@@ -321,10 +336,7 @@ export function EnterpriseShell({ activeView }: EnterpriseShellProps) {
                     notifications={notifications}
                     unreadCount={unreadCount}
                     onMarkAllRead={() => markNotificationsRead(notifications)}
-                    onSelectNotification={(notification) => {
-                      markNotificationsRead([notification]);
-                      navigateToView(notification.target);
-                    }}
+                    onSelectNotification={openNotification}
                   />
                 )}
               </Suspense>
@@ -338,10 +350,7 @@ export function EnterpriseShell({ activeView }: EnterpriseShellProps) {
 
       <CriticalAlertToasts
         toasts={criticalToasts}
-        onReview={(toast) => {
-          navigateToView(toast.target);
-          markNotificationsRead([toast]);
-        }}
+        onReview={openNotification}
         onDismiss={(toastId) => setDismissedCriticalIds((current) => new Set([...current, toastId]))}
       />
     </div>

@@ -120,7 +120,7 @@ export function EnterpriseReportModal({ profile, viewedMonth, reportIndex, revie
               <h2 id={titleId} className="font-display text-2xl leading-tight font-bold tracking-[-0.015em] wrap-break-word max-sm:text-xl">
                 {profile.name}
               </h2>
-              <p id={subtitleId} className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-(--tanaw-text-secondary)">
+              <p id={subtitleId} className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
                 <span>{locationLine(profile.barangay)}</span>
                 {profile.category && (
                   <>
@@ -131,7 +131,7 @@ export function EnterpriseReportModal({ profile, viewedMonth, reportIndex, revie
                   </>
                 )}
               </p>
-              <p className="mt-3.5 flex flex-wrap items-center gap-2 text-[13px] text-(--tanaw-text-secondary)">
+              <p className="mt-3.5 flex flex-wrap items-center gap-2 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
                 <span className="font-semibold text-(--tanaw-text)">{viewed.period} report</span>
                 <StatusPill tone={submissionTone[viewed.submission]}>{viewed.submission}</StatusPill>
                 {viewed.submissionNote && <span className="text-(--tanaw-text-muted)">{viewed.submissionNote}</span>}
@@ -154,16 +154,16 @@ export function EnterpriseReportModal({ profile, viewedMonth, reportIndex, revie
             <dl className="tanaw-er-facts m-0 border-t border-(--tanaw-border-soft) pt-4">
               {facts.map((fact) => (
                 <div key={fact.label} className="min-w-0">
-                  <dt className="text-[13px] text-(--tanaw-text-muted)">{fact.label}</dt>
-                  <dd className={cn("m-0 mt-1 text-sm font-semibold", fact.wrap && "wrap-anywhere", !fact.value && "text-(--tanaw-text-muted)")}>
+                  <dt className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">{fact.label}</dt>
+                  <dd className={cn("m-0 mt-1 text-(length:--tanaw-fs-body,1rem) font-semibold", fact.wrap && "wrap-anywhere", !fact.value && "text-(--tanaw-text-muted)")}>
                     {fact.value ?? <span aria-label="Not available">—</span>}
                   </dd>
                 </div>
               ))}
               {!showContact && (
                 <div className="min-w-0">
-                  <dt className="text-[13px] text-(--tanaw-text-muted)">Contact details</dt>
-                  <dd className="m-0 mt-1 text-sm text-(--tanaw-text-secondary)">Shown once the {viewed.period} report is sent.</dd>
+                  <dt className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">Contact details</dt>
+                  <dd className="m-0 mt-1 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">Shown once the {viewed.period} report is sent.</dd>
                 </div>
               )}
             </dl>

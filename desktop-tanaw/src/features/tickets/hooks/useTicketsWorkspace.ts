@@ -6,6 +6,7 @@ import { useRealtimeEvent } from "../../realtime/realtime-context";
 import { notifyError, notifySuccess, notifyWarning } from "../../toasts/services/toast-service";
 import { focusFirstInvalidField } from "../../../utils/focus-first-invalid-field";
 import { useScopedPageState } from "../../../hooks/useScopedPageState";
+import { useNotificationFocus } from "../../notifications/hooks/useNotificationFocus";
 import { createSupportTicket, getSupportTicket, listSupportTickets, sortSupportTickets, type SupportTicket, type SupportTicketAttachment, type SupportTicketDetail } from "../services/tickets";
 import { getTicketRequestError } from "../utils/ticket-presentation";
 import { type TicketFormErrors, type TicketFormField, isSupportTicketCategory, ticketFormFieldOrder, validateTicketForm } from "../model/ticket-form-validation";
@@ -81,6 +82,12 @@ export function useTicketsWorkspace() {
     delete rest.ticketDraft;
     navigate(`${location.pathname}${location.search}${location.hash}`, { replace: true, state: rest });
   }, [location, navigate, setForm]);
+
+  // A notification about one request (an IT reply or a status change) opens that request.
+  useNotificationFocus("tickets", ({ requestId }) => {
+    if (requestId) setSelectedTicketId(requestId);
+    return true;
+  });
 
   useRealtimeEvent((event) => {
     if (!event.event_type.startsWith("request.")) return;

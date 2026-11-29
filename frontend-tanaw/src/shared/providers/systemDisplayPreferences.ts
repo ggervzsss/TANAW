@@ -27,11 +27,20 @@ export function isDefaultDisplayPreferences(preferences: DisplayPreferences) {
   return sameDisplayPreferences(preferences, defaultDisplayPreferences);
 }
 
+/** The root size each text size gives on an ordinary screen (the sample beside each choice). */
 export function textSizeRootValue(textSize: TextSizePreference) {
-  if (textSize === "small") return "14px";
-  if (textSize === "large") return "18px";
-  if (textSize === "extra-large") return "20px";
-  return "16px";
+  return `${16 * textSizeScale(textSize)}px`;
+}
+
+/**
+ * The factor each text size applies to the root size (`--tanaw-text-scale`). The root size itself
+ * also grows gently on wide screens (styles/foundation.css), so a choice keeps its proportion there.
+ */
+export function textSizeScale(textSize: TextSizePreference) {
+  if (textSize === "small") return 0.875;
+  if (textSize === "large") return 1.125;
+  if (textSize === "extra-large") return 1.25;
+  return 1;
 }
 
 export type SystemDisplayPreferences = {

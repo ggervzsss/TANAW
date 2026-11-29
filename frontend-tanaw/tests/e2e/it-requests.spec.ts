@@ -287,10 +287,12 @@ test("opens a request beside a narrower table and closes it again", async ({ pag
   await expect(row(page, "Entrance camera keeps disconnecting").getByRole("button", { name: "Entrance camera keeps disconnecting" })).toHaveAttribute("aria-current", "true");
   await expect(panel(page)).toBeVisible();
   await expect.poll(async () => (await table(page).boundingBox())?.width ?? 0).toBeLessThan(fullWidth * 0.6);
-  // The narrow table keeps the request, its status and Start on it; Place, Received and Reference step out.
+  // The narrow table keeps the request and Start on it; Place, Received, Status and Reference step
+  // out, and the status reads under the request's title instead.
   await expect(table(page).getByRole("columnheader", { name: "Place" })).toBeHidden();
   await expect(table(page).getByRole("columnheader", { name: "Reference" })).toBeHidden();
-  await expect(table(page).getByRole("columnheader", { name: "Status" })).toBeVisible();
+  await expect(table(page).getByRole("columnheader", { name: "Status" })).toBeHidden();
+  await expect(row(page, "Gate A camera").getByRole("rowheader").getByText("In progress", { exact: true })).toBeVisible();
 
   const pane = detail(page);
   await expect(pane.getByRole("heading", { level: 2, name: "Entrance camera keeps disconnecting" })).toBeVisible();

@@ -13,8 +13,9 @@ without touching the other. Keep the brand values below in step across both.
 
 **Logo.** The standalone TANAW eagle logo is a 2048 × 2048 PNG with dark green artwork on a white
 background. Use it in topbars and sign-in or account verification headers. In a topbar it sits
-whole in a 48 px white circle (36 px on phones) with a faint white ring. Each app keeps a local
-copy in its assets directory ([web portal](frontend-tanaw/assets/tanaw-logo.png) and
+whole in a white circle with a faint white ring: 48 px on the desktop app, 40 px in the web
+portal's slimmer bar, 36 px on phones. Each app keeps a local copy in its assets directory
+([web portal](frontend-tanaw/assets/tanaw-logo.png) and
 [desktop app](desktop-tanaw/assets/tanaw-logo.png)).
 
 **Type.** Bai Jamjuree (400–700) for the TANAW wordmark and page titles. Inter for everything
@@ -71,9 +72,10 @@ has a stated reason not to (an official DOT form, for example).
   in once.
 - **60-30-10.** About 60% neutral surface, 30% ink and hairlines for structure, 10% Civic Green
   for what is current, chosen or the one action to take. Seal Gold stays a thin mark.
-- **Type scale.** Page title in Bai Jamjuree 700 (28–36px, tight tracking); section headings in
-  Inter 650 (15–22px); body 14–16px; labels and captions 13px; nothing below 12px. Figures use
-  tabular numbers.
+- **Type scale.** Page title in Bai Jamjuree 700 (28–38px, tight tracking); section headings in
+  Inter 650 (15–24px); body 14–16px; labels and captions 13px; nothing below 12px (13px in the
+  web portal). Figures use tabular numbers. Each app sets its exact sizes; the web portal's are
+  below.
 - **Spacing.** A 4px base, used in steps of 4 and 8 (8, 12, 16, 24, 32, 48). Rows keep at least
   12px clear of a scrollbar, and the scrollbar lane is reserved so content never shifts.
 - **Soft edges.** Radii 8 (chips), 12 (controls, rows, hover tints), 16 (dialogs, previews),
@@ -103,6 +105,30 @@ has a stated reason not to (an official DOT form, for example).
 - **Charts.** Bars for counts, a line for a level over time, a soft band for the usual range;
   every series is named in a legend in plain words, and pointing at a period names its figures
   as keyed text beside it, not in a box.
+
+### Type scale (web portal)
+
+The portal's sizes are rem tokens in `frontend-tanaw/src/styles/tokens.css`. The desktop app
+keeps its own scale.
+
+| Token | Size | Use |
+| --- | --- | --- |
+| `--tanaw-fs-caption` | 13px | Uppercase table headers and tiny captions; the floor |
+| `--tanaw-fs-meta` | 14px | Secondary lines, status pills, filter and field labels, helper text, small buttons |
+| `--tanaw-fs-body` | 16px | Body, table text, inputs and selects (buttons and links in bars 15px) |
+| `--tanaw-fs-lead` | 17px | Page ledes, group titles, emphasised body |
+| `--tanaw-fs-heading` | 20px | Section headings, Inter 650 |
+| `--tanaw-fs-heading-lg` | 24px | Dialog titles, large section heads |
+| `--tanaw-fs-page-title` | 28–38px | Page titles, Bai Jamjuree 700 |
+
+The root size grows gently with the window (16px up to 1536px wide, about 17px at 1920, 18px from
+2560) and follows the reader's text size, so every rem (type, controls, gutters, the 105rem
+content width) fits the screen without zooming. Controls are 44px tall (small ones 40px), and the
+topbar is 68px (64px on phones).
+
+The desktop app uses the same token names in `desktop-tanaw/src/styles/tokens.css` (13, 14, 15
+for buttons and table cells, 16, 17, 20 and 24px); its root is 15px in compact windows up to
+1200px wide (1280 × 720 at 125% included), 16px near 1600px and 18px at 2560 × 1440.
 
 ## What each app decides
 

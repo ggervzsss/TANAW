@@ -29,7 +29,7 @@ const TYPE_TEXT: Record<SystemActivityType, string> = {
   system: "text-(--tanaw-text-secondary)",
 };
 
-const ROW_GRID = "grid grid-cols-[9rem_minmax(0,1fr)_12rem_10rem_1.25rem] gap-4 max-lg:grid-cols-[minmax(0,1fr)_1.25rem] max-lg:gap-x-3 max-lg:gap-y-1";
+const ROW_GRID = "grid grid-cols-[9.5rem_minmax(0,1fr)_12rem_8.5rem_1.25rem] gap-4 max-lg:grid-cols-[minmax(0,1fr)_1.25rem] max-lg:gap-x-3 max-lg:gap-y-1";
 const linkButton = "font-semibold text-(--tanaw-accent-ink) underline-offset-2 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring)";
 
 type ActivityTabProps = {
@@ -72,7 +72,7 @@ export function ActivityTab({ logs, isLoading, isError, onRetry, expandedId, onE
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <SegmentedControl className="it-system__pills" ariaLabel="Activity type" options={systemActivityFilterOptions} value={filter} onChange={changeFilter} />
-        <p className="text-[0.84375rem] text-(--tanaw-text-secondary)">Newest first. Entries never change. Select one to see the technical detail.</p>
+        <p className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">Newest first. Entries never change. Select one to see the technical detail.</p>
       </div>
 
       {isError && (
@@ -89,7 +89,10 @@ export function ActivityTab({ logs, isLoading, isError, onRetry, expandedId, onE
       )}
 
       <div className="mt-4">
-        <div aria-hidden="true" className={cn(ROW_GRID, "it-system__head tracking-label px-3 py-2.5 text-xs font-semibold text-(--tanaw-label) uppercase max-lg:hidden")}>
+        <div
+          aria-hidden="true"
+          className={cn(ROW_GRID, "it-system__head tracking-label px-3 py-3 text-(length:--tanaw-fs-caption,0.8125rem) leading-5 font-semibold text-(--tanaw-label) uppercase max-lg:hidden")}
+        >
           <span>When</span>
           <span>Activity</span>
           <span>By</span>
@@ -100,7 +103,7 @@ export function ActivityTab({ logs, isLoading, isError, onRetry, expandedId, onE
         {isLoading ? (
           <div role="status" aria-label="Loading activity" aria-busy="true">
             {[0, 1, 2, 3, 4].map((index) => (
-              <div key={index} className={cn(ROW_GRID, "items-start border-b border-(--tanaw-border-soft) px-3 py-3.5")}>
+              <div key={index} className={cn(ROW_GRID, "items-start border-b border-(--tanaw-border-soft) px-3 py-4")}>
                 {/* When, activity, by and type, each bar in its text line's height; on phones they stack under the activity. */}
                 <span className="max-lg:order-2 max-lg:col-start-1">
                   <span className="flex h-5 items-center">
@@ -152,12 +155,12 @@ export function ActivityTab({ logs, isLoading, isError, onRetry, expandedId, onE
       </div>
 
       {!isLoading && filtered.length > 0 && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[0.84375rem] text-(--tanaw-text-secondary)">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
           <p role="status" className="tabular-nums">
             Showing {rows.length.toLocaleString("en-US")} of {filtered.length.toLocaleString("en-US")} {filtered.length === 1 ? "entry" : "entries"}
           </p>
           {remaining > 0 && (
-            <Button variant="secondary" size="sm" className="pointer-coarse:min-h-11 max-sm:w-full" onClick={() => setPages(Math.ceil(shown / SYSTEM_ACTIVITY_PAGE_SIZE) + 1)}>
+            <Button variant="secondary" size="sm" className="max-sm:w-full pointer-coarse:min-h-11" onClick={() => setPages(Math.ceil(shown / SYSTEM_ACTIVITY_PAGE_SIZE) + 1)}>
               Show {Math.min(remaining, SYSTEM_ACTIVITY_PAGE_SIZE)} more
             </Button>
           )}
@@ -180,12 +183,12 @@ function ActivityRow({ row, expanded, onToggle, timeFormat }: { row: SystemActiv
         onClick={onToggle}
         className={cn(
           ROW_GRID,
-          "w-full cursor-pointer items-start px-3 py-3.5 text-left text-(--tanaw-text) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)",
+          "w-full cursor-pointer items-start px-3 py-4 text-left text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)",
         )}
       >
-        <span className="text-sm max-lg:order-2 max-lg:col-start-1 max-lg:flex max-lg:gap-1.5 max-lg:text-[0.8125rem] max-lg:text-(--tanaw-text-secondary)">
+        <span className="text-(length:--tanaw-fs-body,1rem) max-lg:order-2 max-lg:col-start-1 max-lg:flex max-lg:gap-1.5 max-lg:text-(length:--tanaw-fs-meta,0.875rem) max-lg:text-(--tanaw-text-secondary)">
           <span className="block font-semibold max-lg:font-medium">{row.day}</span>
-          <span className="block text-(--tanaw-text-secondary) tabular-nums">
+          <span className="block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary) tabular-nums">
             <span className="lg:hidden" aria-hidden="true">
               ·{" "}
             </span>
@@ -194,18 +197,18 @@ function ActivityRow({ row, expanded, onToggle, timeFormat }: { row: SystemActiv
         </span>
         <span className="min-w-0 max-lg:order-1 max-lg:col-start-1">
           <span className="block font-semibold">{row.title}</span>
-          <span className="mt-0.5 line-clamp-2 block text-[0.84375rem] text-(--tanaw-text-secondary)">{log.summary}</span>
+          <span className="mt-0.5 line-clamp-2 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{log.summary}</span>
         </span>
-        <span className="min-w-0 text-sm max-lg:order-3 max-lg:col-start-1 max-lg:text-[0.8125rem]">
+        <span className="min-w-0 text-(length:--tanaw-fs-body,1rem) max-lg:order-3 max-lg:col-start-1 max-lg:text-(length:--tanaw-fs-meta,0.875rem)">
           <span className="block font-semibold wrap-break-word max-lg:inline">{row.actor}</span>
           {row.role && (
-            <span className="block text-(--tanaw-text-secondary) max-lg:inline">
+            <span className="block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary) max-lg:inline">
               <span className="lg:hidden">, </span>
               {row.role}
             </span>
           )}
         </span>
-        <span className={cn("text-[0.84375rem] font-semibold max-lg:order-4 max-lg:col-start-1", TYPE_TEXT[row.type])}>{row.typeLabel}</span>
+        <span className={cn("text-(length:--tanaw-fs-meta,0.875rem) font-semibold max-lg:order-4 max-lg:col-start-1", TYPE_TEXT[row.type])}>{row.typeLabel}</span>
         <ChevronDown
           size={18}
           aria-hidden="true"
@@ -225,10 +228,10 @@ function FieldList({ fields }: { fields: readonly TechnicalField[] }) {
     <>
       {fields.map((field) => (
         <div key={field.label} className="min-w-0">
-          <dt className="text-[13px] text-(--tanaw-text-muted)">{field.label}</dt>
-          <dd className={cn("mt-0.5 text-sm wrap-anywhere text-(--tanaw-text)", field.mono && "font-mono text-[0.8125rem]")}>
+          <dt className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">{field.label}</dt>
+          <dd className={cn("mt-0.5 wrap-anywhere text-(--tanaw-text)", field.mono ? "font-mono text-(length:--tanaw-fs-meta,0.875rem)" : "text-(length:--tanaw-fs-body,1rem)")}>
             {field.value}
-            {field.detail && <span className="mt-0.5 block font-mono text-xs text-(--tanaw-text-muted)">{field.detail}</span>}
+            {field.detail && <span className="mt-0.5 block font-mono text-(length:--tanaw-fs-caption,0.8125rem) text-(--tanaw-text-muted)">{field.detail}</span>}
           </dd>
         </div>
       ))}
@@ -242,8 +245,8 @@ function ActivityDetail({ log, id }: { log: SystemActivityLog; id: string }) {
     <div id={id} role="region" aria-label={`Technical detail: ${log.action}`} className="it-system__detail px-4 pt-3.5 pb-4">
       {log.itDetail?.trim() && (
         <div className="mb-3.5">
-          <p className="text-[13px] text-(--tanaw-text-muted)">Technical detail</p>
-          <p className="mt-0.5 font-mono text-[0.8125rem] wrap-anywhere whitespace-pre-wrap text-(--tanaw-text)">{log.itDetail.trim()}</p>
+          <p className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">Technical detail</p>
+          <p className="mt-0.5 font-mono text-(length:--tanaw-fs-meta,0.875rem) wrap-anywhere whitespace-pre-wrap text-(--tanaw-text)">{log.itDetail.trim()}</p>
         </div>
       )}
       <dl className="grid grid-cols-3 gap-x-6 gap-y-3 max-lg:grid-cols-1">
@@ -253,7 +256,7 @@ function ActivityDetail({ log, id }: { log: SystemActivityLog; id: string }) {
         <FieldList fields={activityIdFields(log)} />
       </dl>
       {links.length > 0 && (
-        <p className="mt-3.5 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        <p className="mt-3.5 flex flex-wrap gap-x-5 gap-y-1 text-(length:--tanaw-fs-body,1rem)">
           {links.map((link) => (
             <Link key={link.to} to={link.to} className={linkButton}>
               {link.label}

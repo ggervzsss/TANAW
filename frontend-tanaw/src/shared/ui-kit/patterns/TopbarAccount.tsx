@@ -143,7 +143,7 @@ export function TopbarAccount({
               className="tanaw-account-trigger-avatar"
             />
             <span className="tanaw-account-edit-indicator" aria-hidden="true">
-              <Pencil size={9} />
+              <Pencil size={10} />
             </span>
           </button>
         </Tooltip>
@@ -163,10 +163,10 @@ export function TopbarAccount({
           )}
         >
           <span className="tanaw-account-trigger-copy hidden lg:block">
-            <span className="block truncate text-sm leading-tight font-bold">
+            <span className="block truncate text-[0.9375rem] leading-tight font-bold">
               {account.name}
             </span>{" "}
-            <span className="tanaw-account-trigger-role mt-0.5 block truncate text-xs leading-tight">
+            <span className="tanaw-account-trigger-role mt-0.5 block truncate text-(length:--tanaw-fs-caption) leading-tight">
               {account.role}
             </span>
           </span>
@@ -185,13 +185,13 @@ export function TopbarAccount({
             className="tanaw-account-menu-avatar"
           />
           <div className="min-w-0">
-            <p title={account.name} className="truncate font-bold">
+            <p title={account.name} className="truncate text-(length:--tanaw-fs-body) font-bold">
               {account.name}
             </p>
             {account.email && (
               <p
                 title={account.email}
-                className="truncate text-xs text-(--tanaw-text-secondary)"
+                className="truncate text-(length:--tanaw-fs-meta) text-(--tanaw-text-secondary)"
               >
                 {account.email}
               </p>

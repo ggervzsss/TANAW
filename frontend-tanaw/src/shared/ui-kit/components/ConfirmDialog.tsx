@@ -36,7 +36,7 @@ export function ConfirmDialog({ title, children, confirmLabel, cancelLabel = "Ca
                 : "flex size-10 shrink-0 items-center justify-center rounded-full bg-(--tanaw-selected-bg) text-(--tanaw-accent-ink)"
             }
           >
-            {icon ?? <AlertTriangle size={19} />}
+            {icon ?? <AlertTriangle size={20} />}
           </span>
           {title}
         </span>
@@ -56,7 +56,7 @@ export function ConfirmDialog({ title, children, confirmLabel, cancelLabel = "Ca
         </>
       }
     >
-      <div className="text-[0.9375rem] leading-relaxed text-(--tanaw-text-secondary)">{children}</div>
+      <div className="text-(length:--tanaw-fs-body) leading-relaxed text-(--tanaw-text-secondary)">{children}</div>
     </Dialog>
   );
 }

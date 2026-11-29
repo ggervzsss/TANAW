@@ -30,10 +30,12 @@ export function ReplyComposer({ request, draft, onDraftChange, pending, onSend }
   if (!actions.canReply) {
     return (
       <section aria-labelledby={headingId} className="mt-4 border-t border-(--tanaw-border-soft) pt-5">
-        <h3 id={headingId} className="text-[1.0625rem] font-[650]">
+        <h3 id={headingId} className="text-(length:--tanaw-fs-lead,1.0625rem) font-[650]">
           Reply to {senderName(request)}
         </h3>
-        <p className="mt-1 text-sm text-(--tanaw-text-secondary)">{actions.canReopen ? "This request is resolved. Reopen it to reply." : "This change is decided, so the conversation is closed."}</p>
+        <p className="mt-1 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
+          {actions.canReopen ? "This request is resolved. Reopen it to reply." : "This change is decided, so the conversation is closed."}
+        </p>
       </section>
     );
   }
@@ -47,14 +49,14 @@ export function ReplyComposer({ request, draft, onDraftChange, pending, onSend }
     // On narrow screens the reply stays docked at the bottom while the request scrolls under it.
     <>
       <section ref={dockRef} aria-labelledby={headingId} className="it-requests__composer mt-4 border-t border-(--tanaw-border-soft) pt-5">
-        <h3 id={headingId} className="text-[1.0625rem] font-[650] max-[980px]:text-sm">
+        <h3 id={headingId} className="text-(length:--tanaw-fs-lead,1.0625rem) font-[650] max-[980px]:text-(length:--tanaw-fs-meta,0.875rem)">
           Reply to {senderName(request)}
         </h3>
-        <p id={hintId} className="mt-1 text-sm text-(--tanaw-text-secondary) max-[980px]:sr-only">
+        <p id={hintId} className="mt-1 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary) max-[980px]:sr-only">
           {replyHint(request)}
         </p>
 
-        <p id={quickLabelId} className="mt-3 text-sm font-medium text-(--tanaw-text-secondary) max-[980px]:sr-only">
+        <p id={quickLabelId} className="mt-3 text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-text-secondary) max-[980px]:sr-only">
           Quick replies
         </p>
         <div role="group" aria-labelledby={quickLabelId} className="it-requests__quick mt-1.5 flex flex-wrap gap-2">
@@ -67,7 +69,7 @@ export function ReplyComposer({ request, draft, onDraftChange, pending, onSend }
                 aria-pressed={pressed}
                 onClick={() => onDraftChange(reply.text)}
                 className={cn(
-                  "group rounded-tanaw-md ease-tanaw-out inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 px-3.5 text-sm font-medium whitespace-nowrap transition-[background-color,color,translate,scale] duration-200 hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) active:translate-y-0 active:scale-[0.97] motion-reduce:transition-colors motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 pointer-coarse:min-h-11",
+                  "group rounded-tanaw-md ease-tanaw-out inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 px-3.5 text-(length:--tanaw-fs-body,1rem) font-medium whitespace-nowrap transition-[background-color,color,translate,scale] duration-200 hover:-translate-y-px focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) active:translate-y-0 active:scale-[0.97] motion-reduce:transition-colors motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 pointer-coarse:min-h-11",
                   pressed ? "bg-(--tanaw-selected-bg) font-semibold text-(--tanaw-accent-ink)" : "bg-(--tanaw-control-bg) text-(--tanaw-text) hover:bg-(--tanaw-control-bg-hover)",
                 )}
               >
@@ -78,7 +80,7 @@ export function ReplyComposer({ request, draft, onDraftChange, pending, onSend }
           })}
         </div>
 
-        <label htmlFor={fieldId} className="mt-4 block text-sm font-medium text-(--tanaw-text-secondary) max-[980px]:sr-only">
+        <label htmlFor={fieldId} className="mt-4 block text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-text-secondary) max-[980px]:sr-only">
           Your reply
         </label>
         <Textarea
@@ -89,7 +91,7 @@ export function ReplyComposer({ request, draft, onDraftChange, pending, onSend }
           placeholder="Write what you found or what they should do next."
           aria-describedby={hintId}
           onChange={(event) => onDraftChange(event.target.value)}
-          className="mt-1.5 min-h-24 max-[980px]:mt-2.5 max-[980px]:field-sizing-content max-[980px]:max-h-36 max-[980px]:min-h-12 max-[980px]:text-base"
+          className="mt-1.5 min-h-24 max-[980px]:mt-2.5 max-[980px]:field-sizing-content max-[980px]:max-h-36 max-[980px]:min-h-12 max-[980px]:text-(length:--tanaw-fs-body,1rem)"
         />
         <div className="mt-2.5 flex flex-wrap items-center gap-3 max-sm:gap-2 max-sm:*:flex-auto">
           <Button
@@ -99,7 +101,7 @@ export function ReplyComposer({ request, draft, onDraftChange, pending, onSend }
             aria-disabled={empty || busy || undefined}
             loading={pending === "reply"}
             onClick={() => send(false)}
-            className={cn("h-11 text-sm max-sm:px-3.5", (empty || busy) && "cursor-default opacity-50 hover:bg-(--tanaw-action) active:translate-y-0")}
+            className={cn("h-11 max-sm:px-3.5", (empty || busy) && "cursor-default opacity-50 hover:bg-(--tanaw-action) active:translate-y-0")}
           >
             Send reply
           </Button>
@@ -109,7 +111,7 @@ export function ReplyComposer({ request, draft, onDraftChange, pending, onSend }
               size="lg"
               aria-disabled={empty || busy || undefined}
               onClick={() => send(true)}
-              className={cn("h-11 text-sm max-sm:px-3.5", (empty || busy) && "cursor-default opacity-50 hover:bg-(--tanaw-control-bg) active:translate-y-0")}
+              className={cn("h-11 max-sm:px-3.5", (empty || busy) && "cursor-default opacity-50 hover:bg-(--tanaw-control-bg) active:translate-y-0")}
             >
               {/* Phones say it shorter, so both send buttons fit on one row of the docked box. */}
               <span className="max-sm:hidden">Send and mark resolved</span>

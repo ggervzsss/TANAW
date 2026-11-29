@@ -58,10 +58,10 @@ export function SettingsTab(props: SettingsTabProps) {
         {[0, 1, 2, 3].map((index) => (
           <div key={index} className={`grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-x-12 gap-y-4 border-b border-(--tanaw-border-soft) pb-7 max-lg:grid-cols-1 ${index === 0 ? "pt-2" : "pt-7"}`}>
             <div>
-              <span className="flex h-6.5 items-center">
-                <Skeleton className="h-4.5 w-40" />
+              <span className="flex h-7 items-center">
+                <Skeleton className="h-5 w-40" />
               </span>
-              <span className="mt-1 flex h-5 items-center">
+              <span className="mt-1 flex h-6 items-center">
                 <Skeleton className="h-3.5 w-4/5" />
               </span>
             </div>
@@ -97,7 +97,7 @@ export function SettingsTab(props: SettingsTabProps) {
   return (
     <form onSubmit={submit} data-settings-draft={draftMarker} className="[--settings-gutter:1rem] [--settings-line:var(--tanaw-border-soft)]" aria-label="System settings" noValidate>
       <SettingSection title="Sign-in lockout" description="Stops password guessing on every account, including enterprises." first>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5 text-[0.9375rem] leading-relaxed text-(--tanaw-text)">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5 text-(length:--tanaw-fs-body,1rem) leading-relaxed text-(--tanaw-text)">
           <span aria-hidden="true">Lock after</span>
           <Select
             ariaLabel="Wrong passwords before an account locks"
@@ -119,7 +119,7 @@ export function SettingsTab(props: SettingsTabProps) {
       </SettingSection>
 
       <SettingSection title="Camera not counting" description="When to flag a camera on the Overview and the Admin dashboard. Only during opening hours.">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5 text-[0.9375rem] leading-relaxed text-(--tanaw-text)">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-2.5 text-(length:--tanaw-fs-body,1rem) leading-relaxed text-(--tanaw-text)">
           <span aria-hidden="true">Flag a camera after</span>
           <Select
             ariaLabel="Minutes without data before a camera is flagged"
@@ -140,10 +140,18 @@ export function SettingsTab(props: SettingsTabProps) {
           value={String(draft.retentionDays)}
           onChange={(value) => set("retentionDays", Number(value))}
         />
-        <p className="mt-3.5 text-sm text-(--tanaw-text-secondary)" role="status">
+        <p className="mt-3.5 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)" role="status">
           {props.cleanupLoading ? "Checking the last cleanup." : cleanupText(props.cleanup, dateFormat, timeFormat)}
         </p>
-        <Button type="button" variant="secondary" size="sm" className="mt-3 pointer-coarse:min-h-11" leadingIcon={<Trash2 size={15} aria-hidden="true" />} loading={props.isRemoving} onClick={() => setConfirm("remove")}>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          className="mt-3 pointer-coarse:min-h-11"
+          leadingIcon={<Trash2 size={15} aria-hidden="true" />}
+          loading={props.isRemoving}
+          onClick={() => setConfirm("remove")}
+        >
           Remove older activity now
         </Button>
       </SettingSection>
@@ -165,7 +173,7 @@ export function SettingsTab(props: SettingsTabProps) {
         </div>
       </SettingSection>
 
-      <p className="mt-6 text-[0.84375rem] text-(--tanaw-text-muted)">{lastChangedText(updatedAt, updatedBy, dateFormat)}</p>
+      <p className="mt-6 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">{lastChangedText(updatedAt, updatedBy, dateFormat)}</p>
 
       <SettingsSaveBar dirty={dirty} busy={isSaving} onDiscard={onDiscard} busyLabel="Saving settings...">
         Save settings
@@ -214,10 +222,10 @@ function SettingSection({ title, description, first = false, children }: { title
       className={`grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-x-12 gap-y-4 border-b border-(--tanaw-border-soft) pb-7 max-lg:grid-cols-1 ${first ? "pt-2" : "pt-7"}`}
     >
       <div>
-        <h2 id={id} className="text-[1.0625rem] font-[650] text-(--tanaw-text)">
+        <h2 id={id} className="text-(length:--tanaw-fs-heading,1.25rem) leading-snug font-[650] text-(--tanaw-text)">
           {title}
         </h2>
-        <p className="mt-1 text-sm text-(--tanaw-text-secondary)">{description}</p>
+        <p className="mt-1 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">{description}</p>
       </div>
       <div className="min-w-0">{children}</div>
     </section>

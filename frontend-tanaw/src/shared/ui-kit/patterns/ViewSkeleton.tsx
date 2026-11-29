@@ -104,14 +104,14 @@ function Line({ box, bar, className, style }: { box: string; bar: string; classN
   );
 }
 
-/** 13px text at the page's 1.5 line height. */
-const SMALL_LINE = "h-[19.5px]";
+/** 14px text (labels, meta lines) at the page's 1.5 line height. */
+const SMALL_LINE = "h-5.25";
 
 /** The page title (tanaw-page-title), its civic line and lede, with an optional back link and action, as PortalPageHeader lays them out. */
 function PageHeading({ back, lede, action }: { back: boolean; lede: 0 | 1 | 2; action?: ViewSkeletonProps["action"] }) {
   return (
     <div className="mb-8 max-sm:mb-6">
-      {back && <Line box="mb-4 min-h-8" bar="h-3.5 w-28" />}
+      {back && <Line box="mb-4 min-h-9" bar="h-3.5 w-28" />}
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="min-w-0 flex-1">
           <TitleLines lede={lede} />

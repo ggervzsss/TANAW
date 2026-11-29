@@ -147,13 +147,13 @@ export function Dialog({
             className="relative flex shrink-0 items-start justify-between gap-5 border-b border-transparent px-7 pt-6 pb-5 transition-colors duration-200 ease-tanaw-out data-scrolled:border-(--tanaw-border-soft) max-sm:px-5 max-sm:pt-5 max-sm:pb-4"
           >
             <div className="min-w-0">
-              {eyebrow && <p className="mb-1.5 text-[0.8125rem] font-semibold text-(--tanaw-gold-ink) tabular-nums">{eyebrow}</p>}
-              <h2 id={titleId} className="font-display text-2xl leading-tight font-bold tracking-[-0.015em] wrap-break-word text-(--tanaw-text) max-sm:text-xl">
+              {eyebrow && <p className="mb-1.5 text-(length:--tanaw-fs-meta) font-semibold text-(--tanaw-gold-ink) tabular-nums">{eyebrow}</p>}
+              <h2 id={titleId} className="font-display text-(length:--tanaw-fs-heading-lg) leading-tight font-bold tracking-[-0.015em] wrap-break-word text-(--tanaw-text) max-sm:text-(length:--tanaw-fs-heading)">
                 {title}
               </h2>
               {accent === "thread" && <span aria-hidden="true" data-dialog-accent="thread" className="tanaw-civic-line tanaw-civic-line--short mt-3" />}
               {description && (
-                <p id={descriptionId} className="mt-2.5 max-w-[62ch] text-sm leading-relaxed text-(--tanaw-text-muted)">
+                <p id={descriptionId} className="mt-2.5 max-w-[62ch] text-(length:--tanaw-fs-body) leading-relaxed text-(--tanaw-text-muted)">
                   {description}
                 </p>
               )}
@@ -162,9 +162,9 @@ export function Dialog({
               type="button"
               aria-label={closeLabel}
               onClick={onClose}
-              className="tanaw-dialog-close -mt-0.5 -mr-2 flex h-9 w-9 shrink-0 pointer-coarse:-mt-1.5 pointer-coarse:size-11 items-center justify-center rounded-full text-(--tanaw-text-muted) transition-[background-color,color,rotate,scale] duration-200 ease-tanaw-out hover:rotate-90 hover:bg-(--tanaw-control-bg-hover) hover:text-(--tanaw-text) focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring) active:scale-90 motion-reduce:transition-none motion-reduce:hover:rotate-0"
+              className="tanaw-dialog-close -mt-0.5 -mr-2 flex size-10 shrink-0 pointer-coarse:-mt-1.5 pointer-coarse:size-11 items-center justify-center rounded-full text-(--tanaw-text-muted) transition-[background-color,color,rotate,scale] duration-200 ease-tanaw-out hover:rotate-90 hover:bg-(--tanaw-control-bg-hover) hover:text-(--tanaw-text) focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring) active:scale-90 motion-reduce:transition-none motion-reduce:hover:rotate-0"
             >
-              <X size={18} aria-hidden="true" />
+              <X size={20} aria-hidden="true" />
             </button>
           </header>
           {/* The scrolling body: form validation scrolls the first invalid field into view inside it. */}

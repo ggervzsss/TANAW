@@ -103,7 +103,7 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 }
 .dash-hero::before {
   position: absolute;
-  inset: -40px 0 0;
+  inset: -2.5rem 0 0;
   z-index: -1;
   /* A border-image outset paints edge to edge without widening the page or its scroll area. */
   border-image: linear-gradient(180deg, var(--dash-wash-top) 0%, var(--dash-wash) 42%, var(--dash-wash) 60%, var(--dash-page) 100%) 0 fill / 0 / 0 100vw;
@@ -124,24 +124,24 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  padding: 44px 0 40px;
+  gap: 1.5rem;
+  padding: 2.75rem 0 2.5rem;
 }
 
 .dash-title {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 54px;
-  line-height: 62px;
+  font-size: 3.375rem;
+  line-height: 3.875rem;
   letter-spacing: -0.02em;
 }
 
 /* Green, Seal Gold, green: the civic line signs the page title, flush with its first letter. */
 .dash-title::after {
   display: block;
-  width: 72px;
-  height: 4px;
-  margin-top: 10px;
+  width: 4.5rem;
+  height: 0.25rem;
+  margin-top: 0.625rem;
   border-radius: 999px;
   background: linear-gradient(90deg, #0b5d2a 0%, #2f8a45 30%, var(--dash-gold) 50%, #2f8a45 70%, #0b5d2a 100%);
   transform-origin: left center;
@@ -163,16 +163,16 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 }
 
 .dash-subtitle {
-  margin-top: 4px;
-  font-size: 19px;
-  line-height: 26px;
+  margin-top: 0.25rem;
+  font-size: 1.1875rem;
+  line-height: 1.625rem;
   color: var(--tanaw-text-secondary);
 }
 
 .dash-head-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 0.75rem;
 }
 
 /* ---------- Buttons ---------- */
@@ -181,12 +181,12 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 18px;
+  gap: 0.5rem;
+  height: 2.75rem;
+  padding: 0 1.125rem;
   border: 1px solid transparent;
   border-radius: 12px;
-  font-size: 15px;
+  font-size: var(--tanaw-fs-control);
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -204,11 +204,11 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   cursor: not-allowed;
 }
 .dash-button-ghost {
-  height: 54px;
+  height: 3.375rem;
   background: transparent;
   color: var(--tanaw-accent-ink);
-  font-size: 16px;
-  padding: 0 16px;
+  font-size: var(--tanaw-fs-body);
+  padding: 0 1rem;
   border-radius: 14px;
 }
 .dash-button-ghost:hover {
@@ -230,13 +230,13 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   background: var(--tanaw-action-hover);
 }
 .dash-button-alert {
-  margin-top: 14px;
-  height: 42px;
+  margin-top: 0.875rem;
+  height: 2.625rem;
   border-color: var(--dash-alert);
   background: var(--tanaw-surface);
   color: var(--dash-alert);
-  font-size: 15px;
-  padding: 0 18px;
+  font-size: var(--tanaw-fs-control);
+  padding: 0 1.125rem;
   border-radius: 10px;
 }
 .dash-button-alert:hover {
@@ -261,14 +261,14 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 .dash-date-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  height: 44px;
-  padding: 0 10px 0 12px;
+  gap: 0.625rem;
+  height: 2.75rem;
+  padding: 0 0.625rem 0 0.75rem;
   border: 0;
   border-radius: 10px;
   background: transparent;
   color: var(--tanaw-text);
-  font-size: 17px;
+  font-size: var(--tanaw-fs-lead);
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -296,11 +296,11 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 /* One flat sheet: a hairline edge and a light shadow so it floats, no inner panels or raised cards. */
 .dash-date-popover {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 0.5rem);
   right: 0;
   z-index: 60;
-  width: 620px;
-  max-width: calc(100vw - 48px);
+  width: 38.75rem;
+  max-width: calc(100vw - 3rem);
   overflow: hidden;
   border: 1px solid var(--dash-line-strong);
   border-radius: 12px;
@@ -316,7 +316,7 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 
 .dash-date-body {
   display: grid;
-  grid-template-columns: 160px 1fr;
+  grid-template-columns: 10rem 1fr;
 }
 
 /* Quick ranges: a plain list; the chosen one is marked by a short green rule and green text. */
@@ -324,20 +324,20 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   display: flex;
   flex-direction: column;
   gap: 0;
-  padding: 12px 0;
+  padding: 0.75rem 0;
   border-right: 1px solid var(--dash-line);
 }
 
 .dash-date-preset {
   position: relative;
-  height: 40px;
-  padding: 0 18px;
+  height: 2.5rem;
+  padding: 0 1.125rem;
   border: 0;
   border-radius: 0;
   background: transparent;
   color: var(--tanaw-text-secondary);
   text-align: left;
-  font-size: 15px;
+  font-size: var(--tanaw-fs-control);
   cursor: pointer;
   transition:
     color 150ms var(--dash-ease),
@@ -357,10 +357,10 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 }
 .dash-date-preset[aria-checked="true"]::before {
   position: absolute;
-  top: 10px;
-  bottom: 10px;
+  top: 0.625rem;
+  bottom: 0.625rem;
   left: 0;
-  width: 3px;
+  width: 0.1875rem;
   border-radius: 0 3px 3px 0;
   background: var(--tanaw-action);
   content: "";
@@ -370,19 +370,19 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 }
 
 .dash-calendar {
-  padding: 16px 20px 12px;
+  padding: 1rem 1.25rem 0.75rem;
 }
 
 .dash-calendar-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 0.625rem;
 }
 
 .dash-calendar-title {
   font-family: var(--font-display);
-  font-size: 17px;
+  font-size: var(--tanaw-fs-lead);
   font-weight: 600;
 }
 
@@ -390,8 +390,8 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 2.25rem;
+  height: 2.25rem;
   border: 0;
   border-radius: 10px;
   background: transparent;
@@ -416,8 +416,8 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 28px;
-  font-size: 12px;
+  height: 1.75rem;
+  font-size: var(--tanaw-fs-caption);
   font-weight: 600;
   color: var(--tanaw-text-muted);
   text-decoration: none;
@@ -425,12 +425,12 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 
 .dash-day {
   position: relative;
-  height: 46px;
+  height: 2.875rem;
   padding: 0;
   border: 0;
   background: transparent;
   color: var(--tanaw-text);
-  font-size: 15px;
+  font-size: var(--tanaw-fs-control);
   cursor: pointer;
 }
 .dash-day span {
@@ -439,8 +439,8 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 42px;
-  height: 42px;
+  width: 2.625rem;
+  height: 2.625rem;
   border-radius: 50%;
   transition:
     background-color 120ms var(--dash-ease),
@@ -480,10 +480,10 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 }
 .dash-day-today span::after {
   position: absolute;
-  bottom: 5px;
+  bottom: 0.3125rem;
   left: 50%;
-  width: 4px;
-  height: 4px;
+  width: 0.25rem;
+  height: 0.25rem;
   margin-left: -2px;
   border-radius: 50%;
   background: var(--tanaw-accent-ink);
@@ -494,24 +494,24 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   background: #fff;
 }
 .dash-day-blank {
-  height: 46px;
+  height: 2.875rem;
 }
 
 .dash-date-foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 14px 20px;
+  gap: 1rem;
+  padding: 0.875rem 1.25rem;
   border-top: 1px solid var(--dash-line);
 }
 .dash-date-draft {
-  font-size: 15px;
+  font-size: var(--tanaw-fs-control);
   font-weight: 600;
 }
 .dash-date-actions {
   display: flex;
-  gap: 8px;
+  gap: 0.5rem;
 }
 /* Cancel is a plain text action beside the one filled button. */
 .dash-date-actions .dash-button-quiet {
@@ -530,8 +530,8 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 .dash-figures {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 56px;
-  padding: 8px 0 56px;
+  gap: 3.5rem;
+  padding: 0.5rem 0 3.5rem;
 }
 
 .dash-figure {
@@ -543,15 +543,15 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 .dash-figure-label {
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 18px;
-  line-height: 24px;
+  gap: 0.75rem;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
   font-weight: 600;
 }
 .dash-figure-label small {
   display: block;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--tanaw-fs-meta);
+  line-height: 1.25rem;
   font-weight: 400;
   color: var(--tanaw-text-muted);
 }
@@ -559,10 +559,10 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 .dash-figure-value {
   display: flex;
   align-items: baseline;
-  height: 80px;
-  margin-top: 22px;
-  font-size: 76px;
-  line-height: 80px;
+  height: 5rem;
+  margin-top: 1.375rem;
+  font-size: 4.75rem;
+  line-height: 5rem;
   font-weight: 600;
   letter-spacing: -0.035em;
   white-space: nowrap;
@@ -570,14 +570,14 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 .dash-figure-skeleton {
   display: block;
   width: 60%;
-  height: 64px;
-  margin-top: 30px;
+  height: 4rem;
+  margin-top: 1.875rem;
   border-radius: 12px;
 }
 
 .dash-figure-of {
-  margin-left: 12px;
-  font-size: 28px;
+  margin-left: 0.75rem;
+  font-size: 1.75rem;
   font-weight: 500;
   letter-spacing: 0;
   color: var(--tanaw-text-muted);
@@ -588,14 +588,14 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   align-items: center;
   align-self: center;
   flex-wrap: nowrap;
-  gap: 5px;
-  margin: 0 0 0 18px;
+  gap: 0.3125rem;
+  margin: 0 0 0 1.125rem;
 }
 .dash-meter i {
   display: block;
   flex: none;
-  width: 26px;
-  height: 8px;
+  width: 1.625rem;
+  height: 0.5rem;
   border-radius: 999px;
 }
 .dash-meter-on {
@@ -608,8 +608,8 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 .dash-dot {
   display: inline-block;
   flex: none;
-  width: 9px;
-  height: 9px;
+  width: 0.5625rem;
+  height: 0.5625rem;
   border-radius: 50%;
 }
 .dash-dot-live {
@@ -628,30 +628,30 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 
 .dash-split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
-  gap: 56px;
-  padding: 52px 0 56px;
+  grid-template-columns: minmax(0, 1fr) 23.75rem;
+  gap: 3.5rem;
+  padding: 3.25rem 0 3.5rem;
 }
 
 .dash-section-head-row {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: 1rem;
 }
 
 .dash-section-title {
   font-family: var(--font-sans);
-  font-size: 32px;
-  line-height: 40px;
+  font-size: 2rem;
+  line-height: 2.5rem;
   font-weight: 650;
   letter-spacing: -0.015em;
 }
 
 .dash-section-sub {
-  margin-top: 6px;
-  font-size: 17px;
-  line-height: 26px;
+  margin-top: 0.375rem;
+  font-size: var(--tanaw-fs-lead);
+  line-height: 1.625rem;
   color: var(--tanaw-text-muted);
 }
 .dash-section-sub b {
@@ -665,7 +665,7 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 
 .dash-plot {
   position: relative;
-  padding-bottom: 40px;
+  padding-bottom: 2.5rem;
   border-radius: 10px;
 }
 .dash-plot-area {
@@ -807,13 +807,13 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 .dash-peak-tag {
   position: absolute;
   transform: translateX(-50%);
-  padding: 1px 10px;
+  padding: 1px 0.625rem;
   border: 1px solid var(--dash-gold);
   border-radius: 999px;
   background: var(--dash-page);
   color: var(--dash-gold-ink);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--tanaw-fs-caption);
+  line-height: 1.25rem;
   font-weight: 600;
   white-space: nowrap;
   pointer-events: none;
@@ -823,7 +823,7 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   position: absolute;
   top: 0;
   right: 0;
-  width: 60px;
+  width: 3.75rem;
   height: 100%;
   pointer-events: none;
 }
@@ -831,8 +831,8 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   position: absolute;
   right: 0;
   white-space: nowrap;
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--tanaw-fs-caption);
+  line-height: 1.25rem;
   font-variant-numeric: tabular-nums;
   color: var(--tanaw-text-muted);
 }
@@ -841,14 +841,14 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   position: absolute;
   bottom: 0;
   left: 0;
-  height: 28px;
+  height: 1.75rem;
   pointer-events: none;
 }
 .dash-x-labels span {
   position: absolute;
-  top: 6px;
+  top: 0.375rem;
   transform: translateX(-50%);
-  font-size: 15px;
+  font-size: var(--tanaw-fs-control);
   white-space: nowrap;
   color: var(--tanaw-text-muted);
 }
@@ -863,15 +863,15 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 .dash-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 28px;
-  margin-top: 22px;
-  font-size: 15px;
+  gap: 1.75rem;
+  margin-top: 1.375rem;
+  font-size: var(--tanaw-fs-control);
   color: var(--tanaw-text-secondary);
 }
 .dash-legend li {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
 }
 .dash-key {
   display: inline-block;
@@ -879,8 +879,8 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 }
 /* The entries key: one square in a mid shade, or the five shades as a short ramp. */
 .dash-key-shade {
-  width: 12px;
-  height: 12px;
+  width: 0.75rem;
+  height: 0.75rem;
   border-radius: 3px;
   background: var(--dash-shade-4);
 }
@@ -889,8 +889,8 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   gap: 2px;
 }
 .dash-key-ramp i {
-  width: 12px;
-  height: 12px;
+  width: 0.75rem;
+  height: 0.75rem;
   border-radius: 3px;
 }
 .dash-key-step-1 {
@@ -913,24 +913,24 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 }
 .dash-key-uline {
   position: relative;
-  width: 24px;
-  height: 3px;
+  width: 1.5rem;
+  height: 0.1875rem;
   border-radius: 2px;
   background: var(--dash-uline);
 }
 .dash-key-uline i {
   position: absolute;
-  top: -3px;
-  left: 8px;
-  width: 9px;
-  height: 9px;
+  top: -0.1875rem;
+  left: 0.5rem;
+  width: 0.5625rem;
+  height: 0.5625rem;
   border: 2px solid var(--dash-uline);
   border-radius: 50%;
   background: var(--dash-page);
 }
 .dash-key-band {
-  width: 22px;
-  height: 12px;
+  width: 1.375rem;
+  height: 0.75rem;
   border-radius: 5px;
   background: var(--dash-band);
 }
@@ -938,30 +938,30 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 .dash-footnote {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  margin-top: 20px;
-  font-size: 14px;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  font-size: var(--tanaw-fs-meta);
   color: var(--tanaw-text-muted);
 }
 .dash-footnote svg {
   flex: none;
-  margin-top: 3px;
+  margin-top: 0.1875rem;
 }
 
 .dash-chart-skeleton {
-  height: 520px;
-  margin-top: 28px;
+  height: 32.5rem;
+  margin-top: 1.75rem;
   border-radius: 14px;
 }
 .dash-chart-empty {
   display: grid;
   place-items: center;
-  min-height: 360px;
-  margin-top: 28px;
+  min-height: 22.5rem;
+  margin-top: 1.75rem;
   border-radius: 14px;
   background: var(--dash-soft);
   color: var(--tanaw-text-secondary);
-  font-size: 16px;
+  font-size: var(--tanaw-fs-body);
   text-align: center;
 }
 
@@ -969,28 +969,28 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   min-width: 0;
 }
 .dash-locations-empty {
-  margin-top: 28px;
+  margin-top: 1.75rem;
   color: var(--tanaw-text-muted);
-  font-size: 16px;
+  font-size: var(--tanaw-fs-body);
 }
 .dash-location-list {
   display: flex;
   flex-direction: column;
-  margin-top: 28px;
+  margin-top: 1.75rem;
 }
 .dash-location {
   display: flex;
-  gap: 16px;
-  padding: 20px 0;
+  gap: 1rem;
+  padding: 1.25rem 0;
   border-top: 1px solid var(--dash-line);
 }
 .dash-location:first-child {
-  padding-top: 4px;
+  padding-top: 0.25rem;
   border-top: 0;
 }
 .dash-location-down {
-  margin-top: 6px;
-  padding: 20px;
+  margin-top: 0.375rem;
+  padding: 1.25rem;
   border: 0;
   border-radius: 14px;
   background: var(--dash-alert-soft);
@@ -1004,8 +1004,8 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 46px;
-  height: 46px;
+  width: 2.875rem;
+  height: 2.875rem;
   border-radius: 12px;
   background: var(--dash-soft);
   color: var(--tanaw-accent-ink);
@@ -1022,12 +1022,12 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 0.75rem;
 }
 .dash-location-name {
   overflow: hidden;
-  font-size: 18px;
-  line-height: 24px;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1036,8 +1036,8 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 8px;
-  font-size: 15px;
+  gap: 0.5rem;
+  font-size: var(--tanaw-fs-control);
   font-weight: 600;
   color: var(--tanaw-accent-ink);
 }
@@ -1045,9 +1045,9 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   color: var(--dash-alert);
 }
 .dash-location-meta {
-  margin-top: 4px;
-  font-size: 15px;
-  line-height: 22px;
+  margin-top: 0.25rem;
+  font-size: var(--tanaw-fs-control);
+  line-height: 1.375rem;
   color: var(--tanaw-text-muted);
 }
 .dash-location-down .dash-location-meta {
@@ -1057,17 +1057,17 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 /* ---------- Recent Reports ---------- */
 
 .dash-reports {
-  padding: 52px 0 64px;
+  padding: 3.25rem 0 4rem;
   border-top: 1px solid var(--dash-line);
 }
 
 .dash-link {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 0;
+  gap: 0.375rem;
+  padding: 0.375rem 0;
   color: var(--tanaw-accent-ink);
-  font-size: 17px;
+  font-size: var(--tanaw-fs-lead);
   font-weight: 600;
   text-decoration: none;
 }
@@ -1085,15 +1085,15 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 .dash-report-columns,
 .dash-report-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 160px 150px 220px;
+  grid-template-columns: minmax(0, 1fr) 10rem 9.375rem 13.75rem;
   align-items: center;
-  gap: 16px;
+  gap: 1rem;
 }
 .dash-report-columns {
-  margin-top: 24px;
-  padding: 0 0 14px;
+  margin-top: 1.5rem;
+  padding: 0 0 0.875rem;
   border-bottom: 1px solid var(--dash-line-strong);
-  font-size: 14px;
+  font-size: var(--tanaw-fs-meta);
   font-weight: 600;
   color: var(--tanaw-text-muted);
 }
@@ -1111,14 +1111,14 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 
 .dash-report-row {
   width: 100%;
-  padding: 20px 0;
+  padding: 1.25rem 0;
   border: 0;
   border-bottom: 1px solid var(--dash-line);
   border-radius: 0;
   background: transparent;
   color: var(--tanaw-text-secondary);
   text-align: left;
-  font-size: 17px;
+  font-size: var(--tanaw-fs-lead);
   cursor: pointer;
   transition:
     background-color 150ms var(--dash-ease),
@@ -1133,7 +1133,7 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 .dash-report-name {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 0.875rem;
   min-width: 0;
 }
 .dash-report-name > span:last-child {
@@ -1150,7 +1150,7 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 }
 .dash-report-name small {
   overflow: hidden;
-  font-size: 12px;
+  font-size: var(--tanaw-fs-caption);
   color: var(--tanaw-text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1160,8 +1160,8 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 12px;
   background: var(--dash-soft);
   color: var(--tanaw-accent-ink);
@@ -1172,13 +1172,13 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 .dash-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 14px;
+  gap: 0.375rem;
+  height: 2.125rem;
+  padding: 0 0.875rem;
   border-radius: 999px;
   background: var(--tanaw-success-bg);
   color: var(--tanaw-success-text);
-  font-size: 15px;
+  font-size: var(--tanaw-fs-control);
   font-weight: 600;
 }
 .dark .dash-badge {
@@ -1200,9 +1200,9 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 }
 
 .dash-report-empty {
-  margin-top: 24px;
+  margin-top: 1.5rem;
   color: var(--tanaw-text-muted);
-  font-size: 16px;
+  font-size: var(--tanaw-fs-body);
 }
 
 /* ---------- Motion ---------- */
@@ -1298,57 +1298,57 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   container: dash / inline-size;
 }
 
-@container dash (max-width: 1240px) {
+@container dash (max-width: 77.5rem) {
   .dash-figures {
-    gap: 36px;
+    gap: 2.25rem;
   }
   .dash-figure-value {
-    height: 68px;
-    font-size: 60px;
-    line-height: 68px;
+    height: 4.25rem;
+    font-size: 3.75rem;
+    line-height: 4.25rem;
   }
   .dash-split {
-    grid-template-columns: minmax(0, 1fr) 320px;
-    gap: 40px;
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    gap: 2.5rem;
   }
 }
 
-@container dash (max-width: 980px) {
+@container dash (max-width: 61.25rem) {
   .dash-figures {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: 36px;
+    row-gap: 2.25rem;
   }
   .dash-split {
     grid-template-columns: minmax(0, 1fr);
-    gap: 40px;
+    gap: 2.5rem;
   }
   .dash-report-columns,
   .dash-report-row {
-    grid-template-columns: minmax(0, 1fr) 110px 130px 170px;
+    grid-template-columns: minmax(0, 1fr) 6.875rem 8.125rem 10.625rem;
   }
 }
 
-@container dash (max-width: 640px) {
+@container dash (max-width: 40rem) {
   .dash-head {
     flex-direction: column;
     align-items: flex-start;
-    gap: 16px;
-    padding: 28px 0 28px;
+    gap: 1rem;
+    padding: 1.75rem 0 1.75rem;
   }
   .dash-head-actions {
     flex-wrap: wrap;
   }
   .dash-title {
-    font-size: 40px;
-    line-height: 48px;
+    font-size: 2.5rem;
+    line-height: 3rem;
   }
   .dash-figure-value {
-    height: 56px;
-    font-size: 48px;
-    line-height: 56px;
+    height: 3.5rem;
+    font-size: 3rem;
+    line-height: 3.5rem;
   }
   .dash-legend {
-    gap: 12px 18px;
+    gap: 0.75rem 1.125rem;
   }
   .dash-report-columns {
     display: none;
@@ -1361,7 +1361,7 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   }
 }
 
-@container dash (max-width: 440px) {
+@container dash (max-width: 27.5rem) {
   .dash-figures {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1371,9 +1371,9 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   .dash-date-popover {
     position: fixed;
     top: auto;
-    right: 16px;
-    bottom: 16px;
-    left: 16px;
+    right: 1rem;
+    bottom: 1rem;
+    left: 1rem;
     width: auto;
   }
   .dash-date-body {
@@ -1393,17 +1393,17 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 .dash-sample-note {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  max-width: 520px;
-  min-height: 38px;
+  gap: 0.5rem;
+  max-width: 32.5rem;
+  min-height: 2.375rem;
   margin: 0;
-  padding: 4px 4px 4px 12px;
+  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
   border: 1px dashed var(--dash-gold);
   border-radius: 10px;
   background: rgb(215 179 90 / 0.1);
   color: #6f540c;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: var(--tanaw-fs-caption);
+  line-height: 1.125rem;
   font-weight: 500;
 }
 .dark .dash-sample-note {
@@ -1413,7 +1413,7 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   flex: none;
 }
 .dash-sample-note strong {
-  margin-right: 4px;
+  margin-right: 0.25rem;
   font-weight: 700;
 }
 .dash-sample-note span {
@@ -1421,8 +1421,8 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 }
 .dash-sample-note button {
   flex: none;
-  height: 28px;
-  padding: 0 10px;
+  height: 1.75rem;
+  padding: 0 0.625rem;
   border: 1px solid var(--dash-gold);
   border-radius: 7px;
   background: transparent;
@@ -1447,27 +1447,27 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 }
 .dash .dash-line-skeleton {
   width: 100%;
-  height: 16px;
-  margin-top: 8px;
+  height: 1rem;
+  margin-top: 0.5rem;
 }
 .dash .dash-line-skeleton-sm {
-  height: 12px;
+  height: 0.75rem;
 }
 /* The bars stand on the plot's baseline, with the room the period labels take kept under it. */
 .dash-chart-loading .dash-chart-skeleton {
   display: flex;
   align-items: flex-end;
   justify-content: space-around;
-  gap: 24px;
-  height: 434px;
-  margin: 0 0 30px;
-  padding: 0 70px 0 24px;
+  gap: 1.5rem;
+  height: 27.125rem;
+  margin: 0 0 1.875rem;
+  padding: 0 4.375rem 0 1.5rem;
   border-bottom: 1px solid var(--dash-line);
   border-radius: 0;
   background: none;
 }
 .dash-chart-loading .dash-chart-skeleton span {
-  width: 60px;
+  width: 3.75rem;
   border-radius: 10px 10px 0 0;
 }
 .dash-report-loading .dash-report-row-skeleton {
@@ -1477,8 +1477,8 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   background: transparent;
 }
 .dash .dash-report-loading .dash-report-icon {
-  width: 44px;
-  height: 44px;
+  width: 2.75rem;
+  height: 2.75rem;
 }
 .dash-badge {
   white-space: nowrap;
@@ -1493,8 +1493,8 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 }
 .dash-figure-name {
   font-family: var(--font-display);
-  font-size: 24px;
-  line-height: 30px;
+  font-size: var(--tanaw-fs-heading-lg);
+  line-height: 1.875rem;
   font-weight: 700;
   letter-spacing: -0.005em;
   color: var(--tanaw-text);
@@ -1503,13 +1503,13 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   color: var(--tanaw-text);
 }
 .dash-figure-label small {
-  font-size: 15px;
-  line-height: 22px;
+  font-size: var(--tanaw-fs-control);
+  line-height: 1.375rem;
   font-weight: 500;
   color: var(--tanaw-text-muted);
 }
 .dash-figure-value {
-  margin-top: 18px;
+  margin-top: 1.125rem;
 }
 .dash-figure-alert .dash-figure-value {
   color: var(--dash-alert);
@@ -1532,7 +1532,7 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
  * narrow window the page scrolls instead of squeezing the chart past readability.
  */
 html .enterprise-shell .enterprise-content:has(.dash) {
-  padding: 16px 32px 18px;
+  padding: 1rem 2rem 1.125rem;
 }
 .enterprise-content:has(> div > .dash) > div {
   height: 100%;
@@ -1546,13 +1546,13 @@ html .enterprise-shell .enterprise-content:has(.dash) {
   max-width: none;
   /* The dashboard's own side margin, on top of the page padding: about 40px at 1366 wide, growing
      to about 95px at 1920, never past 120px. */
-  padding-inline: clamp(16px, calc(40px + (100vw - 1366px) * 0.1), 120px);
+  padding-inline: clamp(1rem, calc(2.5rem + (100vw - 1366px) * 0.1), 7.5rem);
 }
 .dash-main.overview-main {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  min-height: 600px;
+  min-height: 37.5rem;
 }
 
 /* ---- Header: the subtitle sits beside the title; notices share the row with the date control. */
@@ -1560,69 +1560,69 @@ html .enterprise-shell .enterprise-content:has(.dash) {
   flex: none;
 }
 .dash-head {
-  padding: 4px 0 16px;
+  padding: 0.25rem 0 1rem;
 }
 .dash-head-title {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  column-gap: 14px;
+  column-gap: 0.875rem;
 }
 .dash-title {
-  font-size: 40px;
-  line-height: 46px;
+  font-size: 2.5rem;
+  line-height: 2.875rem;
 }
 .dash-title::after {
-  width: 64px;
-  margin-top: 8px;
+  width: 4rem;
+  margin-top: 0.5rem;
 }
 .dash-subtitle {
   margin-top: 0;
-  font-size: 16px;
-  line-height: 22px;
+  font-size: var(--tanaw-fs-body);
+  line-height: 1.375rem;
 }
 .dash-head-actions {
   flex-wrap: wrap;
   justify-content: flex-end;
 }
 .dash-button-ghost {
-  height: 44px;
-  font-size: 15px;
+  height: 2.75rem;
+  font-size: var(--tanaw-fs-control);
 }
 .dash-date-trigger {
-  height: 46px;
-  font-size: 16px;
+  height: 2.875rem;
+  font-size: var(--tanaw-fs-body);
 }
 
 /* ---- Figures */
 .dash-figures {
-  gap: 40px;
-  padding: 0 0 24px;
+  gap: 2.5rem;
+  padding: 0 0 1.5rem;
 }
 .dash-figure-name {
-  font-size: 20px;
-  line-height: 26px;
+  font-size: var(--tanaw-fs-heading);
+  line-height: 1.625rem;
 }
 .dash-figure-label small {
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--tanaw-fs-meta);
+  line-height: 1.25rem;
 }
 .dash-figure-value {
-  height: 56px;
-  margin-top: 10px;
-  font-size: 52px;
-  line-height: 56px;
+  height: 3.5rem;
+  margin-top: 0.625rem;
+  font-size: 3.25rem;
+  line-height: 3.5rem;
 }
 .dash .dash-figure-skeleton {
-  height: 50px;
-  margin-top: 16px;
+  height: 3.125rem;
+  margin-top: 1rem;
 }
 .dash-figure-of {
-  margin-left: 10px;
-  font-size: 22px;
+  margin-left: 0.625rem;
+  font-size: 1.375rem;
 }
 .dash-meter {
-  margin: 0 0 0 16px;
+  margin: 0 0 0 1rem;
 }
 
 /* ---- Visitor Traffic on the left, Monitored Locations on the right. At least as tall as the chart
@@ -1630,18 +1630,18 @@ html .enterprise-shell .enterprise-content:has(.dash) {
 .dash-split {
   flex: 1 1 0;
   min-height: min-content;
-  grid-template-columns: minmax(0, 1fr) clamp(340px, 25%, 440px);
-  gap: clamp(40px, 3.5vw, 72px);
-  padding: 18px 0 0;
+  grid-template-columns: minmax(0, 1fr) clamp(21.25rem, 25%, 27.5rem);
+  gap: clamp(2.5rem, 3.5vw, 4.5rem);
+  padding: 1.125rem 0 0;
 }
 .dash-section-title {
-  font-size: 21px;
-  line-height: 28px;
+  font-size: 1.3125rem;
+  line-height: 1.75rem;
 }
 .dash-section-sub {
   margin-top: 2px;
-  font-size: 15px;
-  line-height: 22px;
+  font-size: var(--tanaw-fs-control);
+  line-height: 1.375rem;
 }
 
 .dash-traffic {
@@ -1654,7 +1654,7 @@ html .enterprise-shell .enterprise-content:has(.dash) {
   flex: none;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 24px;
+  gap: 1.5rem;
 }
 .dash-traffic-head .dash-section-head {
   min-width: 0;
@@ -1666,22 +1666,22 @@ html .enterprise-shell .enterprise-content:has(.dash) {
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
-  margin-top: 16px;
+  margin-top: 1rem;
 }
 /* The plot never shrinks under its hour labels; past that the page scrolls instead. */
 .dash-plot {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  min-height: 170px;
-  padding-bottom: 30px;
+  min-height: 10.625rem;
+  padding-bottom: 1.875rem;
 }
 .dash-plot-area {
   flex: 1 1 auto;
-  min-height: 140px;
+  min-height: 8.75rem;
 }
 .dash-x-labels span {
-  font-size: 13px;
+  font-size: var(--tanaw-fs-caption);
 }
 /* The key and the footnote share one row, and wrap onto two when the column is narrow. */
 .dash-chart-foot {
@@ -1690,33 +1690,33 @@ html .enterprise-shell .enterprise-content:has(.dash) {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 4px 28px;
-  margin-top: 8px;
+  gap: 0.25rem 1.75rem;
+  margin-top: 0.5rem;
 }
 .dash-legend {
-  gap: 20px;
+  gap: 1.25rem;
   margin-top: 0;
-  font-size: 13px;
+  font-size: var(--tanaw-fs-caption);
 }
 .dash-footnote {
   margin-top: 0;
-  font-size: 13px;
+  font-size: var(--tanaw-fs-caption);
 }
 .dash-chart-loading .dash-chart-skeleton {
   flex: 1 1 auto;
   height: auto;
-  min-height: 140px;
+  min-height: 8.75rem;
 }
 .dash-chart-empty {
   flex: 1 1 auto;
-  min-height: 160px;
-  margin-top: 12px;
+  min-height: 10rem;
+  margin-top: 0.75rem;
 }
 
 .dash-side {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 1rem;
   min-width: 0;
   min-height: 0;
   contain: size;
@@ -1742,56 +1742,56 @@ html .enterprise-shell .enterprise-content:has(.dash) {
 }
 /* Rows keep a 12px lane clear of the scrollbar, and the lane is reserved so rows never shift. */
 .dash-location-list {
-  margin-top: 12px;
-  padding-inline-end: 12px;
+  margin-top: 0.75rem;
+  padding-inline-end: 0.75rem;
   scrollbar-gutter: stable;
   scrollbar-color: var(--dash-line-strong) transparent;
 }
 .dash-locations-empty {
-  margin-top: 12px;
-  font-size: 15px;
+  margin-top: 0.75rem;
+  font-size: var(--tanaw-fs-control);
 }
 .dash-location {
-  gap: 14px;
-  padding: 12px 0;
+  gap: 0.875rem;
+  padding: 0.75rem 0;
 }
 .dash-location:first-child {
   padding-top: 2px;
 }
 .dash-location.dash-location-down {
-  margin-top: 4px;
-  padding: 16px;
+  margin-top: 0.25rem;
+  padding: 1rem;
 }
 /* Monitored Locations reads as a quiet list: smaller, simpler type than the figures above it. */
 .dash-location-icon {
-  width: 36px;
-  height: 36px;
+  width: 2.25rem;
+  height: 2.25rem;
   border-radius: 10px;
 }
 .dash-location-icon svg {
-  width: 18px;
-  height: 18px;
+  width: 1.125rem;
+  height: 1.125rem;
 }
 .dash-location-name {
-  font-size: 15px;
-  line-height: 21px;
+  font-size: var(--tanaw-fs-control);
+  line-height: 1.3125rem;
   font-weight: 600;
   letter-spacing: -0.005em;
 }
 .dash-location-state {
-  font-size: 13px;
+  font-size: var(--tanaw-fs-caption);
   font-weight: 600;
 }
 .dash-location-meta {
   margin-top: 2px;
-  font-size: 13px;
-  line-height: 19px;
+  font-size: var(--tanaw-fs-caption);
+  line-height: 1.1875rem;
 }
 .dash-button-alert {
-  height: 36px;
-  margin-top: 10px;
-  padding: 0 14px;
-  font-size: 14px;
+  height: 2.25rem;
+  margin-top: 0.625rem;
+  padding: 0 0.875rem;
+  font-size: var(--tanaw-fs-meta);
 }
 
 /* ---- Recent Reports: full width under both, with a short share of the height. */
@@ -1800,173 +1800,173 @@ html .enterprise-shell .enterprise-content:has(.dash) {
   display: flex;
   flex: none;
   flex-direction: column;
-  margin-top: 16px;
-  padding: 14px 0 0;
+  margin-top: 1rem;
+  padding: 0.875rem 0 0;
   border-top: 1px solid var(--dash-line);
 }
 .dash-link {
   flex: none;
   padding: 2px 0;
-  font-size: 15px;
+  font-size: var(--tanaw-fs-control);
   white-space: nowrap;
 }
 .dash-report-columns,
 .dash-report-row {
-  grid-template-columns: minmax(0, 1fr) 200px 200px 220px;
+  grid-template-columns: minmax(0, 1fr) 12.5rem 12.5rem 13.75rem;
 }
 .dash-report-columns {
   flex: none;
-  margin-top: 10px;
-  padding: 0 0 8px;
-  font-size: 13px;
+  margin-top: 0.625rem;
+  padding: 0 0 0.5rem;
+  font-size: var(--tanaw-fs-caption);
 }
 .dash-report-list {
   flex: 0 1 auto;
 }
 .dash-report-row {
-  padding: 7px 0;
-  font-size: 15px;
+  padding: 0.4375rem 0;
+  font-size: var(--tanaw-fs-control);
 }
 .dash-report-name {
-  gap: 12px;
+  gap: 0.75rem;
 }
 .dash-report-name strong {
-  font-size: 15px;
-  line-height: 20px;
+  font-size: var(--tanaw-fs-control);
+  line-height: 1.25rem;
 }
 .dash-report-icon,
 .dash .dash-report-loading .dash-report-icon {
-  width: 32px;
-  height: 32px;
+  width: 2rem;
+  height: 2rem;
   border-radius: 9px;
 }
 .dash-badge {
-  gap: 5px;
-  height: 28px;
-  padding: 0 10px;
-  font-size: 13px;
+  gap: 0.3125rem;
+  height: 1.75rem;
+  padding: 0 0.625rem;
+  font-size: var(--tanaw-fs-caption);
 }
 .dash-report-empty {
-  margin-top: 12px;
-  font-size: 15px;
+  margin-top: 0.75rem;
+  font-size: var(--tanaw-fs-control);
 }
 
 /* A shorter screen, such as a 1366 x 768 laptop, tightens the type so the chart keeps its room. */
 @media (max-height: 860px) {
   .dash-head {
-    padding: 2px 0 12px;
+    padding: 2px 0 0.75rem;
   }
   .dash-title {
-    font-size: 32px;
-    line-height: 38px;
+    font-size: 2rem;
+    line-height: 2.375rem;
   }
   .dash-title::after {
-    width: 56px;
-    height: 3px;
-    margin-top: 6px;
+    width: 3.5rem;
+    height: 0.1875rem;
+    margin-top: 0.375rem;
   }
   .dash-subtitle {
-    font-size: 15px;
-    line-height: 20px;
+    font-size: var(--tanaw-fs-control);
+    line-height: 1.25rem;
   }
   .dash-button-ghost,
   .dash-date-trigger {
-    height: 40px;
+    height: 2.5rem;
   }
   .dash-figures {
-    padding-bottom: 18px;
+    padding-bottom: 1.125rem;
   }
   .dash-figure-name {
-    font-size: 18px;
-    line-height: 24px;
+    font-size: 1.125rem;
+    line-height: 1.5rem;
   }
   .dash-figure-label small {
-    font-size: 13px;
-    line-height: 18px;
+    font-size: var(--tanaw-fs-caption);
+    line-height: 1.125rem;
   }
   .dash-figure-value {
-    height: 50px;
-    margin-top: 6px;
-    font-size: 46px;
-    line-height: 50px;
+    height: 3.125rem;
+    margin-top: 0.375rem;
+    font-size: 2.875rem;
+    line-height: 3.125rem;
   }
   .dash-split {
-    padding-top: 14px;
+    padding-top: 0.875rem;
   }
   .dash-section-title {
-    font-size: 21px;
-    line-height: 26px;
+    font-size: 1.3125rem;
+    line-height: 1.625rem;
   }
   .dash-section-sub {
-    font-size: 14px;
-    line-height: 20px;
+    font-size: var(--tanaw-fs-meta);
+    line-height: 1.25rem;
   }
   .dash-reports {
-    max-height: 200px;
-    margin-top: 12px;
-    padding-top: 12px;
+    max-height: 12.5rem;
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
   }
 }
 @media (max-height: 760px) {
   .dash-sample-note {
-    min-height: 34px;
-    font-size: 12px;
+    min-height: 2.125rem;
+    font-size: var(--tanaw-fs-caption);
   }
   .dash-sample-note button {
-    height: 24px;
+    height: 1.5rem;
   }
   .dash-footnote {
-    font-size: 12px;
+    font-size: var(--tanaw-fs-caption);
   }
 }
 @media (max-height: 700px) {
   .dash-title {
-    font-size: 28px;
-    line-height: 34px;
+    font-size: 1.75rem;
+    line-height: 2.125rem;
   }
   .dash-figure-value {
-    height: 42px;
-    font-size: 38px;
-    line-height: 42px;
+    height: 2.625rem;
+    font-size: 2.375rem;
+    line-height: 2.625rem;
   }
 }
 
 /* Narrower rooms: the figures wrap to two rows and the page scrolls again. */
-@container dash (max-width: 1240px) {
+@container dash (max-width: 77.5rem) {
   .dash-figures {
-    gap: 28px;
+    gap: 1.75rem;
   }
   .dash-figure-value {
-    height: 52px;
-    font-size: 48px;
-    line-height: 52px;
+    height: 3.25rem;
+    font-size: 3rem;
+    line-height: 3.25rem;
   }
   .dash-split {
-    grid-template-columns: minmax(0, 1fr) 340px;
-    gap: 32px;
+    grid-template-columns: minmax(0, 1fr) 21.25rem;
+    gap: 2rem;
   }
   .dash-report-columns,
   .dash-report-row {
-    grid-template-columns: minmax(0, 1fr) 140px 150px 200px;
+    grid-template-columns: minmax(0, 1fr) 8.75rem 9.375rem 12.5rem;
   }
 }
-@container dash (max-width: 980px) {
+@container dash (max-width: 61.25rem) {
   .dash-figures {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: 24px;
+    row-gap: 1.5rem;
   }
   .dash-split {
     flex: none;
     grid-template-columns: minmax(0, 1fr);
-    gap: 32px;
+    gap: 2rem;
   }
   .dash-plot-area {
     flex: none;
-    height: 300px;
+    height: 18.75rem;
   }
   .dash-chart-loading .dash-chart-skeleton {
     flex: none;
-    height: 300px;
+    height: 18.75rem;
   }
   .dash-locations {
     min-height: 0;
@@ -1978,32 +1978,32 @@ html .enterprise-shell .enterprise-content:has(.dash) {
   .dash-reports {
     flex: none;
     max-height: none;
-    padding-bottom: 24px;
+    padding-bottom: 1.5rem;
   }
   .dash-report-list {
-    max-height: 360px;
+    max-height: 22.5rem;
   }
   .dash-report-columns,
   .dash-report-row {
-    grid-template-columns: minmax(0, 1fr) 110px 130px 170px;
+    grid-template-columns: minmax(0, 1fr) 6.875rem 8.125rem 10.625rem;
   }
 }
-@container dash (max-width: 640px) {
+@container dash (max-width: 40rem) {
   .dash-title {
-    font-size: 32px;
-    line-height: 38px;
+    font-size: 2rem;
+    line-height: 2.375rem;
   }
   .dash-figure-value {
-    height: 46px;
-    font-size: 42px;
-    line-height: 46px;
+    height: 2.875rem;
+    font-size: 2.625rem;
+    line-height: 2.875rem;
   }
   .dash-traffic-head {
     flex-direction: column;
-    gap: 12px;
+    gap: 0.75rem;
   }
   .dash-legend {
-    gap: 10px 18px;
+    gap: 0.625rem 1.125rem;
   }
   .dash-report-columns {
     display: none;
@@ -2031,21 +2031,21 @@ html .enterprise-shell .enterprise-content:has(.dash) {
 .dash-traffic-title {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 0.75rem;
 }
 .dash-live-tag {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 0.375rem;
   color: var(--tanaw-accent-ink);
-  font-size: 13px;
+  font-size: var(--tanaw-fs-caption);
   font-weight: 600;
-  line-height: 20px;
+  line-height: 1.25rem;
 }
 .dash-live-pulse {
   position: relative;
-  width: 8px;
-  height: 8px;
+  width: 0.5rem;
+  height: 0.5rem;
   border-radius: 50%;
   background: var(--tanaw-live);
 }
@@ -2101,8 +2101,8 @@ html .enterprise-shell .enterprise-content:has(.dash) {
   display: grid;
   gap: 2px;
   color: var(--tanaw-text-secondary);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: var(--tanaw-fs-caption);
+  line-height: 1.25rem;
   white-space: nowrap;
   text-shadow:
     0 0 2px var(--dash-page),
@@ -2118,20 +2118,20 @@ html .enterprise-shell .enterprise-content:has(.dash) {
 .dash-hover > span {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
 }
 .dash-hover-left > span {
   justify-content: flex-end;
 }
 .dash-hover b {
   color: var(--tanaw-text);
-  font-size: 15px;
+  font-size: var(--tanaw-fs-control);
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 .dash-hover .dash-key-shade {
-  width: 10px;
-  height: 10px;
+  width: 0.625rem;
+  height: 0.625rem;
 }
 /* The label's first line names the period. */
 .dash-hover .dash-hover-when {
@@ -2160,7 +2160,7 @@ html .enterprise-shell .enterprise-content:has(.dash) {
 
 /* Entries, with its three shades, reads as one legend group. */
 .dash-legend .dash-legend-group {
-  gap: 16px;
+  gap: 1rem;
 }
 .dash-legend-group strong {
   color: var(--tanaw-text);
@@ -2169,7 +2169,7 @@ html .enterprise-shell .enterprise-content:has(.dash) {
 .dash-legend-group > span {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2199,7 +2199,7 @@ html .enterprise-shell .enterprise-content:has(.dash) {
   opacity: 0.78;
 }
 .dash-y-labels .dash-y-title {
-  font-size: 12px;
+  font-size: var(--tanaw-fs-caption);
   font-weight: 600;
   color: var(--tanaw-text-secondary);
   opacity: 1;

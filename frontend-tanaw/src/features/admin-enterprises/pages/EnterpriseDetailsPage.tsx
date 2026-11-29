@@ -185,14 +185,14 @@ function EnterpriseDetails({ row, now, back }: { row: EnterpriseRow; now: Date; 
               <h2 id="trend-title" className="ae-heading">
                 {trend?.title ?? trendTitle(period, range, today)}
               </h2>
-              <p className="mt-1 text-[13px] text-(--tanaw-text-secondary)">{trendCaption(trend, trendSource(period, range, today))}</p>
+              <p className="mt-1 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{trendCaption(trend, trendSource(period, range, today))}</p>
             </div>
             {periodOptions.length > 1 && <SegmentedControl ariaLabel="Trend period" className="ae-trend-period" options={periodOptions} value={period} onChange={changePeriod} />}
           </div>
           {trendLoading ? (
             <TrendSkeleton label="Loading trend" />
           ) : trendQuery.isError ? (
-            <p role="alert" className="ae-fade mt-4.5 flex min-h-40 items-center border-b border-(--tanaw-border-soft) text-sm text-(--tanaw-text-secondary)">
+            <p role="alert" className="ae-fade mt-4.5 flex min-h-40 items-center border-b border-(--tanaw-border-soft) text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
               The trend could not be loaded. It will try again shortly.
             </p>
           ) : (
@@ -216,14 +216,14 @@ function DetailsSkeleton() {
         <div className="mt-6 grid grid-cols-4 border-y border-(--tanaw-border-soft) max-[1100px]:grid-cols-2">
           {[0, 1, 2, 3].map((index) => (
             <div key={index} className={figureRuleClass(index)}>
-              <span className="flex h-5 items-center">
+              <span className="flex h-6 items-center">
                 <Skeleton className="h-4 w-24" />
               </span>
-              <span className="flex h-[19.5px] items-center">
+              <span className="flex h-5.25 items-center">
                 <Skeleton className="h-3 w-32" />
               </span>
               <Skeleton className="mt-3 h-8.5 w-20 max-sm:mt-2 max-sm:h-7" />
-              <span className="mt-2 flex h-[19.5px] items-center">
+              <span className="mt-2 flex h-5.25 items-center">
                 <Skeleton className="h-3 w-28" />
               </span>
             </div>
@@ -239,7 +239,7 @@ function DetailsSkeleton() {
             <span className="mt-3 block">
               {[0, 1, 2].map((index) => (
                 <span key={index} className="flex items-center justify-between gap-3 border-b border-(--tanaw-border-soft) py-3">
-                  <span className="flex h-5 items-center">
+                  <span className="flex h-6 items-center">
                     <Skeleton className="h-4 w-28" />
                   </span>
                   <Skeleton className="h-4 w-20" />
@@ -255,14 +255,14 @@ function DetailsSkeleton() {
   );
 }
 
-/** A section heading (18px at 1.3) and its 13px caption, as bars in their line boxes. */
+/** A section heading (20px at 1.3) and its 14px caption, as bars in their line boxes. */
 function SectionHeadingSkeleton({ title, caption }: { title: string; caption: string }) {
   return (
     <>
-      <span className="flex h-[23.4px] items-center">
+      <span className="flex h-6.5 items-center">
         <Skeleton className={cn("h-5", title)} />
       </span>
-      <span className="mt-1 flex h-[19.5px] items-center">
+      <span className="mt-1 flex h-5.25 items-center">
         <Skeleton className={cn("h-3.5 max-w-full", caption)} />
       </span>
     </>
@@ -273,7 +273,7 @@ function SectionHeadingSkeleton({ title, caption }: { title: string; caption: st
 function TrendSkeleton({ label }: { label?: string }) {
   return (
     <div role={label ? "status" : undefined} aria-label={label} className="mt-4">
-      <span aria-hidden="true" className="block h-5" />
+      <span aria-hidden="true" className="block h-5.25" />
       <div className="relative grid h-65 grid-rows-4">
         {[0, 1, 2, 3].map((index) => (
           <span key={index} aria-hidden="true" className="border-t border-(--tanaw-chart-grid)" />
@@ -303,13 +303,13 @@ function EnterprisePhoto({ name }: { name: string }) {
     >
       <span>
         <span className="block font-display text-[1.625rem] font-bold">{initialsOf(name)}</span>
-        <span className="mt-0.5 block text-xs text-(--tanaw-text-muted)">Enterprise photo</span>
+        <span className="mt-0.5 block text-(length:--tanaw-fs-caption,0.8125rem) text-(--tanaw-text-muted)">Enterprise photo</span>
       </span>
     </span>
   );
 }
 
-const tagClass = "inline-flex min-h-7 items-center gap-1.5 rounded-tanaw-sm bg-(--tanaw-surface-inset) px-2.5 text-[13px] font-semibold text-(--tanaw-text-secondary)";
+const tagClass = "inline-flex min-h-8 items-center gap-1.5 rounded-tanaw-sm bg-(--tanaw-surface-inset) px-2.5 text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-secondary)";
 
 function Tags({ row, now }: { row: EnterpriseRow; now: Date }) {
   const warning = cameraWarning(row.map, now);
@@ -471,15 +471,15 @@ function Figure({
   return (
     <div className={cn("min-w-0", figureRuleClass(index))}>
       <dt>
-        <span className="flex items-center gap-2 text-sm font-semibold text-(--tanaw-text)">
+        <span className="flex items-center gap-2 text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text)">
           {title}
-          {now && <span className="inline-flex min-h-5 items-center rounded-tanaw-sm bg-(--tanaw-selected-bg) px-2 text-xs font-semibold text-(--tanaw-accent-ink)">Now</span>}
+          {now && <span className="inline-flex min-h-6 items-center rounded-tanaw-sm bg-(--tanaw-selected-bg) px-2 text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-accent-ink)">Now</span>}
         </span>
-        <span className="block text-[13px] text-(--tanaw-text-muted)">{sub}</span>
+        <span className="block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">{sub}</span>
       </dt>
       <dd>
         <div className={cn("mt-3 font-display text-[2.125rem] leading-none font-bold text-(--tanaw-text) tabular-nums max-sm:mt-2 max-sm:text-[1.75rem]", valueClass)}>{value}</div>
-        {note && <p className={cn("mt-2 text-[13px] text-(--tanaw-text-muted)", noteClass)}>{note}</p>}
+        {note && <p className={cn("mt-2 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)", noteClass)}>{note}</p>}
       </dd>
     </div>
   );
@@ -507,11 +507,11 @@ function MonitoredLocations({ row, locations, live }: { row: EnterpriseRow; loca
       <h2 id="locations-title" className="ae-heading">
         Monitored Locations
       </h2>
-      <p className="mt-1 text-[13px] text-(--tanaw-text-secondary)">{live ? "Cameras at this enterprise." : "Cameras at this enterprise, as they are now."}</p>
+      <p className="mt-1 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{live ? "Cameras at this enterprise." : "Cameras at this enterprise, as they are now."}</p>
       {locations.length === 0 ? (
-        <p className="mt-3 border-y border-(--tanaw-border-soft) py-3 text-sm text-(--tanaw-text-secondary)">{empty}</p>
+        <p className="mt-3 border-y border-(--tanaw-border-soft) py-3 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">{empty}</p>
       ) : (
-        <ul className="mt-3 text-sm">
+        <ul className="mt-3 text-(length:--tanaw-fs-body,1rem)">
           {locations.map((location) => (
             <li key={location.id} className="border-b border-(--tanaw-border-soft) py-3">
               <span className="flex justify-between gap-3">
@@ -521,12 +521,12 @@ function MonitoredLocations({ row, locations, live }: { row: EnterpriseRow; loca
                   {location.label}
                 </span>
               </span>
-              {location.note && location.state !== "monitoring" && <span className="mt-1 block text-[13px] text-(--tanaw-text-secondary)">{location.note}</span>}
+              {location.note && location.state !== "monitoring" && <span className="mt-1 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{location.note}</span>}
               {location.needsIt && (
                 <Link
                   to={routes.admin.requests}
                   aria-label={`Message IT about ${location.name}`}
-                  className="ae-link-arrow mt-1.5 inline-flex items-center gap-0.5 rounded-sm text-[13px] font-semibold text-(--tanaw-accent-ink) no-underline underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)"
+                  className="ae-link-arrow mt-1.5 inline-flex items-center gap-0.5 rounded-sm text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-accent-ink) no-underline underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)"
                 >
                   Message IT about this camera <ChevronRight size={14} aria-hidden="true" />
                 </Link>

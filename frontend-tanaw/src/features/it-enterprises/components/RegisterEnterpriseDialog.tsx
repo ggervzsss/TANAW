@@ -54,7 +54,7 @@ export function RegisterEnterpriseDialog({ onClose }: { onClose: () => void }) {
       toast.success(
         <>
           <span className="block font-semibold">Enterprise registered</span>
-          <span className="mt-0.5 block text-[0.8125rem] font-normal">The invitation went to {account.email}.</span>
+          <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) font-normal">The invitation went to {account.email}.</span>
         </>,
       );
       onClose();
@@ -116,7 +116,7 @@ export function RegisterEnterpriseDialog({ onClose }: { onClose: () => void }) {
         </>
       }
     >
-      <form id={formId} noValidate onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+      <form id={formId} noValidate onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         <div className="grid min-w-0 content-start gap-6">
           <NameField {...fieldProps} />
           <AttractionFields {...fieldProps} />
@@ -128,11 +128,11 @@ export function RegisterEnterpriseDialog({ onClose }: { onClose: () => void }) {
           </div>
           <EmailField {...fieldProps} />
           <div data-field-name="openingHours">
-            <p className="mb-1.5 text-[13px] font-medium text-(--tanaw-text-secondary)">Opening hours</p>
+            <p className="mb-1.5 text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-text-secondary)">Opening hours</p>
             {editHours ? (
               <OpeningHoursField value={form.openingHours} onChange={(value) => update("openingHours", value)} error={errors.openingHours} />
             ) : (
-              <p className="text-sm text-(--tanaw-text)">
+              <p className="text-(length:--tanaw-fs-body,1rem) leading-relaxed text-(--tanaw-text)">
                 {hoursSummary ?? "Custom hours."} <span className="text-(--tanaw-text-secondary)">You can change hours and add closed days after registering.</span>{" "}
                 <button
                   type="button"
@@ -145,11 +145,11 @@ export function RegisterEnterpriseDialog({ onClose }: { onClose: () => void }) {
             )}
           </div>
         </div>
-        <div className="min-w-0 lg:sticky lg:top-0">
+        <div className="min-w-0 xl:sticky xl:top-0">
           <LocationField
             draft={draft}
             mapId="it-register-enterprise-map"
-            mapHeightClassName="h-60 lg:h-112"
+            mapHeightClassName="h-60 xl:h-112"
             hint="Search above, or click the map to pin the entrance so the place shows in the right spot on the Admin map."
           />
         </div>

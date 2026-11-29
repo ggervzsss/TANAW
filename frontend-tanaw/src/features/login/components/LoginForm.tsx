@@ -98,7 +98,7 @@ export function LoginForm({ authMessage, onSubmit, onAuthMessageClear, lockoutSe
               disabled={isSubmitting}
               aria-invalid={Boolean(identifierError)}
               aria-describedby={identifierError ? "login-identifier-error" : undefined}
-              className="tanaw-auth-input h-full w-full rounded-tanaw-md bg-transparent pr-12 pl-12 text-[0.9375rem] outline-none"
+              className="tanaw-auth-input h-full w-full rounded-tanaw-md bg-transparent pr-12 pl-12 text-(length:--tanaw-fs-body) outline-none"
             />
             {identifierError ? <AlertCircle className="absolute right-4 h-5 w-5 text-(--tanaw-error)" strokeWidth={2.2} aria-hidden="true" /> : null}
           </div>
@@ -128,7 +128,7 @@ export function LoginForm({ authMessage, onSubmit, onAuthMessageClear, lockoutSe
               disabled={isSubmitting}
               aria-invalid={Boolean(passwordError)}
               aria-describedby={passwordError ? "login-password-error" : undefined}
-              className="tanaw-auth-input h-full w-full rounded-tanaw-md bg-transparent pr-22 pl-12 text-[0.9375rem] outline-none"
+              className="tanaw-auth-input h-full w-full rounded-tanaw-md bg-transparent pr-22 pl-12 text-(length:--tanaw-fs-body) outline-none"
             />
             {passwordError ? <AlertCircle className="absolute right-12 h-5 w-5 text-(--tanaw-error)" strokeWidth={2.2} aria-hidden="true" /> : null}
             <button

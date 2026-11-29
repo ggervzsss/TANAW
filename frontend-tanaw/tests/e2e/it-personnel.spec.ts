@@ -213,18 +213,27 @@ test.describe("IT LGU Personnel", () => {
     await expect(row(page, "Grace Bautista").getByRole("button", { name: /Send a new link/ })).toBeVisible();
 
     await expect(row(page, "Paolo Santos")).toHaveCount(0);
-    const roles = page.getByRole("radiogroup", { name: "Role" });
-    await expect(roles.getByRole("radio", { name: /All/ })).toContainText("5");
-    await expect(roles.getByRole("radio", { name: /Staff/ })).toContainText("2");
+    const role = page.getByRole("combobox", { name: "Role" });
+    const roles = page.getByRole("listbox", { name: "Role" });
+    await expect(role).toContainText("All");
+    await expect(role).toContainText("5");
+    await role.click();
+    await expect(roles.getByRole("option")).toHaveText([/^All\s*5$/, /^Admin\s*1$/, /^IT\s*2$/, /^Staff\s*2$/]);
+    await expect(roles.getByRole("option", { name: /^All/ })).toHaveAttribute("aria-selected", "true");
+    await page.keyboard.press("Escape");
+    await expect(roles).toBeHidden();
 
     await page.getByRole("checkbox", { name: "Show deactivated accounts" }).check();
-    await expect(roles.getByRole("radio", { name: /All/ })).toContainText("6");
+    await expect(role).toContainText("6");
     await expect(row(page, "Paolo Santos")).toContainText("Turned off Oct 31, 2026 by Carlo Mendoza");
     await expect(row(page, "Paolo Santos").getByRole("button", { name: "Activate Paolo Santos" })).toBeVisible();
 
-    await roles.getByRole("radio", { name: /IT/ }).click();
+    await role.click();
+    await roles.getByRole("option", { name: /^IT/ }).click();
+    await expect(role).toContainText("IT");
     await expect(table(page).getByRole("rowheader")).toHaveCount(2);
-    await roles.getByRole("radio", { name: /All/ }).click();
+    await role.click();
+    await roles.getByRole("option", { name: /^All/ }).click();
     await page.getByRole("searchbox", { name: "Search" }).fill("dela cruz");
     await expect(table(page).getByRole("rowheader")).toHaveCount(1);
     await expect(row(page, "Mark Dela Cruz")).toBeVisible();
@@ -250,11 +259,11 @@ test.describe("IT LGU Personnel", () => {
     await expect(lea).toHaveCount(0);
   });
 
-  test("invites personnel from the Invite personnel dialog", async ({ page }) => {
+  test("invites personnel from the Register personnel dialog", async ({ page }) => {
     const { calls } = await openPersonnel(page);
 
-    await page.getByRole("button", { name: "Invite personnel" }).click();
-    const sheet = page.getByRole("dialog", { name: "Invite personnel" });
+    await page.getByRole("button", { name: "Register personnel" }).click();
+    const sheet = page.getByRole("dialog", { name: "Register personnel" });
     await expect(sheet.getByRole("textbox", { name: "First name" })).toBeFocused();
     await sheet.getByRole("button", { name: "Send invitation" }).click();
     await expect(sheet.getByText("First name is required.")).toBeVisible();

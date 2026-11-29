@@ -32,6 +32,18 @@ export const personnelRoleAbout: Record<PersonnelRole, string> = {
   it: "Handles requests, accounts, enterprises and system settings.",
 };
 
+/** The Role filter, in the order the dropdown lists it. All is the default. */
+export const PERSONNEL_ROLE_FILTERS: readonly { value: PersonnelRoleFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "admin", label: "Admin" },
+  { value: "it", label: "IT" },
+  { value: "staff", label: "Staff" },
+];
+
+export function parsePersonnelRoleFilter(value: string | null): PersonnelRoleFilter {
+  return PERSONNEL_ROLE_FILTERS.find((filter) => filter.value === value)?.value ?? "all";
+}
+
 export function roleLabelOf(role: string) {
   return personnelRoleLabel[role as PersonnelRole] ?? role;
 }
@@ -51,7 +63,7 @@ export function visiblePersonnel<T extends Pick<PersonnelAccount, "status">>(acc
   return showDeactivated ? [...accounts] : accounts.filter((account) => account.status !== "inactive");
 }
 
-/** The count on each Role chip, over the accounts the deactivated checkbox leaves visible. */
+/** The count beside each Role filter option, over the accounts the deactivated checkbox leaves visible. */
 export function personnelRoleCounts(accounts: readonly Pick<PersonnelAccount, "status" | "role">[], showDeactivated: boolean): Record<PersonnelRoleFilter, number> {
   const visible = visiblePersonnel(accounts, showDeactivated);
   return {
@@ -62,7 +74,7 @@ export function personnelRoleCounts(accounts: readonly Pick<PersonnelAccount, "s
   };
 }
 
-/** Accounts matching the deactivated checkbox, the role chip and the search (name or email). */
+/** Accounts matching the deactivated checkbox, the Role filter and the search (name or email). */
 export function filterPersonnel<T extends Pick<PersonnelAccount, "status" | "role" | "displayName" | "email">>(accounts: readonly T[], filters: PersonnelFilters) {
   const query = filters.query.trim().toLowerCase();
   return visiblePersonnel(accounts, filters.showDeactivated).filter(

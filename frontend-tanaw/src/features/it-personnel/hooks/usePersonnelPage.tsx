@@ -14,7 +14,7 @@ export function toastMessage(title: string, text: string): ReactElement {
   return (
     <>
       <span className="block font-semibold">{title}</span>
-      <span className="mt-0.5 block text-[0.8125rem] font-normal">{text}</span>
+      <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) font-normal">{text}</span>
     </>
   );
 }

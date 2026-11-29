@@ -146,9 +146,9 @@ test("marks the LGU phone number optional with its +63 prefix in the invite shee
   await page.goto("/it/personnel");
   await expect(page.locator("html")).toHaveClass(/dark/);
 
-  const invite = page.getByRole("button", { name: "Invite personnel" });
+  const invite = page.getByRole("button", { name: "Register personnel" });
   await invite.click();
-  const sheet = page.getByRole("dialog", { name: "Invite personnel" });
+  const sheet = page.getByRole("dialog", { name: "Register personnel" });
   await expect(sheet.getByText("Phone (optional)", { exact: true })).toBeVisible();
   await expect(sheet.getByText("+63", { exact: true })).toBeVisible();
   await expect(sheet.getByText("A mobile number after +63: 10 digits starting with 9.")).toBeVisible();

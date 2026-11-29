@@ -90,7 +90,7 @@ export function MapAlerts({ alerts, pinnedIds, expanded, onExpandedChange, selec
         <section className="tanaw-map-alerts__panel" aria-labelledby={titleId} onKeyDown={onPanelKeyDown}>
           <div className="flex items-center gap-3 border-b border-(--dash-rule) py-2 pr-2 pl-3">
             <ToneIcon tone={tone} />
-            <h3 id={titleId} className={`tanaw-map-alerts__title tanaw-map-alerts__title--${tone} m-0 min-w-0 flex-1 text-sm font-bold`}>
+            <h3 id={titleId} className={`tanaw-map-alerts__title tanaw-map-alerts__title--${tone} m-0 min-w-0 flex-1 text-(length:--tanaw-fs-body,1rem) font-bold`}>
               {title}
             </h3>
             <button ref={hideRef} type="button" aria-expanded="true" onClick={collapse} className="tanaw-map-alerts-button inline-flex items-center gap-1">
@@ -104,13 +104,13 @@ export function MapAlerts({ alerts, pinnedIds, expanded, onExpandedChange, selec
                 <>
                   <ToneIcon tone={rowTone} />
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold">{alertPlace(alert)}</span>
-                    <span className="mt-0.5 block truncate text-xs text-(--tanaw-text-muted)">
+                    <span className="block truncate text-(length:--tanaw-fs-body,1rem) font-semibold">{alertPlace(alert)}</span>
+                    <span className="mt-0.5 block truncate text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">
                       {alertSince(alert.startedAt, now, timeFormat)}
                       {isPinned(alert) ? "" : " · not pinned on the map"}
                     </span>
                   </span>
-                  <span className={`tanaw-map-alerts__title--${rowTone} text-right text-xs font-bold whitespace-nowrap`}>{alertKindLabel(alert)}</span>
+                  <span className={`tanaw-map-alerts__title--${rowTone} text-right text-(length:--tanaw-fs-meta,0.875rem) font-bold whitespace-nowrap`}>{alertKindLabel(alert)}</span>
                 </>
               );
               return (
@@ -141,7 +141,7 @@ export function MapAlerts({ alerts, pinnedIds, expanded, onExpandedChange, selec
         <div className="tanaw-map-alerts__card">
           <ToneIcon tone={tone} />
           <span className="min-w-0">
-            <span className={`tanaw-map-alerts__title tanaw-map-alerts__title--${tone} block font-bold`}>{title}</span>
+            <span className={`tanaw-map-alerts__title tanaw-map-alerts__title--${tone} block font-bold text-(length:--tanaw-fs-body,1rem)`}>{title}</span>
             <span className="mt-0.5 block truncate text-(--tanaw-text-secondary)">
               {alerts.length === 1 ? (
                 <>

@@ -138,6 +138,16 @@ export type Camera = CameraConnectionAndProcessing & ({ analysisMode?: "entrance
 export type ThemePreference = "light" | "dark" | "system";
 export type EnterpriseView = "dashboard" | "cameras" | "reports" | "profile" | "security" | "notifications" | "tickets" | "settings" | "help";
 
+/**
+ * Where a notification opens: a page and, when the notification is about one thing, that thing
+ * (a reporting month, a report, a camera, a request). See `notificationTarget`.
+ */
+export type NotificationTarget =
+  | { view: "reports"; params: { tab: "create"; period?: string } | { tab: "history"; reportId?: string } }
+  | { view: "cameras"; params: { cameraId?: number } }
+  | { view: "tickets"; params: { requestId?: string } }
+  | { view: "dashboard" | "profile" | "security" | "notifications"; params: Record<string, never> };
+
 export type EnterpriseNotification = {
   id: number;
   backendId?: string;
@@ -146,5 +156,5 @@ export type EnterpriseNotification = {
   time: string;
   sortTime?: number;
   read: boolean;
-  target: EnterpriseView;
+  target: NotificationTarget;
 };

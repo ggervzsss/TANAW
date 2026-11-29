@@ -61,8 +61,10 @@ function WeeklyHours({ account, onAccountUpdated }: { account: EnterpriseAccount
   return (
     <section aria-labelledby="ite-hours">
       <SectionHeading id="ite-hours">Weekly hours</SectionHeading>
-      <p className="mt-1 text-sm text-(--tanaw-text-secondary)">TANAW only expects counts while the place is open, so a closed camera is not flagged.</p>
-      {!account.openingHours && <p className="mt-2 text-[13px] font-semibold text-(--tanaw-warn-ink)">No hours are saved yet. These are the usual 8:00 AM to 5:00 PM hours.</p>}
+      <p className="mt-1 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">TANAW only expects counts while the place is open, so a closed camera is not flagged.</p>
+      {!account.openingHours && (
+        <p className="mt-2 text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-warn-ink)">No hours are saved yet. These are the usual 8:00 AM to 5:00 PM hours.</p>
+      )}
       <form noValidate onSubmit={submit} className="mt-3">
         <OpeningHoursField
           value={hours}
@@ -76,7 +78,7 @@ function WeeklyHours({ account, onAccountUpdated }: { account: EnterpriseAccount
           <Button type="submit" className="pointer-coarse:min-h-11" loading={save.isPending} disabled={unchanged && Boolean(account.openingHours)}>
             Save hours
           </Button>
-          {unchanged && account.openingHours && <span className="text-[13px] text-(--tanaw-text-muted)">No changes yet.</span>}
+          {unchanged && account.openingHours && <span className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">No changes yet.</span>}
         </div>
       </form>
     </section>
@@ -143,7 +145,7 @@ function ClosedDays({ accountId, dateFormat }: { accountId: string; dateFormat: 
   return (
     <section aria-labelledby="ite-closures">
       <SectionHeading id="ite-closures">Closed days</SectionHeading>
-      <p className="mt-1 text-sm text-(--tanaw-text-secondary)">Holidays and one-off closures. Reports show these days as closed, not as zero visitors.</p>
+      <p className="mt-1 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">Holidays and one-off closures. Reports show these days as closed, not as zero visitors.</p>
       {closures.isLoading ? (
         <div role="status" aria-label="Loading closed days" className="mt-3 border-t border-(--tanaw-border-soft)">
           {[0, 1].map((index) => (
@@ -152,7 +154,7 @@ function ClosedDays({ accountId, dateFormat }: { accountId: string; dateFormat: 
                 <span className="flex h-6 items-center">
                   <Skeleton className="h-4 w-40" />
                 </span>
-                <span className="flex h-5 items-center">
+                <span className="flex h-5.25 items-center">
                   <Skeleton className="h-3 w-28" />
                 </span>
               </span>
@@ -161,7 +163,7 @@ function ClosedDays({ accountId, dateFormat }: { accountId: string; dateFormat: 
           ))}
         </div>
       ) : closures.isError ? (
-        <p className="mt-3 text-sm text-(--tanaw-warn-ink)">Closed days could not be loaded.</p>
+        <p className="mt-3 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-warn-ink)">Closed days could not be loaded.</p>
       ) : items.length === 0 ? (
         <EmptyState icon={<CalendarOff size={22} />} title="No closed days" description="Add a holiday or closure below." minHeightClassName="min-h-36" />
       ) : (
@@ -172,7 +174,7 @@ function ClosedDays({ accountId, dateFormat }: { accountId: string; dateFormat: 
               <li key={closure.id} className="flex items-center justify-between gap-3 border-b border-(--tanaw-border-soft) py-3">
                 <span className="min-w-0">
                   <span className="block font-semibold text-(--tanaw-text)">{dates}</span>
-                  <span className="block text-[13px] text-(--tanaw-text-secondary)">{closure.reason || "Closed"}</span>
+                  <span className="block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{closure.reason || "Closed"}</span>
                 </span>
                 <Button
                   variant="secondary"

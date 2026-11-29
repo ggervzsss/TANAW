@@ -27,7 +27,7 @@ function RecentSection({ titleId, title, description, link, children }: { titleI
 }
 
 function ListMessage({ children }: { children: ReactNode }) {
-  return <p className="tanaw-dashboard-fade py-3 text-sm text-(--tanaw-text-secondary)">{children}</p>;
+  return <p className="tanaw-dashboard-fade py-3 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">{children}</p>;
 }
 
 /** Three rows in the shape of the list while it loads, split by the same hairlines. */
@@ -38,17 +38,17 @@ function ListSkeleton({ label, twoLines = false }: { label: string; twoLines?: b
         <div key={width} aria-hidden="true" className="border-t border-(--dash-rule) px-2 py-3 first:border-t-0">
           {twoLines ? (
             <>
-              {/* Each bar sits in its line's box: a 20px title line, then the 13px status line. */}
-              <span className="flex h-5 items-center justify-between gap-3">
+              {/* Each bar sits in its line's box: a 16px title line, then the 14px status line. */}
+              <span className="flex h-6 items-center justify-between gap-3">
                 <Skeleton className="h-3.5 w-3/5" />
                 <Skeleton className="h-3.5 w-12 shrink-0" />
               </span>
-              <span className="mt-1 flex h-[19.5px] items-center">
+              <span className="mt-1 flex h-5.25 items-center">
                 <Skeleton className="h-3 w-20" />
               </span>
             </>
           ) : (
-            <span className="grid grid-cols-[7.5rem_minmax(0,1fr)_auto] items-center gap-3 *:flex *:h-5 *:items-center max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:*:first:col-span-2">
+            <span className="grid grid-cols-[8.75rem_minmax(0,1fr)_auto] items-center gap-3 *:flex *:h-6 *:items-center max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:*:first:col-span-2">
               <span>
                 <Skeleton className="h-3.5 w-24" />
               </span>
@@ -99,14 +99,14 @@ export function RecentActivity() {
             const tag = activityTag(log);
             const content = (
               <>
-                <span className="text-sm text-(--tanaw-text-secondary) tabular-nums">{formatDayAndTime(log.timestamp, timeFormat)}</span>
-                <span className="truncate text-sm text-(--tanaw-text) max-sm:line-clamp-2 max-sm:whitespace-normal" title={log.summary}>
+                <span className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary) tabular-nums">{formatDayAndTime(log.timestamp, timeFormat)}</span>
+                <span className="truncate text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) max-sm:line-clamp-2 max-sm:whitespace-normal" title={log.summary}>
                   {log.summary}
                 </span>
-                <span className="text-right text-sm font-semibold text-(--tanaw-accent-ink)">{tag}</span>
+                <span className="text-right text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-accent-ink)">{tag}</span>
               </>
             );
-            const rowClass = "tanaw-dashboard-row grid grid-cols-[7.5rem_minmax(0,1fr)_auto] items-center gap-3 px-2 py-3 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:*:first:col-span-2";
+            const rowClass = "tanaw-dashboard-row grid grid-cols-[8.75rem_minmax(0,1fr)_auto] items-center gap-3 px-2 py-3 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:*:first:col-span-2";
             return (
               <li key={log.id} className="border-t border-(--dash-rule) first:border-t-0">
                 {log.group === "Requests" && log.sourceId ? (
@@ -157,12 +157,12 @@ export function RecentRequests() {
           {requests.map((request) => (
             <li key={request.key} className="border-t border-(--dash-rule) first:border-t-0">
               <Link to={`${routes.admin.requests}${request.search}`} className="tanaw-dashboard-row grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 px-2 py-3">
-                <span className="truncate text-sm text-(--tanaw-text) max-sm:line-clamp-2 max-sm:whitespace-normal">
+                <span className="truncate text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) max-sm:line-clamp-2 max-sm:whitespace-normal">
                   <strong className="font-semibold">{request.title}</strong>
                   {request.place && <span className="text-(--tanaw-text-secondary)">, {request.place}</span>}
                 </span>
-                <span className="text-sm text-(--tanaw-text-secondary) tabular-nums">{formatRecentTime(request.time, now, timeFormat)}</span>
-                <span className={`col-span-2 text-[13px] font-semibold ${recordStatusTextClass[requestProgressTone[request.progress]]}`}>{request.progress}</span>
+                <span className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary) tabular-nums">{formatRecentTime(request.time, now, timeFormat)}</span>
+                <span className={`col-span-2 text-(length:--tanaw-fs-meta,0.875rem) font-semibold ${recordStatusTextClass[requestProgressTone[request.progress]]}`}>{request.progress}</span>
               </Link>
             </li>
           ))}

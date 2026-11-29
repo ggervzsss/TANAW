@@ -73,7 +73,7 @@ export function StaffTableSkeleton({ label, columns, subline = false, rows = 5 }
                       </span>
                     )}
                     {index === 0 && subline && (
-                      <span className="mt-0.5 flex h-[1.21875rem] items-center">
+                      <span className="mt-0.5 flex h-5.25 items-center">
                         <Skeleton className="h-3 w-1/3" />
                       </span>
                     )}

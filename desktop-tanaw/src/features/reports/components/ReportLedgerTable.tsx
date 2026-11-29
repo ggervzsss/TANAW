@@ -26,7 +26,6 @@ type Props = {
 
 const SKELETON_ROWS = 3;
 const SKELETON_WIDTHS = ["72%", "64%", "40%", "70%", "66%", "48%"];
-const COLUMN_WIDTHS = [17, 18, 16, 17, 16, 11, 5];
 
 export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = false, onPreviewReport, onSelectReport }: Props) {
   const openReport = (row: ReportLedgerRow) => {
@@ -97,12 +96,8 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = fal
         </label>
       </ReportPopover>
       <div className="report-history-table-scroll" tabIndex={0} role="region" aria-label="Report history table">
+        {/* Column widths live in reports.css, which folds the Time column into the date in a narrow window. */}
         <table>
-          <colgroup>
-            {COLUMN_WIDTHS.map((width, index) => (
-              <col key={index} style={{ width: `${width}%` }} />
-            ))}
-          </colgroup>
           <thead>
             <tr>
               {["Report ID", "Reporting Period", "Visitor Counted", "Status", "Date Submitted", "Time"].map((title) => (
@@ -158,7 +153,14 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = fal
                       dueNote(row) && <span className="report-upload-state">{dueNote(row)}</span>
                     )}
                   </td>
-                  <td>{submitted ? formatPhilippineDateTime(submitted, timeFormat, { dateStyle: "medium" }) : "—"}</td>
+                  <td>
+                    {submitted ? formatPhilippineDateTime(submitted, timeFormat, { dateStyle: "medium" }) : "—"}
+                    {submitted && (
+                      <span className="report-history-time-inline">
+                        {formatPhilippineDateTime(submitted, timeFormat, { timeStyle: "short" })}
+                      </span>
+                    )}
+                  </td>
                   <td>{submitted ? formatPhilippineDateTime(submitted, timeFormat, { timeStyle: "short" }) : "—"}</td>
                   <td className="report-history-open" aria-hidden="true">
                     <ChevronRight />

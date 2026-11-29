@@ -5,18 +5,18 @@ import { formatCompact, formatCount, type Trend } from "../model/enterpriseTrend
 
 type PeakBubbleProps = { viewBox?: { x?: number; y?: number }; text: string };
 
-const axisTick = { fontSize: 12, fill: "var(--tanaw-chart-axis)" };
+const axisTick = { fontSize: 13, fill: "var(--tanaw-chart-axis)" };
 
 /** The busiest point's value in a small bubble above the line. */
 function PeakBubble({ viewBox, text }: PeakBubbleProps) {
   const x = viewBox?.x ?? 0;
   const y = viewBox?.y ?? 0;
-  const width = Math.max(34, text.length * 7.4 + 16);
+  const width = Math.max(34, text.length * 8 + 18);
   return (
-    <g transform={`translate(${x}, ${y - 34})`}>
-      <rect x={-width / 2} y={0} width={width} height={22} rx={11} fill="var(--ae-peak)" />
-      <path d="M -5 21 L 0 27 L 5 21 Z" fill="var(--ae-peak)" />
-      <text x={0} y={15} textAnchor="middle" fontSize={12} fontWeight={650} fill="var(--ae-peak-text)">
+    <g transform={`translate(${x}, ${y - 36})`}>
+      <rect x={-width / 2} y={0} width={width} height={24} rx={12} fill="var(--ae-peak)" />
+      <path d="M -5 23 L 0 29 L 5 23 Z" fill="var(--ae-peak)" />
+      <text x={0} y={16.5} textAnchor="middle" fontSize={13} fontWeight={650} fill="var(--ae-peak-text)">
         {text}
       </text>
     </g>
@@ -42,7 +42,7 @@ export function TrendChart({ trend, empty }: { trend: Trend | null; empty: strin
   const labels = useMemo(() => new Map(trend?.bars.map((bar) => [bar.key, bar]) ?? []), [trend]);
 
   if (!trend || !trend.bars.some((bar) => bar.value !== null)) {
-    return <p className="ae-fade mt-4.5 flex min-h-40 items-center border-b border-(--tanaw-border-soft) text-sm text-(--tanaw-text-secondary)">{empty}</p>;
+    return <p className="ae-fade mt-4.5 flex min-h-40 items-center border-b border-(--tanaw-border-soft) text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">{empty}</p>;
   }
   const format = trend.period === "monthly" ? formatCompact : formatCount;
   const busiest = trend.busiest?.value != null ? trend.busiest : null;

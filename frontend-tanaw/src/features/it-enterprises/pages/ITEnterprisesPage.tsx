@@ -30,10 +30,13 @@ import {
 import { manageEnterprisePath } from "../model/paths";
 import "../itEnterprises.css";
 
+const filterLabel = "mb-2 block text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-secondary)";
+
 /*
  * IT Enterprises (/it/enterprises): every enterprise account with its sign-in state, desktop app and
- * cameras. ?show=attention|pending|sending picks the Account Status filter (All when absent), ?q=
- * searches, and ?register=1 opens the Register enterprise dialog.
+ * cameras. ?show=attention|pending picks the Account Status filter (All when absent or unknown, so
+ * an old ?show=sending link shows every enterprise), ?q= searches, and ?register=1 opens the
+ * Register enterprise dialog.
  */
 export function ITEnterprisesPage() {
   const [params, setParams] = useSearchParams();
@@ -95,20 +98,25 @@ export function ITEnterprisesPage() {
           <Figures isLoading={isLoading} figures={figures} onShowAttention={() => setParam({ show: "attention", q: null })} />
 
           {healthFailed && (
-            <p role="status" className="mt-4 text-[13px] text-(--tanaw-warn-ink)">
+            <p role="status" className="mt-4 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-warn-ink)">
               Desktop app and camera status could not be loaded, so those columns may be empty.
             </p>
           )}
 
           {/* Search and Account Status share one row; phones stack them full width. */}
-          <div className="mt-5.5 flex flex-wrap items-end gap-x-4 gap-y-4">
+          <div className="mt-6 flex flex-wrap items-end gap-x-4 gap-y-4">
             <div className="min-w-0 flex-[1_1_20rem] max-sm:basis-full sm:max-w-96">
-              <label htmlFor="it-enterprise-search" className="mb-2 block text-[0.8125rem] font-semibold text-(--tanaw-text-secondary)">
+              <label htmlFor="it-enterprise-search" className={filterLabel}>
                 Search
               </label>
               <SearchField id="it-enterprise-search" value={query} onChange={(value) => setParam({ q: value || null })} placeholder="Enterprise, barangay or owner email" label="Search enterprises" />
             </div>
-            <Select label="Account Status" value={status} onChange={(value) => showStatus(parseStatusFilter(value))} options={statusOptions} className="w-56 max-sm:w-full" />
+            <div className="w-56 min-w-0 max-sm:w-full">
+              <span aria-hidden="true" className={filterLabel}>
+                Account Status
+              </span>
+              <Select ariaLabel="Account Status" value={status} onChange={(value) => showStatus(parseStatusFilter(value))} options={statusOptions} />
+            </div>
           </div>
 
           <p role="status" className="sr-only">
@@ -155,7 +163,7 @@ export function ITEnterprisesPage() {
 
 function Figures({ isLoading, figures, onShowAttention }: { isLoading: boolean; figures: EnterpriseFigures; onShowAttention: () => void }) {
   const cell = "ite-figure min-w-0";
-  const note = "mt-2 block text-[13px] text-(--tanaw-text-muted)";
+  const note = "mt-2 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)";
   // A note line holds its height while the figures load, so the strip does not grow when they arrive.
   const noteSkeleton = (
     <span className="flex h-5 items-center">
@@ -175,21 +183,21 @@ function Figures({ isLoading, figures, onShowAttention }: { isLoading: boolean; 
   return (
     <dl className="ite-figures">
       <div className={cell}>
-        <dt className="text-sm font-semibold text-(--tanaw-text-secondary)">Registered enterprises</dt>
+        <dt className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text-secondary)">Registered enterprises</dt>
         <dd>
           {value(figures.total)}
           <span className={note}>{isLoading ? noteSkeleton : registeredNote(figures)}</span>
         </dd>
       </div>
       <div className={cell}>
-        <dt className="text-sm font-semibold text-(--tanaw-text-secondary)">Desktop apps sending data</dt>
+        <dt className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text-secondary)">Desktop apps sending data</dt>
         <dd>
           {value(figures.appsSending, figures.appsTotal)}
           <span className={note}>{isLoading ? noteSkeleton : appsNote(figures)}</span>
         </dd>
       </div>
       <div className={cell}>
-        <dt className="text-sm font-semibold text-(--tanaw-text-secondary)">Cameras counting</dt>
+        <dt className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text-secondary)">Cameras counting</dt>
         <dd>
           {value(figures.camerasCounting, figures.camerasTotal)}
           <span className={cn(note, "flex flex-wrap items-center gap-x-2.5 gap-y-1")}>
@@ -198,7 +206,7 @@ function Figures({ isLoading, figures, onShowAttention }: { isLoading: boolean; 
               <button
                 type="button"
                 onClick={onShowAttention}
-                className="ease-tanaw-out rounded-sm font-semibold text-(--tanaw-accent-ink) underline pointer-coarse:min-h-11 pointer-coarse:text-left decoration-(--tanaw-accent-ink)/40 underline-offset-4 transition-[text-decoration-color] duration-200 hover:decoration-(--tanaw-accent-ink) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)"
+                className="ease-tanaw-out rounded-sm font-semibold text-(--tanaw-accent-ink) underline decoration-(--tanaw-accent-ink)/40 underline-offset-4 transition-[text-decoration-color] duration-200 hover:decoration-(--tanaw-accent-ink) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) pointer-coarse:min-h-11 pointer-coarse:text-left"
               >
                 Show places that need attention
               </button>
@@ -211,10 +219,11 @@ function Figures({ isLoading, figures, onShowAttention }: { isLoading: boolean; 
 }
 
 function EnterpriseTable({ rows, isLoading, formats, empty }: { rows: EnterpriseRow[]; isLoading: boolean; formats: DisplayFormats; empty: ReactNode }) {
-  const head = "px-4 py-2.5 text-xs font-semibold tracking-label text-(--tanaw-label) uppercase";
+  const head = "px-4 py-3 text-(length:--tanaw-fs-caption,0.8125rem) leading-5 font-semibold tracking-label text-(--tanaw-label) uppercase";
   return (
-    <div className="relative mt-4 overflow-x-auto max-lg:overflow-visible">
-      <table className="ite-table w-full min-w-245 border-separate border-spacing-0 text-left text-sm">
+    // Below 1280px the rows stack into records (itEnterprises.css), so nothing scrolls sideways.
+    <div className="relative mt-4 overflow-x-auto max-xl:overflow-visible">
+      <table className="ite-table w-full min-w-245 border-separate border-spacing-0 text-left text-(length:--tanaw-fs-body,1rem)">
         <caption className="sr-only">Enterprises with their account, desktop app and cameras</caption>
         <thead>
           <tr>
@@ -241,10 +250,10 @@ function EnterpriseTable({ rows, isLoading, formats, empty }: { rows: Enterprise
                 <tr key={index} className="align-top">
                   {Array.from({ length: 4 }, (__, cellIndex) => (
                     <td key={cellIndex} className={cn("px-4 py-4", cellIndex === 0 && "pl-3")}>
-                      <span className={cn("flex items-center", cellIndex === 0 ? "h-6" : "h-5")}>
+                      <span className="flex h-6 items-center">
                         <Skeleton className={cellIndex === 0 ? "h-4 w-3/4" : "h-3.5 w-2/3"} />
                       </span>
-                      <span className="mt-0.5 flex h-5 items-center">
+                      <span className="mt-0.5 flex h-5.25 items-center">
                         <Skeleton className="h-3 w-1/2" />
                       </span>
                     </td>
@@ -267,18 +276,18 @@ function EnterpriseTableRow({ row, formats }: { row: EnterpriseRow; formats: Dis
   const app = appCell(row, formats);
   const cameras = cameraCell(row);
   const resend = resendLabel(row);
-  const sub = "mt-0.5 block text-[13px] text-(--tanaw-text-muted)";
+  const sub = "mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)";
   return (
     <tr onClick={openRowFromClick} className="tanaw-row-link align-top">
       <th scope="row" className="py-4 pr-4 pl-3 font-normal">
-        <Link data-row-primary to={manageEnterprisePath(row.enterpriseId)} className="block text-base font-semibold text-(--tanaw-text)">
+        <Link data-row-primary to={manageEnterprisePath(row.enterpriseId)} className="block font-semibold text-(--tanaw-text)">
           {row.name}
         </Link>
-        <span className="mt-0.5 block text-[13px] text-(--tanaw-text-secondary)">{placeLine(row)}</span>
+        <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{placeLine(row)}</span>
       </th>
       <td data-label="Account" className="px-4 py-4">
         <StateText tone={account.tone}>{account.label}</StateText>
-        <span className={cn(sub, "break-all")}>{account.sub}</span>
+        <span className={cn(sub, "wrap-anywhere")}>{account.sub}</span>
       </td>
       <td data-label="Desktop app" className="px-4 py-4">
         <StateText tone={app.tone} dot>

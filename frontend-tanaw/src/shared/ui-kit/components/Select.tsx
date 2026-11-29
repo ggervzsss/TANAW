@@ -123,9 +123,11 @@ export function Select({
     const gap = 6;
     const below = window.innerHeight - rect.bottom - padding - gap;
     const above = rect.top - padding - gap;
+    // Menu sizes are set for a 16px root and follow the root size, which grows on wide screens.
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
     const openUpward = below < 180 && above > below;
-    const maxHeight = Math.min(searchEnabled ? 320 : 280, Math.max(openUpward ? above : below, 112));
-    const width = Math.min(Math.max(rect.width, 176, hasDescriptions ? 304 : 0), window.innerWidth - padding * 2);
+    const maxHeight = Math.min((searchEnabled ? 340 : 300) * rem, Math.max(openUpward ? above : below, 112));
+    const width = Math.min(Math.max(rect.width, 176 * rem, hasDescriptions ? 320 * rem : 0), window.innerWidth - padding * 2);
     const left = Math.max(padding, Math.min(rect.left, window.innerWidth - width - padding));
     setMenuPosition({ ...(openUpward ? { bottom: window.innerHeight - rect.top + gap } : { top: rect.bottom + gap }), left, maxHeight, width });
   }, [hasDescriptions, searchEnabled]);
@@ -208,14 +210,14 @@ export function Select({
     ? "tanaw-directory-select-trigger flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left transition duration-150 ease-tanaw-out focus:outline-none"
     : cn(
         "tanaw-select-trigger flex w-full items-center justify-between gap-2 border border-(--tanaw-control-border) bg-(--tanaw-control-bg) text-left font-medium text-(--tanaw-text) transition-[background-color,border-color,box-shadow,color,scale] duration-200 ease-tanaw-out outline-none hover:border-(--tanaw-control-border-hover) hover:bg-(--tanaw-control-bg-hover) focus-visible:border-(--tanaw-accent-ink) focus-visible:shadow-(--tanaw-field-ring) active:scale-[0.99] aria-expanded:border-(--tanaw-accent-ink) aria-expanded:bg-(--tanaw-control-bg-focus) aria-expanded:shadow-(--tanaw-field-ring) disabled:cursor-not-allowed disabled:border-transparent disabled:bg-(--tanaw-control-disabled) disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100",
-        size === "sm" ? "min-h-8 rounded-tanaw-sm px-2.5 py-1.5 text-xs pointer-coarse:min-h-11" : "min-h-11 rounded-tanaw-md px-3.5 py-2 text-sm",
+        size === "sm" ? "min-h-10 rounded-tanaw-sm px-3 py-1.5 text-(length:--tanaw-fs-meta) pointer-coarse:min-h-11" : "min-h-11 rounded-tanaw-md px-3.5 py-2 text-(length:--tanaw-fs-body)",
         isInvalid && "border-(--tanaw-error)",
       );
 
   return (
     <div data-field-name={name} className={cn("relative min-w-0", className)}>
       {label && (
-        <span className={cn("mb-2 block", isDirectory ? "tanaw-directory-select-label text-xs font-bold tracking-label uppercase" : "text-[0.8125rem] font-semibold text-(--tanaw-text-secondary)")}>{label}</span>
+        <span className={cn("mb-2 block", isDirectory ? "tanaw-directory-select-label text-(length:--tanaw-fs-caption) font-bold tracking-label uppercase" : "text-(length:--tanaw-fs-meta) font-semibold text-(--tanaw-text-secondary)")}>{label}</span>
       )}
       {name && <input type="hidden" name={name} value={value} />}
       <button
@@ -238,22 +240,22 @@ export function Select({
         onKeyDown={handleKeyDown}
         className={triggerClassName}
       >
-        <span className={cn("min-w-0 flex-1 truncate", isDirectory ? "tanaw-directory-select-value text-[13px] font-semibold" : !selectedOption && "font-normal text-(--tanaw-text-placeholder)")}>
+        <span className={cn("min-w-0 flex-1 truncate", isDirectory ? "tanaw-directory-select-value text-(length:--tanaw-fs-meta) font-semibold" : !selectedOption && "font-normal text-(--tanaw-text-placeholder)")}>
           {selectedOption?.label ?? placeholder}
         </span>
         <span className="flex max-w-[48%] min-w-0 shrink-0 items-center gap-2">
           {selectedOption?.meta && (
-            <span className={cn("min-w-0 truncate", isDirectory ? "tanaw-directory-select-meta rounded-md px-2 py-0.5 font-mono text-[11px] font-bold" : "text-xs font-semibold text-(--tanaw-text-muted)")}>{selectedOption.meta}</span>
+            <span className={cn("min-w-0 truncate", isDirectory ? "tanaw-directory-select-meta rounded-md px-2 py-0.5 font-mono text-(length:--tanaw-fs-caption) font-bold" : "text-(length:--tanaw-fs-caption) font-semibold text-(--tanaw-text-muted)")}>{selectedOption.meta}</span>
           )}
           <ChevronDown
-            size={size === "sm" ? 14 : 16}
+            size={size === "sm" ? 15 : 17}
             aria-hidden="true"
             className={cn("tanaw-select-chevron shrink-0", isDirectory ? "tanaw-directory-select-chevron" : "text-(--tanaw-text-muted)", isOpen && "rotate-180")}
           />
         </span>
       </button>
       {error && (
-        <p id={errorId} role="alert" className="mt-1.5 text-xs font-semibold text-(--tanaw-error)">
+        <p id={errorId} role="alert" className="mt-1.5 text-(length:--tanaw-fs-meta) font-semibold text-(--tanaw-error)">
           {error}
         </p>
       )}
@@ -290,7 +292,7 @@ export function Select({
               )}
             >
               {asSheet && (label ?? ariaLabel) && (
-                <p aria-hidden="true" className="shrink-0 px-5 pt-5 pb-2 text-[0.9375rem] font-semibold text-(--tanaw-text)">
+                <p aria-hidden="true" className="shrink-0 px-5 pt-5 pb-2 text-(length:--tanaw-fs-lead) font-semibold text-(--tanaw-text)">
                   {label ?? ariaLabel}
                 </p>
               )}
@@ -304,7 +306,7 @@ export function Select({
                         : "border-(--tanaw-control-border) bg-(--tanaw-control-bg) transition-[background-color,border-color,box-shadow] duration-200 ease-tanaw-out focus-within:border-(--tanaw-accent-ink) focus-within:bg-(--tanaw-control-bg-focus) focus-within:shadow-(--tanaw-field-ring)",
                     )}
                   >
-                    <Search size={14} aria-hidden="true" className={cn("absolute left-3", isDirectory ? "tanaw-directory-select-chevron" : "tanaw-field-icon text-(--tanaw-text-muted)")} />
+                    <Search size={15} aria-hidden="true" className={cn("absolute left-3", isDirectory ? "tanaw-directory-select-chevron" : "tanaw-field-icon text-(--tanaw-text-muted)")} />
                     <input
                       autoFocus={!asSheet}
                       type="search"
@@ -318,8 +320,8 @@ export function Select({
                         setActiveIndex(0);
                       }}
                       className={cn(
-                        "min-w-0 flex-1 bg-transparent py-2 pr-3 pl-9 text-sm outline-none placeholder:text-(--tanaw-text-placeholder)",
-                        isDirectory ? "tanaw-directory-select-value text-xs font-medium" : "text-(--tanaw-text)",
+                        "min-w-0 flex-1 bg-transparent py-2 pr-3 pl-9 text-[0.9375rem] outline-none placeholder:text-(--tanaw-text-placeholder)",
+                        isDirectory ? "tanaw-directory-select-value text-(length:--tanaw-fs-meta) font-medium" : "text-(--tanaw-text)",
                       )}
                     />
                   </label>
@@ -342,8 +344,8 @@ export function Select({
                       onClick={() => selectOption(option)}
                       onMouseEnter={() => setActiveIndex(index)}
                       className={cn(
-                        "relative isolate flex w-full items-center justify-between gap-3 rounded-tanaw-sm px-3 py-2.5 text-left text-sm transition-colors duration-150 pointer-coarse:min-h-11",
-                        asSheet && "min-h-12 text-[0.9375rem]",
+                        "relative isolate flex w-full items-center justify-between gap-3 rounded-tanaw-sm px-3 py-2.5 text-left text-[0.9375rem] transition-colors duration-150 pointer-coarse:min-h-11",
+                        asSheet && "min-h-12 text-(length:--tanaw-fs-body)",
                         option.disabled && "cursor-not-allowed opacity-50",
                         isDirectory
                           ? active || selected
@@ -366,19 +368,19 @@ export function Select({
                         />
                       )}
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className={cn("truncate", isDirectory && "text-xs font-medium")}>{option.label}</span>
-                        {option.description && <span className="line-clamp-2 text-xs leading-snug font-normal whitespace-normal text-(--tanaw-text-muted)">{option.description}</span>}
+                        <span className={cn("truncate", isDirectory && "text-(length:--tanaw-fs-meta) font-medium")}>{option.label}</span>
+                        {option.description && <span className="line-clamp-2 text-(length:--tanaw-fs-meta) leading-snug font-normal whitespace-normal text-(--tanaw-text-muted)">{option.description}</span>}
                       </span>
                       <span className="flex max-w-[48%] min-w-0 shrink-0 items-center gap-2">
                         {option.meta && (
-                          <span className={cn("min-w-0 truncate", isDirectory ? "tanaw-directory-select-meta rounded-md px-2 py-0.5 font-mono text-[11px] font-bold" : "text-xs text-(--tanaw-text-muted)")}>{option.meta}</span>
+                          <span className={cn("min-w-0 truncate", isDirectory ? "tanaw-directory-select-meta rounded-md px-2 py-0.5 font-mono text-(length:--tanaw-fs-caption) font-bold" : "text-(length:--tanaw-fs-caption) text-(--tanaw-text-muted)")}>{option.meta}</span>
                         )}
-                        {selected && <Check size={15} aria-hidden="true" className="tanaw-pop-in text-(--tanaw-accent-ink)" />}
+                        {selected && <Check size={16} aria-hidden="true" className="tanaw-pop-in text-(--tanaw-accent-ink)" />}
                       </span>
                     </button>
                   );
                 })}
-                {filteredOptions.length === 0 && <div className="px-3 py-5 text-center text-xs font-semibold text-(--tanaw-text-muted)">No matching options</div>}
+                {filteredOptions.length === 0 && <div className="px-3 py-5 text-center text-(length:--tanaw-fs-meta) font-semibold text-(--tanaw-text-muted)">No matching options</div>}
               </div>
             </motion.div>
           </ModalPortal>

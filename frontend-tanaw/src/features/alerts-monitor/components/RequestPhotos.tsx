@@ -13,8 +13,8 @@ export function RequestPhotos({ attachments }: { attachments: RequestAttachment[
 
   return (
     <>
-      <h3 className="mt-6 text-base font-[650]">Photos</h3>
-      <p className="mt-1 text-[13px] text-(--tanaw-text-secondary)">
+      <h3 className="mt-6 text-(length:--tanaw-fs-lead,1.0625rem) font-[650]">Photos</h3>
+      <p className="mt-1 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
         {attachments.length} {attachments.length === 1 ? "photo" : "photos"} attached by the enterprise
       </p>
       <ul className="mt-2.5 flex list-none flex-wrap gap-3 p-0">
@@ -27,8 +27,8 @@ export function RequestPhotos({ attachments }: { attachments: RequestAttachment[
               className="group flex w-36 cursor-pointer flex-col gap-1.5 rounded-tanaw-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)"
             >
               <AttachmentImage attachment={attachment} alt="" className="h-24 w-36 rounded-tanaw-md border border-(--tanaw-border-soft) object-cover transition-[border-color,translate] duration-200 ease-tanaw-out group-hover:-translate-y-0.5 group-hover:border-(--tanaw-accent-ink) motion-reduce:transition-none motion-reduce:group-hover:translate-y-0" />
-              <span className="block truncate text-[13px] font-semibold">{attachment.fileName}</span>
-              <span className="block text-xs text-(--tanaw-text-muted)">{formatFileSize(attachment.sizeBytes)}</span>
+              <span className="block truncate text-(length:--tanaw-fs-meta,0.875rem) font-semibold">{attachment.fileName}</span>
+              <span className="block text-(length:--tanaw-fs-caption,0.8125rem) text-(--tanaw-text-muted)">{formatFileSize(attachment.sizeBytes)}</span>
             </button>
           </li>
         ))}
@@ -60,7 +60,7 @@ function AttachmentImage({ attachment, alt, className, large = false }: { attach
     );
   }
   return (
-    <span role={large ? "status" : undefined} className={cn(className, "flex items-center justify-center bg-(--tanaw-surface-inset) text-(--tanaw-text-muted)", large && "min-h-72 flex-col gap-2 text-sm font-semibold")}>
+    <span role={large ? "status" : undefined} className={cn(className, "flex items-center justify-center bg-(--tanaw-surface-inset) text-(--tanaw-text-muted)", large && "min-h-72 flex-col gap-2 text-(length:--tanaw-fs-body,1rem) font-semibold")}>
       <ImageIcon size={large ? 28 : 18} aria-hidden="true" />
       {large ? message : <span className="sr-only">{message}</span>}
     </span>

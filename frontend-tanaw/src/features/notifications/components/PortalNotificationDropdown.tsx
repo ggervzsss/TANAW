@@ -42,7 +42,7 @@ export function PortalNotificationDropdown({
       >
         <Bell size={18} />
         {unreadCount > 0 && (
-          <span className="bg-tanaw-red border-tanaw-green absolute -top-1 -right-1 flex min-h-5 min-w-5 items-center justify-center rounded-full border-2 px-1 text-xs leading-none font-bold text-white shadow-sm">
+          <span className="bg-tanaw-red border-tanaw-green absolute -top-1 -right-1 flex min-h-5 min-w-5 items-center justify-center rounded-full border-2 px-1 text-(length:--tanaw-fs-caption,0.8125rem) leading-none font-bold text-white shadow-sm">
             {countLabel}
           </span>
         )}
@@ -59,21 +59,21 @@ export function PortalNotificationDropdown({
           >
             <div className="flex items-start justify-between gap-4 border-b border-(--tanaw-border-soft) px-4 py-3.5">
               <div>
-                <p className="text-base font-[650] text-(--tanaw-text)">Notifications</p>
-                <p className="mt-0.5 text-[13px] text-(--tanaw-text-secondary)">{unreadCount > 0 ? `${unreadCount} unread item${unreadCount === 1 ? "" : "s"}` : "All caught up"}</p>
+                <p className="text-(length:--tanaw-fs-lead,1.0625rem) font-[650] text-(--tanaw-text)">Notifications</p>
+                <p className="mt-0.5 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{unreadCount > 0 ? `${unreadCount} unread item${unreadCount === 1 ? "" : "s"}` : "All caught up"}</p>
               </div>
               <button
                 type="button"
                 disabled={notifications.length === 0 || unreadCount === 0}
                 onClick={onMarkAllRead}
-                className="group inline-flex min-h-8 items-center gap-1.5 rounded-tanaw-sm px-2.5 text-[13px] max-md:min-h-11 font-semibold text-(--tanaw-accent-ink) transition-[background-color,color,scale] duration-200 ease-tanaw-out hover:bg-(--tanaw-control-bg-hover) enabled:active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring) disabled:cursor-not-allowed disabled:text-(--tanaw-interactive-disabled-text) disabled:hover:bg-transparent"
+                className="group inline-flex min-h-8 items-center gap-1.5 rounded-tanaw-sm px-2.5 text-(length:--tanaw-fs-meta,0.875rem) max-md:min-h-11 font-semibold text-(--tanaw-accent-ink) transition-[background-color,color,scale] duration-200 ease-tanaw-out hover:bg-(--tanaw-control-bg-hover) enabled:active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring) disabled:cursor-not-allowed disabled:text-(--tanaw-interactive-disabled-text) disabled:hover:bg-transparent"
               >
                 <CheckCheck size={14} aria-hidden="true" className="transition-transform duration-200 ease-tanaw-out group-enabled:group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
                 Mark all read
               </button>
             </div>
 
-            <div className="max-h-112 overflow-y-auto p-1.5">
+            <div className="max-h-[min(28rem,calc(100dvh-15rem))] overflow-y-auto p-1.5">
               {notifications.length === 0 ? (
                 isLoading ? (
                   <NotificationSkeleton rows={3} compact />
@@ -96,7 +96,7 @@ export function PortalNotificationDropdown({
                 type="button"
                 disabled={!viewAllPath}
                 onClick={onViewAll}
-                className="inline-flex min-h-9 items-center rounded-tanaw-sm px-3 text-[13px] max-md:min-h-11 font-semibold text-(--tanaw-accent-ink) transition-[background-color,color,scale] duration-200 ease-tanaw-out hover:bg-(--tanaw-control-bg-hover) enabled:active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring) disabled:cursor-not-allowed disabled:text-(--tanaw-interactive-disabled-text) disabled:hover:bg-transparent"
+                className="inline-flex min-h-9 items-center rounded-tanaw-sm px-3 text-(length:--tanaw-fs-meta,0.875rem) max-md:min-h-11 font-semibold text-(--tanaw-accent-ink) transition-[background-color,color,scale] duration-200 ease-tanaw-out hover:bg-(--tanaw-control-bg-hover) enabled:active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring) disabled:cursor-not-allowed disabled:text-(--tanaw-interactive-disabled-text) disabled:hover:bg-transparent"
               >
                 View all notifications
               </button>

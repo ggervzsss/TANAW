@@ -176,12 +176,12 @@
 }
 
 /*
- * Phones and tablets: each enterprise is a stacked row split by hairlines, not a sideways
- * scrolling table. The name and place lead; Account, Desktop app and Cameras follow as labelled
- * lines (side by side on tablets); an invitation button spans the row on phones. The chevron keeps
- * the top right corner.
+ * Below 1280px (phones, tablets and small laptops) each enterprise is a stacked row split by
+ * hairlines, not a sideways scrolling table: the four columns no longer fit at the larger type.
+ * The name and place lead; Account, Desktop app and Cameras follow as labelled lines (side by side
+ * from 640px); an invitation button spans the row on phones. The chevron keeps the top right corner.
  */
-@media (max-width: 1023px) {
+@media (max-width: 1279px) {
   .it-enterprises .ite-table {
     display: block;
     min-width: 0;
@@ -205,7 +205,7 @@
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    padding-block: 0.875rem;
+    padding-block: 1rem;
     border-bottom: 1px solid var(--tanaw-border-soft);
   }
 
@@ -232,7 +232,7 @@
     grid-row: 1 / span 2;
     padding-top: 1px;
     color: var(--tanaw-text-muted);
-    font-size: 0.8125rem;
+    font-size: var(--tanaw-fs-meta, 0.875rem);
   }
 
   .it-enterprises .ite-table tbody td[data-label] > * {
@@ -259,7 +259,7 @@
   }
 }
 
-@media (min-width: 640px) and (max-width: 1023px) {
+@media (min-width: 640px) and (max-width: 1279px) {
   .it-enterprises .ite-table tbody tr {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     column-gap: 1.5rem;

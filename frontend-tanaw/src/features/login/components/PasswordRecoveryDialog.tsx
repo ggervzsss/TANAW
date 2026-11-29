@@ -20,7 +20,7 @@ export function PasswordRecoveryDialog({ onClose }: { onClose: () => void }) {
               <Check className="h-5 w-5" aria-hidden="true" />
             </span>
             <p className="text-[0.9375rem] font-semibold text-(--tanaw-text)">Password updated.</p>
-            <p className="mt-1 text-sm leading-6 text-(--tanaw-text-secondary)">You can now sign in with your new password.</p>
+            <p className="mt-1 text-[0.9375rem] leading-6 text-(--tanaw-text-secondary)">You can now sign in with your new password.</p>
           </div>
           <button type="button" onClick={onClose} className="tanaw-auth-button tanaw-auth-sheen mt-6 w-full">
             Return to login

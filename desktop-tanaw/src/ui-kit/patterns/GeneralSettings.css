@@ -91,8 +91,8 @@
 /* Green, Seal Gold, green: the same civic line that signs the Dashboard title. */
 .tanaw-settings-heading::after {
   display: block;
-  width: 56px;
-  height: 4px;
+  width: 3.5rem;
+  height: 0.25rem;
   margin-top: 0.6rem;
   border-radius: 999px;
   background: linear-gradient(90deg, #0b5d2a 0%, #2f8a45 30%, var(--tanaw-gold-line) 50%, #2f8a45 70%, #0b5d2a 100%);
@@ -191,7 +191,7 @@
 .tanaw-settings-link-highlight::before {
   position: absolute;
   inset: 0.7rem auto 0.7rem 0;
-  width: 3px;
+  width: 0.1875rem;
   border-radius: 0 3px 3px 0;
   background: var(--tanaw-accent-ink);
   content: "";
@@ -547,7 +547,7 @@
 .tanaw-settings-upload-tools p {
   margin-top: 0.3rem;
   color: var(--tanaw-text-secondary);
-  font-size: 0.75rem;
+  font-size: var(--tanaw-fs-caption);
 }
 .tanaw-settings-upload-actions {
   display: flex;
@@ -656,7 +656,7 @@ body:has(.tanaw-settings-actions) .tanaw-connection-notice {
 }
 .tanaw-theme-ring {
   position: absolute;
-  inset: -5px;
+  inset: -0.3125rem;
   border: 2px solid var(--tanaw-accent-ink);
   border-radius: 17px;
   pointer-events: none;

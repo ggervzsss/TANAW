@@ -7,7 +7,8 @@
 
 /* Older variable names still used by the app, mapped onto the design tokens. */
 :root {
-  --tanaw-root-font-size: 16px;
+  /* The account's text size choice (Settings > Appearance) as a multiplier of the fluid root size. */
+  --tanaw-text-scale: 1;
   --tanaw-green: var(--tanaw-accent-ink);
   --tanaw-green-dark: var(--tanaw-action-hover);
   --tanaw-gold: var(--tanaw-gold-line);
@@ -24,8 +25,15 @@
   --tanaw-border-strong: rgb(174 188 201 / 0.28);
 }
 
+/*
+ * Fluid root size: everything sized in rem follows the window, so the app fits without zooming.
+ * About 15px from the 800 x 500 minimum window to 1200px wide (1280 x 720 at 125% scaling is
+ * 1024 x 576), 16px around 1600px and 18px on a 2560 x 1440 screen. The height term only bites
+ * in windows wider than 16:9, so a wide but short window does not grow its text. The account's
+ * text size choice multiplies the result.
+ */
 html {
-  font-size: var(--tanaw-root-font-size);
+  font-size: calc(var(--tanaw-text-scale) * clamp(93.75%, min(0.79rem + 0.21vw, 0.744rem + 0.5vh), 112.5%));
 }
 
 html,
@@ -138,13 +146,13 @@ textarea,
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 0.75rem;
   box-sizing: border-box;
   width: fit-content;
   min-width: min(18rem, calc(100vw - 2rem));
   max-width: min(28rem, calc(100vw - 2rem));
   overflow: hidden;
-  padding: 10px 10px 10px 12px;
+  padding: 0.625rem 0.625rem 0.625rem 0.75rem;
   border: 1px solid var(--toast-edge);
   border-radius: 16px;
   background:
@@ -195,8 +203,8 @@ textarea,
    the toast lands. */
 .tanaw-toast__icon {
   display: grid;
-  width: 28px;
-  height: 28px;
+  width: 1.75rem;
+  height: 1.75rem;
   flex: none;
   place-items: center;
   border-radius: 999px;
@@ -209,8 +217,8 @@ textarea,
 }
 
 .tanaw-toast__icon > svg {
-  width: 15px;
-  height: 15px;
+  width: 0.9375rem;
+  height: 0.9375rem;
 }
 
 .tanaw-toast__message,
@@ -225,8 +233,8 @@ textarea,
 
 .tanaw-toast__dismiss {
   display: grid;
-  width: 28px;
-  height: 28px;
+  width: 1.75rem;
+  height: 1.75rem;
   flex: none;
   place-items: center;
   border: 0;
@@ -947,7 +955,7 @@ html.dark .enterprise-shell .tanaw-enterprise-chart-panel {
 }
 
 .tanaw-trend-legend-dashed {
-  height: 3px;
+  height: 0.1875rem;
   border-radius: 999px;
   background: repeating-linear-gradient(90deg, var(--enterprise-chart-occupancy) 0 8px, transparent 8px 12px);
 }
@@ -1002,8 +1010,8 @@ html.dark .enterprise-shell .tanaw-dot-viewer .enterprise-dot-document :where(ta
 }
 
 .enterprise-shell ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 0.4375rem;
+  height: 0.4375rem;
 }
 
 .enterprise-shell ::-webkit-scrollbar-track {

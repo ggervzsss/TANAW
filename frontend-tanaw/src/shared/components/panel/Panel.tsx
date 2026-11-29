@@ -25,7 +25,7 @@ type PanelHeaderProps = {
 export function PanelHeader({ title, icon: Icon, right }: PanelHeaderProps) {
   return (
     <div className="flex shrink-0 items-center justify-between gap-3 border-b border-(--tanaw-border-soft) px-5 py-4">
-      <span className="flex items-center gap-2.5 text-[0.9375rem] font-[650] text-(--tanaw-text)">
+      <span className="flex items-center gap-2.5 text-(length:--tanaw-fs-lead) font-[650] text-(--tanaw-text)">
         {Icon && <Icon size={16} className="text-(--tanaw-accent-ink)" aria-hidden="true" />}
         {title}
       </span>

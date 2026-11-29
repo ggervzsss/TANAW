@@ -24,7 +24,7 @@ export function RequestList({ groups, selectedId, timeFormat, onSelect, empty }:
   return (
     <nav
       aria-label="Requests"
-      className="tanaw-requests-list max-h-184 overflow-y-auto overscroll-contain border-r border-(--tanaw-border-soft) pr-3 scrollbar-gutter-stable max-[980px]:max-h-none max-[980px]:border-r-0 max-[980px]:pr-0"
+      className="tanaw-requests-list max-h-[max(24rem,calc(100dvh-var(--tanaw-topbar-height,4.25rem)-3rem))] overflow-y-auto overscroll-contain border-r border-(--tanaw-border-soft) pr-3 scrollbar-gutter-stable max-[980px]:max-h-none max-[980px]:border-r-0 max-[980px]:pr-0"
     >
       {groups.length === 0 ? (
         empty
@@ -34,7 +34,7 @@ export function RequestList({ groups, selectedId, timeFormat, onSelect, empty }:
             <section key={group.key} aria-labelledby={`requests-day-${group.key}`}>
               <h2
                 id={`requests-day-${group.key}`}
-                className="sticky top-0 z-2 m-0 border-b border-(--tanaw-border-soft) bg-(--tanaw-page) px-4 pt-3 pb-2 text-[13px] font-semibold text-(--tanaw-text-secondary)"
+                className="sticky top-0 z-2 m-0 border-b border-(--tanaw-border-soft) bg-(--tanaw-page) px-4 pt-3 pb-2 text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-secondary)"
               >
                 {group.label}
               </h2>
@@ -80,7 +80,7 @@ function RequestListItem({
     <li className="tanaw-requests-item">
       {selected && <motion.span layoutId="admin-request-selection" aria-hidden="true" className="tanaw-requests-selection" transition={glide} />}
       <button type="button" data-request-id={request.id} aria-current={selected ? "true" : undefined} onClick={() => onSelect(request)} className="tanaw-requests-row">
-        <span className="flex justify-between gap-3 text-[13px] text-(--tanaw-text-secondary)">
+        <span className="flex justify-between gap-3 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
           <span className="inline-flex min-w-0 items-center gap-1.5">
             {requestCategory(request)}
             {marker && <span className="font-semibold text-(--tanaw-accent-ink)">{marker}</span>}
@@ -91,9 +91,9 @@ function RequestListItem({
             </time>
           )}
         </span>
-        <span className={cn("mt-1 block text-[0.96875rem] leading-snug", marker ? "font-bold" : "font-semibold", selected && "text-(--tanaw-accent-ink)")}>{request.title}</span>
-        <span className="mt-0.5 block text-sm text-(--tanaw-text-secondary)">{requestPlace(request)}</span>
-        <span className={cn("mt-2 block text-[13px] font-semibold", progressTextClass[progress])}>{progress}</span>
+        <span className={cn("mt-1 block text-(length:--tanaw-fs-body,1rem) leading-snug", marker ? "font-bold" : "font-semibold", selected && "text-(--tanaw-accent-ink)")}>{request.title}</span>
+        <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{requestPlace(request)}</span>
+        <span className={cn("mt-2 block text-(length:--tanaw-fs-meta,0.875rem) font-semibold", progressTextClass[progress])}>{progress}</span>
       </button>
     </li>
   );

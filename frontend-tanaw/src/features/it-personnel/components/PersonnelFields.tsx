@@ -21,7 +21,7 @@ type TextFieldProps = {
   optional?: boolean;
 };
 
-const labelClass = "mb-1.5 block text-[13px] font-medium text-(--tanaw-text-secondary)";
+const labelClass = "mb-1.5 block text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-text-secondary)";
 
 export function PersonnelTextField({ name, label, value, onChange, error, hint, type = "text", autoComplete, maxLength, optional = false }: TextFieldProps) {
   const id = useId();
@@ -72,7 +72,7 @@ export function PersonnelPhoneField({ value, onChange, error }: { value: string;
       <div data-invalid={shownError ? "" : undefined} className="it-personnel__phone tanaw-field rounded-tanaw-md group flex h-11 overflow-hidden">
         <span
           aria-hidden="true"
-          className="ease-tanaw-out flex items-center pr-2.5 pl-3.5 text-sm font-semibold text-(--tanaw-text-secondary) tabular-nums transition-colors duration-200 group-focus-within:text-(--tanaw-accent-ink)"
+          className="ease-tanaw-out flex items-center pr-2.5 pl-3.5 text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text-secondary) tabular-nums transition-colors duration-200 group-focus-within:text-(--tanaw-accent-ink)"
         >
           +63
         </span>
@@ -94,7 +94,7 @@ export function PersonnelPhoneField({ value, onChange, error }: { value: string;
             event.preventDefault();
             change(event.clipboardData.getData("text"));
           }}
-          className="min-w-0 flex-1 bg-transparent px-3 text-sm text-(--tanaw-text) outline-none placeholder:text-(--tanaw-text-placeholder)"
+          className="min-w-0 flex-1 bg-transparent px-3 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) outline-none placeholder:text-(--tanaw-text-placeholder)"
         />
       </div>
       <FieldNote id={noteId} error={shownError} hint="A mobile number after +63: 10 digits starting with 9." />
@@ -105,13 +105,13 @@ export function PersonnelPhoneField({ value, onChange, error }: { value: string;
 function FieldNote({ id, error, hint }: { id: string; error?: string; hint?: ReactNode }) {
   if (error)
     return (
-      <p id={id} role="alert" className="mt-1.5 text-[13px] font-medium text-(--tanaw-danger-text)">
+      <p id={id} role="alert" className="mt-1.5 text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-danger-text)">
         {error}
       </p>
     );
   if (!hint) return null;
   return (
-    <p id={id} className="mt-1.5 text-[13px] leading-relaxed text-(--tanaw-text-muted)">
+    <p id={id} className="mt-1.5 text-(length:--tanaw-fs-meta,0.875rem) leading-relaxed text-(--tanaw-text-muted)">
       {hint}
     </p>
   );
@@ -159,10 +159,15 @@ export function RoleCards({ value, onChange, lockedReason, error }: RoleCardsPro
                   data-form-error-focus={checked || undefined}
                   className="it-personnel__dot relative mt-0.5"
                 />
-                <span className={cn("ease-tanaw-out relative font-semibold transition-colors duration-200", checked ? "text-(--tanaw-accent-ink)" : "text-(--tanaw-text)")}>
+                <span
+                  className={cn(
+                    "ease-tanaw-out relative text-(length:--tanaw-fs-body,1rem) font-semibold transition-colors duration-200",
+                    checked ? "text-(--tanaw-accent-ink)" : "text-(--tanaw-text)",
+                  )}
+                >
                   {personnelRoleLabel[role]}
                 </span>
-                <span className="relative col-start-2 text-[0.84375rem] leading-relaxed text-(--tanaw-text-secondary)">{personnelRoleAbout[role]}</span>
+                <span className="relative col-start-2 text-(length:--tanaw-fs-meta,0.875rem) leading-relaxed text-(--tanaw-text-secondary)">{personnelRoleAbout[role]}</span>
               </label>
             );
           })}

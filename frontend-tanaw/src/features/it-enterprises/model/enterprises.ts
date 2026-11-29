@@ -33,14 +33,16 @@ export type EnterpriseRow = {
   health: EnterpriseHealth | null;
 };
 
-/** The Account Status filter. Its key is the ?show= value; "all" leaves the param off. */
-export type StatusFilter = "all" | "attention" | "pending" | "sending";
+/**
+ * The Account Status filter. Its key is the ?show= value; "all" leaves the param off. Any other
+ * value, such as an old link to the removed Sending Data filter (?show=sending), reads as All.
+ */
+export type StatusFilter = "all" | "attention" | "pending";
 
 export const STATUS_FILTERS: readonly { key: StatusFilter; label: string }[] = [
   { key: "all", label: "All" },
   { key: "attention", label: "Needs Attention" },
   { key: "pending", label: "Invitation Pending" },
-  { key: "sending", label: "Sending Data" },
 ];
 
 export function parseStatusFilter(value: string | null): StatusFilter {
@@ -102,15 +104,10 @@ export function isInvitationPending(row: EnterpriseRow) {
   return row.accountState === "invited" || row.accountState === "expired";
 }
 
-export function isSendingData(row: EnterpriseRow) {
-  return row.accountState === "active" && row.health?.app.status === "online" && !needsAttention(row);
-}
-
 const statusTests: Record<StatusFilter, (row: EnterpriseRow) => boolean> = {
   all: () => true,
   attention: needsAttention,
   pending: isInvitationPending,
-  sending: isSendingData,
 };
 
 export function statusCounts(rows: readonly EnterpriseRow[]): Record<StatusFilter, number> {
@@ -118,7 +115,6 @@ export function statusCounts(rows: readonly EnterpriseRow[]): Record<StatusFilte
     all: rows.length,
     attention: rows.filter(needsAttention).length,
     pending: rows.filter(isInvitationPending).length,
-    sending: rows.filter(isSendingData).length,
   };
 }
 

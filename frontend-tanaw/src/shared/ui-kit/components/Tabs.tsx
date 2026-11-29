@@ -70,7 +70,7 @@ export function Tabs({ items, value, onChange, ariaLabel, idPrefix, className }:
             onClick={() => onChange(item.value)}
             onKeyDown={onKeyDown}
             className={cn(
-              "group relative inline-flex shrink-0 items-center gap-2 px-4 pt-2.5 pb-3.5 text-sm font-semibold whitespace-nowrap transition-colors duration-150 ease-tanaw-out focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) disabled:cursor-not-allowed disabled:opacity-50",
+              "group relative inline-flex shrink-0 items-center gap-2 px-4 pt-2.5 pb-3.5 text-[0.9375rem] font-semibold whitespace-nowrap transition-colors duration-150 ease-tanaw-out focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) disabled:cursor-not-allowed disabled:opacity-50",
               selected ? "text-(--tanaw-accent-ink)" : "text-(--tanaw-text-muted) hover:text-(--tanaw-text)",
             )}
           >
@@ -83,7 +83,7 @@ export function Tabs({ items, value, onChange, ariaLabel, idPrefix, className }:
               {item.icon}
               {item.label}
               {item.count !== undefined && (
-                <span className={cn("rounded-full px-2 py-0.5 text-xs tabular-nums", selected ? "bg-(--tanaw-selected-bg)" : "bg-(--tanaw-control-bg)")}>{item.count}</span>
+                <span className={cn("rounded-full px-2 py-0.5 text-(length:--tanaw-fs-caption) tabular-nums", selected ? "bg-(--tanaw-selected-bg)" : "bg-(--tanaw-control-bg)")}>{item.count}</span>
               )}
             </span>
             {selected && (

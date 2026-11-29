@@ -97,7 +97,7 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
   return (
     <div className={cn("relative", className)}>
       {label && (
-        <span id={labelId} className="mb-1.5 block text-xs font-semibold text-(--tanaw-text-secondary)">
+        <span id={labelId} className="mb-1.5 block text-(length:--tanaw-fs-meta) font-semibold text-(--tanaw-text-secondary)">
           {label}
         </span>
       )}
@@ -112,12 +112,12 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
         className={cn(
           "tanaw-picker-trigger inline-flex max-w-full items-center gap-2 border font-medium text-(--tanaw-text) outline-none transition-[border-color,background-color,box-shadow,scale] duration-200 ease-tanaw-out focus-visible:border-(--tanaw-accent-ink) focus-visible:shadow-(--tanaw-field-ring) active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
           variant === "pill"
-            ? "h-9 max-w-60 rounded-full border-transparent pointer-coarse:h-11 bg-(--tanaw-control-bg) px-3.5 text-[0.8125rem] hover:bg-(--tanaw-control-bg-hover)"
-            : "h-11 w-full min-w-0 rounded-tanaw-md sm:min-w-56 border-(--tanaw-control-border) bg-(--tanaw-control-bg) px-3.5 text-sm hover:border-(--tanaw-control-border-hover) hover:bg-(--tanaw-control-bg-hover)",
+            ? "h-10 max-w-64 rounded-full border-transparent pointer-coarse:h-11 bg-(--tanaw-control-bg) px-4 text-(length:--tanaw-fs-meta) hover:bg-(--tanaw-control-bg-hover)"
+            : "h-11 w-full min-w-0 rounded-tanaw-md sm:min-w-56 border-(--tanaw-control-border) bg-(--tanaw-control-bg) px-3.5 text-(length:--tanaw-fs-body) hover:border-(--tanaw-control-border-hover) hover:bg-(--tanaw-control-bg-hover)",
           open && "border-(--tanaw-accent-ink) bg-(--tanaw-control-bg-focus) shadow-(--tanaw-field-ring)",
         )}
       >
-        <CalendarDays size={16} className="shrink-0 text-(--tanaw-accent-ink)" aria-hidden="true" />
+        <CalendarDays size={17} className="shrink-0 text-(--tanaw-accent-ink)" aria-hidden="true" />
         <span id={`${titleId}-value`} className="min-w-0 flex-1 truncate text-left">
           {triggerLabel ?? formatRangeLabel(value)}
         </span>
@@ -130,7 +130,7 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
           role="dialog"
           aria-label={ariaLabel}
           className={cn(
-            "tanaw-picker-panel tanaw-enter absolute top-full z-1100 mt-2 w-[min(29.5rem,calc(100vw-2rem))] rounded-tanaw-lg border border-(--tanaw-border-soft) bg-(--tanaw-surface-raised) p-3.5 text-(--tanaw-text) shadow-tanaw-dialog",
+            "tanaw-picker-panel tanaw-enter absolute top-full z-1100 mt-2 w-[min(32rem,calc(100vw-2rem))] rounded-tanaw-lg border border-(--tanaw-border-soft) bg-(--tanaw-surface-raised) p-3.5 text-(--tanaw-text) shadow-tanaw-dialog",
             align === "right" ? "right-0" : "left-0",
           )}
           onKeyDown={(event) => {
@@ -140,7 +140,7 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
             }
           }}
         >
-          <div className="grid grid-cols-[7.75rem_minmax(0,1fr)] gap-3.5 max-sm:grid-cols-1">
+          <div className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-3.5 max-sm:grid-cols-1">
             <div className="flex flex-col gap-1 border-r border-(--tanaw-border-soft) pr-3 max-sm:flex-row max-sm:flex-wrap max-sm:border-r-0 max-sm:pr-0" role="group" aria-label="Quick ranges">
               {presetOptions.map((preset) => (
                 <button
@@ -149,7 +149,7 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
                   aria-pressed={range.preset === preset.value}
                   onClick={() => choosePreset(preset.value)}
                   className={cn(
-                    "h-9 rounded-lg px-2.5 text-left text-[0.84375rem] font-semibold transition-colors pointer-coarse:h-11 max-sm:px-3.5",
+                    "h-10 rounded-lg px-2.5 text-left text-[0.9375rem] font-semibold transition-colors pointer-coarse:h-11 max-sm:px-3.5",
                     range.preset === preset.value ? "bg-(--tanaw-action) text-(--tanaw-on-action)" : "text-(--tanaw-text-secondary) hover:bg-(--tanaw-control-hover) hover:text-(--tanaw-text)",
                   )}
                 >
@@ -161,16 +161,16 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
             <div>
               <div className="mb-2 flex items-center justify-between gap-2">
                 <button type="button" aria-label="Previous month" onClick={() => moveMonth(-1)} className={navButtonClass}>
-                  <ChevronLeft size={16} aria-hidden="true" />
+                  <ChevronLeft size={17} aria-hidden="true" />
                 </button>
-                <p className="font-display text-[1.0625rem] font-bold" aria-live="polite">
+                <p className="font-display text-(length:--tanaw-fs-lead) font-bold" aria-live="polite">
                   {monthTitle(view.year, view.monthIndex)}
                 </p>
                 <button type="button" aria-label="Next month" disabled={!canGoNext} onClick={() => moveMonth(1)} className={navButtonClass}>
-                  <ChevronRight size={16} aria-hidden="true" />
+                  <ChevronRight size={17} aria-hidden="true" />
                 </button>
               </div>
-              <div className="grid grid-cols-7 text-center text-xs font-semibold text-(--tanaw-text-muted)" aria-hidden="true">
+              <div className="grid grid-cols-7 text-center text-(length:--tanaw-fs-caption) font-semibold text-(--tanaw-text-muted)" aria-hidden="true">
                 {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((day) => (
                   <span key={day} className="py-1">
                     {day}
@@ -193,7 +193,7 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
                       aria-label={parseIsoDate(cell.iso).toLocaleDateString("en-PH", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
                       onClick={() => pickDay(cell.iso)}
                       className={cn(
-                        "h-9 text-[0.84375rem] font-semibold tabular-nums transition-shadow pointer-coarse:h-11",
+                        "h-10 text-(length:--tanaw-fs-meta) font-semibold tabular-nums transition-shadow pointer-coarse:h-11",
                         disabled && "cursor-default text-(--tanaw-interactive-disabled-text) opacity-70",
                         !disabled && !isEdge && "rounded-lg hover:shadow-[inset_0_0_0_1.5px_var(--tanaw-action)]",
                         inBand && "rounded-none bg-(--tanaw-range-band)",
@@ -209,7 +209,7 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
                 })}
               </div>
               {draft.picking && (
-                <p className="mt-1.5 text-xs font-semibold text-(--tanaw-accent-ink)" role="status">
+                <p className="mt-1.5 text-(length:--tanaw-fs-meta) font-semibold text-(--tanaw-accent-ink)" role="status">
                   Now select an end date
                 </p>
               )}
@@ -218,14 +218,14 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-(--tanaw-border-soft) pt-3">
             <div className="min-w-0">
-              <p className="text-sm font-semibold">Showing {formatRangeText(range)}</p>
-              <p className="mt-0.5 text-xs text-(--tanaw-text-muted)">{rangeNote(range, today)}</p>
+              <p className="text-[0.9375rem] font-semibold">Showing {formatRangeText(range)}</p>
+              <p className="mt-0.5 text-(length:--tanaw-fs-meta) text-(--tanaw-text-muted)">{rangeNote(range, today)}</p>
             </div>
             <div className="flex gap-2 max-sm:w-full">
-              <button type="button" onClick={() => close()} className="h-9 rounded-full border border-(--tanaw-border) px-4 text-sm font-semibold hover:bg-(--tanaw-control-hover) pointer-coarse:h-11 max-sm:flex-1">
+              <button type="button" onClick={() => close()} className="h-10 rounded-full border border-(--tanaw-border) px-4 text-(length:--tanaw-fs-meta) font-semibold hover:bg-(--tanaw-control-hover) pointer-coarse:h-11 max-sm:flex-1">
                 Cancel
               </button>
-              <button type="button" onClick={apply} className="h-9 rounded-full bg-(--tanaw-action) px-4 text-sm font-semibold text-(--tanaw-on-action) hover:bg-(--tanaw-action-hover) pointer-coarse:h-11 max-sm:flex-1">
+              <button type="button" onClick={apply} className="h-10 rounded-full bg-(--tanaw-action) px-4 text-(length:--tanaw-fs-meta) font-semibold text-(--tanaw-on-action) hover:bg-(--tanaw-action-hover) pointer-coarse:h-11 max-sm:flex-1">
                 Apply
               </button>
             </div>
@@ -237,7 +237,7 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
 }
 
 const navButtonClass =
-  "grid size-8.5 place-items-center rounded-[9px] pointer-coarse:size-11 border border-(--tanaw-border) text-(--tanaw-text-secondary) hover:bg-(--tanaw-control-hover) disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
+  "grid size-9 place-items-center rounded-[10px] pointer-coarse:size-11 border border-(--tanaw-border) text-(--tanaw-text-secondary) hover:bg-(--tanaw-control-hover) disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
 
 function monthOf(iso: string) {
   const date = parseIsoDate(iso);

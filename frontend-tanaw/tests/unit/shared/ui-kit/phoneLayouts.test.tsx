@@ -16,10 +16,10 @@ describe("kit controls on phones and touch screens", () => {
     expect(markup).toContain("Page 4 of 4");
   });
 
-  it("grows small and default buttons to a touch-sized press on coarse pointers", () => {
+  it("grows small buttons to a touch-sized press on coarse pointers; default buttons are that size everywhere", () => {
     const small = renderToStaticMarkup(<Button size="sm">Set up 2FA</Button>);
     const medium = renderToStaticMarkup(<Button>Save</Button>);
     expect(small).toContain("pointer-coarse:h-11");
-    expect(medium).toContain("pointer-coarse:h-11");
+    expect(medium).toMatch(/class="[^"]*(?<![\w:-])h-11(?![\w.-])/);
   });
 });

@@ -106,17 +106,23 @@ function RequestRow({
           >
             {request.title}
           </button>
-          {/* Type always; the time and reference number join it when their own columns step out. */}
-          <span className="it-requests-table__meta">
-            <span>{request.group}</span>
-            <span className="it-requests-table__meta-when">
-              <span aria-hidden="true">·</span>
-              <time dateTime={request.createdAt}>{received}</time>
+          {/* Type always; the time, reference number, place and status join it when their own columns step out. */}
+          <span className="it-requests-table__meta-line">
+            <span className="it-requests-table__meta">
+              <span>{request.group}</span>
+              <span className="it-requests-table__meta-when">
+                <span aria-hidden="true">·</span>
+                <time dateTime={request.createdAt}>{received}</time>
+              </span>
+              <span className="it-requests-table__meta-code">
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums">{request.code}</span>
+              </span>
             </span>
-            <span className="it-requests-table__meta-code">
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums">{request.code}</span>
-            </span>
+          </span>
+          <span className="it-requests-table__meta-place">{requestPlace(request)}</span>
+          <span className="it-requests-table__meta-status">
+            <Progress progress={progress} />
           </span>
         </span>
       </th>
@@ -125,11 +131,7 @@ function RequestRow({
         <time dateTime={request.createdAt}>{received}</time>
       </td>
       <td className="it-requests-table__status">
-        <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 font-semibold">
-          <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", stateDotClass[progress.state])} />
-          <span className={stateTextClass[progress.state]}>{progress.label}</span>
-          {progress.owner && <span className="font-medium text-(--tanaw-text-muted)">· {progress.owner}</span>}
-        </span>
+        <Progress progress={progress} />
       </td>
       <td className="it-requests-table__code">{request.code}</td>
       <td className="it-requests-table__action">
@@ -140,5 +142,27 @@ function RequestRow({
         )}
       </td>
     </tr>
+  );
+}
+
+/**
+ * The request's progress: a dot and its state, then who has it. The state never breaks mid-phrase,
+ * and when who has it wraps under the state, its leading dot is clipped like the meta line's.
+ */
+function Progress({ progress }: { progress: ReturnType<typeof requestProgress> }) {
+  return (
+    <span className="it-requests-table__progress-line">
+      <span className="it-requests-table__progress">
+        <span className="it-requests-table__state">
+          <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", stateDotClass[progress.state])} />
+          <span className={stateTextClass[progress.state]}>{progress.label}</span>
+        </span>
+        {progress.owner && (
+          <span className="it-requests-table__owner">
+            <span className="it-requests-table__sep">·</span> {progress.owner}
+          </span>
+        )}
+      </span>
+    </span>
   );
 }

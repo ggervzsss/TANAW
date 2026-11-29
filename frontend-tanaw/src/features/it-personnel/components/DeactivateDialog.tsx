@@ -47,10 +47,10 @@ export function DeactivateDialog({ name, busy, onCancel, onConfirm }: Props) {
             <span aria-hidden="true" className="flex size-11 items-center justify-center rounded-full bg-(--tanaw-tonal-danger) text-(--tanaw-danger)">
               <UserX size={20} />
             </span>
-            <h2 id={titleId} className="font-display mt-4 text-2xl leading-tight font-bold tracking-[-0.015em] wrap-break-word text-(--tanaw-text)">
+            <h2 id={titleId} className="font-display mt-4 text-(length:--tanaw-fs-heading-lg,1.5rem) leading-tight font-bold tracking-[-0.015em] wrap-break-word text-(--tanaw-text)">
               Deactivate {name}?
             </h2>
-            <p id={textId} className="mt-2.5 text-[0.9375rem] leading-relaxed text-(--tanaw-text-secondary)">
+            <p id={textId} className="mt-2.5 text-(length:--tanaw-fs-body,1rem) leading-relaxed text-(--tanaw-text-secondary)">
               They are signed out now and cannot sign in until an IT account activates them again. Their past activity stays in the record.
             </p>
           </div>

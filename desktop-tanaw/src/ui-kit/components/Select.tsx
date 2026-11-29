@@ -224,12 +224,12 @@ export function Select({
         onKeyDown={handleKeyDown}
         className={triggerClassName}
       >
-        <span className={cn("truncate", isDirectory ? "tanaw-directory-select-value text-[13px] font-semibold" : !selectedOption && "font-medium text-(--tanaw-text-muted)")}>
+        <span className={cn("truncate", isDirectory ? "tanaw-directory-select-value text-[0.8125rem] font-semibold" : !selectedOption && "font-medium text-(--tanaw-text-muted)")}>
           {selectedOption?.label ?? placeholder}
         </span>
         <span className="flex shrink-0 items-center gap-2">
           {selectedOption?.meta && (
-            <span className={isDirectory ? "tanaw-directory-select-meta rounded-md px-2 py-0.5 font-mono text-[11px] font-bold" : "text-xs font-semibold text-(--tanaw-text-muted)"}>{selectedOption.meta}</span>
+            <span className={isDirectory ? "tanaw-directory-select-meta rounded-md px-2 py-0.5 font-mono text-xs font-bold" : "text-xs font-semibold text-(--tanaw-text-muted)"}>{selectedOption.meta}</span>
           )}
           <ChevronDown
             size={size === "sm" ? 14 : 16}
@@ -318,7 +318,7 @@ export function Select({
                       <span className={cn("truncate", isDirectory && "text-xs font-medium")}>{option.label}</span>
                       <span className="flex shrink-0 items-center gap-2">
                         {option.meta && (
-                          <span className={isDirectory ? "tanaw-directory-select-meta rounded-md px-2 py-0.5 font-mono text-[11px] font-bold" : "text-xs text-(--tanaw-text-muted)"}>{option.meta}</span>
+                          <span className={isDirectory ? "tanaw-directory-select-meta rounded-md px-2 py-0.5 font-mono text-xs font-bold" : "text-xs text-(--tanaw-text-muted)"}>{option.meta}</span>
                         )}
                         {selected && <Check size={15} aria-hidden="true" className="text-(--tanaw-accent-ink)" />}
                       </span>

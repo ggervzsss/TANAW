@@ -37,8 +37,8 @@ const FIT_QUERY = "(min-width: 981px) and (min-height: 600px)";
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 /** How long the request beside the table takes to slide out; it stays drawn until then. */
 const PANEL_EXIT_MS = 260;
-const filterLabelText = "block text-[13px] font-medium text-(--tanaw-text-secondary)";
-const filterLabel = `mb-1.5 ${filterLabelText}`;
+const filterLabelText = "block text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-secondary)";
+const filterLabel = `mb-2 ${filterLabelText}`;
 
 /**
  * Marks a request opened from the table, so closing it steps Back to the table where it was. It
@@ -209,7 +209,7 @@ export function ITRequestsPage() {
         <button
           type="button"
           onClick={closeRequest}
-          className="group rounded-tanaw-sm -ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-sm font-semibold text-(--tanaw-text-secondary) transition-colors duration-150 hover:text-(--tanaw-accent-ink) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)"
+          className="group rounded-tanaw-sm -ml-1 inline-flex min-h-11 items-center gap-1.5 px-1 text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text-secondary) transition-colors duration-150 hover:text-(--tanaw-accent-ink) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)"
         >
           <ArrowLeft size={16} aria-hidden="true" className="ease-tanaw-out transition-transform duration-150 group-hover:-translate-x-0.5 motion-reduce:transition-none" />
           Requests
@@ -241,12 +241,14 @@ export function ITRequestsPage() {
           aria-expanded={filtersOpen}
           aria-controls={filtersId}
           onClick={() => setFiltersOpen((open) => !open)}
-          className="rounded-tanaw-md ease-tanaw-out flex min-h-11 w-full cursor-pointer items-center gap-2.5 bg-(--tanaw-control-bg) px-3.5 text-left text-sm transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) active:bg-(--tanaw-control-bg-hover) sm:hidden"
+          className="rounded-tanaw-md ease-tanaw-out flex min-h-11 w-full cursor-pointer items-center gap-2.5 bg-(--tanaw-control-bg) px-3.5 text-left text-(length:--tanaw-fs-body,1rem) transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) active:bg-(--tanaw-control-bg-hover) sm:hidden"
         >
           <SlidersHorizontal size={16} aria-hidden="true" className="shrink-0 text-(--tanaw-text-secondary)" />
           <span className="font-semibold text-(--tanaw-text)">Filters</span>
-          {activeFilters > 0 && <span className="rounded-full bg-(--tanaw-selected-bg) px-2 py-0.5 text-xs font-semibold text-(--tanaw-accent-ink) tabular-nums">{activeFilters}</span>}
-          <span className="min-w-0 flex-1 truncate text-right text-[13px] text-(--tanaw-text-secondary)">{filterSummary}</span>
+          {activeFilters > 0 && (
+            <span className="rounded-full bg-(--tanaw-selected-bg) px-2 py-0.5 text-(length:--tanaw-fs-caption,0.8125rem) font-semibold text-(--tanaw-accent-ink) tabular-nums">{activeFilters}</span>
+          )}
+          <span className="min-w-0 flex-1 truncate text-right text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{filterSummary}</span>
           <ChevronDown
             size={16}
             aria-hidden="true"
@@ -273,7 +275,7 @@ export function ITRequestsPage() {
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="rounded-tanaw-sm -my-1 inline-flex cursor-pointer items-center gap-1 py-1 text-[13px] font-semibold whitespace-nowrap text-(--tanaw-accent-ink) underline-offset-3 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) max-sm:hidden"
+                  className="rounded-tanaw-sm -my-1 inline-flex cursor-pointer items-center gap-1 py-1 text-(length:--tanaw-fs-meta,0.875rem) font-semibold whitespace-nowrap text-(--tanaw-accent-ink) underline-offset-3 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) max-sm:hidden"
                 >
                   <X size={14} aria-hidden="true" />
                   Clear filters
@@ -354,7 +356,7 @@ function FilterSelect({
 }) {
   return (
     <div className={cn("max-w-full min-w-0 max-sm:w-full", className)}>
-      <div className="mb-1.5 flex items-center justify-between gap-3">
+      <div className="mb-2 flex items-center justify-between gap-3">
         <span aria-hidden="true" className={filterLabelText}>
           {label}
         </span>
@@ -372,7 +374,7 @@ function FilterSelect({
 function TableSkeleton() {
   return (
     <div role="status" aria-label="Loading requests">
-      <div className="flex h-10.5 items-end gap-6 border-b border-(--tanaw-border) px-3 pb-3 max-sm:hidden">
+      <div className="flex h-11.5 items-end gap-6 border-b border-(--tanaw-border) px-3 pb-3.5 max-sm:hidden">
         {[20, 14, 16, 14, 18].map((width, index) => (
           <Skeleton key={index} className="h-2.5" style={{ width: `${width * 4}px`, marginRight: index === 0 ? "18%" : undefined }} />
         ))}
@@ -390,13 +392,13 @@ function TableSkeleton() {
               <Skeleton className="h-3 w-40 max-w-full" />
             </span>
           </span>
-          <span className="flex h-5 items-center max-sm:hidden">
+          <span className="flex h-6 items-center max-sm:hidden">
             <Skeleton className="h-3.5 w-28" />
           </span>
-          <span className="flex h-5 items-center max-sm:hidden">
+          <span className="flex h-6 items-center max-sm:hidden">
             <Skeleton className="h-3.5 w-16" />
           </span>
-          <span className="flex h-5.25 items-center max-sm:mt-2">
+          <span className="flex h-6 items-center max-sm:mt-2">
             <Skeleton className="h-3 w-28" />
           </span>
           <Skeleton className={cn("rounded-tanaw-md h-10.5 w-28 max-sm:hidden", index % 2 === 1 && "invisible")} />
@@ -458,11 +460,11 @@ function TableEmptyState({ filtered, hasRequests, onReset, onShowAll }: { filter
   return (
     <div className="px-3 py-6 max-sm:px-0">
       <p className="font-semibold">{filtered ? "No requests match these filters." : nothingOpen ? "No open requests." : "No requests yet."}</p>
-      <p className="mt-1 text-sm text-(--tanaw-text-secondary)">
+      <p className="mt-1 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
         {filtered ? "Try another type or status, or clear the search." : nothingOpen ? "Every request is resolved or approved." : "Requests from enterprises and from the sign-in page appear here."}
       </p>
       {(filtered || nothingOpen) && (
-        <Button variant="link" size="sm" className="mt-1.5 text-sm font-semibold" onClick={filtered ? onReset : onShowAll}>
+        <Button variant="link" size="sm" className="mt-1.5 text-(length:--tanaw-fs-body,1rem) font-semibold" onClick={filtered ? onReset : onShowAll}>
           {filtered ? "Clear filters" : "Show every request"}
         </Button>
       )}

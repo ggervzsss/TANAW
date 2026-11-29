@@ -18,11 +18,17 @@ export const textSizeOptions: ReadonlyArray<{ value: TextSizePreference; label: 
   { value: "extra-large", label: "Extra Large", description: "Maximizes text legibility." },
 ];
 
+/** The root text size each choice gives at the 16px reference size, for previews of the choice. */
 export function textSizeRootValue(textSize: TextSizePreference) {
-  if (textSize === "small") return "14px";
-  if (textSize === "large") return "18px";
-  if (textSize === "extra-large") return "20px";
-  return "16px";
+  return `${textSizeScale(textSize) * 16}px`;
+}
+
+/** Each choice as a multiplier of the fluid root size, which follows the window (index.css). */
+export function textSizeScale(textSize: TextSizePreference) {
+  if (textSize === "small") return 0.875;
+  if (textSize === "large") return 1.125;
+  if (textSize === "extra-large") return 1.25;
+  return 1;
 }
 
 export function sameDisplayPreferences(left: DisplayPreferences, right: DisplayPreferences) {

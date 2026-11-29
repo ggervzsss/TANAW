@@ -47,7 +47,7 @@ export function PersistentIssueViewport({ issues }: { issues: PersistentIssue[] 
 
   return (
     <div
-      className="tanaw-connection-notice pointer-events-none fixed right-4 bottom-4 z-3000 flex max-h-[calc(100vh-var(--tanaw-topbar-height)-2rem)] w-[min(360px,calc(100vw-2rem))] flex-col gap-2 overflow-y-auto"
+      className="tanaw-connection-notice pointer-events-none fixed right-4 bottom-4 z-1050 flex max-h-[calc(100vh-var(--tanaw-topbar-height)-2rem)] w-[min(22rem,calc(100vw-2rem))] flex-col gap-2 overflow-y-auto"
       aria-label="Current system issues"
     >
       {issues.map((issue) => (
@@ -77,7 +77,7 @@ export function PersistentIssueNotice({ issue }: { issue: PersistentIssue }) {
         aria-hidden="true"
       />
       <div className="min-w-0">
-        <p className="text-xs leading-tight font-bold tracking-wide uppercase">{issue.title}</p>
+        <p className="text-sm leading-tight font-bold">{issue.title}</p>
         <p className="mt-1 text-[0.8125rem] leading-relaxed font-medium opacity-90">{issue.message}</p>
       </div>
     </div>

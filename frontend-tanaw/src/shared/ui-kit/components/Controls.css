@@ -334,7 +334,7 @@
     flex: none;
     max-width: 45%;
     color: var(--tanaw-text-muted);
-    font-size: 0.8125rem;
+    font-size: var(--tanaw-fs-meta);
     font-weight: 600;
     text-align: start;
     content: attr(data-label);
@@ -343,7 +343,7 @@
   .tanaw-table-stack td[data-stack="title"] {
     display: block;
     padding-bottom: 0.4rem;
-    font-size: 0.9375rem;
+    font-size: var(--tanaw-fs-body);
     font-weight: 650;
     text-align: start;
   }

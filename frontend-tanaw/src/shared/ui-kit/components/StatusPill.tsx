@@ -18,13 +18,13 @@ export type StatusPillProps = {
   title?: string;
 };
 
-/** A tinted status pill with no border or icon, at least 6rem wide so columns of pills line up. */
+/** A tinted status pill with no border or icon, 14px text, at least 6.5rem wide so columns of pills line up. */
 export function StatusPill({ tone, children, className, title }: StatusPillProps) {
   return (
     <span
       title={title}
       data-status={tone}
-      className={cn("inline-flex min-h-6.5 min-w-24 items-center justify-center rounded-full px-3 text-[0.8125rem] leading-tight font-semibold whitespace-nowrap", toneClass[tone], className)}
+      className={cn("inline-flex min-h-7.5 min-w-26 items-center justify-center rounded-full px-3.5 text-(length:--tanaw-fs-meta) leading-tight font-semibold whitespace-nowrap", toneClass[tone], className)}
     >
       {children}
     </span>

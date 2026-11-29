@@ -123,21 +123,21 @@ export function DotFormModal({ onClose, enterpriseName, period, metrics, demo, o
           </div>
           <footer className="var1-viewer-footer">
             <div className="var1-zoom-controls">
-              <button type="button" className="reports-button" onClick={() => changeZoom(-0.1)} disabled={zoom <= minZoom + 0.001}>
+              <button type="button" className="reports-button" title="Zoom Out" onClick={() => changeZoom(-0.1)} disabled={zoom <= minZoom + 0.001}>
                 <ZoomOut aria-hidden="true" />
-                Zoom Out
+                <span className="var1-zoom-label">Zoom Out</span>
               </button>
-              <button type="button" className="reports-button" onClick={() => changeZoom(0.1)} disabled={zoom >= maxZoom - 0.001}>
+              <button type="button" className="reports-button" title="Zoom In" onClick={() => changeZoom(0.1)} disabled={zoom >= maxZoom - 0.001}>
                 <ZoomIn aria-hidden="true" />
-                Zoom In
+                <span className="var1-zoom-label">Zoom In</span>
               </button>
-              <button type="button" className="reports-button" onClick={fitToPage}>
+              <button type="button" className="reports-button" title="Fit to Page" onClick={fitToPage}>
                 <Maximize aria-hidden="true" />
-                Fit to Page
+                <span className="var1-zoom-label">Fit to Page</span>
               </button>
-              <button type="button" className="reports-button" onClick={actualSize}>
+              <button type="button" className="reports-button" title="Actual Size (100%)" onClick={actualSize}>
                 <Ratio aria-hidden="true" />
-                Actual Size (100%)
+                <span className="var1-zoom-label">Actual Size (100%)</span>
               </button>
             </div>
             <div className="var1-export-controls">

@@ -39,13 +39,14 @@ export function Badge({ children, tone = "neutral", dot = false, size = "md", sh
       className={cn(
         "tanaw-badge inline-flex max-w-full items-center gap-1.5 border font-semibold whitespace-nowrap",
         shape === "pill" ? "rounded-full" : "rounded-tanaw-sm",
-        size === "sm" ? "px-2 py-0.5 text-xs leading-4" : "px-2.5 py-1 text-xs leading-4",
+        size === "sm" ? "px-2.5 py-0.5 text-(length:--tanaw-fs-caption) leading-5" : "px-3 py-1 text-(length:--tanaw-fs-meta) leading-5",
         style.badge,
         className,
       )}
     >
-      {dot && <span aria-hidden="true" className={cn("h-1.5 w-1.5 shrink-0 rounded-full", style.dot, dot === "pulse" && "animate-pulse motion-reduce:animate-none")} />}
-      <span className="min-w-0 truncate">{label}</span>
+      {dot && <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", style.dot, dot === "pulse" && "animate-pulse motion-reduce:animate-none")} />}
+      {/* Text truncates with an ellipsis; mixed content (an icon and a word) stays on one row instead of stacking. */}
+      {typeof label === "string" || typeof label === "number" ? <span className="min-w-0 truncate">{label}</span> : <span className="inline-flex min-w-0 items-center gap-1.5">{label}</span>}
     </span>
   );
 }

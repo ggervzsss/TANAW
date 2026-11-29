@@ -39,19 +39,19 @@ const accessDot: Record<PersonnelAccess, string> = {
   deactivated: "bg-(--tanaw-text-muted)",
 };
 
-const headClass = "px-4 py-2.5 text-xs font-semibold tracking-label text-(--tanaw-label) uppercase";
-const termClass = "text-[13px] text-(--tanaw-text-muted)";
+const headClass = "px-4 py-3 text-(length:--tanaw-fs-caption,0.8125rem) leading-5 font-semibold tracking-label text-(--tanaw-label) uppercase";
+const termClass = "text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)";
 
 /** The personnel list: a table on wide screens, stacked records on phones. */
 export function PersonnelTable({ rows, isLoading, emptyText, ...handlers }: Props) {
   if (isLoading) return <PersonnelSkeleton />;
   if (!rows.length) {
-    return <p className="mt-4 border-t border-(--tanaw-border-soft) px-5 py-10 text-center text-sm text-(--tanaw-text-secondary)">{emptyText}</p>;
+    return <p className="mt-4 border-t border-(--tanaw-border-soft) px-5 py-10 text-center text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">{emptyText}</p>;
   }
   return (
     <div className="it-personnel__list">
       <div className="mt-4 hidden lg:block">
-        <table className="it-personnel__table w-full border-separate border-spacing-0 text-left text-sm">
+        <table className="it-personnel__table w-full border-separate border-spacing-0 text-left text-(length:--tanaw-fs-body,1rem)">
           <thead>
             <tr>
               <th scope="col" className={cn(headClass, "w-[30%] pl-3")}>
@@ -105,7 +105,7 @@ export function PersonnelTable({ rows, isLoading, emptyText, ...handlers }: Prop
           >
             <PersonCell row={row} onEdit={handlers.onEdit} />
             {row.actions.canEdit && <ChevronRight size={16} aria-hidden="true" className="tanaw-row-chevron it-personnel__row-chevron" />}
-            <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+            <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-(length:--tanaw-fs-body,1rem)">
               <dt className={termClass}>Role</dt>
               <dd className="font-medium">{row.role}</dd>
               <dt className={termClass}>Access</dt>
@@ -133,7 +133,7 @@ export function PersonnelTable({ rows, isLoading, emptyText, ...handlers }: Prop
 function PersonnelSkeleton() {
   return (
     <div className="mt-4" role="status" aria-busy="true" aria-label="Loading LGU personnel">
-      <Skeleton className="h-9 w-full rounded-[10px] max-lg:hidden" />
+      <Skeleton className="h-11 w-full rounded-[10px] max-lg:hidden" />
       <div className="border-t border-(--tanaw-border-soft) lg:border-t-0">
         {[0, 1, 2, 3].map((index) => (
           <div key={index} className="grid grid-cols-[30%_10%_22%_16%_minmax(0,1fr)] items-start gap-0 border-b border-(--tanaw-border-soft) py-4 max-lg:grid-cols-1">
@@ -141,32 +141,32 @@ function PersonnelSkeleton() {
               <span className="flex h-6 items-center">
                 <Skeleton className="h-4 w-40" />
               </span>
-              <span className="mt-0.5 flex h-5 items-center">
+              <span className="mt-0.5 flex h-5.25 items-center">
                 <Skeleton className="h-3 w-52 max-w-full" />
               </span>
             </div>
-            <span className="flex h-5 items-center pl-4 max-lg:hidden">
+            <span className="flex h-6 items-center pl-4 max-lg:hidden">
               <Skeleton className="h-3.5 w-12" />
             </span>
             <div className="pl-4 max-lg:hidden">
-              <span className="flex h-5 items-center">
+              <span className="flex h-6 items-center">
                 <Skeleton className="h-3.5 w-24" />
               </span>
-              <span className="mt-0.5 flex h-5 items-center">
+              <span className="mt-0.5 flex h-5.25 items-center">
                 <Skeleton className="h-3 w-32" />
               </span>
             </div>
-            <span className="flex h-5 items-center pl-4 max-lg:hidden">
+            <span className="flex h-6 items-center pl-4 max-lg:hidden">
               <Skeleton className="h-3.5 w-24" />
             </span>
             <Skeleton className="rounded-tanaw-md ml-auto h-10.5 w-28 max-lg:hidden" />
             <span aria-hidden="true" className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 lg:hidden">
               {[16, 28, 24].map((width) => (
                 <span key={width} className="contents">
-                  <span className="flex h-5 items-center">
+                  <span className="flex h-6 items-center">
                     <Skeleton className="h-3 w-20" />
                   </span>
-                  <span className="flex h-5 items-center">
+                  <span className="flex h-6 items-center">
                     <Skeleton className="h-3.5" style={{ width: `${width * 4}px` }} />
                   </span>
                 </span>
@@ -187,15 +187,25 @@ function PersonCell({ row, onEdit }: { row: PersonnelRow; onEdit: (account: Pers
     <>
       <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
         {row.actions.canEdit ? (
-          <button type="button" data-row-primary aria-label={`Edit ${name}`} onClick={() => onEdit(row.account)} className="text-base font-semibold text-(--tanaw-text)">
+          <button
+            type="button"
+            data-row-primary
+            aria-label={`Edit ${name}`}
+            onClick={() => onEdit(row.account)}
+            className="text-left text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text)"
+          >
             {name}
           </button>
         ) : (
-          <span className="text-base font-semibold text-(--tanaw-text)">{name}</span>
+          <span className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text)">{name}</span>
         )}
-        {row.tag && <span className="rounded-tanaw-sm inline-flex min-h-6 items-center bg-(--tanaw-surface-inset) px-2 text-xs font-semibold text-(--tanaw-text-secondary)">{row.tag}</span>}
+        {row.tag && (
+          <span className="rounded-tanaw-sm inline-flex min-h-6 items-center bg-(--tanaw-surface-inset) px-2 text-(length:--tanaw-fs-caption,0.8125rem) font-semibold text-(--tanaw-text-secondary)">
+            {row.tag}
+          </span>
+        )}
       </span>
-      <span className="mt-0.5 block text-[0.8125rem] wrap-anywhere text-(--tanaw-text-secondary)">{row.account.email}</span>
+      <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) wrap-anywhere text-(--tanaw-text-secondary)">{row.account.email}</span>
     </>
   );
 }
@@ -207,7 +217,7 @@ function AccessCell({ access }: { access: AccessSummary }) {
         <span aria-hidden="true" className={cn("h-2 w-2 rounded-full", accessDot[access.access])} />
         {access.label}
       </span>
-      <span className="mt-0.5 block text-[0.8125rem] text-(--tanaw-text-muted)">{access.detail}</span>
+      <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">{access.detail}</span>
     </>
   );
 }
@@ -236,7 +246,7 @@ function RowActions({ row, onResend, onDeactivate, onActivate, pendingAccountId,
           Activate
         </Button>
       )}
-      {actions.lockNote && <span className="inline-flex min-h-10.5 items-center text-[0.8125rem] text-(--tanaw-text-muted)">{actions.lockNote}</span>}
+      {actions.lockNote && <span className="inline-flex min-h-10.5 items-center text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">{actions.lockNote}</span>}
       {actions.canEdit && align === "end" && <ChevronRight size={16} aria-hidden="true" className="tanaw-row-chevron" />}
     </div>
   );

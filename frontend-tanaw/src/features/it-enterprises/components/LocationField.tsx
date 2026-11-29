@@ -12,7 +12,7 @@ export function LocationField({ draft, mapId, hint, mapHeightClassName = "h-60" 
       aria-labelledby={`${mapId}-label`}
       className="rounded-tanaw-md min-w-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)"
     >
-      <p id={`${mapId}-label`} className="mb-1.5 text-[13px] font-medium text-(--tanaw-text-secondary)">
+      <p id={`${mapId}-label`} className="mb-1.5 text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-text-secondary)">
         Address and map pin
       </p>
       <LocationPicker
@@ -24,12 +24,12 @@ export function LocationField({ draft, mapId, hint, mapHeightClassName = "h-60" 
         onReject={draft.onReject}
         onSearchResultSelect={draft.onSearchResult}
       />
-      <p role="status" className="mt-2 flex items-start gap-1.5 text-[13px] text-(--tanaw-text-secondary)">
+      <p role="status" className="mt-2 flex items-start gap-1.5 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
         <MapPin size={14} aria-hidden="true" className="mt-0.5 shrink-0 text-(--tanaw-accent-ink)" />
         <span>{location ? `Pin set${detectedBarangay ? ` in Brgy. ${detectedBarangay}` : ""} at ${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}.` : hint}</span>
       </p>
       {error && (
-        <p role="alert" className="mt-1.5 flex items-start gap-1.5 text-[13px] font-semibold text-(--tanaw-warn-ink)">
+        <p role="alert" className="mt-1.5 flex items-start gap-1.5 text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-warn-ink)">
           <AlertTriangle size={14} aria-hidden="true" className="mt-0.5 shrink-0" />
           <span>{error}</span>
         </p>

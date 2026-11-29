@@ -1,4 +1,5 @@
 import { AlertTriangle, CheckCircle2, Info, SearchX } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button, EmptyState, PortalPageHeader, Skeleton, Tabs, cn } from "@/shared/ui-kit";
 import { formatPhilippineDate } from "@/shared/utils/dateTime";
@@ -12,9 +13,17 @@ import { placeLine, statusLine, type DisplayFormats, type EnterpriseRow } from "
 import { ENTERPRISES_PATH, parseManageTab, type ManageTab } from "../model/paths";
 import "../itEnterprises.css";
 
-const TABS: { value: ManageTab; label: string }[] = [
+const TABS: { value: ManageTab; label: ReactNode }[] = [
   { value: "connection", label: "Connection" },
-  { value: "details", label: "Details and account" },
+  // Phones show "Details" so the three tabs fit the width; the tab is still named in full.
+  {
+    value: "details",
+    label: (
+      <>
+        Details<span className="max-sm:sr-only"> and account</span>
+      </>
+    ),
+  },
   { value: "hours", label: "Opening hours" },
 ];
 
@@ -42,7 +51,7 @@ export function ITEnterpriseManagePage() {
           action={
             <Link
               to={ENTERPRISES_PATH}
-              className="rounded-tanaw-md ease-tanaw-out inline-flex h-10.5 items-center bg-(--tanaw-control-bg) px-4.5 text-sm font-semibold text-(--tanaw-text) no-underline transition-[background-color,translate,scale] duration-200 hover:-translate-y-px hover:bg-(--tanaw-control-bg-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) active:translate-y-0 active:scale-[0.97] motion-reduce:transition-colors motion-reduce:hover:translate-y-0"
+              className="rounded-tanaw-md ease-tanaw-out inline-flex h-10.5 items-center bg-(--tanaw-control-bg) px-4.5 text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text) no-underline transition-[background-color,translate,scale] duration-200 hover:-translate-y-px hover:bg-(--tanaw-control-bg-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) active:translate-y-0 active:scale-[0.97] motion-reduce:transition-colors motion-reduce:hover:translate-y-0"
             >
               Go to Enterprises
             </Link>
@@ -90,7 +99,7 @@ export function ITEnterpriseManagePage() {
         <div role="status" aria-label="Loading enterprise">
           <div aria-hidden="true" className="flex gap-1 border-b border-(--tanaw-border-soft)">
             {["w-24", "w-36", "w-28"].map((width) => (
-              <span key={width} className="flex h-5 box-content items-center px-4 pt-2.5 pb-3.5">
+              <span key={width} className="box-content flex h-6 items-center px-4 pt-2.5 pb-3.5">
                 <Skeleton className={cn("h-3.5", width)} />
               </span>
             ))}
@@ -158,7 +167,7 @@ function StatusLine({ row }: { row: EnterpriseRow }) {
   const status = statusLine(row);
   const Icon = status.tone === "ok" ? CheckCircle2 : status.tone === "muted" ? Info : AlertTriangle;
   return (
-    <p role="status" className={cn("inline-flex items-center gap-2 text-sm font-semibold", toneText[status.tone])}>
+    <p role="status" className={cn("inline-flex items-center gap-2 text-(length:--tanaw-fs-body,1rem) font-semibold", toneText[status.tone])}>
       <Icon size={16} aria-hidden="true" />
       {status.text}
     </p>

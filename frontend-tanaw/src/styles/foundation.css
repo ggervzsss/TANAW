@@ -94,7 +94,8 @@
 /* Older variable names still used by the web app, mapped onto the design tokens.
    Shared roles (page, surfaces, text, borders, states, charts) come from the tokens. */
 :root {
-  --tanaw-root-font-size: 16px;
+  /* The reader's text size (General Settings, Appearance): 0.875, 1, 1.125 or 1.25. */
+  --tanaw-text-scale: 1;
   --tanaw-green: var(--tanaw-accent-ink);
   --tanaw-green-dark: var(--tanaw-action-hover);
   --tanaw-green-soft: var(--tanaw-action);
@@ -120,8 +121,19 @@
   color-scheme: light;
 }
 
+/*
+ * The root size grows gently with the window, so the portal reads the same from a laptop to a
+ * large monitor without anyone zooming: the browser's own size (16px by default) up to 1536px
+ * wide, about 16.75px at 1920 and 18px at 2560 and beyond, times the reader's text size. Phones
+ * and tablets stay at the browser size. Every rem in the app (type, controls, gutters, the content
+ * width) follows it; media queries do not, so breakpoints stay where they are.
+ */
 html {
-  font-size: var(--tanaw-root-font-size);
+  font-size: clamp(
+    calc(100% * var(--tanaw-text-scale)),
+    calc((0.8125rem + 0.1953vw) * var(--tanaw-text-scale)),
+    calc(112.5% * var(--tanaw-text-scale))
+  );
 }
 
 html.dark {
@@ -182,7 +194,7 @@ html[data-portal-theme-transition="fallback"] *::after {
     min-width: 320px;
     background: var(--tanaw-page-bg-gradient);
     font-family: var(--font-sans);
-    font-size: var(--text-base);
+    font-size: var(--tanaw-fs-body);
     color: var(--tanaw-text);
     /* Crisp, even text: greyscale smoothing where the platform offers it, kerning and ligatures on. */
     -webkit-font-smoothing: antialiased;

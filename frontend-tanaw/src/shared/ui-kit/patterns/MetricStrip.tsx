@@ -135,8 +135,8 @@ export function MetricStrip({ metrics, ariaLabel = "Summary metrics", controlSeg
                 <div className="tanaw-unified-metrics__segment group relative flex min-h-40 w-full flex-col justify-between overflow-hidden px-6 py-6 sm:px-7 sm:py-7">
                   <span className="tanaw-unified-metrics__hover pointer-events-none absolute inset-0" aria-hidden="true" />
                   <div className="relative z-10">
-                    <p className="text-[0.8125rem] leading-5 font-semibold text-(--tanaw-text-secondary)">{controlSegment.title}</p>
-                    {controlSegment.description && <div className="mt-3 text-[13px] leading-relaxed font-medium text-(--tanaw-text-muted)">{controlSegment.description}</div>}
+                    <p className="text-(length:--tanaw-fs-meta) leading-5 font-semibold text-(--tanaw-text-secondary)">{controlSegment.title}</p>
+                    {controlSegment.description && <div className="mt-3 text-(length:--tanaw-fs-meta) leading-relaxed font-medium text-(--tanaw-text-muted)">{controlSegment.description}</div>}
                   </div>
                   <div className="relative z-10 mt-5">{controlSegment.content}</div>
                 </div>
@@ -171,7 +171,7 @@ function MetricSegment({ metric, labelId, grid }: { metric: Metric; labelId: str
       <div className="relative z-10 flex w-full items-start justify-between gap-5">
         <div className="min-w-0 flex-1">
           <div className="flex min-h-5 items-start gap-2.5">
-            <p id={labelId} className="min-w-0 text-[0.8125rem] leading-5 font-semibold text-(--tanaw-text-secondary)">
+            <p id={labelId} className="min-w-0 text-(length:--tanaw-fs-meta) leading-5 font-semibold text-(--tanaw-text-secondary)">
               {metric.title}
             </p>
             {metric.badge && <span className="shrink-0">{metric.badge}</span>}
@@ -190,7 +190,7 @@ function MetricSegment({ metric, labelId, grid }: { metric: Metric; labelId: str
             </p>
           )}
           {metric.description && (
-            <div className={`mt-3 flex items-start gap-2.5 text-[13px] leading-relaxed font-medium ${tone.description}`}>
+            <div className={`mt-3 flex items-start gap-2.5 text-(length:--tanaw-fs-meta) leading-relaxed font-medium ${tone.description}`}>
               {metric.showStatusDot !== false && (
                 <span className={`mt-[0.42em] h-2 w-2 shrink-0 rounded-full ${tone.dot} ${metric.showPulse ? "animate-pulse motion-reduce:animate-none" : ""}`} aria-hidden="true" />
               )}

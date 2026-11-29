@@ -109,7 +109,7 @@ export function LocationSearch({ inputId, onSelect }: LocationSearchProps) {
         if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false);
       }}
     >
-      <label htmlFor={inputId} className="mb-1.5 block text-[13px] font-medium text-(--tanaw-text-secondary)">
+      <label htmlFor={inputId} className="mb-1.5 block text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-text-secondary)">
         Search for a place or address
       </label>
       <div className="tanaw-field relative flex items-center">
@@ -153,7 +153,7 @@ export function LocationSearch({ inputId, onSelect }: LocationSearchProps) {
           <button
             type="button"
             aria-label="Clear location search"
-            className="tanaw-pop-in ease-tanaw-out absolute right-2 flex size-7 items-center pointer-coarse:right-0.5 pointer-coarse:size-10 justify-center rounded-full text-(--tanaw-text-muted) transition-[background-color,color,scale] duration-200 hover:bg-(--tanaw-control-bg-hover) hover:text-(--tanaw-text) active:scale-90 motion-reduce:transition-none"
+            className="tanaw-pop-in ease-tanaw-out absolute right-2 flex size-7 items-center justify-center rounded-full text-(--tanaw-text-muted) transition-[background-color,color,scale] duration-200 hover:bg-(--tanaw-control-bg-hover) hover:text-(--tanaw-text) active:scale-90 motion-reduce:transition-none pointer-coarse:right-0.5 pointer-coarse:size-10"
             onClick={() => {
               setQuery("");
               setSuggestions([]);
@@ -167,7 +167,7 @@ export function LocationSearch({ inputId, onSelect }: LocationSearchProps) {
           </button>
         ) : null}
       </div>
-      <p className="mt-1.5 text-right text-xs text-(--tanaw-text-muted)">
+      <p className="mt-1.5 text-right text-(length:--tanaw-fs-caption,0.8125rem) text-(--tanaw-text-muted)">
         Search powered by{" "}
         <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer" className="font-semibold text-(--tanaw-accent-ink) hover:underline">
           Geoapify
@@ -181,12 +181,12 @@ export function LocationSearch({ inputId, onSelect }: LocationSearchProps) {
           className="rounded-tanaw-md shadow-tanaw-raised absolute top-full right-0 left-0 mt-2 max-h-64 overflow-y-auto border border-(--tanaw-border-soft) bg-(--tanaw-surface-raised) p-1.5"
         >
           {error ? (
-            <div role="status" className="flex items-start gap-2 px-3 py-2.5 text-[13px] font-medium text-(--tanaw-warn-ink)">
+            <div role="status" className="flex items-start gap-2 px-3 py-2.5 text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-warn-ink)">
               <AlertCircle size={15} className="mt-0.5 shrink-0" />
               <span>{error}</span>
             </div>
           ) : isLoading && suggestions.length === 0 ? (
-            <p role="status" className="px-3 py-2.5 text-[13px] text-(--tanaw-text-secondary)">
+            <p role="status" className="px-3 py-2.5 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
               Searching within San Pedro…
             </p>
           ) : suggestions.length > 0 ? (
@@ -204,13 +204,13 @@ export function LocationSearch({ inputId, onSelect }: LocationSearchProps) {
               >
                 <MapPin size={16} className="mt-0.5 shrink-0 text-(--tanaw-accent-ink)" />
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold">{suggestion.name}</span>
-                  <span className="mt-0.5 block text-[13px] leading-relaxed text-(--tanaw-text-secondary)">{suggestion.formattedAddress}</span>
+                  <span className="block truncate text-(length:--tanaw-fs-body,1rem) font-semibold">{suggestion.name}</span>
+                  <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) leading-relaxed text-(--tanaw-text-secondary)">{suggestion.formattedAddress}</span>
                 </span>
               </button>
             ))
           ) : (
-            <p role="status" className="px-3 py-2.5 text-[13px] text-(--tanaw-text-secondary)">
+            <p role="status" className="px-3 py-2.5 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
               No matching locations were found inside San Pedro. Try a nearby street or place the marker manually.
             </p>
           )}

@@ -1,5 +1,6 @@
-import { AlertCircle, AlertTriangle, Bell, CheckCircle, Inbox } from "lucide-react";
+import { Bell, Inbox } from "lucide-react";
 import type { EnterpriseNotification } from "../../../types/enterprise";
+import { NotificationRow } from "./NotificationRow";
 
 type NotificationDropdownProps = {
   isOpen: boolean;
@@ -10,12 +11,6 @@ type NotificationDropdownProps = {
   onSelectNotification: (notification: EnterpriseNotification) => void;
   onViewAll: () => void;
   triggerVariant?: "default" | "topbar" | "topbar-dark";
-};
-
-const notificationIconByType = (type: EnterpriseNotification["type"]) => {
-  if (type === "critical") return <AlertTriangle size={16} className="text-tanaw-red" />;
-  if (type === "warning") return <AlertCircle size={16} className="text-tanaw-yellow" />;
-  return <CheckCircle size={16} className="text-tanaw-blue" />;
 };
 
 export function NotificationDropdown({ isOpen, notifications, unreadCount, onToggleOpen, onMarkAllRead, onSelectNotification, onViewAll, triggerVariant = "default" }: NotificationDropdownProps) {
@@ -43,52 +38,45 @@ export function NotificationDropdown({ isOpen, notifications, unreadCount, onTog
       </button>
 
       {isOpen && (
-        <div className="enterprise-notification-menu animate-in slide-in-from-top-2 absolute top-full right-0 z-1003 mt-4 flex max-h-136 w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-3xl border border-white/85 bg-white shadow-[0_24px_64px_rgba(2,20,8,0.24)] ring-1 ring-emerald-950/6 duration-200">
-          <div className="enterprise-notification-menu__header flex shrink-0 items-center justify-between border-b border-emerald-100 bg-linear-to-r from-emerald-50 via-white to-amber-50/70 p-4">
-            <h3 className="flex items-center gap-2 text-sm font-bold text-[#111827]">
+        <div className="enterprise-notification-menu animate-in slide-in-from-top-2 absolute top-full right-0 z-1003 mt-4 flex max-h-136 w-[min(26rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-tanaw-lg border border-(--tanaw-border-soft) bg-(--tanaw-surface) shadow-tanaw-raised duration-200">
+          <div className="enterprise-notification-menu__header flex shrink-0 items-center justify-between gap-3 border-b border-(--tanaw-border-soft) px-4 py-3">
+            <h3 className="flex items-center gap-2 text-[0.9375rem] font-semibold text-(--tanaw-text)">
               Notifications
-              {unreadCount > 0 && <span className="bg-tanaw-red rounded-sm px-1.5 py-0.5 text-[10px] leading-none text-white shadow-sm">{unreadCount}</span>}
+              {unreadCount > 0 && <span className="rounded-full bg-(--tanaw-danger-bg) px-2 py-0.5 text-xs font-semibold text-(--tanaw-danger-text) tabular-nums">{countLabel} unread</span>}
             </h3>
-            <div className="flex items-center gap-3">
-              <button
-                disabled={unreadCount === 0}
-                onClick={onMarkAllRead}
-                className="text-xs font-bold text-tanaw-ledger hover:underline disabled:cursor-not-allowed disabled:text-gray-300"
-              >
-                Mark all read
-              </button>
-            </div>
+            <button
+              type="button"
+              disabled={unreadCount === 0}
+              onClick={onMarkAllRead}
+              className="rounded-tanaw-sm px-2 py-1 text-[0.8125rem] font-semibold text-(--tanaw-accent-ink) transition-colors hover:bg-(--tanaw-control-hover) focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring) disabled:cursor-not-allowed disabled:text-(--tanaw-text-muted) disabled:hover:bg-transparent"
+            >
+              Mark all read
+            </button>
           </div>
 
-          <div className="enterprise-notification-menu__body flex-1 overflow-y-auto bg-white">
-            {notifications.map((notification) => (
-              <div
-                key={notification.id}
-                onClick={() => onSelectNotification(notification)}
-                className={`group flex cursor-pointer gap-3 border-b border-gray-50 p-4 transition-colors hover:bg-gray-50 ${!notification.read ? "bg-blue-50/20" : "opacity-80"}`}
-              >
-                <div className="mt-0.5 shrink-0">{notificationIconByType(notification.type)}</div>
-                <div className="flex-1">
-                  <p className={`text-sm leading-snug transition-colors group-hover:text-tanaw-ledger ${!notification.read ? "font-bold text-[#111827]" : "font-medium text-gray-700"}`}>
-                    {notification.message}
-                  </p>
-                  <p className="mt-1.5 text-[10px] font-bold tracking-wider text-gray-400 uppercase">{notification.time}</p>
-                </div>
-                {!notification.read && <div className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-tanaw-blue shadow-sm"></div>}
+          {notifications.length > 0 ? (
+            <ul aria-label="Recent notifications" className="enterprise-notification-menu__body flex-1 divide-y divide-(--tanaw-border-soft) overflow-y-auto overscroll-contain">
+              {notifications.map((notification) => (
+                <li key={notification.id}>
+                  <NotificationRow compact notification={notification} onOpen={onSelectNotification} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="enterprise-notification-menu__body flex min-h-52 flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-tanaw-lg bg-(--tanaw-selected-bg) text-(--tanaw-accent-ink)">
+                <Inbox size={20} aria-hidden="true" />
               </div>
-            ))}
-            {notifications.length === 0 && (
-              <div className="flex min-h-52 flex-col items-center justify-center px-6 py-10 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-3xl bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100">
-                  <Inbox size={20} />
-                </div>
-                <p className="mt-4 text-sm font-black text-[#111827]">No notifications</p>
-                <p className="mt-1 max-w-68 text-xs leading-relaxed text-gray-500">Report deadline and submission alerts will appear here when matching report data is available.</p>
-              </div>
-            )}
-          </div>
-          <div className="enterprise-notification-menu__footer shrink-0 border-t border-gray-100 bg-gray-50 p-2.5 text-center">
-            <button onClick={onViewAll} className="text-xs font-bold text-gray-500 hover:text-tanaw-ledger">
+              <p className="mt-4 text-sm font-semibold text-(--tanaw-text)">No notifications</p>
+              <p className="mt-1 max-w-68 text-[0.8125rem] leading-relaxed text-(--tanaw-text-muted)">Report, request and account updates will appear here. Choose one to open what it is about.</p>
+            </div>
+          )}
+          <div className="enterprise-notification-menu__footer shrink-0 border-t border-(--tanaw-border-soft) p-1.5 text-center">
+            <button
+              type="button"
+              onClick={onViewAll}
+              className="w-full rounded-tanaw-sm px-3 py-2 text-[0.8125rem] font-semibold text-(--tanaw-text-secondary) transition-colors hover:bg-(--tanaw-control-hover) hover:text-(--tanaw-accent-ink) focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring)"
+            >
               View all notifications
             </button>
           </div>
