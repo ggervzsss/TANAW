@@ -1,0 +1,126 @@
+/*
+ * The maintenance notice: a flat Seal Gold wash with a gold hairline, never a card. As a strip it
+ * spans the window under the top bar; inline (sign-in, settings preview) it takes soft ends.
+ */
+
+.tanaw-maintenance {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  color: var(--tanaw-text);
+  background: color-mix(in srgb, var(--tanaw-gold-line) 16%, transparent);
+  font-size: var(--tanaw-fs-meta, 0.875rem);
+  line-height: 1.5;
+}
+
+.tanaw-maintenance--strip {
+  flex: none;
+  padding: 0.625rem clamp(1.25rem, 3vw, 3rem);
+  border-bottom: 1px solid color-mix(in srgb, var(--tanaw-gold-line) 55%, transparent);
+}
+
+.tanaw-maintenance--inline {
+  padding: 0.75rem 0.875rem;
+  border-radius: var(--radius-tanaw-md, 12px);
+  border-left: 3px solid var(--tanaw-gold-line);
+}
+
+.tanaw-maintenance__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-top: -0.125rem;
+  border-radius: 999px;
+  color: var(--tanaw-gold-ink);
+  background: color-mix(in srgb, var(--tanaw-gold-line) 26%, transparent);
+}
+
+.tanaw-maintenance__text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.625rem;
+  row-gap: 0.125rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.tanaw-maintenance__text strong {
+  font-weight: 650;
+  color: var(--tanaw-gold-ink);
+}
+
+.tanaw-maintenance__when {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tanaw-maintenance__message {
+  flex-basis: 100%;
+  color: var(--tanaw-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 64rem) {
+  .tanaw-maintenance--strip .tanaw-maintenance__text {
+    align-items: center;
+  }
+
+  .tanaw-maintenance--strip .tanaw-maintenance__message {
+    flex-basis: auto;
+  }
+
+  .tanaw-maintenance--strip .tanaw-maintenance__message::before {
+    content: "·";
+    margin-right: 0.625rem;
+    color: var(--tanaw-text-muted);
+  }
+}
+
+.tanaw-maintenance__dismiss {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin: -0.25rem -0.375rem -0.25rem 0;
+  border-radius: 999px;
+  color: var(--tanaw-text-muted);
+  transition:
+    background-color var(--tanaw-duration-fast, 150ms) var(--ease-tanaw-out, ease-out),
+    color var(--tanaw-duration-fast, 150ms) var(--ease-tanaw-out, ease-out);
+}
+
+.tanaw-maintenance__dismiss:hover {
+  color: var(--tanaw-text);
+  background: color-mix(in srgb, var(--tanaw-gold-line) 24%, transparent);
+}
+
+.tanaw-maintenance__dismiss:focus-visible {
+  outline: 2px solid var(--tanaw-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (pointer: coarse) {
+  .tanaw-maintenance__dismiss {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tanaw-maintenance__dismiss {
+    transition: none;
+  }
+}
+
+@media print {
+  .tanaw-maintenance {
+    display: none;
+  }
+}

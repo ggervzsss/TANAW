@@ -1,39 +1,44 @@
 import { Search, X } from "lucide-react";
 import { useId, useMemo, useRef, type ChangeEvent } from "react";
 import { useSearchParams } from "react-router-dom";
+import type { UserRole } from "@/shared/types/role.types";
 import { PortalPageHeader } from "@/shared/ui-kit";
-import { helpCategoryDescriptions, type HelpSupport } from "../data/support";
-import { helpCategories, searchHelpArticles, searchHelpFaqs, sectionAnchor, startHereArticles, type HelpArticle, type HelpCategory, type HelpFaq } from "../model/helpArticles";
-import { ArticleRows, StartHere } from "./ArticleRows";
+import type { HelpPortalGuide, HelpSupport } from "../data/support";
+import { HELP_QUESTIONS_ANCHOR, HELP_QUESTIONS_TOPIC, helpCategories, searchHelpArticles, searchHelpFaqs, sectionAnchor, type HelpArticle, type HelpFaq } from "../model/helpArticles";
+import { ArticleRows } from "./ArticleRows";
 import { CategoryRail } from "./CategoryRail";
 import { FaqList } from "./FaqList";
-import { CategoryIcon } from "./helpIcons";
+import { PortalGuide } from "./PortalGuide";
 import { SupportBlock } from "./SupportBlock";
+import { QuestionsView, TopicView } from "./TopicView";
 
 type HelpHomeProps = {
+  role: UserRole;
   portalName: string;
   articles: HelpArticle[];
   faqs: HelpFaq[];
   support?: HelpSupport;
+  guide?: HelpPortalGuide;
   articlePath: (articleId: string) => string;
 };
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-/** How many guides a topic shows in All topics before "See all". */
-const GROUP_PREVIEW = 4;
-
 /**
- * The Help Center home. The search and the topic are kept in the address (?q= and ?topic=), so
- * coming back from an article returns to the same results.
+ * The Help Center home, laid out like documentation: a short header with the search beside the
+ * title on wide screens, then two columns: the topics (with the reader's own portal pages under
+ * them) and the chosen topic. Where to get more help closes the page. The search and the topic
+ * are kept in the address (?q= and ?topic=), so coming back from an article returns to the same
+ * place.
  */
-export function HelpHome({ portalName, articles, faqs, support, articlePath }: HelpHomeProps) {
+export function HelpHome({ role, portalName, articles, faqs, support, guide, articlePath }: HelpHomeProps) {
   const [params, setParams] = useSearchParams();
   const layoutRef = useRef<HTMLDivElement>(null);
   const searchId = useId();
   const query = params.get("q") ?? "";
   const categories = useMemo(() => helpCategories(articles, faqs), [articles, faqs]);
-  const category = categories.find((candidate) => sectionAnchor(candidate.name) === params.get("topic"))?.name ?? null;
+  const topicParam = params.get("topic");
+  const category = topicParam === HELP_QUESTIONS_ANCHOR ? HELP_QUESTIONS_TOPIC : (categories.find((candidate) => sectionAnchor(candidate.name) === topicParam)?.name ?? null);
   const trimmed = query.trim();
 
   const update = (patch: { q?: string | null; topic?: string | null }) => {
@@ -46,59 +51,78 @@ export function HelpHome({ portalName, articles, faqs, support, articlePath }: H
   };
 
   const selectCategory = (name: string | null) => {
-    update({ q: null, topic: name ? sectionAnchor(name) : null });
-    // Bring the start of the topic into view when the rail was used far down a long list.
+    update({ q: null, topic: name === HELP_QUESTIONS_TOPIC ? HELP_QUESTIONS_ANCHOR : name ? sectionAnchor(name) : null });
+    // Bring the start of the topic into view when the list was used far down a long page.
     const layout = layoutRef.current;
     if (layout && layout.getBoundingClientRect().top < 0) layout.scrollIntoView({ block: "start" });
   };
 
   return (
-    <div className="help-page">
-      <PortalPageHeader
-        title="Help Center"
-        description={`Guides, answers and fixes for the ${portalName}: ${plural(articles.length, "guide")} and ${plural(faqs.length, "question")} answered.`}
-        className="help-header"
-      />
+    <div className="help-page help-page--home">
+      <div className="help-masthead">
+        <PortalPageHeader title="Help Center" description={`Guides and answers for the ${portalName}, written for your role.`} className="help-header" />
 
-      <div role="search" className="help-search">
-        <div className="help-search-field">
-          <Search className="help-search-icon" size={20} aria-hidden="true" />
-          <input
-            id={searchId}
-            value={query}
-            onChange={(event: ChangeEvent<HTMLInputElement>) => update({ q: event.target.value, topic: null })}
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && query) {
-                event.preventDefault();
-                update({ q: null });
-              }
-            }}
-            type="search"
-            aria-label="Search help articles"
-            aria-describedby={`${searchId}-hint`}
-            placeholder="Search guides and questions, such as camera offline"
-            autoComplete="off"
-            enterKeyHint="search"
-            className="help-search-input"
-          />
-          {query && (
-            <button type="button" aria-label="Clear help search" onClick={() => update({ q: null })} className="help-search-clear">
-              <X size={18} aria-hidden="true" />
-            </button>
+        <div role="search" className="help-search">
+          <label htmlFor={searchId} className="sr-only">
+            Search help articles
+          </label>
+          <div className="help-search-field">
+            <Search className="help-search-icon" size={20} aria-hidden="true" />
+            <input
+              id={searchId}
+              value={query}
+              onChange={(event: ChangeEvent<HTMLInputElement>) => update({ q: event.target.value, topic: null })}
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && query) {
+                  event.preventDefault();
+                  update({ q: null });
+                }
+              }}
+              type="search"
+              aria-describedby={`${searchId}-hint`}
+              placeholder={`Search ${plural(articles.length, "guide")} and ${plural(faqs.length, "question")}`}
+              autoComplete="off"
+              enterKeyHint="search"
+              className="help-search-input"
+            />
+            {query && (
+              <button type="button" aria-label="Clear help search" onClick={() => update({ q: null })} className="help-search-clear">
+                <X size={18} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <p id={`${searchId}-hint`} className="sr-only">
+            Searches every guide, step and answer. Use the words you see on the screen.
+          </p>
+          {guide && guide.searches.length > 0 && (
+            <div className="help-suggest" role="group" aria-label="Try a search">
+              <span className="help-suggest-label">Popular:</span>
+              <ul role="list">
+                {guide.searches.map((suggestion) => (
+                  <li key={suggestion}>
+                    <button type="button" className="help-suggest-link" aria-pressed={trimmed.toLocaleLowerCase() === suggestion.toLocaleLowerCase()} onClick={() => update({ q: suggestion, topic: null })}>
+                      {suggestion}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
-        <p id={`${searchId}-hint`} className="help-search-hint">
-          Searches every guide, step and answer. Use the words you see on the screen.
-        </p>
       </div>
 
       <div ref={layoutRef} className="help-layout">
-        <CategoryRail categories={categories} totalArticles={articles.length} current={trimmed ? null : category} onSelect={selectCategory} />
+        <aside className="help-sidebar" aria-label="Help topics and your portal">
+          <CategoryRail categories={categories} totalArticles={articles.length} totalFaqs={faqs.length} current={trimmed ? null : category} onSelect={selectCategory} />
+          {guide && <PortalGuide portalName={portalName} guide={guide} />}
+        </aside>
         <div className="help-main">
           {trimmed ? (
             <SearchResults query={trimmed} articles={articles} faqs={faqs} articlePath={articlePath} onClear={() => update({ q: null })} />
+          ) : category === HELP_QUESTIONS_TOPIC ? (
+            <QuestionsView key="questions" faqs={faqs} articles={articles} articlePath={articlePath} />
           ) : (
-            <TopicView key={category ?? "all"} category={category} categories={categories} articles={articles} faqs={faqs} articlePath={articlePath} onSelectCategory={selectCategory} />
+            <TopicView key={category ?? "all"} role={role} category={category} categories={categories} articles={articles} faqs={faqs} articlePath={articlePath} onSelectCategory={selectCategory} />
           )}
           {support && <SupportBlock support={support} />}
         </div>
@@ -146,7 +170,7 @@ function SearchResults({ query, articles, faqs, articlePath, onClear }: { query:
                   <span className="help-section-count">{plural(articleResults.length, "guide")}</span>
                 </div>
               </div>
-              <ArticleRows articles={articleResults.map((result) => result.article)} articlePath={articlePath} snippets={snippets} query={query} showCategory />
+              <ArticleRows articles={articleResults.map((result) => result.article)} articlePath={articlePath} snippets={snippets} query={query} showCategory columns />
             </section>
           )}
           <FaqList
@@ -162,119 +186,5 @@ function SearchResults({ query, articles, faqs, articlePath, onClear }: { query:
         </>
       )}
     </div>
-  );
-}
-
-type TopicViewProps = {
-  category: string | null;
-  categories: HelpCategory[];
-  articles: HelpArticle[];
-  faqs: HelpFaq[];
-  articlePath: (id: string) => string;
-  onSelectCategory: (category: string) => void;
-};
-
-function TopicView({ category, categories, articles, faqs, articlePath, onSelectCategory }: TopicViewProps) {
-  const startTitleId = useId();
-  const listTitleId = useId();
-  const topicArticles = category ? articles.filter((article) => article.category === category) : articles;
-  const topicFaqs = category ? faqs.filter((faq) => faq.category === category) : faqs;
-  // A short topic is its own list; a long one, and All topics, lead with the guides to read first.
-  const startCount = category ? (topicArticles.length > 4 ? 3 : 0) : 4;
-  const start = startHereArticles(topicArticles, startCount);
-  const rest = category ? topicArticles.filter((article) => !start.includes(article)) : topicArticles;
-
-  return (
-    <div className="help-view">
-      {category && (
-        <div className="help-view-header help-view-header--topic">
-          <span className="help-view-icon" aria-hidden="true">
-            <CategoryIcon category={category} size={24} />
-          </span>
-          <div>
-            <h2 className="help-view-title">{category}</h2>
-            {helpCategoryDescriptions[category] && <p className="help-view-description">{helpCategoryDescriptions[category]}</p>}
-            <p className="help-view-count">
-              {plural(topicArticles.length, "guide")}
-              {topicFaqs.length > 0 && ` · ${plural(topicFaqs.length, "question")}`}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {start.length > 0 && (
-        <section className="help-section" aria-labelledby={startTitleId}>
-          <div className="help-section-header">
-            <h2 id={startTitleId} className="help-section-title">
-              Start here
-            </h2>
-          </div>
-          <StartHere articles={start} articlePath={articlePath} titleId={startTitleId} />
-        </section>
-      )}
-
-      {category ? (
-        rest.length > 0 && (
-          <section className="help-section" aria-labelledby={listTitleId}>
-            <div className="help-section-header">
-              <div className="help-section-heading">
-                <h2 id={listTitleId} className="help-section-title">
-                  {start.length > 0 ? `More in ${category}` : "Guides"}
-                </h2>
-                <span className="help-section-count">{plural(rest.length, "guide")}</span>
-              </div>
-            </div>
-            <ArticleRows articles={rest} articlePath={articlePath} />
-          </section>
-        )
-      ) : (
-        <section className="help-section" aria-labelledby={listTitleId}>
-          <div className="help-section-header">
-            <div className="help-section-heading">
-              <h2 id={listTitleId} className="help-section-title">
-                Browse by topic
-              </h2>
-              <span className="help-section-count">{plural(articles.length, "guide")}</span>
-            </div>
-          </div>
-          <div className="help-groups">
-            {categories
-              .filter((item) => item.articleCount > 0)
-              .map((item) => (
-                <TopicGroup
-                  key={item.name}
-                  category={item.name}
-                  articles={articles.filter((article) => article.category === item.name)}
-                  articlePath={articlePath}
-                  onSeeAll={() => onSelectCategory(item.name)}
-                />
-              ))}
-          </div>
-        </section>
-      )}
-
-      <FaqList key={category ?? "all"} title={category ? `Questions about ${category}` : "Frequently asked questions"} faqs={topicFaqs} articles={articles} articlePath={articlePath} />
-    </div>
-  );
-}
-
-function TopicGroup({ category, articles, articlePath, onSeeAll }: { category: string; articles: HelpArticle[]; articlePath: (id: string) => string; onSeeAll: () => void }) {
-  const titleId = useId();
-  const shown = articles.slice(0, GROUP_PREVIEW);
-  return (
-    <section className="help-group" aria-labelledby={titleId}>
-      <h3 id={titleId} className="help-group-title">
-        <span className="help-group-icon" aria-hidden="true">
-          <CategoryIcon category={category} size={16} />
-        </span>
-        {category}
-      </h3>
-      <ArticleRows articles={shown} articlePath={articlePath} />
-      {articles.length > shown.length && (
-        <button type="button" className="help-quiet-button help-group-more" onClick={onSeeAll}>
-          See all {articles.length} in {category}
-        </button>
-      )}
-    </section>
   );
 }

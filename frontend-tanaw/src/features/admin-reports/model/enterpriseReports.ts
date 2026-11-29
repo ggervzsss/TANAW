@@ -9,6 +9,8 @@ import {
   type SubmissionStatus,
 } from "@/features/reports/model/reportStatuses";
 import type { AccountSummary, FinalReport, IntakeReport, MapEnterprise, ReportEnterprise, SystemLog } from "@/shared/types";
+import { getReportDueDay } from "@/shared/utils/reportDueDay";
+
 import {
   addMonths,
   minMonth,
@@ -168,7 +170,7 @@ export function reviewersByReport(logs: readonly SystemLog[], finalReports: read
   return new Map([...reviewers].map(([id, reviewer]) => [id, reviewer.name]));
 }
 
-export function buildMonthEntry(enterpriseId: string, month: MonthKey, reports: ReportIndex, reviewers: Map<string, string>, today: Date): ReportMonthEntry {
+export function buildMonthEntry(enterpriseId: string, month: MonthKey, reports: ReportIndex, reviewers: Map<string, string>, today: Date, dueDay = getReportDueDay()): ReportMonthEntry {
   const report = reports.get(reportIndexKey(enterpriseId, month));
   const name = monthName(month);
   return {
@@ -178,9 +180,9 @@ export function buildMonthEntry(enterpriseId: string, month: MonthKey, reports: 
     report,
     reportCode: report?.code ?? null,
     sentAt: report ? reportSentAt(report) : null,
-    dueAt: reportDueDate(name, month.year),
-    submission: submissionStatus(report, name, month.year, today),
-    submissionNote: submissionNote(report, name, month.year, today),
+    dueAt: reportDueDate(name, month.year, dueDay),
+    submission: submissionStatus(report, name, month.year, today, dueDay),
+    submissionNote: submissionNote(report, name, month.year, today, dueDay),
     review: reviewStatus(report),
     reviewedBy: report ? (reviewers.get(report.id) ?? null) : null,
   };
@@ -193,10 +195,12 @@ export function buildReportRows(
   reviewers: Map<string, string>,
   month: MonthKey,
   today: Date,
+  dueDay = getReportDueDay(),
 ): EnterpriseReportRow[] {
   return profiles
     .filter((profile) => isRegisteredBy(profile, month))
-    .map((enterprise) => ({ enterprise, entry: buildMonthEntry(enterprise.id, month, reports, reviewers, today) }))
+    .map((enterprise) => ({ enterprise, entry: buildMonthEntry(enterprise.id, month, reports, reviewers, today, dueDay) }))
+
     .sort((left, right) => SUBMISSION_ORDER[left.entry.submission] - SUBMISSION_ORDER[right.entry.submission] || left.enterprise.name.localeCompare(right.enterprise.name));
 }
 

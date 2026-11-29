@@ -3,17 +3,18 @@ import type { HelpArticle } from "../model/helpArticles";
 /*
  * Admin portal articles. Every label below is written as the Admin screens show it: Dashboard,
  * Enterprise (Registered Enterprises and Enterprise Details), Reports (Enterprise Reports), Recent
- * Activity, Requests, the Alerts button and General Settings.
+ * Activity, Requests, the Alerts button and General Settings. Articles every role reads, and the
+ * report cycle Admin shares with Staff, are in sharedArticles.ts.
  */
 
 export const adminArticles: HelpArticle[] = [
-  // ---------- Getting Started ----------
+  // ---------- Getting started ----------
   {
     id: "admin-portal-tour",
     title: "Get to know the Admin portal",
     summary: "What the Admin portal is for, the pages it has, and what Admin can and cannot change.",
     roles: ["admin"],
-    category: "Getting Started",
+    category: "Getting started",
     kind: "explainer",
     keywords: ["overview", "tour", "admin portal", "pages", "navigation", "top bar", "menu", "what can admin do"],
     recommended: true,
@@ -51,7 +52,7 @@ export const adminArticles: HelpArticle[] = [
         ],
       },
     ],
-    relatedArticleIds: ["admin-first-day", "admin-dashboard-guide", "admin-roles-activity"],
+    relatedArticleIds: ["admin-first-day", "tanaw-roles", "admin-dashboard-guide"],
     page: { label: "Open Dashboard", path: "dashboard" },
   },
   {
@@ -59,7 +60,7 @@ export const adminArticles: HelpArticle[] = [
     title: "Your first day: a checklist",
     summary: "Secure your account, set up the portal the way you like it, and learn where the important pages are.",
     roles: ["admin"],
-    category: "Getting Started",
+    category: "Getting started",
     kind: "guide",
     keywords: ["first day", "checklist", "new admin", "start", "onboarding", "setup", "begin"],
     recommended: true,
@@ -94,13 +95,13 @@ export const adminArticles: HelpArticle[] = [
     relatedArticleIds: ["admin-portal-tour", "account-two-step", "display-preferences"],
   },
 
-  // ---------- Dashboard & Map ----------
+  // ---------- Dashboard and analytics ----------
   {
     id: "admin-dashboard-guide",
     title: "Read the Dashboard",
     summary: "Choose dates for Most Visited and Peak Occupancy, pick a place, and follow Recent Activity and Recent Requests.",
     roles: ["admin"],
-    category: "Dashboard & Map",
+    category: "Dashboard and analytics",
     kind: "guide",
     keywords: ["dashboard", "most visited", "peak occupancy", "date range", "today", "last 7 days", "barangays", "categories", "place picker", "recent activity", "recent requests", "figures"],
     recommended: true,
@@ -155,7 +156,7 @@ export const adminArticles: HelpArticle[] = [
     title: "Navigate enterprises on the city map",
     summary: "Read pin colours, open a barangay, open a place's details, and use the alerts at the foot of the map.",
     roles: ["admin"],
-    category: "Dashboard & Map",
+    category: "Dashboard and analytics",
     kind: "guide",
     keywords: ["map", "pin", "marker", "barangay", "enterprise", "legend", "map key", "camera status", "view details", "all barangays", "map labels"],
     recommended: true,
@@ -203,7 +204,7 @@ export const adminArticles: HelpArticle[] = [
     title: "Search and filter Recent Activity",
     summary: "Find who did what and when, narrow it by type and dates, open the details, and read the Busiest Enterprises rows.",
     roles: ["admin"],
-    category: "Dashboard & Map",
+    category: "Dashboard and analytics",
     kind: "guide",
     keywords: ["recent activity", "activity", "log", "audit", "history", "who did", "filter", "date range", "busiest enterprises", "pinned", "still busy"],
     sections: [
@@ -366,13 +367,13 @@ export const adminArticles: HelpArticle[] = [
     relatedArticleIds: ["admin-place-offline", "admin-statuses"],
   },
 
-  // ---------- Reports ----------
+  // ---------- Report management ----------
   {
     id: "admin-enterprise-reports",
     title: "Check who sent their monthly report",
     summary: "Choose a reporting month, see each enterprise's submission and review status, and open a report's details.",
     roles: ["admin"],
-    category: "Reports",
+    category: "Report management",
     kind: "guide",
     keywords: ["reports", "enterprise reports", "monthly report", "reporting month", "submitted", "pending", "missing", "staff review", "sent on", "reviewed by"],
     recommended: true,
@@ -404,7 +405,7 @@ export const adminArticles: HelpArticle[] = [
           { text: "Read Report Submission History below.", result: "Every month of the year, with its status. See Read a report's history." },
           { text: "Close the details with the close button or Escape.", result: "You are back on the list, where you left it." },
         ],
-        callouts: [{ tone: "note", text: "Admin can read reports but not accept, return or change them. Staff review the reports, and a sent report cannot be replaced." }],
+        callouts: [{ tone: "note", text: "Admin can read reports but not accept or change them. Staff review the reports, and a sent report cannot be replaced." }],
       },
     ],
     relatedArticleIds: ["admin-report-history", "admin-report-statuses", "admin-report-missing"],
@@ -415,7 +416,7 @@ export const adminArticles: HelpArticle[] = [
     title: "Read a report's history",
     summary: "See an enterprise's reports for a whole year, and the log of what happened to each month's report.",
     roles: ["admin"],
-    category: "Reports",
+    category: "Report management",
     kind: "guide",
     keywords: ["report history", "report submission history", "report log", "year", "due date", "added to city summary", "review completed", "past reports"],
     sections: [
@@ -437,7 +438,6 @@ export const adminArticles: HelpArticle[] = [
           { term: "Report submitted", definition: "The enterprise sent the report, with its report ID." },
           { term: "Review completed", definition: "Staff accepted it and marked it ready for the city summary." },
           { term: "Added to city summary", definition: "Staff included it in the month's consolidated report. Included in the draft means the consolidated report is not final yet." },
-          { term: "Waiting for review", definition: "Staff moved it back to waiting for review." },
           { term: "Due date passed", definition: "No report was received by the due date." },
         ],
       },
@@ -446,13 +446,13 @@ export const adminArticles: HelpArticle[] = [
     page: { label: "Open Enterprise Reports", path: "reports" },
   },
 
-  // ---------- Alerts & Requests ----------
+  // ---------- Notifications, requests and IT support ----------
   {
     id: "admin-alerts",
     title: "Follow live alerts and the camera pop-up",
     summary: "Use the Alerts button, the camera-not-counting pop-up and the map alerts to see what needs attention now.",
     roles: ["admin"],
-    category: "Alerts & Requests",
+    category: "Notifications",
     kind: "guide",
     keywords: ["alerts", "live alerts", "notifications", "notification", "pop-up", "toast", "camera not counting", "busier than usual", "view on map", "show on map", "bell"],
     recommended: true,
@@ -486,14 +486,14 @@ export const adminArticles: HelpArticle[] = [
         paragraphs: ["The Dashboard map also shows live alerts in a line at its foot. Select Show to see the place, or View all for the list."],
       },
     ],
-    relatedArticleIds: ["admin-camera-not-counting", "admin-operations-center", "admin-map-navigation"],
+    relatedArticleIds: ["admin-alert-types", "admin-camera-not-counting", "admin-operations-center"],
   },
   {
     id: "admin-operations-center",
     title: "Follow up a request in Requests",
     summary: "See what people asked IT for and where each request stands, and add a note telling IT what you need done.",
     roles: ["admin"],
-    category: "Alerts & Requests",
+    category: "Requests and IT support",
     kind: "guide",
     keywords: ["request", "requests", "add a note for IT", "note", "message IT", "quick instructions", "progress", "seen by IT", "in progress", "resolved", "reference number", "camera issue"],
     recommended: true,
@@ -536,7 +536,7 @@ export const adminArticles: HelpArticle[] = [
         ],
       },
     ],
-    relatedArticleIds: ["admin-alerts", "admin-camera-not-counting"],
+    relatedArticleIds: ["admin-request-types", "admin-alerts", "admin-camera-not-counting"],
     page: { label: "Open Requests", path: "requests" },
   },
 
@@ -611,7 +611,7 @@ export const adminArticles: HelpArticle[] = [
         callouts: [{ tone: "note", text: "The alert ends by itself as soon as the camera counts again. There is nothing to close." }],
       },
     ],
-    relatedArticleIds: ["admin-alerts", "admin-operations-center", "admin-figures-low"],
+    relatedArticleIds: ["admin-check-cameras", "admin-alerts", "admin-figures-low"],
   },
   {
     id: "admin-figures-low",
@@ -637,7 +637,7 @@ export const adminArticles: HelpArticle[] = [
         paragraphs: [
           "Visitors counts each person once, while Live occupancy and Peak Occupancy count people inside at the same time. A busy day can have many visitors but a modest peak if people come and go.",
         ],
-        callouts: [{ tone: "tip", text: "Features Explained has a page on every visitor figure: Visitor figures explained." }],
+        callouts: [{ tone: "tip", text: "Dashboard and analytics has a page on every visitor figure: Visitor figures explained." }],
       },
     ],
     relatedArticleIds: ["admin-visitor-figures", "admin-camera-not-counting", "admin-place-offline"],
@@ -655,7 +655,7 @@ export const adminArticles: HelpArticle[] = [
       {
         heading: "Pending or Missing",
         paragraphs: [
-          "Each month's report is due on the 10th of the next month. Until then, a report that has not been sent is Pending, with its due date. After the due date it is Missing, with how many days overdue.",
+          "Each month's report is due on the 10th of the following month, unless IT changed the due day in System settings. Until then, a report that has not been sent is Pending, with its due date. After the due date it is Missing, with how many days overdue.",
           "An enterprise registered after a month has no row for that month.",
         ],
       },
@@ -669,11 +669,11 @@ export const adminArticles: HelpArticle[] = [
       {
         heading: "Who follows it up",
         paragraphs: [
-          "Admin cannot send, accept or replace a report. The enterprise sends its report from the desktop app, and Staff review it. To have an enterprise reminded, ask IT: IT can send a notice to the enterprise from its Enterprises page.",
+          "Admin cannot send, accept or replace a report. The enterprise sends its report from the desktop app, and Staff review it. Staff can remind an enterprise from their Reports page, and IT can send it a notice from Enterprises; ask either of them to follow it up.",
         ],
       },
     ],
-    relatedArticleIds: ["admin-enterprise-reports", "admin-report-statuses"],
+    relatedArticleIds: ["admin-enterprise-reports", "admin-report-statuses", "report-cycle"],
   },
   {
     id: "admin-map-tiles",
@@ -704,13 +704,13 @@ export const adminArticles: HelpArticle[] = [
     relatedArticleIds: ["live-updates-paused", "admin-map-navigation"],
   },
 
-  // ---------- Features Explained ----------
+  // ---------- How it works ----------
   {
     id: "admin-visitor-figures",
     title: "Visitor figures explained",
     summary: "What live occupancy, visitors, peak occupancy, most visited and busier than usual each count.",
     roles: ["admin"],
-    category: "Features Explained",
+    category: "Dashboard and analytics",
     kind: "explainer",
     keywords: ["glossary", "live occupancy", "inside now", "visitors", "unique visitors", "visitors today", "peak occupancy", "most visited", "busiest hour", "busier than usual", "camera history"],
     recommended: true,
@@ -743,7 +743,7 @@ export const adminArticles: HelpArticle[] = [
     title: "Place and camera statuses explained",
     summary: "Every status a place, its desktop app, its cameras and its opening hours can show, and what each means.",
     roles: ["admin"],
-    category: "Features Explained",
+    category: "Camera monitoring",
     kind: "explainer",
     keywords: [
       "glossary",
@@ -802,14 +802,14 @@ export const adminArticles: HelpArticle[] = [
         ],
       },
     ],
-    relatedArticleIds: ["admin-map-navigation", "admin-opening-hours", "admin-place-offline"],
+    relatedArticleIds: ["admin-camera-monitoring", "admin-map-navigation", "admin-place-offline"],
   },
   {
     id: "admin-report-statuses",
     title: "Report statuses and consolidated reports",
     summary: "What Submitted, Pending, Missing, Waiting, Reviewing and Consolidated mean, and how monthly reports become the city's VAR 2M and VAR 3M.",
     roles: ["admin"],
-    category: "Features Explained",
+    category: "Report management",
     kind: "explainer",
     keywords: ["glossary", "report status", "submitted", "pending", "missing", "waiting", "reviewing", "consolidated", "draft", "var 2m", "var 3m", "due date", "dot"],
     sections: [
@@ -817,7 +817,7 @@ export const adminArticles: HelpArticle[] = [
         heading: "Submission: has the enterprise sent it?",
         terms: [
           { term: "Submitted", definition: "The enterprise sent its report for the month. A sent report cannot be replaced." },
-          { term: "Pending", definition: "Not sent yet, and the due date, the 10th of the next month, has not passed." },
+          { term: "Pending", definition: "Not sent yet, and the due date has not passed: the 10th of the following month, unless IT changed the due day in System settings." },
           { term: "Missing", definition: "Not sent by the due date." },
         ],
       },
@@ -837,40 +837,265 @@ export const adminArticles: HelpArticle[] = [
         ],
       },
     ],
-    relatedArticleIds: ["admin-enterprise-reports", "admin-report-history", "admin-roles-activity"],
+    relatedArticleIds: ["admin-enterprise-reports", "admin-report-history", "report-cycle"],
   },
   {
     id: "admin-roles-activity",
-    title: "Roles and activity groups",
-    summary: "Who does what in TANAW, and the groups Recent Activity sorts everything into.",
+    title: "Activity groups in Recent Activity",
+    summary: "The groups Recent Activity sorts everything into, and what each one holds.",
     roles: ["admin"],
-    category: "Features Explained",
+    category: "Dashboard and analytics",
     kind: "explainer",
-    keywords: ["glossary", "roles", "admin", "it", "staff", "enterprise", "who does what", "activity groups", "login & security", "monitoring", "settings & maintenance"],
+    keywords: ["glossary", "activity groups", "activity type", "login & security", "accounts", "monitoring", "settings & maintenance", "busiest enterprises", "audit", "who did what"],
     sections: [
       {
-        heading: "Roles",
-        terms: [
-          { term: "Administrator (Municipal Admin)", definition: "Oversees visitor activity, places, reports and requests across the city, and adds notes for IT." },
-          { term: "IT Personnel", definition: "Registers enterprises, invites and manages accounts, handles requests, and sets system settings such as the sign-in lockout and the camera wait." },
-          { term: "LGU Staff", definition: "Reviews enterprise reports and makes the city's consolidated reports." },
-          { term: "Enterprise", definition: "A registered place. It runs the TANAW desktop app that counts visitors, and sends its monthly report." },
-        ],
-      },
-      {
-        heading: "Activity groups in Recent Activity",
+        heading: "Activity groups",
+        paragraphs: ["Choose a group in Recent Activity to see only that kind of activity. All Activity shows every group together."],
         terms: [
           { term: "Login & Security", definition: "Signing in and out, password recovery and account security." },
-          { term: "Accounts", definition: "Changes to TANAW accounts." },
+          { term: "Accounts", definition: "Changes to TANAW accounts: invitations, roles, profiles and access." },
           { term: "Enterprises", definition: "Registrations, details, opening hours and closures." },
-          { term: "Reports", definition: "Monthly reports sent and reviewed, and consolidated reports generated." },
-          { term: "Requests", definition: "Requests sent to IT and what happened to them." },
-          { term: "Monitoring", definition: "Cameras, busy places and offline desktop apps." },
+          { term: "Reports", definition: "Monthly reports sent and accepted, and consolidated reports generated." },
+          { term: "Requests", definition: "Requests sent to IT and what happened to them, including notes Admin added." },
+          { term: "Monitoring", definition: "Cameras that stopped or started counting, busy places and offline desktop apps." },
           { term: "Busiest Enterprises", definition: "Places busier than usual right now." },
           { term: "Settings & Maintenance", definition: "System settings and upkeep." },
         ],
       },
+      {
+        heading: "Who appears in Performed by",
+        paragraphs: [
+          "Each activity names the person who did it and their role, such as an IT account that resolved a request or an enterprise that sent its report. Activity that TANAW does by itself, such as marking a camera as not counting, is shown as done by TANAW.",
+        ],
+        callouts: [{ tone: "note", text: "Activity is a record: entries are never edited. IT decides how long older activity is kept." }],
+      },
     ],
-    relatedArticleIds: ["admin-recent-activity", "admin-portal-tour"],
+    relatedArticleIds: ["admin-recent-activity", "tanaw-roles"],
+  },
+  // ---------- Camera monitoring ----------
+  {
+    id: "admin-camera-monitoring",
+    title: "How camera monitoring works",
+    summary: "How cameras and desktop apps report to TANAW, what TANAW watches for, where you see it, and who fixes what.",
+    roles: ["admin"],
+    category: "Camera monitoring",
+    kind: "explainer",
+    keywords: ["camera", "cameras", "monitoring", "desktop app", "camera wait", "not counting", "offline", "how it works", "who fixes", "it", "counting"],
+    recommended: true,
+    sections: [
+      {
+        heading: "How cameras report to TANAW",
+        paragraphs: [
+          "Each enterprise sets up its cameras in the TANAW desktop app on a computer at the place. The app counts the people each camera sees coming in and going out, sends the counts to TANAW, and checks in regularly so TANAW knows it is running.",
+          "TANAW only expects counts while a place is open. Outside its opening hours, or on a closed day, a quiet camera or app is normal and raises nothing.",
+        ],
+      },
+      {
+        heading: "What TANAW watches for",
+        terms: [
+          {
+            term: "Camera not counting",
+            definition: "A camera sent no counts for longer than the camera wait IT chose: 15 minutes unless IT changed it (5, 15, 30 or 60 minutes). It raises an alert.",
+          },
+          { term: "Desktop app offline", definition: "TANAW heard nothing from the place's desktop app for about 10 minutes during its opening hours." },
+          { term: "Updates delayed", definition: "Updates are late, but the app has not gone offline yet." },
+          { term: "Busier than usual", definition: "More people are inside than usual for this place at this day and hour." },
+        ],
+      },
+      {
+        heading: "Where you see it",
+        bullets: [
+          "The Dashboard map: a red pin for a camera that is not counting, gray for an offline desktop app, and a line at the foot of the map for live alerts.",
+          "The Alerts button in the top bar, and a pop-up when a camera stops counting while you are signed in.",
+          "Registered Enterprises: the Cameras column, the Camera status filter and Needs attention.",
+          "Enterprise Details: the tags under the place's name, the Cameras figure, and each camera in Monitored Locations.",
+          "Recent Activity, under Monitoring: when each camera stopped and started counting again.",
+        ],
+      },
+      {
+        heading: "Who fixes what",
+        terms: [
+          { term: "Admin", definition: "Sees the problem, opens the place's details, and asks IT to act with Message IT about this camera and a note on the request." },
+          { term: "IT", definition: "Checks the place's desktop app and today's camera record, sends the enterprise a notice with a quick fix, and follows up its requests." },
+          { term: "Enterprise", definition: "Restarts the desktop app, checks the camera on site, and adds or changes cameras in the desktop app." },
+        ],
+        callouts: [{ tone: "note", text: "Alerts end by themselves when the camera counts again or the app checks in. Nobody needs to close them." }],
+      },
+    ],
+    relatedArticleIds: ["admin-check-cameras", "admin-statuses", "admin-camera-not-counting"],
+  },
+  {
+    id: "admin-check-cameras",
+    title: "Check a place's cameras",
+    summary: "Find the places with a camera problem, read each camera's state, and ask IT to look at one.",
+    roles: ["admin"],
+    category: "Camera monitoring",
+    kind: "guide",
+    keywords: ["check cameras", "camera status", "needs attention", "monitored locations", "message it about this camera", "camera issue", "no connection", "cameras column"],
+    sections: [
+      {
+        heading: "Find the places with a camera problem",
+        steps: [
+          { text: "Select Enterprise in the top bar.", result: "Registered Enterprises opens. The figures at the top include how many places Need attention." },
+          { text: "Under Needs attention, select Show these, or choose a Camera status.", result: "Only the places with a camera issue or no connection stay in the list." },
+          { text: "Read the Cameras column.", result: "It says what is wrong, such as 1 camera not reporting or No connection since 2:10 PM." },
+        ],
+      },
+      {
+        heading: "Read one place's cameras",
+        steps: [
+          { text: "Select the place's row.", result: "Enterprise Details opens. A tag under the name names any camera that is not responding." },
+          { text: "Read the Cameras figure.", result: "How many cameras are online right now, out of all of them, such as 3/4." },
+          {
+            text: "Scroll to Monitored Locations.",
+            result: "Each camera is listed with its state: Monitoring, Starting, Stopped, Not responding or No connection.",
+          },
+        ],
+        callouts: [{ tone: "tip", text: "Stopped means someone stopped counting on the enterprise's desktop app. Not responding and No connection mean the camera or the app is not reaching TANAW." }],
+      },
+      {
+        heading: "Ask IT to look at it",
+        steps: [
+          { text: "Beside the camera in Monitored Locations, select Message IT about this camera.", result: "Requests opens." },
+          { text: "Open the place's request, if there is one, and choose a quick instruction such as Check remotely first or Send someone on site.", result: "The note fills in, ready for you to change." },
+          { text: "Select Add note.", result: "TANAW confirms Note sent to IT. You can follow what IT does in Latest updates." },
+        ],
+        callouts: [{ tone: "note", text: "Admin cannot restart, add or change a camera. The enterprise does that in the desktop app, with IT's help." }],
+      },
+    ],
+    relatedArticleIds: ["admin-camera-monitoring", "admin-statuses", "admin-operations-center"],
+    page: { label: "Open Registered Enterprises", path: "enterprises" },
+  },
+
+  // ---------- More for the Dashboard, requests and alerts ----------
+  {
+    id: "admin-busy-places",
+    title: "Find the busiest places and times",
+    summary: "Compare places, barangays and categories by visitors, find when a place is fullest, and see which places are busier than usual now.",
+    roles: ["admin"],
+    category: "Dashboard and analytics",
+    kind: "guide",
+    keywords: ["busiest", "most visited", "top 5", "compare", "peak", "peak occupancy", "busiest hour", "busiest day", "busier than usual", "crowd", "trend", "barangays", "categories"],
+    sections: [
+      {
+        heading: "The places with the most visitors",
+        steps: [
+          { text: "On the Dashboard, choose the dates with the date range button beside Most Visited.", result: "Today, Last 7 days, Month, Year or Custom range." },
+          { text: "Choose Enterprises, Barangays or Categories.", result: "Most Visited lists the top ones by visitors for those dates, such as Top 5 enterprises by visitors." },
+        ],
+      },
+      {
+        heading: "When places are fullest",
+        steps: [
+          { text: "Read the line above Peak Occupancy, such as Peak 96 at 6 PM.", result: "The most people inside at once over the dates you chose, and when, for every monitored place combined." },
+          { text: "Select All of San Pedro and search for one enterprise or barangay.", result: "Peak Occupancy changes to that place." },
+          {
+            text: "Open the place's Enterprise Details and read Busiest hour.",
+            result: "The hour with the most people inside. For a longer date range it shows the Busiest day, and the trend can show each hour, day or month.",
+          },
+        ],
+      },
+      {
+        heading: "Places busier than usual right now",
+        bullets: [
+          "Their pins on the Dashboard map turn amber.",
+          "The Alerts button lists each one as Busier than usual, with since when.",
+          "Recent Activity pins a Busiest Enterprises row for each, marked Still busy, at the top of the first page.",
+        ],
+        callouts: [
+          { tone: "note", text: "Busier than usual compares a place with its own usual crowd for that day and hour, not with other places or with its capacity." },
+        ],
+      },
+    ],
+    relatedArticleIds: ["admin-dashboard-guide", "admin-visitor-figures", "admin-enterprise-details"],
+    page: { label: "Open Dashboard", path: "dashboard" },
+  },
+  {
+    id: "admin-request-types",
+    title: "Request types, progress and markers explained",
+    summary: "Where requests come from, the five request types, what Sent to IT, Seen by IT, In Progress and Resolved mean, and the New and Updated markers.",
+    roles: ["admin"],
+    category: "Requests and IT support",
+    kind: "explainer",
+    keywords: ["request types", "camera issue", "report concern", "account and access", "desktop app and maintenance", "others", "progress", "sent to it", "seen by it", "in progress", "resolved", "new", "updated", "where requests come from"],
+    sections: [
+      {
+        heading: "Where requests come from",
+        bullets: [
+          "Enterprises send requests from the TANAW desktop app: a camera or desktop app problem, a problem with a report, or anything else, sometimes with photos.",
+          "People who cannot sign in send one from Contact support on the sign-in page.",
+          "TANAW sends one itself when an enterprise edits its business email, contact number or name in the desktop app, because IT has to approve the change.",
+        ],
+        callouts: [{ tone: "note", text: "Admin does not send requests. You follow them, and add a note telling IT what you need done." }],
+      },
+      {
+        heading: "Types",
+        terms: [
+          { term: "Camera Issue", definition: "A desktop app or camera problem that names a camera." },
+          { term: "Desktop app and Maintenance", definition: "Any other problem with the desktop app or its upkeep." },
+          { term: "Report Concern", definition: "A problem with a monthly report." },
+          { term: "Account and Access", definition: "Sign-in help from the sign-in page, and account changes that need IT's approval." },
+          { term: "Others", definition: "Anything else." },
+        ],
+      },
+      {
+        heading: "Progress",
+        terms: [
+          { term: "Sent to IT", definition: "Nobody in IT has opened it yet." },
+          { term: "Seen by IT", definition: "IT has opened it, but nobody is handling it yet." },
+          { term: "In Progress", definition: "Someone in IT is handling it. Handled by names them." },
+          { term: "Resolved", definition: "IT has finished it, or approved or declined an account change." },
+        ],
+      },
+      {
+        heading: "New and Updated",
+        terms: [
+          { term: "New", definition: "A request you have not opened yet." },
+          { term: "Updated", definition: "A request that changed since you last opened it, such as a reply or a change of progress." },
+        ],
+        paragraphs: ["Opening a request clears its marker. Mark all as read clears them all."],
+      },
+    ],
+    relatedArticleIds: ["admin-operations-center", "admin-camera-monitoring"],
+    page: { label: "Open Requests", path: "requests" },
+  },
+  {
+    id: "admin-alert-types",
+    title: "Alerts explained: what each one means and where it takes you",
+    summary: "Every alert the Admin portal shows, where it appears, and what selecting it opens.",
+    roles: ["admin"],
+    category: "Notifications",
+    kind: "explainer",
+    keywords: ["alerts", "notifications", "alert types", "camera not counting", "busier than usual", "pop-up", "show on map", "view on map", "badge", "red", "amber", "bell"],
+    sections: [
+      {
+        heading: "The two kinds of alert",
+        terms: [
+          {
+            term: "Camera not counting",
+            definition: "A camera at a place stopped sending counts for longer than the camera wait. Its count on the Alerts button is red, and the place's pin is red.",
+          },
+          { term: "Busier than usual", definition: "More people are inside a place than usual for that day and hour. When only these are live, the count on the Alerts button is amber." },
+        ],
+      },
+      {
+        heading: "Where they appear, and what selecting them does",
+        terms: [
+          { term: "Alerts button", definition: "Lists every live alert, with since when and the place. Show on map opens the Dashboard map on that place." },
+          { term: "Camera pop-up", definition: "Shows once for each camera that stops counting while you are signed in. View on map opens the Dashboard map on that place." },
+          { term: "Line at the foot of the map", definition: "Live alerts, with the place and since when. Show moves the map to the place; View all lists every alert; the dismiss button hides the line until the alerts change." },
+          { term: "Busiest Enterprises rows", definition: "In Recent Activity, one row for each place busier than usual now. Selecting it shows the place on the Dashboard map." },
+          { term: "New and Updated in Requests", definition: "Not alerts, but markers on requests you have not opened, or that changed since you did." },
+        ],
+      },
+      {
+        heading: "When they end",
+        paragraphs: [
+          "Alerts end by themselves: a camera alert when the camera counts again, a busy alert when the place is back to usual. There is nothing to mark as read, and nothing to close.",
+        ],
+        callouts: [{ tone: "tip", text: "Admin has no notification bell. Everything that needs your attention now is in the Alerts button." }],
+      },
+    ],
+    relatedArticleIds: ["admin-alerts", "admin-camera-not-counting", "admin-busy-places"],
   },
 ];

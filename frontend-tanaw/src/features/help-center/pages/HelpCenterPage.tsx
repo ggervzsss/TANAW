@@ -7,7 +7,7 @@ import { HelpArticleView } from "../components/HelpArticleView";
 import { HelpHome } from "../components/HelpHome";
 import { helpArticles } from "../data/articles";
 import { helpFaqs } from "../data/faqs";
-import { helpSupport } from "../data/support";
+import { helpPortalGuide, helpSupport } from "../data/support";
 import { articlesForRole, faqsForRole } from "../model/helpArticles";
 import "../help-center.css";
 
@@ -21,6 +21,7 @@ export function HelpCenterPage({ role }: { role: UserRole }) {
   const basePath = getRoleHelpPath(role);
   const articlePath = (id: string) => `${basePath}/${id}`;
   const support = role === "enterprise" ? undefined : helpSupport[role];
+  const guide = role === "enterprise" ? undefined : helpPortalGuide[role];
 
   if (articleId) {
     const article = roleArticles.find((candidate) => candidate.id === articleId);
@@ -37,5 +38,5 @@ export function HelpCenterPage({ role }: { role: UserRole }) {
       />
     );
   }
-  return <HelpHome portalName={portalNames[role] ?? "portal"} articles={roleArticles} faqs={roleFaqs} support={support} articlePath={articlePath} />;
+  return <HelpHome role={role} portalName={portalNames[role] ?? "portal"} articles={roleArticles} faqs={roleFaqs} support={support} guide={guide} articlePath={articlePath} />;
 }

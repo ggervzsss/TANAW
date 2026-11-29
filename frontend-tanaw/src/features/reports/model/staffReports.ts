@@ -1,4 +1,6 @@
 import type { FinalReport, IntakeReport, ReportEnterprise } from "@/shared/types";
+import { getReportDueDay } from "@/shared/utils/reportDueDay";
+
 import {
   formatShortDate,
   MONTH_NAMES,
@@ -56,7 +58,7 @@ export function compareStaffReportRows(a: StaffReportRow, b: StaffReportRow) {
   return SUBMISSION_ORDER[a.submission] - SUBMISSION_ORDER[b.submission] || REVIEW_ORDER[a.review] - REVIEW_ORDER[b.review] || a.name.localeCompare(b.name);
 }
 
-export function staffReportRows(enterprises: readonly ReportEnterprise[], reports: readonly IntakeReport[], month: ReportingMonth, today: Date): StaffReportRow[] {
+export function staffReportRows(enterprises: readonly ReportEnterprise[], reports: readonly IntakeReport[], month: ReportingMonth, today: Date, dueDay = getReportDueDay()): StaffReportRow[] {
   const forMonth = reports.filter((report) => sameMonth(intakeReportMonth(report), month));
   // An enterprise sends one report per month.
   const byEnterprise = new Map<string, IntakeReport>();
@@ -75,10 +77,10 @@ export function staffReportRows(enterprises: readonly ReportEnterprise[], report
       name: enterprise.name,
       barangay: enterprise.barangay,
       report,
-      submission: submissionStatus(report, month.month, month.year, today),
+      submission: submissionStatus(report, month.month, month.year, today, dueDay),
       review: reviewStatus(report),
       sent: sent ? formatShortDate(sent) : null,
-      note: submissionNote(report, month.month, month.year, today),
+      note: submissionNote(report, month.month, month.year, today, dueDay),
       action: actionFor(report),
       remind: !report,
     };
@@ -236,8 +238,9 @@ export function staffReportsProgress(rows: readonly StaffReportRow[]): StaffRepo
  * The page caption: "Reports for October 2026, due November 10. Accept each submitted report, then
  * generate the consolidated report." The due year is named only when it differs from the month's.
  */
-export function staffReportsCaption(month: ReportingMonth) {
-  const due = reportDueDate(month.month, month.year);
+export function staffReportsCaption(month: ReportingMonth, dueDay = getReportDueDay()) {
+  const due = reportDueDate(month.month, month.year, dueDay);
+
   const dueYear = due.getFullYear() === month.year ? "" : `, ${due.getFullYear()}`;
   return `Reports for ${formatReportingMonth(month)}, due ${MONTH_NAMES[due.getMonth()]} ${due.getDate()}${dueYear}. Accept each submitted report, then generate the consolidated report.`;
 }

@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { useId, useState, type KeyboardEvent } from "react";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { HelpArticle, HelpFaq } from "../model/helpArticles";
 import { Highlight } from "./Highlight";
@@ -16,6 +16,8 @@ type FaqListProps = {
   headingLevel?: 2 | 3;
   /** The article being read, so its own questions do not link back to it. */
   currentArticleId?: string;
+  /** Shown under the questions, such as a link to every question. */
+  footer?: ReactNode;
 };
 
 /**
@@ -24,7 +26,7 @@ type FaqListProps = {
  * jump to the first and last. Wide screens split the questions into two independent stacks, so
  * opening one never moves the other column.
  */
-export function FaqList({ title, faqs, articles, articlePath, query = "", initiallyOpen = [], headingLevel = 2, currentArticleId }: FaqListProps) {
+export function FaqList({ title, faqs, articles, articlePath, query = "", initiallyOpen = [], headingLevel = 2, currentArticleId, footer }: FaqListProps) {
   const titleId = useId();
   const baseId = useId();
   const [open, setOpen] = useState<Set<string>>(() => new Set(initiallyOpen));
@@ -108,6 +110,7 @@ export function FaqList({ title, faqs, articles, articlePath, query = "", initia
           </ul>
         ))}
       </div>
+      {footer}
     </section>
   );
 }

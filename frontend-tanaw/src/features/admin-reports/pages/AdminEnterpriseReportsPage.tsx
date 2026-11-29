@@ -8,6 +8,7 @@ import { EnterpriseReportList } from "../components/EnterpriseReportList";
 import { EnterpriseReportModal } from "../components/EnterpriseReportModal";
 import { useEnterpriseReportsData } from "../hooks/useEnterpriseReportsData";
 import { buildReportRows, filterReportRows, type SubmissionFilter } from "../model/enterpriseReports";
+import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
 import { readReportLink, withReportClosed, withReportMonth, withReportOpen } from "../model/reportLinks";
 import { minMonth, monthFromKeyId, monthKeyId, monthOfDate, periodLabel, type MonthKey } from "../model/reportMonths";
 import "../admin-reports.css";
@@ -49,7 +50,8 @@ export function AdminEnterpriseReportsPage() {
 
   const { profiles, reportIndex, reviewers, logs, finalReports, isLoading, isError, retry } = useEnterpriseReportsData();
 
-  const allRows = useMemo(() => buildReportRows(profiles, reportIndex, reviewers, month, today), [month, profiles, reportIndex, reviewers, today]);
+  const { reportDueDay } = useSystemDisplayPreferences();
+  const allRows = useMemo(() => buildReportRows(profiles, reportIndex, reviewers, month, today, reportDueDay), [month, profiles, reportIndex, reviewers, today, reportDueDay]);
   const rows = useMemo(() => filterReportRows(allRows, { query, enterpriseId, submission }), [allRows, enterpriseId, query, submission]);
   const enterpriseOptions = useMemo(
     () => [

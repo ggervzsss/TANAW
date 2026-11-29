@@ -42,6 +42,8 @@ export function toDisplayPreferences(preferences: { textSize: TextSizePreference
 
 export type SystemDisplayPreferences = {
   timeFormat: SystemTimeFormat;
+  /** Every system setting the City's IT saved, for readers such as the maintenance notice. */
+  settingsValues: Record<string, string | boolean | number>;
   displayPreferences: DisplayPreferences;
   saveStatus: PreferenceSaveStatus;
   updateDisplayPreferences: (patch: Partial<DisplayPreferences>) => void;
@@ -51,6 +53,8 @@ export type SystemDisplayPreferences = {
 
 export const SystemDisplayPreferencesContext = createContext<SystemDisplayPreferences>({
   timeFormat: "12-hour",
+  settingsValues: {},
+
   displayPreferences: defaultDisplayPreferences,
   saveStatus: "idle",
   updateDisplayPreferences: () => undefined,

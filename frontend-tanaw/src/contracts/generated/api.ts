@@ -721,6 +721,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/system-notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get System Notice
+         * @description The maintenance notice, if one is on: the sign-in screens show it before anyone signs in.
+         */
+        get: operations["get_system_notice_auth_system_notice_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/system-settings": {
         parameters: {
             query?: never;
@@ -3143,6 +3163,18 @@ export interface components {
             token: string;
             user: components["schemas"]["AuthUser"];
         };
+        /**
+         * MaintenanceNoticePayload
+         * @description The maintenance notice shown now, readable before sign-in; null fields when there is none.
+         */
+        MaintenanceNoticePayload: {
+            /** Endsat */
+            endsAt?: string | null;
+            /** Message */
+            message?: string | null;
+            /** Startsat */
+            startsAt?: string | null;
+        };
         /** MapEnterpriseAlert */
         MapEnterpriseAlert: {
             /** Camera */
@@ -5405,6 +5437,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_system_notice_auth_system_notice_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceNoticePayload"];
                 };
             };
         };

@@ -10,9 +10,13 @@ import { logoutSession } from "@/shared/services/sessionService";
 import { TANAW_LOGO } from "@/shared/constants/branding";
 import { roleAccessLabel, rolePortalLabel } from "@/shared/constants/roleLabels";
 import { AlertsButton, useCameraAlertToasts } from "@/features/live-alerts";
+import { IdleSignOutGuard } from "@/features/system-notice";
+import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
 import { PortalNotificationDropdown, usePortalNotifications } from "@/features/notifications/portal";
 import { getRoleHelpPath, getRoleSettingsPath, isRoleSettingsPath } from "@/app/routers/roleRoutes";
+import type { LiveAlert } from "@/shared/types";
 import type { UserRole } from "@/shared/types/role.types";
+
 import { getPortalTopbarThemeClasses } from "./portalTopbarTheme";
 import { publishSessionEvent } from "@/shared/utils/sessionSync";
 import { TopbarAccount } from "@/shared/ui-kit/patterns/TopbarAccount";
@@ -23,6 +27,11 @@ import { useNavigationBadges } from "./hooks/useNavigationBadges";
 import { useTopbarNavFits } from "./hooks/useTopbarNavFits";
 import { getPortalNavigation, getTopbarEntries } from "./portalNavigationModel";
 import "./portal-topbar-glass.css";
+
+/** IT has no map: a camera pop-up opens the enterprise's page in Enterprises instead. */
+function itCameraAlertLink(alert: LiveAlert) {
+  return alert.enterpriseId ? `${routes.it.enterprises}/${encodeURIComponent(alert.enterpriseId)}` : routes.it.enterprises;
+}
 
 /** The edge highlights follow the pointer through a CSS variable, without re-rendering. */
 function followPointer(event: ReactPointerEvent<HTMLDivElement>) {
@@ -75,8 +84,16 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
   const navMenuRef = useRef<HTMLDivElement>(null);
   const topbarRowRef = useRef<HTMLDivElement>(null);
   const { isLoading: isLoadingNotifications, markAllAsRead, markAsRead, notifications, unreadCount, viewAllPath } = usePortalNotifications(role);
-  // The Admin hears about a camera that stops counting while signed in, beside the alerts button.
-  useCameraAlertToasts({ enabled: role === "admin", dashboardPath: routes.admin.dashboard });
+  const { cameraAlertRecipients, idleSignOutMinutes } = useSystemDisplayPreferences();
+  // The Admin hears about a camera that stops counting while signed in, beside the alerts button;
+  // IT does too when System > Settings sends camera alert pop-ups to Admin and IT.
+  const hearsCameraAlerts = role === "admin" || (role === "it" && cameraAlertRecipients === "admin-it");
+  useCameraAlertToasts({
+    enabled: hearsCameraAlerts,
+    dashboardPath: routes.admin.dashboard,
+    linkFor: role === "it" ? itCameraAlertLink : undefined,
+    linkLabel: role === "it" ? "View enterprise" : undefined,
+  });
 
   useEffect(() => {
     document.title = unreadCount > 0 ? `(${unreadCount > 99 ? "99+" : unreadCount}) TANAW Portal` : "TANAW Portal";
@@ -85,7 +102,8 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
     };
   }, [unreadCount]);
 
-  const handleLogout = async () => {
+  const handleLogout = () => void signOut();
+  const signOut = async (reason?: string) => {
     try {
       await logoutSession();
     } catch {
@@ -94,10 +112,11 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
       queryClient.clear();
       logout();
       publishSessionEvent({ type: "logout", occurredAt: Date.now() });
-      toast.success("Logout complete");
+      toast.success(reason ?? "Logout complete");
       navigate(routes.login, { replace: true });
     }
   };
+
 
   const handleNotificationSelect = (notificationId: string, targetPath?: string) => {
     markAsRead(notificationId);
@@ -306,6 +325,8 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
           />
         )}
       </AnimatePresence>
+      <IdleSignOutGuard timeoutMinutes={idleSignOutMinutes} onSignOut={(reason) => void signOut(reason)} />
     </div>
   );
 }
+

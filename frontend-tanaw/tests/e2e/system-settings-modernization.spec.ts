@@ -43,25 +43,28 @@ test("opens Settings from the old addresses and keeps the edits when a save fail
     await expect(page).toHaveURL(/\/it\/system\?tab=settings$/);
     await expect(page.getByRole("tab", { name: "Settings" })).toHaveAttribute("aria-selected", "true");
   }
-  await expect(page.getByRole("button", { name: "Save settings" })).toHaveCount(0);
+  // The save bar keeps its place; Save settings waits, disabled, until something changes.
+  await expect(page.getByRole("button", { name: "Save settings" })).toBeDisabled();
 
+  // Edits in two sections are saved together.
   const time = page.getByRole("combobox", { name: "Time", exact: true });
   await time.click();
   await page.getByRole("option", { name: /24-hour/ }).click();
   const cameraWait = page.getByRole("combobox", { name: "Minutes without data before a camera is flagged" });
   await cameraWait.click();
   await page.getByRole("option", { name: "30", exact: true }).click();
+  await expect(page.getByText("Unsaved changes in Monitoring and alerts and Date and time")).toBeVisible();
 
   // The first save fails: the edits stay, ready to save again.
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect(page.getByText("The settings service is unavailable.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save settings" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save settings" })).toBeEnabled();
   await expect(time).toContainText("24-hour");
   await expect(cameraWait).toContainText("30");
 
   await page.getByRole("button", { name: "Save settings" }).click();
   const expected = { "display.timeFormat": "24-hour", "monitoring.cameraWaitMinutes": 30 };
   await expect.poll(() => patches).toEqual([expected, expected]);
-  await expect(page.getByRole("button", { name: "Save settings" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save settings" })).toBeDisabled();
   await expect(time).toContainText("24-hour");
 });

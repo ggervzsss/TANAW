@@ -14,12 +14,15 @@ import {
   changedSettingsPayload,
   emailKindLabel,
   failedEmailCount,
+  parseSettingsSection,
   parseSystemTab,
+  SETTINGS_SECTION_PARAM,
   settingsFormFromValues,
   SYSTEM_ACTIVITY_PARAM,
   SYSTEM_TAB_PARAM,
   SYSTEM_TABS,
   type EmailLogEntry,
+  type SettingsCategoryId,
   type SystemSettingsForm,
   type SystemTab,
 } from "../model";
@@ -27,6 +30,7 @@ import { activityCleanupQueryKey, emailLogQueryKey, getActivityCleanup, listEmai
 import "../itSystem.css";
 
 const TAB_PREFIX = "it-system";
+
 const EMPTY: never[] = [];
 
 /**
@@ -41,6 +45,9 @@ export function ITSystemPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const tab = parseSystemTab(searchParams.get(SYSTEM_TAB_PARAM));
   const expandedId = searchParams.get(SYSTEM_ACTIVITY_PARAM);
+  // The settings section a link names (`?section=`), which Settings scrolls to when it opens.
+  const sectionParam = searchParams.get(SETTINGS_SECTION_PARAM);
+  const section = sectionParam ? parseSettingsSection(sectionParam) : null;
 
   const activityQuery = useQuery({ queryKey: systemActivityQueryKey, queryFn: listSystemActivity });
   const emailQuery = useQuery({ queryKey: emailLogQueryKey, queryFn: listEmailLog });
@@ -61,8 +68,19 @@ export function ITSystemPage() {
       const next = new URLSearchParams(previous);
       next.set(SYSTEM_TAB_PARAM, parseSystemTab(value));
       if (value !== "activity") next.delete(SYSTEM_ACTIVITY_PARAM);
+      if (value !== "settings") next.delete(SETTINGS_SECTION_PARAM);
       return next;
     });
+
+  const changeSection = (value: SettingsCategoryId) =>
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.set(SETTINGS_SECTION_PARAM, value);
+        return next;
+      },
+      { replace: true },
+    );
 
   const expandActivity = (id: string | null) =>
     setSearchParams(
@@ -197,8 +215,12 @@ export function ITSystemPage() {
           now={now}
           dateFormat={dateFormat}
           timeFormat={timeFormat}
+          section={section}
+          onSectionChange={changeSection}
+          visible={tab === "settings"}
         />
       </div>
     </div>
   );
 }
+

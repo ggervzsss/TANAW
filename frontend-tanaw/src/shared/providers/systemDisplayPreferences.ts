@@ -1,5 +1,7 @@
 import { createContext, useContext } from "react";
+import type { SystemSettingValue } from "../services/systemSettingsService";
 import type { SystemDateFormat, SystemTimeFormat } from "../utils/dateTime";
+import { DEFAULT_CAMERA_ALERT_RECIPIENTS, DEFAULT_IDLE_SIGN_OUT_MINUTES, DEFAULT_REPORT_DUE_DAY, type CameraAlertRecipients } from "../utils/systemSettings";
 
 export type TextSizePreference = "small" | "default" | "large" | "extra-large";
 export type DisplayPreferences = {
@@ -46,6 +48,12 @@ export function textSizeScale(textSize: TextSizePreference) {
 export type SystemDisplayPreferences = {
   timeFormat: SystemTimeFormat;
   dateFormat: SystemDateFormat;
+  /** IT's system-wide settings (System > Settings) that pages act on. */
+  reportDueDay: number;
+  idleSignOutMinutes: number;
+  cameraAlertRecipients: CameraAlertRecipients;
+  /** Every saved system setting, for readers such as the maintenance notice. */
+  settingsValues: Record<string, SystemSettingValue>;
   displayPreferences: DisplayPreferences;
   saveStatus: PreferenceSaveStatus;
   updateDisplayPreferences: (patch: Partial<DisplayPreferences>) => void;
@@ -58,6 +66,10 @@ export { systemSettingsQueryKey } from "../services/systemSettingsService";
 export const SystemDisplayPreferencesContext = createContext<SystemDisplayPreferences>({
   timeFormat: "12-hour",
   dateFormat: "MMM d, yyyy",
+  reportDueDay: DEFAULT_REPORT_DUE_DAY,
+  idleSignOutMinutes: DEFAULT_IDLE_SIGN_OUT_MINUTES,
+  cameraAlertRecipients: DEFAULT_CAMERA_ALERT_RECIPIENTS,
+  settingsValues: {},
   displayPreferences: defaultDisplayPreferences,
   saveStatus: "idle",
   updateDisplayPreferences: () => undefined,

@@ -1,5 +1,6 @@
 import type { RecordStatusTone } from "@/shared/ui-kit";
 import type { IntakeReport } from "@/shared/types";
+import { getReportDueDay } from "@/shared/utils/reportDueDay";
 
 /*
  * The report statuses the Admin and Staff portals show. An enterprise sends one report per month,
@@ -19,7 +20,10 @@ import type { IntakeReport } from "@/shared/types";
 export type SubmissionStatus = "Submitted" | "Pending" | "Missing";
 export type ReviewStatus = "Waiting" | "Reviewing" | "Consolidated";
 
-/** Reports for a month are due on this day of the following month. The backend does not store a due date yet. */
+/**
+ * Reports for a month are due on this day of the following month unless IT chose another
+ * ("Report due day" in System > Settings). The backend does not store a due date per report.
+ */
 export const REPORT_DUE_DAY = 10;
 
 export const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] as const;
@@ -32,10 +36,10 @@ export function monthIndexOf(month: string) {
   return MONTH_NAMES.findIndex((name) => name.toLowerCase() === month.trim().toLowerCase());
 }
 
-/** The due date of a reporting month: the 10th of the next month, at the end of that day. */
-export function reportDueDate(month: string, year: number | string) {
+/** The due date of a reporting month: the due day (the 10th unless IT changed it) of the next month, at the end of that day. */
+export function reportDueDate(month: string, year: number | string, dueDay = getReportDueDay()) {
   const index = monthIndexOf(month);
-  return new Date(Number(year), index + 1, REPORT_DUE_DAY, 23, 59, 59, 999);
+  return new Date(Number(year), index + 1, dueDay, 23, 59, 59, 999);
 }
 
 /** "Nov 10" */
@@ -61,9 +65,9 @@ export function reportSentAt(report: Pick<IntakeReport, "submittedAt" | "submitt
   return date && !Number.isNaN(date.getTime()) ? date : null;
 }
 
-export function submissionStatus(report: IntakeReport | undefined, month: string, year: number | string, today: Date): SubmissionStatus {
+export function submissionStatus(report: IntakeReport | undefined, month: string, year: number | string, today: Date, dueDay = getReportDueDay()): SubmissionStatus {
   if (report) return "Submitted";
-  return today.getTime() > reportDueDate(month, year).getTime() ? "Missing" : "Pending";
+  return today.getTime() > reportDueDate(month, year, dueDay).getTime() ? "Missing" : "Pending";
 }
 
 export function reviewStatus(report: Pick<IntakeReport, "status"> | undefined): ReviewStatus {
@@ -76,9 +80,10 @@ export function reviewStatus(report: Pick<IntakeReport, "status"> | undefined): 
  * The small note under a submission status: "12 days overdue" or "Due Dec 10". A report that was
  * sent gets no note; the sent date already shows when.
  */
-export function submissionNote(report: IntakeReport | undefined, month: string, year: number | string, today: Date) {
+export function submissionNote(report: IntakeReport | undefined, month: string, year: number | string, today: Date, dueDay = getReportDueDay()) {
   if (report) return null;
-  const due = reportDueDate(month, year);
+  const due = reportDueDate(month, year, dueDay);
+
   if (today.getTime() <= due.getTime()) return `Due ${formatShortDate(due)}`;
   const overdue = daysAfter(due, today);
   return `${overdue} ${overdue === 1 ? "day" : "days"} overdue`;
