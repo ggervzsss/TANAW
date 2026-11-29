@@ -1,97 +1,41 @@
 import type { HelpArticle } from "../model/help-articles";
+import { cameraArticles } from "./articles-cameras";
+import { dashboardArticles, notificationArticles } from "./articles-dashboard";
+import { reportArticles } from "./articles-reports";
+import { accountArticles, gettingStartedArticles } from "./articles-start";
+import { requestArticles, settingsArticles } from "./articles-support";
+import { troubleshootingArticles } from "./articles-troubleshooting";
 
+/**
+ * Every Enterprise Portal help article, topic by topic in the Help Center order. Each one is
+ * written from the screens as they are: its labels, messages and steps match the app.
+ */
 export const helpArticles: HelpArticle[] = [
-  {
-    id: "camera-connection",
-    title: "Connect and configure a camera",
-    summary: "Add a camera source, check its connection, and prepare it for visitor counting.",
-    category: "Cameras & Monitoring",
-    keywords: ["camera setup", "connection", "source", "configuration", "counting"],
-    recommended: true,
-    sections: [
-      { heading: "Before you begin", paragraphs: ["Confirm that the camera source is available to this Enterprise Desktop and that you have the correct connection details."] },
-      { heading: "Connect the camera", steps: ["Open Camera Setup.", "Add or select the camera configuration.", "Enter the required source details and test the connection.", "Save the valid configuration and confirm that its status is available."] },
-    ],
-    relatedArticleIds: ["camera-troubleshooting", "visitor-metrics"],
-  },
-  {
-    id: "camera-troubleshooting",
-    title: "Troubleshoot a camera connection",
-    summary: "Check the camera source, local counting service, and current status when processing is interrupted.",
-    category: "Troubleshooting",
-    keywords: ["offline", "camera problem", "connection failed", "processing", "service"],
-    commonIssue: true,
-    sections: [
-      { heading: "Problem", paragraphs: ["A configured camera is unavailable or visitor counting stops."] },
-      { heading: "What to check", steps: ["Confirm that the camera itself is powered and reachable.", "Review the camera status shown in Camera Setup.", "Check the current system issue notice for a local counting-service problem.", "Retry the camera connection after the source is available."] },
-      { heading: "When to contact support", paragraphs: ["Send IT a request if the camera is reachable but TANAW still cannot connect to it or count with it."] },
-    ],
-    relatedArticleIds: ["camera-connection", "support-tickets"],
-    supportView: "tickets",
-  },
-  {
-    id: "visitor-metrics",
-    title: "Understand visitor and occupancy metrics",
-    summary: "Read current visitor totals, occupancy information, and the operational context shown on the dashboard.",
-    category: "Cameras & Monitoring",
-    keywords: ["visitors", "occupancy", "capacity", "dashboard", "count"],
-    sections: [{ heading: "Read the dashboard", steps: ["Open Dashboard.", "Review the latest visitor and occupancy values.", "Use Camera Setup when a camera status could affect the current count."] }],
-    relatedArticleIds: ["camera-troubleshooting", "reports-and-sync"],
-  },
-  {
-    id: "reports-and-sync",
-    title: "Review reports and synchronization",
-    summary: "Follow report history and understand when local visitor records are waiting to synchronize.",
-    category: "Reports",
-    keywords: ["reports", "sync", "pending", "history", "submission"],
-    recommended: true,
-    sections: [
-      { heading: "Review reports", steps: ["Open Reports.", "Choose the report or period you need.", "Review its current status and available values."] },
-      { heading: "One report per month", paragraphs: ["Each reporting month takes one report. Once a month's report is submitted, that month is complete: the report cannot be submitted again or replaced, so review the form before you submit."] },
-      { heading: "Synchronization", paragraphs: ["Enterprise Desktop synchronizes supported operational data when backend connectivity is available. Keep the application open and review current issue notices if records remain pending."] },
-    ],
-    relatedArticleIds: ["support-tickets"],
-  },
-  {
-    id: "support-tickets",
-    title: "Send and follow a request",
-    summary: "Ask IT for help, include useful details, and follow their replies without sending the same request twice.",
-    category: "Troubleshooting",
-    keywords: ["request", "ticket", "support", "reply", "attachment", "issue"],
-    commonIssue: true,
-    sections: [
-      { heading: "Send a request", steps: ["Open Requests from the account menu.", "Choose what the request is about: the desktop app or a camera, a report, or something else.", "Describe what happened in your own words and attach photos when they help.", "Send the request once."] },
-      { heading: "Follow progress", paragraphs: ["Open the request to read IT\u2019s replies and continue the conversation. A resolved request stays in your list, and you can reopen it if the problem comes back."] },
-    ],
-    relatedArticleIds: ["camera-troubleshooting", "reports-and-sync"],
-    supportView: "tickets",
-  },
-  {
-    id: "account-session",
-    title: "Resolve account and session problems",
-    summary: "Recover from an expired session, a password problem, or a temporary account lock.",
-    category: "Account & Access",
-    keywords: ["login", "password", "session", "locked", "sign in"],
-    commonIssue: true,
-    sections: [
-      { heading: "What to check", steps: ["Confirm your Enterprise account email.", "Check Caps Lock and try once more.", "If the account is locked, wait for the period shown on screen."] },
-      { heading: "Steps to resolve", steps: ["Use Forgot Password on Sign In if needed.", "Complete the email verification flow.", "Sign in and reopen the Enterprise view you need."] },
-    ],
-    relatedArticleIds: ["display-preferences"],
-  },
-  {
-    id: "display-preferences",
-    title: "Adjust text size",
-    summary: "Make Enterprise Desktop easier to read while keeping theme and system zoom separate.",
-    category: "Getting Started",
-    keywords: ["large text", "font", "text size", "accessibility", "display"],
-    sections: [
-      {
-        heading: "Change your display",
-        steps: ["Open the account menu.", "Choose General Settings, then Appearance.", "Select a Text size. The live preview beside it shows the size, and the change saves immediately."],
-      },
-      { heading: "Reset", paragraphs: ["Choose Reset to default to restore the standard text size. Your theme does not change."] },
-    ],
-    relatedArticleIds: ["account-session"],
-  },
+  ...gettingStartedArticles,
+  ...accountArticles,
+  ...dashboardArticles,
+  ...cameraArticles,
+  ...reportArticles,
+  ...requestArticles,
+  ...notificationArticles,
+  ...settingsArticles,
+  ...troubleshootingArticles,
 ];
+
+/** Articles that were renamed, so an older link still opens the guide that replaced it. */
+export const helpArticleAliases: Record<string, string> = {
+  "camera-connection": "add-camera",
+  "camera-troubleshooting": "camera-not-connecting",
+  "visitor-metrics": "dashboard-overview",
+  "reports-and-sync": "monthly-report-overview",
+  "support-tickets": "send-request",
+  "account-session": "cant-sign-in",
+  "display-preferences": "appearance",
+};
+
+/** The article an id names, following a renamed article to the one that replaced it. */
+export function findHelpArticle(id: string | null | undefined): HelpArticle | undefined {
+  if (!id) return undefined;
+  const target = helpArticleAliases[id] ?? id;
+  return helpArticles.find((article) => article.id === target);
+}

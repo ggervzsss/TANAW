@@ -1,4 +1,5 @@
 import json
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -13,8 +14,13 @@ from app.features.auth.system_settings import (
     SYSTEM_SETTING_RULES,
     SystemSettingValue,
     changed_system_settings,
+    describe_setting_value,
     describe_system_settings_change,
+    load_system_settings_values,
     merge_system_settings_values,
+    resolve_busy_alert_percent,
+    resolve_maintenance_notice,
+    system_settings_consistency_errors,
     system_settings_patch_errors,
 )
 from app.features.monitoring.alerts import ALLOWED_CAMERA_WAIT_MINUTES
@@ -47,6 +53,14 @@ def test_every_allowed_setting_value_is_accepted() -> None:
         "display.timeFormat": "24-hour",
         "display.dateFormat": "yyyy-MM-dd",
         "monitoring.cameraWaitMinutes": 5,
+        "security.idleSignOutMinutes": 0,
+        "monitoring.busyAlertPercent": 100,
+        "notifications.cameraAlertRecipients": "admin-it",
+        "reports.dueDay": 15,
+        "maintenance.noticeEnabled": True,
+        "maintenance.noticeMessage": "TANAW is updated tonight.",
+        "maintenance.startsAt": "2026-12-01T22:00:00+08:00",
+        "maintenance.endsAt": "",
     }
 
     assert system_settings_patch_errors(patch) == []
@@ -65,6 +79,14 @@ def test_every_allowed_setting_value_is_accepted() -> None:
         {"display.timeFormat": "military"},
         {"display.dateFormat": "dd.MM.yyyy"},
         {"monitoring.cameraWaitMinutes": 1},
+        {"security.idleSignOutMinutes": 45},
+        {"reports.dueDay": 31},
+        {"notifications.cameraAlertRecipients": "everyone"},
+        {"maintenance.noticeEnabled": "yes"},
+        {"maintenance.noticeMessage": "x" * 241},
+        {"maintenance.noticeMessage": 5},
+        {"maintenance.startsAt": "tomorrow"},
+        {"maintenance.endsAt": "2026-12-01T22:00:00"},
     ),
 )
 def test_unknown_keys_and_values_are_rejected(patch: dict[str, SystemSettingValue]) -> None:
@@ -156,3 +178,90 @@ async def test_saving_settings_logs_the_changed_keys(monkeypatch: pytest.MonkeyP
     assert log_kwargs["summary"] == "Jose Reyes changed Time format."
     assert log_kwargs["metadata"] == {"changedKeys": "display.timeFormat"}
     assert log_kwargs["it_detail"] == "display.timeFormat: 12-hour → 24-hour"
+
+
+def test_a_new_settings_row_without_values_reads_as_empty() -> None:
+    # Before the first save there is no row; a row made in this request has no values yet.
+    assert load_system_settings_values(None) == {}
+    assert load_system_settings_values(SystemConfiguration(id="default")) == {}
+
+
+@pytest.mark.asyncio
+async def test_the_first_save_creates_the_settings_row(monkeypatch: pytest.MonkeyPatch) -> None:
+    db = MagicMock()
+    db.scalar = AsyncMock(return_value=None)
+    db.flush = AsyncMock()
+    db.refresh = AsyncMock()
+    monkeypatch.setattr(settings_router, "record_auth_log", AsyncMock())
+
+    response = await settings_router.update_system_settings(
+        SystemSettingsPayload(values={"security.loginAttemptLimit": 10}),
+        _it_account(),
+        db,
+    )
+
+    assert response.values == {"security.loginAttemptLimit": 10}
+    stored = db.add.call_args.args[0]
+    assert isinstance(stored, SystemConfiguration)
+    assert json.loads(stored.values_json) == {"security.loginAttemptLimit": 10}
+    assert stored.updated_by == "Jose Reyes"
+
+
+@pytest.mark.asyncio
+async def test_turning_on_the_notice_needs_a_message() -> None:
+    db = MagicMock()
+    db.scalar = AsyncMock(return_value=None)
+
+    with pytest.raises(HTTPException) as raised:
+        await settings_router.update_system_settings(
+            SystemSettingsPayload(
+                values={"maintenance.noticeEnabled": True, "maintenance.noticeMessage": "   "}
+            ),
+            _it_account(),
+            db,
+        )
+
+    assert raised.value.status_code == 422
+    assert "maintenance message" in str(raised.value.detail)
+
+
+def test_maintenance_must_end_after_it_starts() -> None:
+    values: dict[str, SystemSettingValue] = {
+        "maintenance.startsAt": "2026-12-01T22:00:00+08:00",
+        "maintenance.endsAt": "2026-12-01T21:00:00+08:00",
+    }
+    assert system_settings_consistency_errors(values) == [
+        "The maintenance must end after it starts."
+    ]
+    values["maintenance.endsAt"] = "2026-12-01T23:30:00+08:00"
+    assert system_settings_consistency_errors(values) == []
+
+
+def test_maintenance_notice_shows_until_its_end() -> None:
+    values: dict[str, SystemSettingValue] = {
+        "maintenance.noticeEnabled": True,
+        "maintenance.noticeMessage": " Updates tonight. ",
+        "maintenance.startsAt": "2026-12-01T22:00:00+08:00",
+        "maintenance.endsAt": "2026-12-01T23:30:00+08:00",
+    }
+    before_end = datetime(2026, 12, 1, 15, 0, tzinfo=UTC)  # 11:00 PM in Manila
+    after_end = datetime(2026, 12, 1, 15, 31, tzinfo=UTC)
+
+    notice = resolve_maintenance_notice(values, before_end)
+    assert notice is not None
+    assert notice.message == "Updates tonight."
+    assert resolve_maintenance_notice(values, after_end) is None
+    assert resolve_maintenance_notice({**values, "maintenance.noticeEnabled": False}) is None
+
+
+def test_busy_alert_percent_falls_back_to_fifty() -> None:
+    assert resolve_busy_alert_percent({}) == 50
+    assert resolve_busy_alert_percent({"monitoring.busyAlertPercent": 25}) == 25
+    assert resolve_busy_alert_percent({"monitoring.busyAlertPercent": 30}) == 50
+
+
+def test_activity_detail_reads_each_kind_of_value() -> None:
+    assert describe_setting_value(None) == "default"
+    assert describe_setting_value(True) == "on"
+    assert describe_setting_value("") == "none"
+    assert describe_setting_value("x" * 80) == "x" * 57 + "..."

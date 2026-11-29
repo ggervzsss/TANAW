@@ -23,7 +23,10 @@ from app.features.accounts.models import (
 from app.features.accounts.opening_hours import local_time
 from app.features.activity_logs.service import get_actor_role_label
 from app.features.activity_logs.service import record_activity_log as record_operational_log
-from app.features.auth.system_settings import load_system_settings_values
+from app.features.auth.system_settings import (
+    load_system_settings_values,
+    resolve_busy_alert_percent,
+)
 from app.features.monitoring.alerts import (
     evaluate_busy_alert,
     evaluate_camera_alerts,
@@ -79,11 +82,6 @@ AdminAccount = Annotated[Account, Depends(require_roles({"admin"}))]
 AlertReadAccount = Annotated[Account, Depends(require_roles({"admin", "it"}))]
 
 
-async def camera_wait_minutes(db: AsyncSession) -> int:
-    record = await db.scalar(select(SystemConfiguration).where(SystemConfiguration.id == "default"))
-    return resolve_camera_wait_minutes(load_system_settings_values(record))
-
-
 @router.post(
     "/desktop/telemetry",
     response_model=TelemetrySnapshotSummary,
@@ -96,9 +94,13 @@ async def ingest_desktop_telemetry(
 ) -> TelemetrySnapshotSummary:
     snapshot = await ingest_telemetry(db, account, payload)
     now = utc_now()
-    events = await evaluate_busy_alert(db, account, payload, now=now)
+    record = await db.scalar(select(SystemConfiguration).where(SystemConfiguration.id == "default"))
+    settings = load_system_settings_values(record)
+    events = await evaluate_busy_alert(
+        db, account, payload, now=now, trigger_percent=resolve_busy_alert_percent(settings)
+    )
     events += await evaluate_camera_alerts(
-        db, account, payload, now=now, wait_minutes=await camera_wait_minutes(db)
+        db, account, payload, now=now, wait_minutes=resolve_camera_wait_minutes(settings)
     )
     await record_alert_events(db, events)
     return snapshot

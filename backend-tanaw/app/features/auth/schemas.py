@@ -158,3 +158,11 @@ class SystemSettingsPayload(BaseModel):
     values: dict[str, str | bool | int]
     updatedBy: str | None = None
     updatedAt: datetime | None = None
+
+
+class MaintenanceNoticePayload(BaseModel):
+    """The maintenance notice shown now, readable before sign-in; null fields when there is none."""
+
+    message: str | None = None
+    startsAt: datetime | None = None
+    endsAt: datetime | None = None

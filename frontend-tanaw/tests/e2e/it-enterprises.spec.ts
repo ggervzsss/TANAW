@@ -269,7 +269,8 @@ test.describe("IT Enterprises list", () => {
     await expect(status).toContainText("All");
     await status.click();
     const statuses = page.getByRole("listbox", { name: "Account Status" });
-    await expect(statuses.getByRole("option", { name: /^All\s*4$/ })).toHaveAttribute("aria-selected", "true");
+    // "All" carries no count; the figures above already give the total.
+    await expect(statuses.getByRole("option", { name: "All", exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(statuses.getByRole("option", { name: /^Needs Attention\s*1$/ })).toBeVisible();
     await expect(statuses.getByRole("option", { name: /^Invitation Pending\s*2$/ })).toBeVisible();
     await expect(statuses.getByRole("option")).toHaveCount(3);

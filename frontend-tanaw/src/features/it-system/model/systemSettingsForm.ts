@@ -1,5 +1,25 @@
 import type { SystemSettingValue } from "@/shared/services/systemSettingsService";
 import { formatPhilippineDate, formatPhilippineTime, SYSTEM_DATE_FORMATS, type SystemDateFormat, type SystemTimeFormat } from "@/shared/utils/dateTime";
+import {
+  allowedNumberSetting,
+  allowedTextSetting,
+  BUSY_ALERT_PERCENT_OPTIONS,
+  CAMERA_ALERT_RECIPIENT_OPTIONS,
+  DEFAULT_BUSY_ALERT_PERCENT,
+  DEFAULT_CAMERA_ALERT_RECIPIENTS,
+  DEFAULT_IDLE_SIGN_OUT_MINUTES,
+  DEFAULT_REPORT_DUE_DAY,
+  IDLE_SIGN_OUT_MINUTE_OPTIONS,
+  isoToPhilippineInput,
+  MAINTENANCE_MESSAGE_MAX_LENGTH,
+  philippineInputToIso,
+  REPORT_DUE_DAY_OPTIONS,
+  resolveCameraAlertRecipients,
+  resolveIdleSignOutMinutes,
+  resolveReportDueDay,
+  SYSTEM_SETTING_KEYS,
+  type CameraAlertRecipients,
+} from "@/shared/utils/systemSettings";
 
 /*
  * The Settings tab: one form for the rules every account follows. The backend accepts only the
@@ -11,65 +31,105 @@ export const LOGIN_LOCK_MINUTE_OPTIONS = [5, 15, 30, 60] as const;
 export const CAMERA_WAIT_MINUTE_OPTIONS = [5, 15, 30, 60] as const;
 export const RETENTION_DAY_OPTIONS = [90, 180, 365] as const;
 export const TIME_FORMATS: readonly SystemTimeFormat[] = ["12-hour", "24-hour"];
+export { BUSY_ALERT_PERCENT_OPTIONS, CAMERA_ALERT_RECIPIENT_OPTIONS, IDLE_SIGN_OUT_MINUTE_OPTIONS, MAINTENANCE_MESSAGE_MAX_LENGTH, REPORT_DUE_DAY_OPTIONS };
 
 export type SystemSettingsForm = {
   loginAttemptLimit: number;
   loginLockMinutes: number;
+  idleSignOutMinutes: number;
   cameraWaitMinutes: number;
+  busyAlertPercent: number;
+  cameraAlertRecipients: CameraAlertRecipients;
+  reportDueDay: number;
   retentionDays: number;
   dateFormat: SystemDateFormat;
   timeFormat: SystemTimeFormat;
+  maintenanceEnabled: boolean;
+  maintenanceMessage: string;
+  /** `datetime-local` values in Philippine time ("2026-12-01T22:00"), or "" for none. */
+  maintenanceStartsAt: string;
+  maintenanceEndsAt: string;
 };
 
-export const SETTING_KEYS: Record<keyof SystemSettingsForm, string> = {
-  loginAttemptLimit: "security.loginAttemptLimit",
-  loginLockMinutes: "security.loginLockMinutes",
-  cameraWaitMinutes: "monitoring.cameraWaitMinutes",
-  retentionDays: "logs.retentionDays",
-  dateFormat: "display.dateFormat",
-  timeFormat: "display.timeFormat",
-};
+export const SETTING_KEYS: Record<keyof SystemSettingsForm, string> = SYSTEM_SETTING_KEYS;
 
 /** What TANAW uses until someone changes a setting; the same defaults as the backend. */
 export const DEFAULT_SETTINGS_FORM: SystemSettingsForm = {
   loginAttemptLimit: 3,
   loginLockMinutes: 5,
+  idleSignOutMinutes: DEFAULT_IDLE_SIGN_OUT_MINUTES,
   cameraWaitMinutes: 15,
+  busyAlertPercent: DEFAULT_BUSY_ALERT_PERCENT,
+  cameraAlertRecipients: DEFAULT_CAMERA_ALERT_RECIPIENTS,
+  reportDueDay: DEFAULT_REPORT_DUE_DAY,
   retentionDays: 180,
   dateFormat: "MMM d, yyyy",
   timeFormat: "12-hour",
+  maintenanceEnabled: false,
+  maintenanceMessage: "",
+  maintenanceStartsAt: "",
+  maintenanceEndsAt: "",
 };
-
-function allowedNumber(value: SystemSettingValue | undefined, options: readonly number[], fallback: number) {
-  const number = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : Number.NaN;
-  return options.includes(number) ? number : fallback;
-}
-
-function allowedText<T extends string>(value: SystemSettingValue | undefined, options: readonly T[], fallback: T): T {
-  return options.find((option) => option === value) ?? fallback;
-}
 
 /** The form values from the saved settings, keeping only values the backend allows. */
 export function settingsFormFromValues(values: Record<string, SystemSettingValue> | null | undefined): SystemSettingsForm {
   const saved = values ?? {};
   const defaults = DEFAULT_SETTINGS_FORM;
+  const message = saved[SETTING_KEYS.maintenanceMessage];
   return {
-    loginAttemptLimit: allowedNumber(saved[SETTING_KEYS.loginAttemptLimit], LOGIN_ATTEMPT_OPTIONS, defaults.loginAttemptLimit),
-    loginLockMinutes: allowedNumber(saved[SETTING_KEYS.loginLockMinutes], LOGIN_LOCK_MINUTE_OPTIONS, defaults.loginLockMinutes),
-    cameraWaitMinutes: allowedNumber(saved[SETTING_KEYS.cameraWaitMinutes], CAMERA_WAIT_MINUTE_OPTIONS, defaults.cameraWaitMinutes),
-    retentionDays: allowedNumber(saved[SETTING_KEYS.retentionDays], RETENTION_DAY_OPTIONS, defaults.retentionDays),
-    dateFormat: allowedText(saved[SETTING_KEYS.dateFormat], SYSTEM_DATE_FORMATS, defaults.dateFormat),
-    timeFormat: allowedText(saved[SETTING_KEYS.timeFormat], TIME_FORMATS, defaults.timeFormat),
+    loginAttemptLimit: allowedNumberSetting(saved[SETTING_KEYS.loginAttemptLimit], LOGIN_ATTEMPT_OPTIONS, defaults.loginAttemptLimit),
+    loginLockMinutes: allowedNumberSetting(saved[SETTING_KEYS.loginLockMinutes], LOGIN_LOCK_MINUTE_OPTIONS, defaults.loginLockMinutes),
+    idleSignOutMinutes: resolveIdleSignOutMinutes(saved),
+    cameraWaitMinutes: allowedNumberSetting(saved[SETTING_KEYS.cameraWaitMinutes], CAMERA_WAIT_MINUTE_OPTIONS, defaults.cameraWaitMinutes),
+    busyAlertPercent: allowedNumberSetting(saved[SETTING_KEYS.busyAlertPercent], BUSY_ALERT_PERCENT_OPTIONS, defaults.busyAlertPercent),
+    cameraAlertRecipients: resolveCameraAlertRecipients(saved),
+    reportDueDay: resolveReportDueDay(saved),
+    retentionDays: allowedNumberSetting(saved[SETTING_KEYS.retentionDays], RETENTION_DAY_OPTIONS, defaults.retentionDays),
+    dateFormat: allowedTextSetting(saved[SETTING_KEYS.dateFormat], SYSTEM_DATE_FORMATS, defaults.dateFormat),
+    timeFormat: allowedTextSetting(saved[SETTING_KEYS.timeFormat], TIME_FORMATS, defaults.timeFormat),
+    maintenanceEnabled: saved[SETTING_KEYS.maintenanceEnabled] === true,
+    maintenanceMessage: typeof message === "string" ? message : "",
+    maintenanceStartsAt: isoToPhilippineInput(stringValue(saved[SETTING_KEYS.maintenanceStartsAt])),
+    maintenanceEndsAt: isoToPhilippineInput(stringValue(saved[SETTING_KEYS.maintenanceEndsAt])),
   };
+}
+
+function stringValue(value: SystemSettingValue | undefined) {
+  return typeof value === "string" ? value : "";
+}
+
+/** A form value as the backend stores it: trimmed text, and Philippine times as ISO strings. */
+function storedValue(field: keyof SystemSettingsForm, draft: SystemSettingsForm): SystemSettingValue {
+  if (field === "maintenanceStartsAt" || field === "maintenanceEndsAt") return philippineInputToIso(draft[field]);
+  if (field === "maintenanceMessage") return draft.maintenanceMessage.trim();
+  return draft[field];
+}
+
+function comparable(field: keyof SystemSettingsForm, form: SystemSettingsForm) {
+  return field === "maintenanceMessage" ? form.maintenanceMessage.trim() : form[field];
 }
 
 /** Only the settings that changed, keyed as the backend stores them. */
 export function changedSettingsPayload(saved: SystemSettingsForm, draft: SystemSettingsForm) {
   const payload: Record<string, SystemSettingValue> = {};
   for (const field of Object.keys(SETTING_KEYS) as (keyof SystemSettingsForm)[]) {
-    if (saved[field] !== draft[field]) payload[SETTING_KEYS[field]] = draft[field];
+    if (comparable(field, saved) !== comparable(field, draft)) payload[SETTING_KEYS[field]] = storedValue(field, draft);
   }
   return payload;
+}
+
+export type SettingsFormErrors = Partial<Record<"maintenanceMessage" | "maintenanceStartsAt" | "maintenanceEndsAt", string>>;
+
+/** What must be fixed before the settings can be saved, by field; the backend checks the same. */
+export function settingsFormErrors(draft: SystemSettingsForm): SettingsFormErrors {
+  const errors: SettingsFormErrors = {};
+  const message = draft.maintenanceMessage.trim();
+  if (draft.maintenanceEnabled && !message) errors.maintenanceMessage = "Write the message people will see.";
+  else if (message.length > MAINTENANCE_MESSAGE_MAX_LENGTH) errors.maintenanceMessage = `Keep the message to ${MAINTENANCE_MESSAGE_MAX_LENGTH} characters or fewer.`;
+  if (draft.maintenanceStartsAt && !philippineInputToIso(draft.maintenanceStartsAt)) errors.maintenanceStartsAt = "Choose a date and time.";
+  if (draft.maintenanceEndsAt && !philippineInputToIso(draft.maintenanceEndsAt)) errors.maintenanceEndsAt = "Choose a date and time.";
+  else if (draft.maintenanceStartsAt && draft.maintenanceEndsAt && draft.maintenanceEndsAt <= draft.maintenanceStartsAt) errors.maintenanceEndsAt = "The end must be after the start.";
+  return errors;
 }
 
 export function isSettingsDirty(saved: SystemSettingsForm, draft: SystemSettingsForm) {
@@ -83,6 +143,13 @@ export function changesLockout(saved: SystemSettingsForm, draft: SystemSettingsF
 
 export function retentionLabel(days: number) {
   return days === 365 ? "1 year" : `${days} days`;
+}
+
+/** "Off", "15 minutes", "1 hour", "2 hours" */
+export function idleSignOutLabel(minutes: number) {
+  if (minutes === 0) return "Off";
+  if (minutes % 60 === 0) return minutes === 60 ? "1 hour" : `${minutes / 60} hours`;
+  return `${minutes} minutes`;
 }
 
 /** Each date format, shown as today's date in that format. */

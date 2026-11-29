@@ -55,31 +55,81 @@ export type HelpFaq = {
   keywords?: string[];
   /** The article that covers the answer in full. */
   articleId?: string;
+  /** Asked most often: shown first on the Help Center home. */
+  featured?: boolean;
 };
 
 export type HelpSearchResult = { article: HelpArticle; score: number; snippet: string };
 export type HelpFaqSearchResult = { faq: HelpFaq; score: number };
 
-/** The order categories appear in, whichever role is reading. Unknown ones follow, A to Z. */
+/**
+ * The order topics appear in, whichever role is reading. Unknown ones follow, A to Z. Each role sees
+ * only the topics its own articles and questions fall in.
+ */
 export const HELP_CATEGORY_ORDER = [
-  "Getting Started",
-  "Dashboard & Map",
-  "Requests",
+  "Getting started",
+  "Account management",
+  "Dashboard and analytics",
   "Enterprises",
-  "LGU Personnel",
-  "Reports",
-  "Alerts & Requests",
+  "Camera monitoring",
+  "Report management",
+  "Requests and IT support",
+  "LGU personnel",
   "System",
-  "Account & Settings",
+  "Notifications",
   "Troubleshooting",
-  "Features Explained",
 ] as const;
+
+/** The rail's last topic: every question, grouped by topic. Kept in the address as ?topic=questions. */
+export const HELP_QUESTIONS_TOPIC = "Frequently asked questions";
+export const HELP_QUESTIONS_ANCHOR = "questions";
 
 export const helpKindLabel: Record<HelpArticleKind, string> = {
   guide: "Guide",
   troubleshooting: "Troubleshooting",
   explainer: "Explained",
 };
+
+/** How a topic's articles are grouped, in this order, and the heading each group takes. */
+export const HELP_KIND_ORDER: readonly HelpArticleKind[] = ["guide", "explainer", "troubleshooting"];
+export const helpKindGroupTitle: Record<HelpArticleKind, string> = {
+  guide: "Step-by-step guides",
+  explainer: "How it works",
+  troubleshooting: "Fix a problem",
+};
+
+/** A topic's articles in groups by kind (guides, explainers, fixes), each in its written order. */
+export function articlesByKind(articles: HelpArticle[]) {
+  return HELP_KIND_ORDER.map((kind) => ({ kind, articles: articles.filter((article) => (article.kind ?? "guide") === kind) })).filter((group) => group.articles.length > 0);
+}
+
+/** The article before and after this one in its topic, for the links at the foot of an article. */
+export function topicNeighbours(articles: HelpArticle[], article: HelpArticle) {
+  const topic = articles.filter((candidate) => candidate.category === article.category);
+  const index = topic.findIndex((candidate) => candidate.id === article.id);
+  return { previous: index > 0 ? topic[index - 1] : undefined, next: index >= 0 ? topic[index + 1] : undefined };
+}
+
+/** The questions to show first: those marked featured, then the rest in topic order. */
+export function featuredFaqs(faqs: HelpFaq[], limit: number) {
+  const ordered = sortByCategory(faqs);
+  return [...ordered.filter((faq) => faq.featured), ...ordered.filter((faq) => !faq.featured)].slice(0, limit);
+}
+
+/** Questions grouped under their topics, in the Help Center order. */
+export function faqsByCategory(faqs: HelpFaq[]) {
+  const names = [...new Set(sortByCategory(faqs).map((faq) => faq.category))];
+  return names.map((category) => ({ category, faqs: faqs.filter((faq) => faq.category === category) }));
+}
+
+function categoryRank(name: string) {
+  const index = (HELP_CATEGORY_ORDER as readonly string[]).indexOf(name);
+  return index === -1 ? HELP_CATEGORY_ORDER.length : index;
+}
+
+function sortByCategory<T extends { category: string }>(items: T[]) {
+  return [...items].sort((left, right) => categoryRank(left.category) - categoryRank(right.category) || left.category.localeCompare(right.category));
+}
 
 export function articlesForRole(articles: HelpArticle[], role: UserRole) {
   return articles.filter((article) => article.roles.includes(role));
@@ -94,12 +144,8 @@ export type HelpCategory = { name: string; articleCount: number; faqCount: numbe
 /** The categories a reader's articles and FAQs fall in, in the Help Center order. */
 export function helpCategories(articles: HelpArticle[], faqs: HelpFaq[] = []): HelpCategory[] {
   const names = new Set([...articles.map((article) => article.category), ...faqs.map((faq) => faq.category)]);
-  const rank = (name: string) => {
-    const index = (HELP_CATEGORY_ORDER as readonly string[]).indexOf(name);
-    return index === -1 ? HELP_CATEGORY_ORDER.length : index;
-  };
   return [...names]
-    .sort((left, right) => rank(left) - rank(right) || left.localeCompare(right))
+    .sort((left, right) => categoryRank(left) - categoryRank(right) || left.localeCompare(right))
     .map((name) => ({
       name,
       articleCount: articles.filter((article) => article.category === name).length,

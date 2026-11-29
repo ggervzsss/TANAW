@@ -6,7 +6,9 @@ import { Button } from "../../../ui-kit";
 import { PASSWORD_INPUT_MAX_CODE_UNITS } from "../../../utils/password-policy";
 import { useAuthStageGlow } from "../hooks/use-auth-stage-glow";
 import { useLogin } from "../hooks/use-login";
+import { SignInMaintenanceNotice } from "../../system-notice/components/NoticeHosts";
 import { loginSchema, type LoginFormValues } from "../schemas/login-schema";
+
 import { isRememberEnabled, useAuthStore } from "../stores/auth-store";
 import { AuthActionTrail } from "./AuthActionTrail";
 import { AuthThemeToggle } from "./AuthThemeToggle";
@@ -234,6 +236,8 @@ export function LoginPage() {
                     <span className="tanaw-auth-civic-line" aria-hidden="true" />
                   </div>
                 </header>
+
+                <SignInMaintenanceNotice />
 
                 <form onSubmit={handleSubmit} noValidate autoComplete="on">
                   <div className="tanaw-auth-field-group">

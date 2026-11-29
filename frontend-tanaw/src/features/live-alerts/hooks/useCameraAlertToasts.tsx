@@ -6,7 +6,9 @@ import { useAlerts } from "@/shared/hooks/useAlerts";
 import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
 import { CameraAlertToastMessage } from "../components/CameraAlertToastMessage";
 import { MAX_CAMERA_ALERT_TOASTS, cameraAlertToastId, diffCameraAlerts, moreCameraAlertsLabel, parseAnnounced, rememberAnnounced } from "../model/cameraAlertToasts";
+import type { LiveAlert } from "@/shared/types";
 import { alertMapPath, alertSince } from "../model/liveAlerts";
+
 
 const CAMERA_ALERT_TOAST_MS = 8_000;
 const ANNOUNCED_KEY = "tanaw:camera-alert-toasts";
@@ -16,7 +18,18 @@ const ANNOUNCED_KEY = "tanaw:camera-alert-toasts";
  * Sampaguita Gardens · Gate A", since when, and "View on map". Mount it once, beside the topbar's
  * alerts button; it shares that button's live alerts query.
  */
-export function useCameraAlertToasts({ enabled, dashboardPath }: { enabled: boolean; dashboardPath: string }) {
+export function useCameraAlertToasts({
+  enabled,
+  dashboardPath,
+  linkFor,
+  linkLabel,
+}: {
+  enabled: boolean;
+  dashboardPath: string;
+  /** Where the pop-up's link goes; the place on the dashboard map unless given (IT has no map). */
+  linkFor?: (alert: LiveAlert) => string;
+  linkLabel?: string;
+}) {
   const { alerts, isSuccess } = useAlerts(enabled);
   const accountId = useAuthStore((state) => state.user?.id ?? "anonymous");
   const { timeFormat } = useSystemDisplayPreferences();
@@ -37,13 +50,13 @@ export function useCameraAlertToasts({ enabled, dashboardPath }: { enabled: bool
       const id = cameraAlertToastId(alert);
       const viewOnMap = () => {
         toast.dismiss(id);
-        navigate(alertMapPath(alert, dashboardPath));
+        navigate(linkFor ? linkFor(alert) : alertMapPath(alert, dashboardPath));
       };
-      toast.error(<CameraAlertToastMessage alert={alert} since={alertSince(alert.startedAt, now, timeFormat)} onViewOnMap={viewOnMap} />, { id, duration: CAMERA_ALERT_TOAST_MS });
+      toast.error(<CameraAlertToastMessage alert={alert} since={alertSince(alert.startedAt, now, timeFormat)} onViewOnMap={viewOnMap} linkLabel={linkLabel} />, { id, duration: CAMERA_ALERT_TOAST_MS });
     }
     const more = diff.announce.length - MAX_CAMERA_ALERT_TOASTS;
     if (more > 0) toast.error(moreCameraAlertsLabel(more), { id: "camera-alert:more", duration: CAMERA_ALERT_TOAST_MS });
-  }, [accountId, alerts, dashboardPath, enabled, isSuccess, navigate, timeFormat]);
+  }, [accountId, alerts, dashboardPath, enabled, isSuccess, linkFor, linkLabel, navigate, timeFormat]);
 }
 
 function readAnnounced(key: string) {

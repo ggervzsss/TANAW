@@ -6,6 +6,7 @@ import { SystemDisplayPreferencesContext, type SystemDisplayPreferences } from "
 function renderWith(overrides: Partial<SystemDisplayPreferences>) {
   const value: SystemDisplayPreferences = {
     timeFormat: "12-hour",
+    settingsValues: {},
     displayPreferences: { textSize: "default" },
     saveStatus: "saved",
     updateDisplayPreferences: () => undefined,

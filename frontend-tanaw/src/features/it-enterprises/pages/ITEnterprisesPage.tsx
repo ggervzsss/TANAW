@@ -51,7 +51,8 @@ export function ITEnterprisesPage() {
   // Each option shows how many enterprises it holds once they have loaded.
   const statusOptions = useMemo(() => {
     const counts = statusCounts(rows);
-    return STATUS_FILTERS.map((item) => ({ value: item.key, label: item.label, meta: isLoading ? undefined : counts[item.key].toLocaleString("en-US") }));
+    // "All" needs no count: the figures above already say how many enterprises there are.
+    return STATUS_FILTERS.map((item) => ({ value: item.key, label: item.label, meta: isLoading || item.key === "all" ? undefined : counts[item.key].toLocaleString("en-US") }));
   }, [rows, isLoading]);
 
   const setParam = (changes: Record<string, string | null>) => {

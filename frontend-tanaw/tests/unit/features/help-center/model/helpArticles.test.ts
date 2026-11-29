@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { helpArticles } from "../../../../../src/features/help-center/data/articles";
 import { helpFaqs } from "../../../../../src/features/help-center/data/faqs";
-import { helpCategoryDescriptions, helpSupport } from "../../../../../src/features/help-center/data/support";
+import { categoryDescription, helpCategoryDescriptions, helpPortalGuide, helpSupport } from "../../../../../src/features/help-center/data/support";
 import {
   HELP_CATEGORY_ORDER,
+  articlesByKind,
   articlesForRole,
+  faqsByCategory,
   faqsForRole,
+  featuredFaqs,
   helpCategories,
   highlightParts,
   readingMinutes,
@@ -14,6 +17,7 @@ import {
   sectionAnchor,
   startHereArticles,
   stepText,
+  topicNeighbours,
 } from "../../../../../src/features/help-center/model/helpArticles";
 
 const roles = ["admin", "staff", "it"] as const;
@@ -49,10 +53,12 @@ describe("Help Center knowledge base", () => {
     const it = articlesForRole(helpArticles, "it");
     const ids = it.map((article) => article.id);
     expect(ids).not.toContain("it-overview");
-    expect(ids).toEqual(expect.arrayContaining(["it-requests", "it-enterprises", "it-personnel", "it-system-settings", "it-system-activity"]));
+    expect(ids).toEqual(expect.arrayContaining(["it-requests", "it-enterprises", "it-personnel", "it-system-settings", "it-system-activity", "it-email-log", "it-account-change"]));
     const text = JSON.stringify([it, faqsForRole(helpFaqs, "it")]);
-    for (const retired of ["Work Center", "System Settings", "Technical Issue Notifications", "System Activity", "Overview", "Handled by"]) expect(text).not.toContain(retired);
-    for (const screen of ["Requests opens when you sign in", "Start on it", "Manage", "LGU Personnel", "Activity", "Email log", "Settings"]) expect(text).toContain(screen);
+    // "Handled by" is a label on today's request details, so it is no longer on this list.
+    for (const retired of ["Work Center", "System Settings", "Technical Issue Notifications", "System Activity", "Overview", "Select Manage", "Sending data chip"]) expect(text).not.toContain(retired);
+    for (const screen of ["Requests opens when you sign in", "Start on it", "Register enterprise", "Account Status", "LGU Personnel", "Activity", "Email log", "Settings", "Details and account"])
+      expect(text).toContain(screen);
   });
 
   it("only links related articles that the same role can open", () => {
@@ -80,6 +86,43 @@ describe("Help Center content integrity", () => {
     for (const item of [...helpArticles, ...helpFaqs]) {
       expect(HELP_CATEGORY_ORDER as readonly string[], `${item.id} is in ${item.category}`).toContain(item.category);
       expect(helpCategoryDescriptions[item.category], item.category).toBeTruthy();
+      for (const role of item.roles) expect(categoryDescription(item.category, role), `${item.category} for ${role}`).toBeTruthy();
+    }
+  });
+
+  it("writes topics in sentence case and never mentions retired report returns", () => {
+    for (const category of HELP_CATEGORY_ORDER) {
+      const words = category.split(" ").slice(1);
+      for (const word of words) expect(word === word.toLowerCase() || ["IT", "LGU"].includes(word), category).toBe(true);
+    }
+    const text = JSON.stringify([helpArticles, helpFaqs]);
+    for (const retired of ["Return for correction", "return for correction", "Returned", "Move back to review", "Send to IT"]) expect(text, retired).not.toContain(retired);
+  });
+
+  it("gives every role a full guide: enough articles, questions, and each kind of article", () => {
+    const minimums = { admin: { articles: 30, faqs: 15 }, it: { articles: 30, faqs: 15 }, staff: { articles: 25, faqs: 15 } } as const;
+    for (const role of roles) {
+      const articles = articlesForRole(helpArticles, role);
+      expect(articles.length, role).toBeGreaterThanOrEqual(minimums[role].articles);
+      expect(faqsForRole(helpFaqs, role).length, role).toBeGreaterThanOrEqual(minimums[role].faqs);
+      for (const kind of ["guide", "troubleshooting", "explainer"] as const) expect(articles.some((article) => article.kind === kind), `${role} ${kind}`).toBe(true);
+      for (const category of ["Getting started", "Account management", "Notifications", "Troubleshooting", "Requests and IT support"]) {
+        expect(articles.some((article) => article.category === category), `${role} ${category}`).toBe(true);
+      }
+    }
+    for (const category of ["Dashboard and analytics", "Enterprises", "Camera monitoring", "Report management"])
+      expect(articlesForRole(helpArticles, "admin").some((article) => article.category === category), `admin ${category}`).toBe(true);
+    for (const category of ["Enterprises", "Camera monitoring", "LGU personnel", "System"])
+      expect(articlesForRole(helpArticles, "it").some((article) => article.category === category), `it ${category}`).toBe(true);
+    expect(articlesForRole(helpArticles, "staff").some((article) => article.category === "Report management")).toBe(true);
+  });
+
+  it("only offers portal pages and searches that belong to the role", () => {
+    for (const role of roles) {
+      const guide = helpPortalGuide[role];
+      expect(guide.pages.length, role).toBeGreaterThan(2);
+      for (const page of guide.pages) expect(page.to.startsWith(`/${role}/`), `${role} → ${page.to}`).toBe(true);
+      for (const search of guide.searches) expect(searchHelpArticles(articlesForRole(helpArticles, role), search).length, `${role} search ${search}`).toBeGreaterThan(0);
     }
   });
 
@@ -112,19 +155,11 @@ describe("Help Center content integrity", () => {
     }
   });
 
-  it("answers at least 12 Admin questions and covers every Admin guide type", () => {
-    expect(faqsForRole(helpFaqs, "admin").length).toBeGreaterThanOrEqual(12);
-    const admin = articlesForRole(helpArticles, "admin");
-    for (const kind of ["guide", "troubleshooting", "explainer"] as const)
-      expect(
-        admin.some((article) => article.kind === kind),
-        kind,
-      ).toBe(true);
-    for (const category of ["Getting Started", "Dashboard & Map", "Enterprises", "Reports", "Alerts & Requests", "Account & Settings", "Troubleshooting", "Features Explained"]) {
-      expect(
-        admin.some((article) => article.category === category),
-        category,
-      ).toBe(true);
+  it("links each page an article names to a path inside its role's portal", () => {
+    for (const article of helpArticles) {
+      if (!article.page) continue;
+      expect(article.page.path.startsWith("/"), article.id).toBe(false);
+      expect(article.page.label.length, article.id).toBeGreaterThan(3);
     }
   });
 
@@ -143,7 +178,7 @@ describe("Help Center content integrity", () => {
     ]) {
       expect(text).toContain(label);
     }
-    for (const stale of ["Send to IT", "Message IT,", "notification bell", "Forgot Password on"]) expect(text).not.toContain(stale);
+    for (const stale of ["Send to IT", "Message IT,", "Forgot Password on"]) expect(text).not.toContain(stale);
   });
 
   it("only sends a role to support pages in its own portal", () => {
@@ -206,8 +241,9 @@ describe("Help Center search", () => {
 describe("Help Center topics", () => {
   it("orders categories as the Help Center does and counts their guides and questions", () => {
     const categories = helpCategories(articlesForRole(helpArticles, "admin"), faqsForRole(helpFaqs, "admin"));
-    expect(categories[0]?.name).toBe("Getting Started");
-    expect(categories.at(-1)?.name).toBe("Features Explained");
+    expect(categories[0]?.name).toBe("Getting started");
+    expect(categories.at(-1)?.name).toBe("Troubleshooting");
+    expect(categories.map((category) => category.name)).not.toContain("LGU personnel");
     const troubleshooting = categories.find((category) => category.name === "Troubleshooting");
     expect(troubleshooting?.articleCount).toBe(articlesForRole(helpArticles, "admin").filter((article) => article.category === "Troubleshooting").length);
     expect(troubleshooting?.faqCount).toBeGreaterThan(0);
@@ -219,6 +255,31 @@ describe("Help Center topics", () => {
     expect(start).toHaveLength(4);
     expect(start.every((article) => article.recommended)).toBe(true);
     expect(startHereArticles(admin.filter((article) => !article.recommended).slice(0, 2), 4)).toHaveLength(2);
+  });
+
+  it("groups a topic's articles by kind, guides first", () => {
+    const groups = articlesByKind(articlesForRole(helpArticles, "admin").filter((article) => article.category === "Camera monitoring"));
+    expect(groups.map((group) => group.kind)).toEqual(["guide", "explainer"]);
+    expect(groups.flatMap((group) => group.articles).every((article) => article.category === "Camera monitoring")).toBe(true);
+  });
+
+  it("finds the guides before and after an article in its topic", () => {
+    const staff = articlesForRole(helpArticles, "staff");
+    const topic = staff.filter((article) => article.category === "Report management");
+    const { previous, next } = topicNeighbours(staff, topic[1]!);
+    expect(previous?.id).toBe(topic[0]?.id);
+    expect(next?.id).toBe(topic[2]?.id);
+    expect(topicNeighbours(staff, topic[0]!).previous).toBeUndefined();
+  });
+
+  it("shows featured questions first and groups every question by topic", () => {
+    const admin = faqsForRole(helpFaqs, "admin");
+    const featured = featuredFaqs(admin, 8);
+    expect(featured).toHaveLength(8);
+    expect(featured[0]?.featured).toBe(true);
+    const groups = faqsByCategory(admin);
+    expect(groups.reduce((total, group) => total + group.faqs.length, 0)).toBe(admin.length);
+    expect(groups[0]?.category).toBe("Getting started");
   });
 
   it("makes stable anchors and reading times", () => {

@@ -81,18 +81,9 @@
   gap: clamp(0.875rem, 1.4vw, 1.5rem);
   min-height: 0;
 }
-.camera-workspace[data-camera-view="settings"] {
-  grid-template-columns: minmax(0, 1fr);
-}
 .camera-workspace-main {
   min-width: 0;
   min-height: 0;
-}
-/* Camera Settings stands as a centred dialog on the page wash rather than filling the page. */
-.camera-workspace[data-camera-view="settings"] > .camera-workspace-main {
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 .camera-workspace[data-camera-view="monitoring"] .camera-workspace-main {
   padding-inline-start: clamp(0.875rem, 1.4vw, 1.5rem);
@@ -2291,4 +2282,616 @@ body:has(.camera-dialog) [aria-label="Current system issues"] {
 }
 .camera-settings-identity :is(p, .camera-status) {
   animation: camera-fade 320ms ease-out 60ms both;
+}
+
+/*
+ * Camera Settings, open layout. One calm surface tinted a breath of Civic Green (never plain
+ * white), a green wash along its top, and no boxes inside: the header, the camera row, the
+ * sections list, the form and the footer are split by hairlines and air. Fields and quiet buttons
+ * are soft tints that lift to the surface with a green edge on focus; radio choices are rows with
+ * a dot; the chosen section glides as a soft tint with a short green bar. Only Save Changes is
+ * solid green. Scoped under .camera-management so it follows the base and theme rules above.
+ */
+.camera-management .camera-settings {
+  --cs-surface: color-mix(in srgb, var(--tanaw-accent-ink) 4%, #f9fbfa);
+  --cs-band: color-mix(in srgb, var(--tanaw-accent-ink) 5%, transparent);
+  --cs-field: color-mix(in srgb, var(--tanaw-accent-ink) 6%, transparent);
+  --cs-field-hover: color-mix(in srgb, var(--tanaw-accent-ink) 10%, transparent);
+  --cs-field-focus: var(--tanaw-surface);
+  --cs-halo: 0 0 0 3px color-mix(in srgb, var(--tanaw-accent-ink) 16%, transparent);
+  --cs-line: var(--camera-hairline);
+  --settings-gutter: clamp(18px, 2vw, 28px);
+  width: min(920px, 100%);
+  height: min(720px, 100%);
+  border: 1px solid color-mix(in srgb, var(--tanaw-accent-ink) 14%, transparent);
+  border-radius: 16px;
+  background-color: var(--cs-surface);
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--tanaw-accent-ink) 7%, transparent) 0, transparent 9rem);
+  box-shadow: 0 18px 40px -34px rgb(3 40 18 / 0.45);
+}
+
+/* Header: the title and its line, the close button quiet until pointed at. */
+.camera-management .camera-settings-heading {
+  align-items: flex-start;
+  padding: 18px var(--settings-gutter) 14px;
+}
+.camera-management .camera-settings-heading h1 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.camera-management .camera-settings-heading p {
+  margin-top: 2px;
+  font-size: 0.875rem;
+}
+.camera-management .camera-settings-heading .design-icon-button {
+  width: 38px;
+  height: 38px;
+  margin: -4px -8px 0 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--tanaw-text-muted);
+  transition:
+    background-color 160ms var(--camera-ease, ease-out),
+    color 160ms var(--camera-ease, ease-out);
+}
+.camera-management .camera-settings-heading .design-icon-button svg {
+  width: 20px;
+  height: 20px;
+}
+.camera-management .camera-settings-heading .design-icon-button:hover:enabled {
+  background: var(--cs-field-hover);
+  color: var(--tanaw-text);
+}
+
+/* The camera row: a soft green band between two hairlines, a small glyph, the status as a pill. */
+.camera-management .camera-settings-identity {
+  gap: 12px;
+  padding: 10px var(--settings-gutter);
+  border-block: 1px solid var(--cs-line);
+  background: var(--cs-band);
+}
+.camera-management .camera-settings-identity-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tanaw-accent-ink) 11%, transparent);
+}
+.camera-management .camera-settings-identity-icon svg {
+  width: 18px;
+  height: 18px;
+}
+.camera-management .camera-settings-identity h2 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+.camera-management .camera-settings-identity p {
+  margin-top: 1px;
+  font-size: 0.8125rem;
+}
+.camera-management .camera-settings .camera-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tanaw-text-muted) 12%, transparent);
+  color: var(--tanaw-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.camera-management .camera-settings .camera-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.7;
+}
+.camera-management .camera-settings .camera-status.is-live {
+  background: var(--tanaw-success-bg);
+  color: var(--tanaw-success-text);
+}
+
+/* Sections list: text rows; the chosen one is a soft tint with a short green bar that glides. */
+.camera-management .camera-settings-body {
+  grid-template-columns: clamp(184px, 21%, 204px) minmax(0, 1fr);
+}
+.camera-management .camera-settings-body > nav {
+  gap: 2px;
+  padding: 14px 10px;
+  border-right: 1px solid var(--cs-line);
+}
+.camera-management .camera-settings-body [role="tab"] {
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 12px 8px 14px;
+  border-radius: 10px;
+  color: var(--tanaw-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+.camera-management .camera-settings-body [role="tab"] svg {
+  width: 17px;
+  height: 17px;
+  opacity: 0.85;
+}
+.camera-management .camera-settings .camera-settings-body [role="tab"]:hover {
+  background: var(--cs-field);
+  color: var(--tanaw-text);
+}
+.camera-management .camera-settings .camera-settings-body [role="tab"][aria-selected="true"],
+.camera-management .camera-settings .camera-settings-body [role="tab"][aria-selected="true"]:hover {
+  background: transparent;
+  color: var(--tanaw-accent-ink);
+  font-weight: 650;
+}
+.camera-management .camera-settings .camera-settings-body [role="tab"][aria-selected="true"] svg {
+  opacity: 1;
+}
+.camera-management .camera-settings-tab-indicator {
+  background: color-mix(in srgb, var(--tanaw-accent-ink) 9%, transparent);
+}
+.camera-management .camera-settings-tab-indicator::before {
+  display: block;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+}
+
+/* The form column: one readable measure, the section heading a step above its fields. */
+.camera-management .camera-settings-content {
+  padding: 22px var(--settings-gutter) 30px;
+}
+.camera-management .camera-settings-content > * {
+  max-width: 40rem;
+}
+.camera-management .camera-settings .settings-section-heading {
+  margin-bottom: 18px;
+}
+.camera-management .camera-settings .settings-section-heading h2 {
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.camera-management .camera-settings .settings-section-heading p,
+.camera-management .camera-settings .camera-settings-content > p:not([class]) {
+  margin-top: 4px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.camera-management .camera-settings .design-note + .settings-section-heading {
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid var(--cs-line);
+}
+
+/* Fields: a label a touch heavier than the hint under it, and a tinted control with no box. */
+.camera-management .camera-settings .settings-field {
+  margin-bottom: 18px;
+}
+.camera-management .camera-settings .settings-field > label,
+.camera-management .camera-settings .connection-status + div label {
+  margin-bottom: 6px;
+  color: var(--tanaw-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.camera-management .camera-settings .settings-field :is(input, button[aria-haspopup]),
+.camera-management .camera-settings .connection-status + div input {
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--cs-field);
+  color: var(--tanaw-text);
+  font-size: 0.9375rem;
+  font-weight: 450;
+  transition:
+    background-color 160ms var(--camera-ease, ease-out),
+    border-color 160ms var(--camera-ease, ease-out),
+    box-shadow 160ms var(--camera-ease, ease-out);
+}
+.camera-management .camera-settings .settings-field :is(input, button[aria-haspopup]):hover,
+.camera-management .camera-settings .connection-status + div input:hover {
+  border-color: transparent;
+  background: var(--cs-field-hover);
+}
+.camera-management .camera-settings .settings-field input:focus,
+.camera-management .camera-settings .settings-field button[aria-haspopup][aria-expanded="true"],
+.camera-management .camera-settings .connection-status + div input:focus {
+  border-color: var(--tanaw-accent-ink);
+  background: var(--cs-field-focus);
+  box-shadow: var(--cs-halo);
+  outline: none;
+}
+.camera-management .camera-settings .settings-field :is(input, button[aria-haspopup])[aria-invalid="true"],
+.camera-management .camera-settings .connection-status + div input[aria-invalid="true"] {
+  border-color: var(--tanaw-error);
+  background: color-mix(in srgb, var(--tanaw-error) 5%, transparent);
+}
+.camera-management .camera-settings .settings-field small {
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+}
+
+/* Current connection: a plain line with a status dot, no panel. */
+.camera-management .camera-settings .connection-status {
+  margin-bottom: 18px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--cs-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+/* Buttons: quiet tints; Save Changes alone is solid Civic Green; remove and reset read red. */
+.camera-management .camera-settings .design-button {
+  min-height: 40px;
+  padding: 9px 16px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--cs-field);
+  color: var(--tanaw-text);
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: none;
+  transition:
+    background-color 160ms var(--camera-ease, ease-out),
+    color 160ms var(--camera-ease, ease-out),
+    transform 120ms var(--camera-ease, ease-out);
+}
+.camera-management .camera-settings .design-button:hover:enabled {
+  border-color: transparent;
+  background: var(--cs-field-hover);
+}
+.camera-management .camera-settings .design-button:active:enabled {
+  transform: scale(0.98);
+}
+.camera-management .camera-settings .design-button.primary {
+  min-width: 140px;
+  border-color: var(--tanaw-action);
+  background: var(--tanaw-action);
+  color: #fff;
+}
+.camera-management .camera-settings .design-button.primary:hover:enabled {
+  border-color: var(--tanaw-action-hover);
+  background: var(--tanaw-action-hover);
+  transform: translateY(-1px);
+}
+.camera-management .camera-settings .design-button.danger-button {
+  border-color: color-mix(in srgb, var(--tanaw-error) 28%, transparent);
+  background: transparent;
+  color: var(--tanaw-danger, var(--tanaw-error));
+}
+.camera-management .camera-settings .design-button.danger-button:hover:enabled {
+  border-color: color-mix(in srgb, var(--tanaw-error) 40%, transparent);
+  background: color-mix(in srgb, var(--tanaw-error) 8%, transparent);
+}
+.camera-management .camera-settings-content > .full-width {
+  width: 100%;
+  min-height: 42px;
+  border-radius: 10px;
+}
+
+/* On/off rows split by hairlines. */
+.camera-management .camera-settings .design-switch-row {
+  padding: 14px 0;
+  border-color: var(--cs-line);
+  background: transparent;
+}
+
+.camera-management .camera-settings .settings-subheading {
+  margin: 26px 0 10px;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+/* Counting methods: rows with a dot, not tiles. */
+.camera-management .camera-settings .counting-methods {
+  gap: 0;
+  margin-bottom: 4px;
+  border-top: 1px solid var(--cs-line);
+}
+.camera-management .camera-settings .counting-method {
+  gap: 12px;
+  padding: 12px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--cs-line);
+  border-radius: 0;
+  background: transparent;
+}
+.camera-management .camera-settings .counting-method:hover {
+  border-color: var(--cs-line);
+  background: var(--cs-field);
+}
+.camera-management .camera-settings .counting-method.selected {
+  border-color: var(--cs-line);
+  background: transparent;
+}
+.camera-management .camera-settings .counting-method.selected strong {
+  color: var(--tanaw-accent-ink);
+}
+.camera-management .camera-settings .counting-method input {
+  accent-color: var(--tanaw-action);
+}
+
+.camera-management .camera-settings .design-note {
+  margin-top: 10px;
+  font-size: 0.8125rem;
+}
+
+/* A note under the display switches: an icon and a line, no panel. */
+.camera-management .camera-settings .settings-display-note {
+  margin-top: 18px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* Maintenance: the three readings in one open row, then the tools, then remove at the foot. */
+.camera-management .camera-settings .maintenance-status {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  margin-bottom: 4px;
+  border-block: 1px solid var(--cs-line);
+}
+.camera-management .camera-settings .maintenance-status > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 12px 14px 12px 0;
+  border: 0;
+  background: transparent;
+}
+.camera-management .camera-settings .maintenance-status > div + div {
+  padding-left: 14px;
+  border-left: 1px solid var(--cs-line);
+}
+.camera-management .camera-settings .maintenance-status dt {
+  font-size: 0.8125rem;
+}
+.camera-management .camera-settings .maintenance-status dd {
+  font-size: 0.9375rem;
+}
+.camera-management .camera-settings .maintenance-actions .design-button {
+  min-width: 180px;
+}
+.camera-management .camera-settings .camera-settings-content details {
+  margin-block: 14px 6px;
+  padding: 12px 0;
+  border: 0;
+  border-block: 1px solid var(--cs-line);
+  border-radius: 0;
+  background: transparent;
+}
+.camera-management .camera-settings .camera-danger-zone {
+  margin-top: 26px;
+  padding: 20px 0 0;
+  border: 0;
+  border-top: 1px solid var(--cs-line);
+  border-radius: 0;
+  background: transparent;
+}
+.camera-management .camera-settings .camera-danger-zone h3 {
+  color: var(--tanaw-danger, var(--tanaw-error));
+}
+.camera-management .camera-settings :is(.camera-settings-success, .camera-settings-error) {
+  border-radius: 10px;
+}
+.camera-management .camera-settings .camera-diagnostics {
+  border-style: dashed;
+  border-color: var(--cs-line);
+  border-radius: 10px;
+  background: transparent;
+}
+
+/* Footer: on the same surface, a hairline above; the actions keep to the right. */
+.camera-management .camera-settings-footer {
+  padding: 12px var(--settings-gutter);
+  border-top: 1px solid var(--cs-line);
+  background: transparent;
+}
+.camera-management .camera-settings-footer > p {
+  font-size: 0.8125rem;
+}
+.camera-management .camera-settings-footer > div {
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .camera-management .camera-settings-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .camera-management .camera-settings-body > nav {
+    padding: 6px 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--cs-line);
+  }
+  .camera-management .camera-settings-tab-indicator::before {
+    top: auto;
+    right: 12px;
+    bottom: 0;
+    left: 12px;
+    width: auto;
+    height: 2px;
+  }
+  .camera-management .camera-settings .maintenance-status {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .camera-management .camera-settings .maintenance-status > div + div {
+    padding-left: 0;
+    border-left: 0;
+    border-top: 1px solid var(--cs-line);
+  }
+}
+
+/* Dark: the same open layout on the dark surface, keeping the theme's dividers and outlines. */
+html.dark .enterprise-shell .camera-management .camera-settings {
+  --cs-surface: var(--theme-surface-low);
+  --cs-band: color-mix(in srgb, var(--theme-accent, #34d399) 7%, transparent);
+  --cs-field: color-mix(in srgb, #ffffff 5%, transparent);
+  --cs-field-hover: color-mix(in srgb, #ffffff 8%, transparent);
+  --cs-field-focus: var(--theme-inset);
+  --cs-line: var(--theme-divider);
+  border-color: var(--theme-border-soft);
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--theme-accent, #34d399) 8%, transparent) 0, transparent 9rem);
+  box-shadow: 0 18px 44px -30px rgb(0 0 0 / 0.75);
+}
+html.dark .enterprise-shell .camera-management :is(.camera-settings-identity, .camera-settings-footer, .camera-settings-body > nav) {
+  border-color: var(--theme-divider);
+}
+html.dark .enterprise-shell .camera-management .camera-settings-identity {
+  background: var(--cs-band);
+}
+html.dark .enterprise-shell .camera-management .camera-settings-footer {
+  background: transparent;
+}
+html.dark .enterprise-shell .camera-management .camera-settings-body [role="tab"][aria-selected="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+html.dark .camera-management .camera-settings .settings-field :is(input, button[aria-haspopup]),
+html.dark .camera-management .camera-settings .connection-status + div input {
+  border-color: transparent;
+  border-bottom-color: var(--theme-outline);
+  background: var(--cs-field);
+  color: var(--theme-text);
+}
+html.dark .camera-management .camera-settings .settings-field input:focus,
+html.dark .camera-management .camera-settings .connection-status + div input:focus {
+  border-color: var(--theme-accent, var(--tanaw-accent-ink));
+  background: var(--cs-field-focus);
+}
+html.dark .enterprise-shell .camera-management .camera-settings .counting-method,
+html.dark .enterprise-shell .camera-management .camera-settings .counting-method.selected {
+  border-color: var(--theme-divider);
+  background: transparent;
+}
+html.dark .enterprise-shell .camera-management .camera-settings .counting-method:hover {
+  background: var(--cs-field);
+}
+html.dark .enterprise-shell .camera-management .camera-settings :is(.design-switch-row, .maintenance-status, .maintenance-status > div, details, .camera-danger-zone) {
+  border-color: var(--theme-divider);
+  background: transparent;
+}
+html.dark .enterprise-shell .camera-management .camera-settings .design-button:not(.primary, .danger-button) {
+  background: var(--cs-field);
+  color: var(--theme-text);
+}
+html.dark .enterprise-shell .camera-management .camera-settings .design-button:not(.primary, .danger-button):hover:enabled {
+  background: var(--cs-field-hover);
+}
+html.dark .enterprise-shell .camera-management .camera-settings :is(.connection-status, .settings-display-note) {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .camera-management .camera-settings .design-button:active:enabled,
+  .camera-management .camera-settings .design-button.primary:hover:enabled {
+    transform: none;
+  }
+}
+
+/*
+ * Camera Settings opens in a layer over the camera page. The page stays where it was, blurred
+ * under a soft Civic Green scrim and out of reach (inert); a click on it closes Settings the way
+ * Cancel does. The layer covers the page area under the top bar, so the top bar stays usable.
+ */
+.camera-settings-layer {
+  display: none;
+}
+.camera-settings-layer[data-open] {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: clamp(12px, 2.4vw, 32px);
+  overscroll-behavior: contain;
+  background: radial-gradient(120% 95% at 50% 0%, rgb(8 58 31 / 0.16), rgb(3 24 13 / 0.32));
+  -webkit-backdrop-filter: blur(12px) saturate(1.06);
+  backdrop-filter: blur(12px) saturate(1.06);
+  animation: camera-fade 220ms var(--camera-ease, ease-out);
+}
+html.dark .camera-settings-layer[data-open] {
+  background: radial-gradient(120% 95% at 50% 0%, rgb(9 52 33 / 0.42), rgb(1 7 12 / 0.66));
+}
+.camera-management .camera-settings-layer > .camera-settings {
+  width: min(940px, 100%);
+  height: min(740px, 100%);
+  max-height: 100%;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    0 0 0 1px rgb(5 91 37 / 0.05),
+    0 32px 80px -30px rgb(2 30 14 / 0.55);
+  animation: camera-settings-in 280ms var(--camera-ease, ease-out) both;
+  outline: none;
+}
+html.dark .enterprise-shell .camera-management .camera-settings-layer > .camera-settings {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 32px 80px -24px rgb(0 0 0 / 0.8);
+}
+@keyframes camera-settings-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+}
+
+/* The title carries the short civic line (green, Seal Gold) under it, as dialogs do. */
+.camera-management .camera-settings-heading h1::after {
+  display: block;
+  width: 28px;
+  height: 2px;
+  margin: 8px 0 6px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--tanaw-accent-ink) 0 58%, var(--tanaw-gold-line) 58%);
+  content: "";
+}
+
+/* The camera's status pill takes its tone: green live, amber while it works, red when it failed. */
+.camera-management .camera-settings .camera-status[data-tone="working"] {
+  background: var(--tanaw-warning-bg);
+  color: var(--tanaw-warning-text);
+}
+.camera-management .camera-settings .camera-status[data-tone="failed"] {
+  background: var(--tanaw-danger-bg);
+  color: var(--tanaw-danger-text);
+}
+.camera-management .camera-settings .camera-status[data-tone="live"] {
+  background: var(--tanaw-success-bg);
+  color: var(--tanaw-success-text);
+}
+
+/* Messages in the form: a soft tint with a coloured edge, not a filled box. */
+.camera-management .camera-settings :is(.camera-settings-error, .camera-settings-success) {
+  margin-bottom: 18px;
+  padding: 10px 14px 10px 13px;
+  border: 0;
+  border-left: 3px solid currentColor;
+  border-radius: 4px 10px 10px 4px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.camera-management .camera-settings .camera-settings-error {
+  background: color-mix(in srgb, var(--tanaw-danger-bg) 70%, transparent);
+  color: var(--tanaw-danger-text);
+}
+.camera-management .camera-settings .camera-settings-success {
+  background: color-mix(in srgb, var(--tanaw-success-bg) 75%, transparent);
+  color: var(--tanaw-success-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .camera-settings-layer[data-open],
+  .camera-management .camera-settings-layer > .camera-settings {
+    animation: none;
+  }
 }

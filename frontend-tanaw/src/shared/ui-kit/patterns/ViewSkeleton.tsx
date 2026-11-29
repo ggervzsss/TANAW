@@ -489,37 +489,53 @@ function SettingsOutline({ rows }: { rows: number }) {
 
 /** The Help Center: kicker, title and lede, the search, then categories beside the articles. */
 function HelpOutline({ rows }: { rows: number }) {
+  // The Help Center home: the title with the search beside it on wide screens, a hairline, then the
+  // topics (and your portal) on the left and the guides to read first and by topic on the right.
   return (
-    <div className="mx-auto w-full max-w-300 pt-1 pb-12">
-      <Line box="h-[18.2px]" bar="h-3 w-36" />
-      <div className="mt-1 font-display text-[clamp(1.75rem,1.2rem+1.4vw,2.25rem)] leading-[1.15]">
-        <Skeleton className="inline-block h-[0.85em] w-60 max-w-full align-middle" />
-      </div>
-      <Skeleton shape="pill" className="mt-3 h-1 w-14" />
-      <Line box="mt-3 h-6" bar="h-3.5 w-xl max-w-full" />
-      <div className="mt-8 max-w-184">
-        <Line box="h-[23.8px]" bar="h-4 w-40" />
-        <Skeleton className="mt-3 h-13 w-full rounded-tanaw-md" />
-      </div>
-      <div className="mt-10 grid gap-10 border-t border-(--tanaw-border-soft) pt-8 lg:grid-cols-[minmax(15rem,18rem)_minmax(0,1fr)] lg:items-start lg:gap-x-8">
+    <div className="w-full pt-1 pb-12">
+      <div className="grid items-end gap-x-12 gap-y-5 border-b border-(--tanaw-border-soft) pb-7 min-[84rem]:grid-cols-[minmax(0,1fr)_minmax(26rem,38rem)]">
         <div>
-          <Line box="mb-2 h-[22.4px]" bar="h-4 w-24" />
-          <div className="-mx-3 grid gap-0.5">
-            {Array.from({ length: 5 }, (_, index) => (
-              <span key={index} className="flex min-h-12 items-center gap-3 px-3 py-2">
-                <Skeleton className="size-8 shrink-0" />
-                <Skeleton className="h-3.5 w-32" />
-              </span>
-            ))}
+          <div className="font-display text-[clamp(1.75rem,1.2rem+1.4vw,2.375rem)] leading-[1.15]">
+            <Skeleton className="inline-block h-[0.85em] w-64 max-w-full align-middle" />
           </div>
+          <Skeleton shape="pill" className="mt-3 h-1 w-14" />
+          <Line box="mt-3 h-6.5" bar="h-4 w-md max-w-full" />
         </div>
         <div>
-          <Line box="mb-2 h-[22.4px]" bar="h-4 w-36" />
-          <div className="border-t border-(--tanaw-border-soft)">
-            {Array.from({ length: rows }, (_, row) => (
-              <div key={row} className="border-b border-(--tanaw-border-soft) py-4">
-                <Line box="h-6" bar="h-4" style={{ width: `${62 - (row % 3) * 10}%` }} />
-                <Line box="mt-1 h-5" bar="h-3.5 w-4/5" />
+          <Skeleton className="h-13 w-full rounded-tanaw-md" />
+          <Line box="mt-2.5 h-5" bar="h-3 w-72 max-w-full" />
+        </div>
+      </div>
+      <div className="mt-8 grid gap-8 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-x-12">
+        <div className="hidden lg:grid lg:gap-1">
+          <Line box="mb-1 h-5" bar="h-3 w-14" />
+          {Array.from({ length: 8 }, (_, index) => (
+            <span key={index} className="flex min-h-9 items-center justify-between px-2.5">
+              <Skeleton className="h-3.5" style={{ width: `${8 - (index % 3)}rem` }} />
+              <Skeleton className="h-3 w-4" />
+            </span>
+          ))}
+        </div>
+        <div>
+          <Line box="mb-1 h-7" bar="h-5 w-32" />
+          <Line box="mb-3 h-5" bar="h-3.5 w-96 max-w-full" />
+          <div className="grid gap-x-12 sm:grid-cols-2">
+            {Array.from({ length: 4 }, (_, index) => (
+              <div key={index} className="border-t border-(--tanaw-border-soft) py-4">
+                <Line box="h-6" bar="h-4 w-3/4" />
+                <Line box="mt-1 h-5" bar="h-3.5 w-full" />
+                <Line box="h-5" bar="h-3.5 w-2/3" />
+              </div>
+            ))}
+          </div>
+          <Line box="mt-10 mb-3 h-7" bar="h-5 w-40" />
+          <div className="grid gap-x-12 gap-y-7 border-t border-(--tanaw-border-soft) pt-4 sm:grid-cols-2 2xl:grid-cols-3">
+            {Array.from({ length: Math.min(rows, 6) }, (_, group) => (
+              <div key={group}>
+                <Line box="h-6" bar="h-4 w-36" />
+                {Array.from({ length: 4 }, (_, line) => (
+                  <Line key={line} box="mt-1 h-5" bar="h-3.5" style={{ width: `${78 - ((group + line) % 3) * 12}%` }} />
+                ))}
               </div>
             ))}
           </div>

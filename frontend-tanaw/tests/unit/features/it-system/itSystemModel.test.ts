@@ -3,6 +3,8 @@ import {
   activityDayLabel,
   activityIdFields,
   activityOriginFields,
+  categoriesWithErrors,
+  changedCategories,
   changedSettingsPayload,
   changesLockout,
   cleanupText,
@@ -15,10 +17,14 @@ import {
   failedEmailCount,
   filterEmailLog,
   filterSystemActivity,
+  idleSignOutLabel,
   isSettingsDirty,
+  settingsFormErrors,
   itActorRoleLabel,
   lastChangedText,
+  parseSettingsSection,
   parseSystemActivityFilter,
+  SETTINGS_CATEGORIES,
   parseSystemTab,
   settingsFormFromValues,
   summarizeUserAgent,
@@ -26,6 +32,7 @@ import {
   systemActivityRow,
   systemActivityType,
   timeFormatOptions,
+  unsavedChangesText,
   visibleActivityCount,
   type EmailLogEntry,
   type SystemActivityLog,
@@ -212,7 +219,15 @@ describe("Settings form", () => {
   };
 
   it("reads saved values and falls back to the defaults for values the backend does not allow", () => {
-    expect(settingsFormFromValues(values)).toEqual({ loginAttemptLimit: 5, loginLockMinutes: 30, cameraWaitMinutes: 60, retentionDays: 365, dateFormat: "yyyy-MM-dd", timeFormat: "24-hour" });
+    expect(settingsFormFromValues(values)).toEqual({
+      ...DEFAULT_SETTINGS_FORM,
+      loginAttemptLimit: 5,
+      loginLockMinutes: 30,
+      cameraWaitMinutes: 60,
+      retentionDays: 365,
+      dateFormat: "yyyy-MM-dd",
+      timeFormat: "24-hour",
+    });
     expect(settingsFormFromValues({ "security.loginAttemptLimit": 7, "display.dateFormat": "dd.MM.yyyy" })).toEqual(DEFAULT_SETTINGS_FORM);
     expect(settingsFormFromValues(null)).toEqual(DEFAULT_SETTINGS_FORM);
   });
@@ -227,7 +242,46 @@ describe("Settings form", () => {
     expect(changesLockout(saved, { ...saved, loginLockMinutes: 60 })).toBe(true);
   });
 
+  it("reads the newer settings, and the maintenance times as Philippine input values", () => {
+    const form = settingsFormFromValues({
+      "security.idleSignOutMinutes": 30,
+      "monitoring.busyAlertPercent": 25,
+      "notifications.cameraAlertRecipients": "admin-it",
+      "reports.dueDay": 15,
+      "maintenance.noticeEnabled": true,
+      "maintenance.noticeMessage": "Updates tonight.",
+      "maintenance.startsAt": "2026-12-01T14:00:00Z",
+      "maintenance.endsAt": "",
+    });
+    expect(form).toMatchObject({ idleSignOutMinutes: 30, busyAlertPercent: 25, cameraAlertRecipients: "admin-it", reportDueDay: 15, maintenanceEnabled: true, maintenanceMessage: "Updates tonight.", maintenanceStartsAt: "2026-12-01T22:00", maintenanceEndsAt: "" });
+    expect(settingsFormFromValues({ "security.idleSignOutMinutes": 45, "reports.dueDay": 31, "notifications.cameraAlertRecipients": "all" })).toEqual(DEFAULT_SETTINGS_FORM);
+  });
+
+  it("sends the maintenance notice trimmed, with its times in Philippine time", () => {
+    const saved = DEFAULT_SETTINGS_FORM;
+    const draft = { ...saved, maintenanceEnabled: true, maintenanceMessage: "  Updates tonight.  ", maintenanceStartsAt: "2026-12-01T22:00" };
+    expect(changedSettingsPayload(saved, draft)).toEqual({
+      "maintenance.noticeEnabled": true,
+      "maintenance.noticeMessage": "Updates tonight.",
+      "maintenance.startsAt": "2026-12-01T22:00:00+08:00",
+    });
+    // Spaces alone are not a change.
+    expect(isSettingsDirty({ ...saved, maintenanceMessage: "Hi" }, { ...saved, maintenanceMessage: " Hi " })).toBe(false);
+  });
+
+  it("asks for a message before the notice is on, and an end after the start", () => {
+    expect(settingsFormErrors(DEFAULT_SETTINGS_FORM)).toEqual({});
+    expect(settingsFormErrors({ ...DEFAULT_SETTINGS_FORM, maintenanceEnabled: true })).toEqual({ maintenanceMessage: "Write the message people will see." });
+    expect(settingsFormErrors({ ...DEFAULT_SETTINGS_FORM, maintenanceStartsAt: "2026-12-01T22:00", maintenanceEndsAt: "2026-12-01T21:00" })).toEqual({ maintenanceEndsAt: "The end must be after the start." });
+    expect(settingsFormErrors({ ...DEFAULT_SETTINGS_FORM, maintenanceMessage: "x".repeat(241) })).toHaveProperty("maintenanceMessage");
+  });
+
+  it("names the idle sign-out choices", () => {
+    expect([0, 15, 30, 60, 120].map(idleSignOutLabel)).toEqual(["Off", "15 minutes", "30 minutes", "1 hour", "2 hours"]);
+  });
+
   it("shows today in each date format and the time now in each time format", () => {
+
     expect(dateFormatOptions(now).map((option) => option.label)).toEqual(["Nov 25, 2026", "25 Nov 2026", "11/25/2026", "2026-11-25"]);
     expect(timeFormatOptions(now).map((option) => option.label)).toEqual(["3:00 PM (12-hour)", "15:00 (24-hour)"]);
   });
@@ -238,5 +292,35 @@ describe("Settings form", () => {
     expect(cleanupText({ lastRunAt: null, deletedCount: null }, "MMM d, yyyy", "12-hour")).toBe("No cleanup yet.");
     expect(lastChangedText("2026-11-12T02:00:00.000Z", "Carlo Mendoza", "MMM d, yyyy")).toBe("Last changed Nov 12, 2026 by Carlo Mendoza. Every change is recorded in Activity.");
     expect(lastChangedText(null, null, "MMM d, yyyy")).toBe("TANAW is using the default settings. Every change is recorded in Activity.");
+  });
+});
+
+describe("Settings categories", () => {
+  it("puts every setting in exactly one category", () => {
+    const fields = SETTINGS_CATEGORIES.flatMap((category) => [...category.fields]);
+    expect(new Set(fields).size).toBe(fields.length);
+    expect([...fields].sort()).toEqual(Object.keys(DEFAULT_SETTINGS_FORM).sort());
+  });
+
+  it("opens Security unless the address names a known category", () => {
+    expect(parseSettingsSection(null)).toBe("security");
+    expect(parseSettingsSection("maintenance")).toBe("maintenance");
+    expect(parseSettingsSection("everything")).toBe("security");
+  });
+
+  it("names the categories with unsaved changes, in list order", () => {
+    const saved = DEFAULT_SETTINGS_FORM;
+    expect(changedCategories(saved, saved)).toEqual([]);
+    const draft = { ...saved, timeFormat: "24-hour" as const, cameraWaitMinutes: 30, loginLockMinutes: 15 };
+    expect(changedCategories(saved, draft)).toEqual(["security", "monitoring", "display"]);
+    expect(unsavedChangesText(["reports"])).toBe("Unsaved changes in Reports");
+    expect(unsavedChangesText(["monitoring", "display"])).toBe("Unsaved changes in Monitoring and alerts and Date and time");
+    expect(unsavedChangesText(["security", "reports", "maintenance"])).toBe("Unsaved changes in Security, Reports and Maintenance");
+    expect(unsavedChangesText([])).toBeNull();
+  });
+
+  it("points to the category that needs a fix", () => {
+    expect(categoriesWithErrors(DEFAULT_SETTINGS_FORM)).toEqual([]);
+    expect(categoriesWithErrors({ ...DEFAULT_SETTINGS_FORM, maintenanceEnabled: true })).toEqual(["maintenance"]);
   });
 });

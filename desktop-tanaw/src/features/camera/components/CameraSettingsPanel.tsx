@@ -113,6 +113,21 @@ export function CameraSettingsPanel(props: Props) {
   dirtyRef.current = dirty;
   const closeRef = useRef(cancelSettings);
   closeRef.current = cancelSettings;
+  const sectionRef = useRef<HTMLElement>(null);
+  // Opened over the camera page: focus moves into Settings, and a click on the blurred page around
+  // it closes Settings the way Cancel does (asking first when there are unsaved changes).
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return undefined;
+    section.focus({ preventScroll: true });
+    const layer = section.parentElement;
+    if (!layer?.classList.contains("camera-settings-layer")) return undefined;
+    const outside = (event: PointerEvent) => {
+      if (event.target === layer) closeRef.current();
+    };
+    layer.addEventListener("pointerdown", outside);
+    return () => layer.removeEventListener("pointerdown", outside);
+  }, []);
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector('[role="dialog"], [role="listbox"]')) {
@@ -291,7 +306,7 @@ export function CameraSettingsPanel(props: Props) {
     }
   };
   return (
-    <section className="camera-settings design-card" aria-label="Camera Settings">
+    <section ref={sectionRef} tabIndex={-1} className="camera-settings design-card" aria-label="Camera Settings">
       <header className="camera-settings-heading">
         <div>
           <h1>Camera Settings</h1>
@@ -311,7 +326,7 @@ export function CameraSettingsPanel(props: Props) {
             {cameraLabel} · {activeCam.zone || "No location assigned"}
           </p>
         </div>
-        <span className={`camera-status ${isLive ? "is-live" : ""}`} role="status">
+        <span className={`camera-status ${isLive ? "is-live" : ""}`} data-tone={statusTone(videoStatus)} role="status">
           {videoStatus}
         </span>
       </div>
@@ -753,6 +768,14 @@ function Field({ label, required, children, htmlFor, error }: { label: string; r
       )}
     </div>
   );
+}
+/** The status pill's colour: green when live, amber while it works on it, red when it failed. */
+function statusTone(status: string) {
+  const value = status.toLowerCase();
+  if (value === "live" || value === "connected" || value === "online") return "live";
+  if (["starting", "connecting", "reconnecting", "checking...", "degraded"].includes(value)) return "working";
+  if (["failed", "error", "offline", "disconnected"].includes(value)) return "failed";
+  return "idle";
 }
 function messageOf(issue: unknown) {
   return issue instanceof Error ? issue.message : "The camera service is unavailable. Try again.";

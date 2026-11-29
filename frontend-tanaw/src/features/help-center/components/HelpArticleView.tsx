@@ -1,9 +1,9 @@
-import { BookOpen, ChevronRight, Printer } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, Printer } from "lucide-react";
 import { useEffect, useId, useState, type MouseEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@/shared/ui-kit";
 import type { HelpSupport } from "../data/support";
-import { helpKindLabel, readingTimeLabel, sectionAnchor, type HelpArticle, type HelpFaq } from "../model/helpArticles";
+import { helpKindLabel, readingTimeLabel, sectionAnchor, topicNeighbours, type HelpArticle, type HelpFaq } from "../model/helpArticles";
 import { ArticleBody } from "./ArticleBody";
 import { ArticleRows } from "./ArticleRows";
 import { FaqList } from "./FaqList";
@@ -19,6 +19,11 @@ type HelpArticleViewProps = {
   articlePath: (articleId: string) => string;
 };
 
+/**
+ * One article. On wide screens it sits between the other guides in its topic (left) and the
+ * sections of this one (right); narrower, the topic list steps away and the sections are listed
+ * under the title. The previous and next guides in the topic close the article.
+ */
 export function HelpArticleView({ article, roleArticles, faqs, support, basePath, portalRoot, articlePath }: HelpArticleViewProps) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -43,13 +48,20 @@ export function HelpArticleView({ article, roleArticles, faqs, support, basePath
 
   const related = article.relatedArticleIds.map((id) => roleArticles.find((candidate) => candidate.id === id)).filter((candidate): candidate is HelpArticle => Boolean(candidate));
   const articleFaqs = faqs.filter((faq) => faq.articleId === article.id);
+  const topicArticles = roleArticles.filter((candidate) => candidate.category === article.category);
+  const { previous, next } = topicNeighbours(roleArticles, article);
+  const showSections = article.sections.length > 1;
 
   return (
     <div className="help-page help-page--article">
       <Breadcrumb basePath={basePath} category={article.category} title={article.title} />
-      <div className="help-article-layout">
+      <div className="help-article-layout" data-sections={showSections || undefined}>
+        <TopicNav basePath={basePath} category={article.category} articles={topicArticles} currentId={article.id} articlePath={articlePath} />
         <article className="help-article" aria-labelledby="help-article-title">
           <header className="help-article-header">
+            <p className="help-article-eyebrow">
+              <span>{article.category}</span>
+            </p>
             <h1 id="help-article-title" className="tanaw-page-title help-article-title">
               {article.title}
             </h1>
@@ -73,6 +85,7 @@ export function HelpArticleView({ article, roleArticles, faqs, support, basePath
               </button>
             </div>
           </header>
+          {showSections && <SectionLinks article={article} />}
           <ArticleBody sections={article.sections} />
           <FaqList title="Questions about this" faqs={articleFaqs} articles={roleArticles} articlePath={articlePath} currentArticleId={article.id} />
           {related.length > 0 && (
@@ -82,12 +95,13 @@ export function HelpArticleView({ article, roleArticles, faqs, support, basePath
                   Related guides
                 </h2>
               </div>
-              <ArticleRows articles={related} articlePath={articlePath} />
+              <ArticleRows articles={related} articlePath={articlePath} columns />
             </section>
           )}
+          {(previous || next) && <Pager category={article.category} previous={previous} next={next} articlePath={articlePath} />}
           {support && <SupportBlock support={support} />}
         </article>
-        {article.sections.length > 1 && <OnThisPage article={article} />}
+        {showSections && <OnThisPage article={article} />}
       </div>
     </div>
   );
@@ -112,6 +126,94 @@ function Breadcrumb({ basePath, category, title }: { basePath: string; category?
             <span aria-current="page">{title}</span>
           </li>
         )}
+      </ol>
+    </nav>
+  );
+}
+
+/** The other guides in this article's topic, beside it on the widest screens. */
+function TopicNav({ basePath, category, articles, currentId, articlePath }: { basePath: string; category: string; articles: HelpArticle[]; currentId: string; articlePath: (id: string) => string }) {
+  const titleId = useId();
+  if (articles.length < 2) return <div className="help-topic-nav" aria-hidden="true" />;
+  return (
+    <nav className="help-topic-nav" aria-labelledby={titleId}>
+      <h2 id={titleId} className="help-toc-title">
+        <Link to={`${basePath}?topic=${sectionAnchor(category)}`} className="help-topic-nav-home">
+          {category}
+        </Link>
+      </h2>
+      <ol>
+        {articles.map((candidate) => (
+          <li key={candidate.id}>
+            <Link to={articlePath(candidate.id)} aria-current={candidate.id === currentId ? "page" : undefined}>
+              {candidate.title}
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </nav>
+  );
+}
+
+/** The previous and next guides in the topic, so a reader can go through a topic in order. */
+function Pager({ category, previous, next, articlePath }: { category: string; previous?: HelpArticle; next?: HelpArticle; articlePath: (id: string) => string }) {
+  return (
+    <nav className="help-pager" aria-label={`More in ${category}`}>
+      {previous ? (
+        <Link to={articlePath(previous.id)} className="help-pager-link" rel="prev">
+          <span className="help-pager-label">
+            <ArrowLeft size={16} aria-hidden="true" />
+            Previous
+          </span>
+          <span className="help-pager-title">{previous.title}</span>
+        </Link>
+      ) : (
+        <span />
+      )}
+      {next && (
+        <Link to={articlePath(next.id)} className="help-pager-link help-pager-link--next" rel="next">
+          <span className="help-pager-label">
+            Next
+            <ArrowRight size={16} aria-hidden="true" />
+          </span>
+          <span className="help-pager-title">{next.title}</span>
+        </Link>
+      )}
+    </nav>
+  );
+}
+
+/** Scrolls to a section, moves focus to its heading and keeps the address in step. */
+function jumpTo(event: MouseEvent<HTMLAnchorElement>, anchor: string) {
+  const section = document.getElementById(anchor);
+  if (!section) return false;
+  event.preventDefault();
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  section.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  section.querySelector<HTMLElement>(".help-article-heading")?.focus({ preventScroll: true });
+  window.history.replaceState(window.history.state, "", `#${anchor}`);
+  return true;
+}
+
+/** The sections, listed under the title where there is no room for them beside the article. */
+function SectionLinks({ article }: { article: HelpArticle }) {
+  const titleId = useId();
+  return (
+    <nav className="help-sections-inline" aria-labelledby={titleId}>
+      <h2 id={titleId} className="help-toc-title">
+        On this page
+      </h2>
+      <ol>
+        {article.sections.map((section) => {
+          const anchor = sectionAnchor(section.heading);
+          return (
+            <li key={anchor}>
+              <a href={`#${anchor}`} onClick={(event) => jumpTo(event, anchor)}>
+                {section.heading}
+              </a>
+            </li>
+          );
+        })}
       </ol>
     </nav>
   );
@@ -151,17 +253,6 @@ function OnThisPage({ article }: { article: HelpArticle }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [article.id]);
 
-  const jump = (event: MouseEvent<HTMLAnchorElement>, anchor: string) => {
-    const section = document.getElementById(anchor);
-    if (!section) return;
-    event.preventDefault();
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    section.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-    section.querySelector<HTMLElement>(".help-article-heading")?.focus({ preventScroll: true });
-    window.history.replaceState(window.history.state, "", `#${anchor}`);
-    setCurrent(anchor);
-  };
-
   return (
     <nav className="help-toc" aria-labelledby={titleId}>
       <h2 id={titleId} className="help-toc-title">
@@ -170,7 +261,13 @@ function OnThisPage({ article }: { article: HelpArticle }) {
       <ol>
         {article.sections.map((section, index) => (
           <li key={anchors[index]}>
-            <a href={`#${anchors[index]}`} onClick={(event) => jump(event, anchors[index])} aria-current={current === anchors[index] ? "location" : undefined}>
+            <a
+              href={`#${anchors[index]}`}
+              onClick={(event) => {
+                if (jumpTo(event, anchors[index])) setCurrent(anchors[index]);
+              }}
+              aria-current={current === anchors[index] ? "location" : undefined}
+            >
               {section.heading}
             </a>
           </li>

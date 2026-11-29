@@ -1,5 +1,5 @@
 import { AnimatePresence } from "motion/react";
-import { useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { CameraDialog } from "./CameraDialog";
 import type { Camera } from "../../../types/enterprise";
 import { CAMERA_IP_CONFLICT_MESSAGE } from "../utils/camera-ip-uniqueness";
@@ -74,31 +74,38 @@ export function CameraManagementView({ cameras, setCameras, storageKey }: Camera
     return true;
   });
   const showingSettings = Boolean(isEditMode && activeCam && editForm);
+  // Camera Settings opens in a layer over the page; the page behind it is blurred and out of reach.
+  const [settingsHost, setSettingsHost] = useState<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (stageRef.current) stageRef.current.inert = showingSettings;
+  }, [showingSettings]);
   // My Cameras' rows fade in where their placeholders stood, when the placeholders were seen.
   const listReveal = useSkeletonReveal(camerasLoading && cameras.length === 0);
 
   return (
-    <div className="camera-management flex h-full min-h-0 flex-col overflow-hidden font-sans">
+    <div className="camera-management flex h-full min-h-0 flex-col overflow-hidden font-sans" data-settings-open={showingSettings || undefined}>
       <AnimatePresence>
-      {showAddModal && (
-        <CameraAddModal key="add-camera"
-          newCam={newCam}
-          isValidating={isValidating}
-          errors={cameraFormErrors}
-          duplicateIpError={newCameraIpConflict ? CAMERA_IP_CONFLICT_MESSAGE : undefined}
-          onClose={() => {
-            setShowAddModal(false);
-            setNewCam({ ...newCam, name: "", zone: "", cameraHost: "", rtsp: "", username: "", password: "" });
-            setCameraFormErrors({});
-          }}
-          onSubmit={handleAddCamera}
-          onChange={(values) => {
-            setNewCam(values);
-            // Only the edited field's error goes; a refused login stays until the credentials change.
-            setCameraFormErrors((errors) => clearEditedFieldErrors(errors, newCam, values));
-          }}
-        />
-      )}
+        {showAddModal && (
+          <CameraAddModal
+            key="add-camera"
+            newCam={newCam}
+            isValidating={isValidating}
+            errors={cameraFormErrors}
+            duplicateIpError={newCameraIpConflict ? CAMERA_IP_CONFLICT_MESSAGE : undefined}
+            onClose={() => {
+              setShowAddModal(false);
+              setNewCam({ ...newCam, name: "", zone: "", cameraHost: "", rtsp: "", username: "", password: "" });
+              setCameraFormErrors({});
+            }}
+            onSubmit={handleAddCamera}
+            onChange={(values) => {
+              setNewCam(values);
+              // Only the edited field's error goes; a refused login stays until the credentials change.
+              setCameraFormErrors((errors) => clearEditedFieldErrors(errors, newCam, values));
+            }}
+          />
+        )}
       </AnimatePresence>
       {cameraPendingDelete && (
         <CameraDialog
@@ -141,20 +148,15 @@ export function CameraManagementView({ cameras, setCameras, storageKey }: Camera
         </CameraDialog>
       )}
 
-      {!showingSettings && (
+      <div ref={stageRef} className="contents" aria-hidden={showingSettings || undefined}>
         <div className="camera-page-heading">
           <div className="min-w-0">
             <h2>Camera Monitoring</h2>
             <p>Monitor live video, visitor counts, and camera health.</p>
           </div>
         </div>
-      )}
 
-      <div
-        data-camera-view={showingSettings ? "settings" : "monitoring"}
-        className="camera-workspace"
-      >
-        {!showingSettings && (
+        <div data-camera-view="monitoring" className="camera-workspace">
           <CameraList
             cameras={cameras}
             activeCamId={activeCamId}
@@ -168,44 +170,46 @@ export function CameraManagementView({ cameras, setCameras, storageKey }: Camera
               setIsEditMode(false);
             }}
           />
-        )}
-        <div className="camera-workspace-main">
-          <CameraPreviewPanel
-            loading={camerasLoading}
-            runtimeReady={runtimeReady}
-            storageKey={storageKey}
-            cameras={cameras}
-            area={area}
-            activeCam={activeCam}
-            cameraIpError={editedCameraIpConflict ? CAMERA_IP_CONFLICT_MESSAGE : undefined}
-            counts={counts}
-            detections={detections}
-            editForm={editForm}
-            error={monitoringError}
-            hasStoredPassword={Boolean(activeCam && credentialMetadata[String(activeCam.id)]?.passwordConfigured)}
-            health={health}
-            isRestartingService={isRestartingService}
-            isEditMode={isEditMode}
-            isSaving={isActiveCameraSaving}
-            isStarting={isActiveCameraStarting}
-            isStopping={activeAction === "stopping"}
-            isTesting={activeAction === "testing"}
-            serviceStatus={serviceStatus}
-            serviceError={serviceError}
-            streamUrl={streamUrl}
-            warnings={warnings}
-            onCancelEdit={() => setIsEditMode(false)}
-            onDelete={() => activeCam && setCameraPendingDelete(activeCam)}
-            onEdit={() => setIsEditMode(true)}
-            onEditFormChange={setEditForm}
-            onRestartService={handleRestartService}
-            onSave={handleSave}
-            onStartProcessing={handleStartProcessing}
-            onStopProcessing={handleStopProcessing}
-            onTestConnection={() => void handleTestConnection()}
-          />
+          <div className="camera-workspace-main">
+            <CameraPreviewPanel
+              loading={camerasLoading}
+              runtimeReady={runtimeReady}
+              storageKey={storageKey}
+              cameras={cameras}
+              area={area}
+              activeCam={activeCam}
+              cameraIpError={editedCameraIpConflict ? CAMERA_IP_CONFLICT_MESSAGE : undefined}
+              counts={counts}
+              detections={detections}
+              editForm={editForm}
+              error={monitoringError}
+              hasStoredPassword={Boolean(activeCam && credentialMetadata[String(activeCam.id)]?.passwordConfigured)}
+              health={health}
+              isRestartingService={isRestartingService}
+              isEditMode={isEditMode}
+              isSaving={isActiveCameraSaving}
+              isStarting={isActiveCameraStarting}
+              isStopping={activeAction === "stopping"}
+              isTesting={activeAction === "testing"}
+              serviceStatus={serviceStatus}
+              serviceError={serviceError}
+              streamUrl={streamUrl}
+              warnings={warnings}
+              onCancelEdit={() => setIsEditMode(false)}
+              onDelete={() => activeCam && setCameraPendingDelete(activeCam)}
+              onEdit={() => setIsEditMode(true)}
+              onEditFormChange={setEditForm}
+              onRestartService={handleRestartService}
+              onSave={handleSave}
+              onStartProcessing={handleStartProcessing}
+              onStopProcessing={handleStopProcessing}
+              onTestConnection={() => void handleTestConnection()}
+              settingsHost={settingsHost}
+            />
+          </div>
         </div>
       </div>
+      <div ref={setSettingsHost} className="camera-settings-layer" data-open={showingSettings || undefined} />
     </div>
   );
 }

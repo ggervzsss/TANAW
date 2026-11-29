@@ -42,6 +42,18 @@ def test_visitor_activity_compares_current_level_with_matching_history() -> None
     assert condition.difference_percent == 140
 
 
+def test_busy_alert_setting_moves_the_alert_and_recovery_lines() -> None:
+    sooner = visitor_activity_condition(100, [100, 100, 100], trigger_percent=25)
+    later = visitor_activity_condition(100, [100, 100, 100], trigger_percent=100)
+
+    assert sooner is not None and later is not None
+    assert (sooner.threshold_count, sooner.recovery_count) == (125, 110)
+    assert (later.threshold_count, later.recovery_count) == (200, 140)
+    # Without the setting the long-standing 50% line applies.
+    default = visitor_activity_condition(100, [100, 100, 100])
+    assert default is not None and default.threshold_count == 150
+
+
 def test_visitor_baseline_uses_matching_weekday_and_hour() -> None:
     local_now = datetime(2026, 7, 21, 16, tzinfo=UTC)
     observations = [

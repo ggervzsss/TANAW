@@ -261,22 +261,29 @@ test("shows the last 7 days of email and tries a failed one again", async ({ pag
   await expect(emailTab).not.toContainText("1");
 });
 
+const sections = (page: Page) => page.getByRole("navigation", { name: "Settings sections" });
+
 test("saves the settings in one form, asks before a lockout change, and removes older activity", async ({ page }) => {
   const mocks = await openSystem(page);
   await page.getByRole("tab", { name: "Settings" }).click();
   await expect(page).toHaveURL(/tab=settings/);
 
+  // Every section is on one page; the list on the left marks the one in view, and the save bar
+  // is there from the start, waiting for a change.
+  await expect(sections(page).getByRole("link", { name: "Security" })).toHaveAttribute("aria-current", "location");
+  await expect(page.getByRole("heading", { level: 2, name: "Maintenance" })).toBeAttached();
   await expect(page.getByText("Last changed Nov 12, 2026 by Carlo Mendoza. Every change is recorded in Activity.")).toBeVisible();
   await expect(page.getByText("Last cleanup Nov 26, 2026 at 2:00 AM removed 312 entries.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save settings" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save settings" })).toBeDisabled();
 
   // Retention and date format change together, and only they are sent.
   await page.getByRole("radiogroup", { name: "Keep activity for" }).getByRole("radio", { name: "1 year" }).click();
   await page.getByRole("combobox", { name: "Date" }).click();
   await page.getByRole("option", { name: "2026-11-26" }).click();
+  await expect(page.getByText("Unsaved changes in Activity and data and Date and time")).toBeVisible();
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect.poll(() => mocks.patches).toEqual([{ "logs.retentionDays": 365, "display.dateFormat": "yyyy-MM-dd" }]);
-  await expect(page.getByRole("button", { name: "Save settings" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save settings" })).toBeDisabled();
   await expect(page.getByText("Last changed 2026-11-26 by Ana Reyes.")).toBeVisible();
 
   // A lockout change asks first.
@@ -297,17 +304,58 @@ test("saves the settings in one form, asks before a lockout change, and removes 
   await expect(page.getByText("Last cleanup 2026-11-26 at 2:30 PM removed 4 entries.")).toBeVisible();
 });
 
+test("saves the newer system-wide settings and checks the maintenance notice before saving", async ({ page }) => {
+  const mocks = await openSystem(page);
+  await page.getByRole("tab", { name: "Settings" }).click();
+
+  // Automatic sign-out, busier than usual, camera pop-ups and the report due day go in one save.
+  await page.getByRole("radiogroup", { name: "Sign out after this long without activity" }).getByRole("radio", { name: "30 minutes" }).click();
+  await expect(page.getByText("People are signed out after 30 minutes without activity.")).toBeVisible();
+  await page.getByRole("radiogroup", { name: "Mark a place busier than usual at" }).getByRole("radio", { name: "25% above usual" }).click();
+  await page.getByRole("radiogroup", { name: "Who gets camera alert pop-ups" }).getByRole("radio", { name: "Admin and IT" }).click();
+  await page.getByRole("combobox", { name: "Day of the following month reports are due" }).click();
+  await page.getByRole("option", { name: "15th" }).click();
+  await expect(page.getByText(/October 2026 reports are due Nov 15, 2026\./)).toBeVisible();
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect
+    .poll(() => mocks.patches.at(-1))
+    .toEqual({ "security.idleSignOutMinutes": 30, "monitoring.busyAlertPercent": 25, "notifications.cameraAlertRecipients": "admin-it", "reports.dueDay": 15 });
+
+  // The list jumps to a section and keeps it in the address.
+  await sections(page).getByRole("link", { name: "Maintenance" }).click();
+  await expect(page).toHaveURL(/section=maintenance/);
+
+  // The notice needs a message before it can be on: saving marks Maintenance and shows why.
+  await page.getByRole("switch", { name: "Show the maintenance notice" }).click();
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect(page.getByText("Write the message people will see.")).toBeVisible();
+  await expect(sections(page).getByRole("link", { name: /Maintenance/ })).toContainText("needs a fix");
+  await page.getByLabel("Message").fill("TANAW is updated tonight.");
+  await page.getByLabel("Starts (optional)").fill("2026-11-30T22:00");
+  await page.getByLabel("Ends (optional)").fill("2026-11-30T23:30");
+  await expect(page.locator("[data-maintenance-notice]")).toContainText("TANAW is updated tonight.");
+  await page.getByRole("button", { name: "Save settings" }).click();
+  await expect
+    .poll(() => mocks.patches.at(-1))
+    .toEqual({
+      "maintenance.noticeEnabled": true,
+      "maintenance.noticeMessage": "TANAW is updated tonight.",
+      "maintenance.startsAt": "2026-11-30T22:00:00+08:00",
+      "maintenance.endsAt": "2026-11-30T23:30:00+08:00",
+    });
+});
+
 test("discards settings edits and fits a phone in dark mode", async ({ page }) => {
-  await openSystem(page, "/it/system?tab=settings", { theme: "dark", viewport: { width: 375, height: 812 } });
+  await openSystem(page, "/it/system?tab=settings&section=monitoring", { theme: "dark", viewport: { width: 375, height: 812 } });
 
   await page.getByRole("combobox", { name: "Minutes without data before a camera is flagged" }).click();
   await page.getByRole("option", { name: "30" }).click();
-  await expect(page.getByRole("button", { name: "Save settings" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save settings" })).toBeEnabled();
   await page.getByRole("button", { name: "Discard" }).click();
-  await expect(page.getByRole("button", { name: "Save settings" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save settings" })).toBeDisabled();
   await expect(page.getByRole("combobox", { name: "Minutes without data before a camera is flagged" })).toContainText("15");
 
-  await page.getByRole("tab", { name: "Activity" }).click();
+  await page.getByRole("tab", { name: "Activity", exact: true }).click();
   await expect(rows(page).first()).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);

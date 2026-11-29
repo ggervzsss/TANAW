@@ -2,6 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { staffApi } from "../../lib/axios";
 import { resolveSystemTimeFormat } from "../../utils/date-time";
+import { resolveReportDueDay, setReportDueDay } from "../reports/model/report-due-day";
+
 import { useAuthStore } from "../login/stores/auth-store";
 import { notifyError, notifySuccess } from "../toasts/services/toast-service";
 import { getAccountPreferences, updateAccountPreferences } from "./account-preferences-service";
@@ -18,6 +20,8 @@ import {
 type SystemSettingsResponse = {
   values: Record<string, string | boolean | number>;
 };
+
+const EMPTY_VALUES: Record<string, string | boolean | number> = {};
 
 export function SystemDisplayPreferencesProvider({ children }: { children: ReactNode }) {
   const token = useAuthStore((state) => state.token);
@@ -37,6 +41,9 @@ export function SystemDisplayPreferencesProvider({ children }: { children: React
   const activeAccountIdRef = useRef(accountId);
   const interactionVersionRef = useRef(0);
   const timeFormat = resolveSystemTimeFormat(settingsQuery.data?.values["display.timeFormat"]);
+  const settingsValues = settingsQuery.data?.values ?? EMPTY_VALUES;
+  // Report statuses are worked out in plain functions far from React; they read the due day here.
+  setReportDueDay(resolveReportDueDay(settingsValues["reports.dueDay"]));
   const activeLocalState = localState?.accountId === accountId ? localState : null;
   const displayPreferences = activeLocalState?.preferences ?? defaultDisplayPreferences;
   const saveStatus = activeLocalState?.status ?? "idle";
@@ -126,7 +133,7 @@ export function SystemDisplayPreferencesProvider({ children }: { children: React
 
   return (
     <SystemDisplayPreferencesContext.Provider
-      value={{ timeFormat, displayPreferences, saveStatus, updateDisplayPreferences, resetDisplayPreferences, retryDisplayPreferencesSave }}
+      value={{ timeFormat, settingsValues, displayPreferences, saveStatus, updateDisplayPreferences, resetDisplayPreferences, retryDisplayPreferencesSave }}
     >
       {children}
     </SystemDisplayPreferencesContext.Provider>

@@ -9,6 +9,7 @@ import type { FinalReport, IntakeReport, ReportEnterprise } from "@/shared/types
 import { formatShortDate, reportDueDate } from "../model/reportStatuses";
 import { formatReportingMonth, type ReportingMonth } from "../model/reportingMonth";
 import { consolidatedMessage, openConsolidatedReport, reminderFailedMessage, reminderSentMessage, staffReminder, staffReportRows, staffReportsProgress, type StaffReportRow } from "../model/staffReports";
+import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
 
 const EMPTY_ENTERPRISES: ReportEnterprise[] = [];
 const EMPTY_REPORTS: IntakeReport[] = [];
@@ -37,7 +38,8 @@ export function useStaffReports(month: ReportingMonth, today: Date) {
   const enterprises = enterprisesQuery.data ?? EMPTY_ENTERPRISES;
   const reports = reportsQuery.data ?? EMPTY_REPORTS;
   const consolidatedReport = openConsolidatedReport(finalReportsQuery.data ?? EMPTY_FINAL_REPORTS, month);
-  const rows = useMemo(() => staffReportRows(enterprises, reports, month, today), [enterprises, reports, month, today]);
+  const { reportDueDay } = useSystemDisplayPreferences();
+  const rows = useMemo(() => staffReportRows(enterprises, reports, month, today, reportDueDay), [enterprises, reports, month, today, reportDueDay]);
   const progress = useMemo(() => staffReportsProgress(rows), [rows]);
   const [remindedIds, setRemindedIds] = useState<ReadonlySet<string>>(() => new Set());
   const monthLabel = formatReportingMonth(month);

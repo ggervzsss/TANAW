@@ -39,6 +39,9 @@ VISITOR_ACTIVITY_BASELINE_DAYS = 35
 VISITOR_ACTIVITY_MIN_BASELINE_DAYS = 3
 VISITOR_ACTIVITY_TRIGGER_MULTIPLIER = 1.5
 VISITOR_ACTIVITY_RECOVERY_MULTIPLIER = 1.2
+# The alert ends once the place is back under this share of the rise that started it, so a
+# count hovering at the line does not open and close the alert again and again.
+VISITOR_ACTIVITY_RECOVERY_SHARE = 0.4
 VISITOR_ACTIVITY_MIN_INCREASE = 10
 
 AlertChange = Literal["started", "ended"]
@@ -314,18 +317,24 @@ async def remove_alerts_for_enterprise(db: AsyncSession, enterprise_account_id: 
 def visitor_activity_condition(
     current_occupancy: int,
     baseline_occupancies: Sequence[int | float],
+    *,
+    trigger_percent: int | None = None,
 ) -> VisitorActivityCondition | None:
+    """Whether a place is busier than usual. `trigger_percent` is IT's "Busier than usual
+    alert" setting: how far above the usual count an alert starts (50% when not given)."""
     if len(baseline_occupancies) < VISITOR_ACTIVITY_MIN_BASELINE_DAYS:
         return None
     typical_occupancy = max(0, round(fmean(baseline_occupancies)))
-    threshold_count = max(
-        typical_occupancy + VISITOR_ACTIVITY_MIN_INCREASE,
-        ceil(typical_occupancy * VISITOR_ACTIVITY_TRIGGER_MULTIPLIER),
-    )
-    recovery_count = max(
-        typical_occupancy,
-        ceil(typical_occupancy * VISITOR_ACTIVITY_RECOVERY_MULTIPLIER),
-    )
+    if trigger_percent is None:
+        trigger_line = ceil(typical_occupancy * VISITOR_ACTIVITY_TRIGGER_MULTIPLIER)
+        recovery_line = ceil(typical_occupancy * VISITOR_ACTIVITY_RECOVERY_MULTIPLIER)
+    else:
+        # Whole-number percentages, so 100 visitors and 10% is exactly 110, not 111.
+        recovery_percent = round(trigger_percent * VISITOR_ACTIVITY_RECOVERY_SHARE)
+        trigger_line = _ceil_percent_of(typical_occupancy, 100 + trigger_percent)
+        recovery_line = _ceil_percent_of(typical_occupancy, 100 + recovery_percent)
+    threshold_count = max(typical_occupancy + VISITOR_ACTIVITY_MIN_INCREASE, trigger_line)
+    recovery_count = max(typical_occupancy, recovery_line)
     return VisitorActivityCondition(
         typical_occupancy=typical_occupancy,
         baseline_days=len(baseline_occupancies),
@@ -333,6 +342,10 @@ def visitor_activity_condition(
         recovery_count=recovery_count,
         current_occupancy=max(0, current_occupancy),
     )
+
+
+def _ceil_percent_of(value: int, percent: int) -> int:
+    return -(-value * percent // 100)
 
 
 async def load_matching_visitor_baseline(
@@ -371,6 +384,7 @@ async def evaluate_busy_alert(
     *,
     now: datetime,
     baseline_occupancies: Sequence[int | float] | None = None,
+    trigger_percent: int | None = None,
 ) -> list[AlertEvent]:
     occupancy = payload.metrics.currentOccupancy
     if occupancy is None:
@@ -383,7 +397,7 @@ async def evaluate_busy_alert(
         if baseline_occupancies is not None
         else await load_matching_visitor_baseline(db, account.id, reference_time)
     )
-    condition = visitor_activity_condition(occupancy, baseline)
+    condition = visitor_activity_condition(occupancy, baseline, trigger_percent=trigger_percent)
 
     if condition is not None and condition.breached:
         if existing is not None:

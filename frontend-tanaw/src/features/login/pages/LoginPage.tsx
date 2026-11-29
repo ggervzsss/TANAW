@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import { useAuthStore } from "@/app/store/authStore";
 import { getRoleDashboardPath } from "@/app/routers/roleRoutes";
 import { AuthBrandHeader, AuthHero, AuthStageLayout, LoginForm, TwoFactorLoginForm } from "../components";
+import { SignInMaintenanceNotice } from "@/features/system-notice";
 import { useLogin } from "../hooks";
 
 function SampaguitaIcon({ className = "" }: { className?: string }) {
@@ -54,7 +55,9 @@ export function LoginPage() {
       }
     >
       <AuthBrandHeader subtitle="San Pedro Tourism Management" />
-      <LoginForm authMessage={loginMessage} lockoutSeconds={lockoutSeconds} onAuthMessageClear={clearLoginMessage} onSubmit={handleLoginSubmit} hidden={twoFactorPending} />
+      <SignInMaintenanceNotice />
+      <LoginForm
+ authMessage={loginMessage} lockoutSeconds={lockoutSeconds} onAuthMessageClear={clearLoginMessage} onSubmit={handleLoginSubmit} hidden={twoFactorPending} />
       {twoFactorPending ? (
         <TwoFactorLoginForm
           message={twoFactorMessage}

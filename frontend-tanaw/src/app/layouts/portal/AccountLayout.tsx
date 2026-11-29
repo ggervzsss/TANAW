@@ -11,6 +11,7 @@ import { currentUserQueryKey, getCurrentUser } from "@/shared/services/accountSe
 import type { UserRole } from "@/shared/types/role.types";
 import { createPageStateKey, readPageState, writePageState } from "@/shared/utils/pageState";
 import { PortalRouteSkeleton } from "./PortalRouteSkeleton";
+import { PortalMaintenanceBanner } from "@/features/system-notice";
 import { PortalTopbar } from "./PortalTopbar";
 import { usePortalThemePreference } from "./hooks/usePortalThemePreference";
 
@@ -141,6 +142,8 @@ export function AccountLayout({ role }: AccountLayoutProps) {
     <section className={sectionClassName}>
       <div className={`relative flex min-w-0 flex-1 flex-col overflow-hidden ${windowScrolls}`}>
         <PortalTopbar role={role} resolvedTheme={theme.resolvedTheme} theme={theme.theme} onThemeChange={theme.selectTheme} showDevLog={!import.meta.env.PROD && isDevLogUnlocked} />
+        <PortalMaintenanceBanner />
+
         <main ref={mainRef} data-page-scroller className={isSettings ? `tanaw-settings-page overflow-auto ${windowScrolls}` : `${mainClassName} ${fitViewport} has-data-fit-viewport:pb-6`}>
           {isSettings ? (
             outlet

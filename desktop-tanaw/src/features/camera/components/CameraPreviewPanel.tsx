@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { createPortal } from "react-dom";
 import { CircleAlert, MapPin, Maximize, Minimize, Play, RefreshCw, Settings, Square, Video } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { Button, cn, useSkeletonReveal } from "../../../ui-kit";
@@ -52,6 +53,11 @@ export type CameraPreviewPanelProps = {
   onStopProcessing: () => void | Promise<boolean | undefined>;
   onTestConnection: () => void;
   onEditFormChange: Dispatch<SetStateAction<Camera | null>>;
+  /**
+   * Where Camera Settings opens: a layer over the camera page, so the page stays behind it, blurred.
+   * Without one, Camera Settings takes the preview's place.
+   */
+  settingsHost?: HTMLElement | null;
 };
 
 export function CameraPreviewPanel(props: CameraPreviewPanelProps) {
@@ -83,9 +89,17 @@ export function CameraPreviewPanel(props: CameraPreviewPanelProps) {
       </div>
     );
 
-  if (isEditMode && editForm) return <CameraSettingsPanel key={activeCam.id} {...props} initialPreviewState={previewState} activeCam={activeCam} editForm={editForm} />;
+  const settings = isEditMode && editForm ? <CameraSettingsPanel key={activeCam.id} {...props} initialPreviewState={previewState} activeCam={activeCam} editForm={editForm} /> : null;
+  if (settings && !props.settingsHost) return settings;
 
-  return <CameraMonitor key={activeCam.id} {...props} activeCam={activeCam} onPreviewStateChange={setPreviewState} reveal={reveal} />;
+  // The monitor stays mounted under Camera Settings, so its live video carries on behind the blur
+  // and does not reconnect when Settings closes.
+  return (
+    <>
+      <CameraMonitor key={activeCam.id} {...props} activeCam={activeCam} onPreviewStateChange={setPreviewState} reveal={reveal} />
+      {settings && props.settingsHost ? createPortal(settings, props.settingsHost) : null}
+    </>
+  );
 }
 
 type CameraMonitorProps = CameraPreviewPanelProps & {

@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { getAccountPreferences, updateAccountPreferences } from "../services/accountService";
 import { getSystemSettings } from "../services/systemSettingsService";
 import { resolveSystemDateFormat, resolveSystemTimeFormat } from "../utils/dateTime";
+import { resolveCameraAlertRecipients, resolveIdleSignOutMinutes, resolveReportDueDay } from "../utils/systemSettings";
+import { setReportDueDay } from "../utils/reportDueDay";
 import {
   defaultDisplayPreferences,
   normalizeDisplayPreferences,
@@ -13,6 +15,8 @@ import {
   type DisplayPreferences,
   type PreferenceSaveStatus,
 } from "./systemDisplayPreferences";
+
+const EMPTY_VALUES = {};
 
 export function SystemDisplayPreferencesProvider({ authenticated, accountId, children }: { authenticated: boolean; accountId?: string; children: ReactNode }) {
   const settingsQuery = useQuery({
@@ -31,6 +35,12 @@ export function SystemDisplayPreferencesProvider({ authenticated, accountId, chi
   const interactionVersionRef = useRef(0);
   const timeFormat = resolveSystemTimeFormat(settingsQuery.data?.values["display.timeFormat"]);
   const dateFormat = resolveSystemDateFormat(settingsQuery.data?.values["display.dateFormat"]);
+  const settingsValues = settingsQuery.data?.values ?? EMPTY_VALUES;
+  const reportDueDay = resolveReportDueDay(settingsValues);
+  const idleSignOutMinutes = resolveIdleSignOutMinutes(settingsValues);
+  const cameraAlertRecipients = resolveCameraAlertRecipients(settingsValues);
+  // Report statuses are worked out in plain functions far from React; they read the due day here.
+  setReportDueDay(reportDueDay);
   const activeLocalState = localState?.accountId === accountId ? localState : null;
   const displayPreferences = activeLocalState?.preferences ?? defaultDisplayPreferences;
   const saveStatus = activeLocalState?.status ?? "idle";
@@ -118,7 +128,7 @@ export function SystemDisplayPreferencesProvider({ authenticated, accountId, chi
 
   return (
     <SystemDisplayPreferencesContext.Provider
-      value={{ timeFormat, dateFormat, displayPreferences, saveStatus, updateDisplayPreferences, resetDisplayPreferences, retryDisplayPreferencesSave }}
+      value={{ timeFormat, dateFormat, reportDueDay, idleSignOutMinutes, cameraAlertRecipients, settingsValues, displayPreferences, saveStatus, updateDisplayPreferences, resetDisplayPreferences, retryDisplayPreferencesSave }}
     >
       {children}
     </SystemDisplayPreferencesContext.Provider>

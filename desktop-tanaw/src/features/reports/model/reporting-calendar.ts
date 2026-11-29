@@ -1,4 +1,7 @@
+import { DEFAULT_REPORT_DUE_DAY, getReportDueDay } from "./report-due-day";
+
 export function getCurrentReportingPeriod() {
+
   const now = new Date();
   return reportingPeriodLabel(now);
 }
@@ -22,16 +25,18 @@ export function getReportingPeriodSubmissionError(period: string, now = new Date
 
 /**
  * Reports for a month are due on this day of the following month: October's report is due
- * November 10. The LGU portal uses the same day.
+ * November 10, unless the City's IT chose another day ("Report due day" in the LGU portal's
+ * System settings). The LGU portal uses the same day.
  */
-export const REPORT_DUE_DAY = 10;
+export const REPORT_DUE_DAY = DEFAULT_REPORT_DUE_DAY;
 
 /** The day a month's report is due, or null for a label that is not "Month YYYY". */
-function reportingPeriodDueDate(period: string): CalendarDate | null {
+function reportingPeriodDueDate(period: string, dueDay = getReportDueDay()): CalendarDate | null {
   const periodEnd = reportingPeriodEndDate(period);
   if (!periodEnd) return null;
-  return { ...addCalendarDays(periodEnd, 1), day: REPORT_DUE_DAY };
+  return { ...addCalendarDays(periodEnd, 1), day: dueDay };
 }
+
 
 /** "Nov 10, 2026" for October 2026. */
 export function formatReportingPeriodDueDate(period: string) {

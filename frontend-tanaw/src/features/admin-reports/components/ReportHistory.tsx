@@ -101,7 +101,8 @@ export function ReportHistory({
   ];
 
   return (
-    <section aria-labelledby={headingId} className="mt-5 border-t border-(--tanaw-border-soft) pt-6">
+    <section aria-labelledby={headingId} className="mt-2 border-t border-(--tanaw-border-soft) pt-6">
+
       <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
         <div>
           <h3 id={headingId} className="text-(length:--tanaw-fs-heading,1.25rem) leading-snug font-[650] tracking-[-0.01em]">
@@ -122,16 +123,16 @@ export function ReportHistory({
         )}
       </div>
 
-      <dl className="tanaw-er-figures mt-4">
+      <dl className="tanaw-er-figures mt-5">
         {figures.map((figure) => (
-          <div key={figure.label}>
+          <div key={figure.label} className="tanaw-er-figure">
             <dt>
               <span className="block text-(length:--tanaw-fs-body,1rem) font-semibold">{figure.label}</span>
               <span className="block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">{figure.sub}</span>
             </dt>
-            <dd className="m-0 mt-2">
-              <span className={cn("font-display block text-[1.5rem] leading-none font-bold tabular-nums", figure.color)}>{figure.value}</span>
-              {figure.note && <span className="mt-1.5 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{figure.note}</span>}
+            <dd className="m-0">
+              <span className={cn("font-display block text-[1.75rem] leading-none font-bold tabular-nums", figure.color)}>{figure.value}</span>
+              {figure.note && <span className="tanaw-er-figure__note">{figure.note}</span>}
             </dd>
           </div>
         ))}

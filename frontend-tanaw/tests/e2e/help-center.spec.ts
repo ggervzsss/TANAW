@@ -42,13 +42,15 @@ test("filters Staff guidance and supports title, keyword, content, empty, articl
   await expect(page.getByText("Navigate enterprises on the city map")).toHaveCount(0);
 
   const search = page.getByRole("searchbox", { name: "Search help articles" });
+  // Questions that answer the search link the same guide, so look for it among the matching guides.
+  const matchingGuides = page.getByRole("region", { name: "Matching guides" });
   await search.focus();
   await search.fill("DOT reports");
-  await expect(page.getByText("Generate and download DOT reports")).toBeVisible();
+  await expect(matchingGuides.getByText("Generate and download DOT reports")).toBeVisible();
   await search.fill("VAR 3M");
-  await expect(page.getByText("Generate and download DOT reports")).toBeVisible();
+  await expect(matchingGuides.getByText("Generate and download DOT reports")).toBeVisible();
   await search.fill("finalize it");
-  await expect(page.getByText("Generate and download DOT reports")).toBeVisible();
+  await expect(matchingGuides.getByText("Generate and download DOT reports")).toBeVisible();
   await search.fill("quantum pineapple");
   await expect(page.getByText("No help articles found")).toBeVisible();
   await page.getByRole("button", { name: "Clear help search" }).click();
@@ -56,7 +58,8 @@ test("filters Staff guidance and supports title, keyword, content, empty, articl
   await page.getByText("Review submissions for a reporting period").first().click();
   await expect(page).toHaveURL(/\/staff\/help\/staff-submit-reports$/);
   await expect(page.getByRole("heading", { name: "Review submissions", exact: true })).toBeVisible();
-  await page.getByText("Generate and download DOT reports").click();
+  // The topic's guides beside the article and its previous and next links name guides too; follow the related one.
+  await page.getByRole("region", { name: "Related guides" }).getByRole("link", { name: /Generate and download DOT reports/ }).click();
   await expect(page).toHaveURL(/\/staff\/help\/staff-final-reports$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/staff\/help\/staff-submit-reports$/);
