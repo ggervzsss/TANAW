@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import { expect, type Page, type TestInfo } from "@playwright/test";
+import { chooseReportingPeriod } from "./reports";
 
 export async function selectLightThemeInSettings(page: Page) {
   await page.getByRole("button", { name: "Open account menu" }).click();
@@ -142,8 +143,9 @@ export async function verifyThemeAndFilters(page: Page, info: TestInfo, download
   await page.screenshot({ path: info.outputPath("dark-report-history.png"), fullPage: true });
   await choose(page, "Filter reports by status", "Submitted");
   await expect(rows).toHaveCount(original.filter((row) => row.status === "Submitted").length);
-  await expect(page.getByRole("combobox", { name: "Filter reports by reporting period" })).toContainText("This Year");
-  await choose(page, "Filter reports by reporting period", "October 2026");
+  await expect(page.getByRole("button", { name: "Filter reports by reporting period" })).toContainText("This year");
+  await chooseReportingPeriod(page, "October 2026");
+  await expect(page.getByRole("button", { name: "Filter reports by reporting period" })).toContainText("October 2026");
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("October 2026");
   await expect(page.getByRole("combobox", { name: "Filter reports by status" })).toContainText("Submitted");
@@ -169,7 +171,13 @@ export async function verifyThemeAndFilters(page: Page, info: TestInfo, download
     expect((await downloaded).suggestedFilename()).toMatch(/\.pdf$/);
   }
   await page.keyboard.press("Escape");
-  await choose(page, "Filter reports by reporting period", "All Periods");
+  // The month dropdown takes the dark raised surface like the other report popups.
+  await page.getByRole("button", { name: "Filter reports by reporting period" }).click();
+  await expect(page.locator(".tanaw-month-picker-panel")).toHaveCSS("background-color", await token(page, "--theme-raised"));
+  await page.screenshot({ path: info.outputPath("dark-report-period-picker.png"), fullPage: true });
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".tanaw-month-picker-panel")).toHaveCount(0);
+  await chooseReportingPeriod(page, "All periods");
   await expect(rows).toHaveCount(original.length);
   const tones = await page.locator(".report-status").evaluateAll((nodes) => nodes.map((node) => ({ tone: node.getAttribute("data-tone"), bg: getComputedStyle(node).backgroundColor })));
   for (const tone of ["missing", "pending", "submitted", "consolidated"]) expect(tones.some((item) => item.tone === tone)).toBe(true);

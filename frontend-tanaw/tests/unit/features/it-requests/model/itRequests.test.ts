@@ -14,7 +14,6 @@ import {
   handledByLabel,
   itEnterpriseLink,
   moveOptions,
-  ownerShort,
   parseFilters,
   quickReplies,
   requestActions,
@@ -95,6 +94,8 @@ describe("IT request filters", () => {
     // The retired Handled by filter (`owner`) still loads, and is ignored.
     expect(parseFilters(new URLSearchParams("q=gate&type=account-change&status=resolved&owner=me"))).toEqual({ query: "gate", type: "Account change", status: "resolved" });
     expect(parseFilters(new URLSearchParams("type=nope&status=nope&owner="))).toEqual(defaultFilters);
+    // The retired Not picked up status choice falls back to Open, which still lists those requests (in bold).
+    expect(parseFilters(new URLSearchParams("status=not-picked-up")).status).toBe("open");
   });
 
   it("writes only the filters that differ from the defaults, keeps the selected request and drops the retired owner", () => {
@@ -120,7 +121,7 @@ describe("IT request filters", () => {
 
   it("filters by status, type and search", () => {
     const ids = (filters: Partial<typeof defaultFilters>) => filterItRequests(sample, { ...defaultFilters, ...filters }).map((item) => item.id);
-    expect(ids({ status: "not-picked-up" })).toEqual(["waiting"]);
+    expect(ids({ status: "open" })).toEqual(["carlo", "waiting", "mine"]);
     expect(ids({ status: "in-progress" })).toEqual(["carlo", "mine"]);
     expect(ids({ status: "resolved" })).toEqual(["resolved"]);
     expect(ids({ status: "approved" })).toEqual(["approved"]);
@@ -142,11 +143,11 @@ describe("IT request status", () => {
     expect(sample.map((item) => stateLabels[requestState(item)])).toEqual(["Not picked up", "In progress", "In progress", "Resolved", "Approved"]);
   });
 
-  it("says each row's progress and who has it", () => {
-    expect(requestProgress(sample[0], ME)).toEqual({ state: "not-picked-up", label: "Not picked up yet", owner: "" });
-    expect(requestProgress(sample[1], ME)).toEqual({ state: "in-progress", label: "In progress", owner: "You" });
-    expect(requestProgress(sample[2], ME)).toEqual({ state: "in-progress", label: "In progress", owner: "Carlo Mendoza" });
-    expect(requestProgress(sample[3], ME)).toEqual({ state: "resolved", label: "Resolved", owner: "Carlo Mendoza" });
+  it("says each row's progress without who has it", () => {
+    expect(requestProgress(sample[0])).toEqual({ state: "not-picked-up", label: "Not picked up yet" });
+    expect(requestProgress(sample[1])).toEqual({ state: "in-progress", label: "In progress" });
+    expect(requestProgress(sample[2])).toEqual({ state: "in-progress", label: "In progress" });
+    expect(requestProgress(sample[3])).toEqual({ state: "resolved", label: "Resolved" });
   });
 
   it("names who handles a request", () => {
@@ -154,8 +155,6 @@ describe("IT request status", () => {
     expect(handledByLabel(sample[1], ME)).toBe("You (Ana Reyes)");
     expect(handledByLabel(sample[2], ME)).toBe("Carlo Mendoza");
     expect(handledByLabel(request({ status: "Resolved" }), ME)).toBe("IT");
-    expect(ownerShort(sample[1], ME)).toBe("You");
-    expect(ownerShort(sample[0], ME)).toBe("");
   });
 
   it("writes the status line", () => {

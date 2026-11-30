@@ -246,6 +246,19 @@ test("shows the map, Most Visited, Peak Occupancy and the recent lists from real
   await expect(requests.getByText("In progress")).toBeVisible();
   await expect(requests.getByRole("link", { name: "View all requests" })).toHaveAttribute("href", "/admin/requests");
 
+  // Beside the insights column, the map runs to the end of Peak Occupancy at any width, not short of it.
+  const mapEndsWithPeak = async () => {
+    const mapBox = (await page.locator(".tanaw-dashboard-map").boundingBox())!;
+    const peakBox = (await page.getByRole("region", { name: "Peak Occupancy" }).boundingBox())!;
+    return Math.round(Math.abs(mapBox.y + mapBox.height - (peakBox.y + peakBox.height)));
+  };
+  await expect.poll(mapEndsWithPeak).toBeLessThanOrEqual(2);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await expect.poll(mapEndsWithPeak).toBeLessThanOrEqual(2);
+  await page.setViewportSize({ width: 1180, height: 800 });
+  await expect.poll(mapEndsWithPeak).toBeLessThanOrEqual(2);
+  await page.setViewportSize({ width: 1280, height: 720 });
+
   await waitForStillPage(page);
   await page.screenshot({ path: testInfo.outputPath("admin-dashboard-light.png"), fullPage: true });
 

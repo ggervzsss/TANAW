@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { requestPlace } from "@/features/alerts-monitor/model";
 import type { Request } from "@/shared/services/requests";
 import { Button, cn, openRowFromClick } from "@/shared/ui-kit";
-import { requestProgress, stateDotClass, stateTextClass, type Viewer } from "../model";
+import { requestProgress, stateDotClass, stateTextClass } from "../model";
 import "../itRequests.css";
 
 type ITRequestTableProps = {
@@ -13,7 +13,6 @@ type ITRequestTableProps = {
    * the way, and the request's type and time read under its title.
    */
   compact: boolean;
-  viewer: Viewer;
   /** "3:15 PM" today, "Yesterday, 3:15 PM", then the date and time. */
   formatReceived: (value: string) => string;
   onSelect: (request: Request) => void;
@@ -26,11 +25,11 @@ type ITRequestTableProps = {
 
 /**
  * Requests waiting for IT, as a table: the request and its type, the place, when it arrived, its
- * progress and who has it, the reference number, and Start on it for one nobody has picked up. A
+ * progress, the reference number, and Start on it for one nobody has picked up. A
  * row opens as a whole (its title is the button); the open request's row keeps the green tint.
  * On phones each row stacks into a short record.
  */
-export function ITRequestTable({ requests, selectedId, compact, viewer, formatReceived, onSelect, onStart, startingId, empty }: ITRequestTableProps) {
+export function ITRequestTable({ requests, selectedId, compact, formatReceived, onSelect, onStart, startingId, empty }: ITRequestTableProps) {
   if (requests.length === 0) return <div className="border-t border-(--tanaw-border-soft)">{empty}</div>;
   return (
     <table className="it-requests-table" data-compact={compact || undefined} aria-label="Requests">
@@ -62,7 +61,6 @@ export function ITRequestTable({ requests, selectedId, compact, viewer, formatRe
             key={request.id}
             request={request}
             selected={request.id === selectedId}
-            viewer={viewer}
             received={formatReceived(request.createdAt)}
             onSelect={onSelect}
             onStart={onStart}
@@ -77,7 +75,6 @@ export function ITRequestTable({ requests, selectedId, compact, viewer, formatRe
 function RequestRow({
   request,
   selected,
-  viewer,
   received,
   onSelect,
   onStart,
@@ -85,13 +82,12 @@ function RequestRow({
 }: {
   request: Request;
   selected: boolean;
-  viewer: Viewer;
   received: string;
   onSelect: (request: Request) => void;
   onStart: (request: Request) => void;
   startingId: string | null;
 }) {
-  const progress = requestProgress(request, viewer);
+  const progress = requestProgress(request);
   const waiting = progress.state === "not-picked-up";
   return (
     <tr data-request-row={request.id} data-selected={selected || undefined} onClick={openRowFromClick} className="tanaw-row-link">
@@ -145,24 +141,12 @@ function RequestRow({
   );
 }
 
-/**
- * The request's progress: a dot and its state, then who has it. The state never breaks mid-phrase,
- * and when who has it wraps under the state, its leading dot is clipped like the meta line's.
- */
+/** The request's progress: a dot and its state, on one line. Who has it is in the request's details. */
 function Progress({ progress }: { progress: ReturnType<typeof requestProgress> }) {
   return (
-    <span className="it-requests-table__progress-line">
-      <span className="it-requests-table__progress">
-        <span className="it-requests-table__state">
-          <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", stateDotClass[progress.state])} />
-          <span className={stateTextClass[progress.state]}>{progress.label}</span>
-        </span>
-        {progress.owner && (
-          <span className="it-requests-table__owner">
-            <span className="it-requests-table__sep">·</span> {progress.owner}
-          </span>
-        )}
-      </span>
+    <span className="it-requests-table__state">
+      <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", stateDotClass[progress.state])} />
+      <span className={stateTextClass[progress.state]}>{progress.label}</span>
     </span>
   );
 }

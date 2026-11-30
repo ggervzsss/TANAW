@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AccountSummary, FinalReport, IntakeReport, MapEnterprise, ReportEnterprise, SystemLog } from "@/shared/types";
 import {
+  allSubmitted,
   buildEnterpriseProfiles,
   buildMonthEntry,
   buildReportRows,
@@ -14,7 +15,6 @@ import {
   pendingNote,
   reviewersByReport,
   summarizeYear,
-  yearOptionNote,
 } from "../../../../../src/features/admin-reports/model/enterpriseReports";
 import { periodLabel, type MonthKey } from "../../../../../src/features/admin-reports/model/reportMonths";
 
@@ -95,10 +95,10 @@ function mapEntry(id: string, configured: number, healthy: number): MapEnterpris
 const october: MonthKey = { year: 2026, monthIndex: 9 };
 
 describe("cameraSummary", () => {
-  it("says how many cameras are set up and monitoring", () => {
-    expect(cameraSummary(mapEntry("a", 6, 6))).toBe("6, all monitoring");
-    expect(cameraSummary(mapEntry("a", 6, 4))).toBe("6, 4 monitoring");
-    expect(cameraSummary(mapEntry("a", 2, 0))).toBe("2, none monitoring");
+  it("says how many cameras are monitoring out of all set up", () => {
+    expect(cameraSummary(mapEntry("a", 6, 6))).toBe("6/6");
+    expect(cameraSummary(mapEntry("a", 6, 4))).toBe("4/6");
+    expect(cameraSummary(mapEntry("a", 2, 0))).toBe("0/2");
     expect(cameraSummary(mapEntry("a", 0, 0))).toBe("None set up");
     expect(cameraSummary(undefined)).toBeNull();
   });
@@ -107,7 +107,7 @@ describe("cameraSummary", () => {
 describe("buildEnterpriseProfiles", () => {
   it("joins contact, registration and camera details by enterprise ID", () => {
     const [profile] = buildEnterpriseProfiles([enterprise("market", "Public Market")], [account("market", "2025-01-15T08:00:00")], [mapEntry("market", 6, 6)], []);
-    expect(profile).toMatchObject({ contactPerson: "Edwin Ramos", email: "market@example.test", phone: "0917 555 0101", cameras: "6, all monitoring", firstMonth: { year: 2025, monthIndex: 0 } });
+    expect(profile).toMatchObject({ contactPerson: "Edwin Ramos", email: "market@example.test", phone: "0917 555 0101", cameras: "6/6", firstMonth: { year: 2025, monthIndex: 0 } });
     expect(profile.registeredAt?.getFullYear()).toBe(2025);
   });
 
@@ -154,6 +154,24 @@ describe("buildReportRows", () => {
     expect(rows).toHaveLength(4);
     expect(rows.every((row) => row.entry.submission === "Pending")).toBe(true);
     expect(rows[0].entry.submissionNote).toBe("Due Dec 10");
+  });
+
+  it("sorts by the date sent, first sent first, once every enterprise has sent its report", () => {
+    const sentAll = indexReports([
+      report("sent", "September", 2026, { submittedAt: "2026-10-07T09:00:00" }),
+      report("late", "September", 2026, { submittedAt: "2026-10-09T09:00:00" }),
+      report("old", "September", 2026, { submittedAt: "2026-10-02T09:00:00" }),
+    ]);
+    const september: MonthKey = { year: 2026, monthIndex: 8 };
+    const rows = buildReportRows(profiles, sentAll, reviewers, september, today);
+    expect(allSubmitted(rows)).toBe(true);
+    expect(rows.map((row) => row.enterprise.name)).toEqual(["Cuyab Museum", "Bayside Park", "Aplaya Resort"]);
+  });
+
+  it("keeps the status and name order while any report is still out", () => {
+    const rows = buildReportRows(profiles, reports, reviewers, october, today);
+    expect(allSubmitted(rows)).toBe(false);
+    expect(allSubmitted([])).toBe(false);
   });
 
   it("filters by search, enterprise and submission status", () => {
@@ -213,13 +231,11 @@ describe("report history", () => {
     const summary = summarizeYear(2026, entries);
     expect(summary.submitted).toBe(9);
     expect(summary.due).toBe(10);
-    expect(yearOptionNote(summary)).toBe("9 of 10 submitted");
     expect(pendingNote(summary)).toBe("November, due Dec 10");
     expect(missingNote(summary)).toBe("July");
     const empty = summarizeYear(2025, []);
     expect(pendingNote(empty)).toBe("None in 2025");
     expect(missingNote(empty)).toBe("None in 2025");
-    expect(yearOptionNote(empty)).toBe("None due yet");
   });
 
   it("shows every month when the opened month is beyond the first six", () => {

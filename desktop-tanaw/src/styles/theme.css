@@ -286,7 +286,7 @@ html.dark .camera-preview-state {
 }
 
 /* Reports: nested tonal surfaces, quiet table rules and paired state colors. */
-html.dark .enterprise-shell .tanaw-reports-workspace :is(.report-system-count p, .report-history-filters > label > span) {
+html.dark .enterprise-shell .tanaw-reports-workspace :is(.report-system-count p, .report-history-filters > :is(label, .report-history-filter) > span) {
   color: var(--theme-secondary);
 }
 html.dark .tanaw-reports-workspace {
@@ -337,7 +337,7 @@ html.dark .enterprise-shell .tanaw-reports-workspace :is(.report-origin-table-sc
 html.dark .enterprise-shell .tanaw-reports-workspace .report-origin-table {
   background: var(--theme-surface);
 }
-html.dark .enterprise-shell .tanaw-reports-workspace :is(.report-origin-table input, .report-history-filters [role="combobox"]) {
+html.dark .enterprise-shell .tanaw-reports-workspace :is(.report-origin-table input, .report-history-filters :is([role="combobox"], .tanaw-month-picker-trigger)) {
   background: var(--theme-inset);
   color: var(--theme-text);
   border-color: var(--theme-border-soft);
@@ -347,7 +347,7 @@ html.dark .enterprise-shell .tanaw-reports-workspace :is(.report-origin-table in
 html.dark
   .enterprise-shell
   .tanaw-reports-workspace
-  :is(.report-information-fields dd > svg, .report-next-steps h3 svg, .report-history-filters [role="combobox"] svg, .report-view-action, .reports-text-button) {
+  :is(.report-information-fields dd > svg, .report-next-steps h3 svg, .report-history-filters :is([role="combobox"], .tanaw-month-picker-trigger) svg, .report-view-action, .reports-text-button) {
   color: var(--theme-accent) !important;
 }
 html.dark .enterprise-shell .tanaw-reports-workspace .reports-button {

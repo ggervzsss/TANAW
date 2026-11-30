@@ -233,7 +233,7 @@ async function choose(page: Page, filter: string, option: string) {
   await page.getByRole("option", { name: option, exact: true }).click();
 }
 
-test("lists open requests in a table at full width, and starts on one from its row", async ({ page }) => {
+test("lists open requests in a table at full width, and starts on one from its row", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const api = await openRequests(page);
 
@@ -258,7 +258,8 @@ test("lists open requests in a table at full width, and starts on one from its r
   expect(tableBox && statusBox && Math.abs(tableBox.x + tableBox.width - (statusBox.x + statusBox.width)) < 24).toBeTruthy();
 
   await expect(row(page, "Gate A camera")).toContainText("In progress");
-  await expect(row(page, "Gate A camera")).toContainText("· Carlo Mendoza");
+  // The status shows alone; who has the request is in its details.
+  await expect(row(page, "Gate A camera")).not.toContainText("Carlo Mendoza");
   const entrance = row(page, "Entrance camera keeps disconnecting");
   await expect(entrance).toContainText("Desktop app or camera problem");
   await expect(entrance).toContainText("Balon ni Lolo Uweng");
@@ -271,8 +272,13 @@ test("lists open requests in a table at full width, and starts on one from its r
   await entrance.getByRole("button", { name: "Start on it (REQ-000148)" }).click();
   await expect.poll(() => api.calls.map((call) => call.path)).toContain("req-entrance/start");
   await expect(page.getByText("You are on REQ-000148")).toBeVisible();
-  await expect(entrance).toContainText("· You");
+  await expect(entrance).toContainText("In progress");
+  await expect(entrance).not.toContainText("· You");
   await expect(entrance.getByRole("button", { name: /^Start on it/ })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("it-requests-table-light.png") });
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: testInfo.outputPath("it-requests-table-dark.png") });
+  await page.evaluate(() => document.documentElement.classList.remove("dark"));
   // Starting from the row does not open the request.
   await expect(page).not.toHaveURL(/request=/);
 });
@@ -374,7 +380,7 @@ test("keeps the filters in the address and clears them", async ({ page }) => {
   // Open requests come before closed ones.
   await expect(rows(page).last()).toContainText("Correct the September visitor total");
   await expect(row(page, "Correct the September visitor total")).toContainText("Resolved");
-  await expect(row(page, "Correct the September visitor total")).toContainText("· You");
+  await expect(row(page, "Correct the September visitor total")).not.toContainText("· You");
 
   await page.getByRole("searchbox", { name: "Search" }).fill("nothing like this");
   await expect(page).toHaveURL(/q=nothing/);
@@ -384,10 +390,16 @@ test("keeps the filters in the address and clears them", async ({ page }) => {
   await expect(rows(page)).toHaveCount(4);
   await expect(page.getByRole("button", { name: "Clear filters" })).toHaveCount(0);
 
+  // The retired Not picked up status choice falls back to Open; the rows still say Not picked up yet.
   await page.goto("/it/requests?type=account-change&status=not-picked-up");
   await expect(rows(page)).toHaveCount(2);
   await expect(page.getByRole("combobox", { name: "Type" })).toContainText("Account change");
-  await expect(page.getByRole("combobox", { name: "Status" })).toContainText("Not picked up");
+  await expect(page.getByRole("combobox", { name: "Status" })).toContainText("Open");
+  await expect(rows(page).first()).toContainText("Not picked up yet");
+  await page.getByRole("combobox", { name: "Status" }).click();
+  await expect(page.getByRole("option", { name: "In progress" })).toBeVisible();
+  await expect(page.getByRole("option", { name: /^Not picked up/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Clear filters" })).toBeVisible();
 });
 

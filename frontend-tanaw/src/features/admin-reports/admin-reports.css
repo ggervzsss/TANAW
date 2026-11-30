@@ -196,109 +196,17 @@
 }
 
 /*
- * The report details sheet: it slides in from the right over the blurred page and sits on the
- * page's own green-washed surface, not a white card. Sections are split by hairlines; the header
- * stays while the body scrolls, and takes its hairline once something scrolls under it.
+ * The report details page: one enterprise's report status, facts and history on the page's own
+ * green wash, under the page title. Sections are split by hairlines; the body is a size container
+ * so the month list drops columns by the space it has, not the window.
  */
-.tanaw-er-sheet-backdrop {
-  --tanaw-er-sheet-width: min(74rem, calc(100vw - 5rem));
-  --tanaw-er-gutter: clamp(1.25rem, 3vw, 2.75rem);
-}
-
-.tanaw-er-sheet {
-  max-width: var(--tanaw-er-sheet-width);
-  border-left: 1px solid color-mix(in srgb, var(--tanaw-accent-ink) 22%, transparent);
-  background-color: var(--tanaw-page-bg);
-  background-image: var(--tanaw-top-wash);
-  background-repeat: no-repeat;
-  box-shadow: -28px 0 60px -40px rgb(3 20 12 / 0.55);
-}
-
-@media (max-width: 47.99rem) {
-  .tanaw-er-sheet {
-    max-width: none;
-    border-left: 0;
-    box-shadow: none;
-  }
-}
-
-.tanaw-er-sheet__header {
-  display: flex;
-  flex: none;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1.25rem;
-  padding: max(1.75rem, env(safe-area-inset-top)) var(--tanaw-er-gutter) 1.25rem;
-  border-bottom: 1px solid transparent;
-  transition: border-color 200ms var(--ease-tanaw-out);
-}
-
-.tanaw-er-sheet__header[data-scrolled] {
-  border-bottom-color: var(--tanaw-border-soft);
-}
-
-.tanaw-er-sheet__eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin: 0 0 0.375rem;
-  color: var(--tanaw-accent-ink);
-  font-size: var(--tanaw-fs-meta, 0.875rem);
-  font-weight: 650;
-}
-
-.tanaw-er-sheet__eyebrow::before {
-  content: "";
-  width: 1.125rem;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--tanaw-accent-ink) 0 60%, var(--tanaw-gold-line) 60%);
-}
-
-.tanaw-er-sheet__close {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  margin: -0.25rem -0.5rem 0 0;
-  border-radius: 999px;
-  color: var(--tanaw-text-secondary);
-  background: var(--tanaw-control-bg);
-  transition:
-    background-color 200ms var(--ease-tanaw-out),
-    color 200ms var(--ease-tanaw-out),
-    rotate 220ms var(--ease-tanaw-out),
-    scale 120ms var(--ease-tanaw-out);
-}
-
-.tanaw-er-sheet__close:hover {
-  color: var(--tanaw-text);
-  background: var(--tanaw-control-bg-hover);
-  rotate: 90deg;
-}
-
-.tanaw-er-sheet__close:active {
-  scale: 0.92;
-}
-
-.tanaw-er-sheet__close:focus-visible {
-  outline: 2px solid var(--tanaw-focus-ring);
-  outline-offset: 2px;
-}
-
-.tanaw-er-sheet__body {
+.tanaw-er-detail {
   container-type: inline-size;
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: 0 var(--tanaw-er-gutter) max(2.5rem, env(safe-area-inset-bottom));
+  padding-bottom: max(2.5rem, env(safe-area-inset-bottom));
 }
 
-/* The opened month: its status, how late or when due, and its report ID at the far end. */
-.tanaw-er-sheet__status {
+/* The viewed month: its status, how late or when due, and its report ID at the far end. */
+.tanaw-er-detail__status {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -307,7 +215,7 @@
   border-block: 1px solid var(--tanaw-border-soft);
 }
 
-.tanaw-er-sheet__code {
+.tanaw-er-detail__code {
   margin-left: auto;
   color: var(--tanaw-text-muted);
   font-size: var(--tanaw-fs-meta, 0.875rem);
@@ -315,7 +223,7 @@
 }
 
 @container (width < 34rem) {
-  .tanaw-er-sheet__code {
+  .tanaw-er-detail__code {
     margin-left: 0;
     flex-basis: 100%;
   }
@@ -357,26 +265,28 @@
   }
 }
 
-/* The year's three figures: the number first, then what it counts. Open, split only by air. */
+/*
+ * The year's three figures: what each counts, then the number and its note. One row between two
+ * hairlines, the figures split by hairlines of their own, no boxes.
+ */
 .tanaw-er-figures {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.25rem 2.5rem;
-  margin: 0;
-  padding-bottom: 1.5rem;
-  border-bottom: 1px solid var(--tanaw-border-soft);
+  margin: 1rem 0 0;
+  border-block: 1px solid var(--tanaw-border-soft);
 }
 
 .tanaw-er-figure {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
   min-width: 0;
+  padding: 0.875rem 1.25rem;
 }
 
-/* The figure reads before its label. */
-.tanaw-er-figure > dd {
-  order: -1;
+.tanaw-er-figure:first-child {
+  padding-left: 0;
+}
+
+.tanaw-er-figure + .tanaw-er-figure {
+  border-left: 1px solid var(--tanaw-border-soft);
 }
 
 .tanaw-er-figure__note {
@@ -388,7 +298,16 @@
 
 @container (width < 36rem) {
   .tanaw-er-figures {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tanaw-er-figure {
+    padding-inline: 0;
+  }
+
+  .tanaw-er-figure + .tanaw-er-figure {
+    border-top: 1px solid var(--tanaw-border-soft);
+    border-left: 0;
   }
 }
 
@@ -417,7 +336,7 @@
   white-space: nowrap;
 }
 
-/* Narrower sheets drop the report ID and reviewer columns; the report log still names both. */
+/* Narrower pages drop the report ID and reviewer columns; the report log still names both. */
 @container (width < 58rem) {
   .tanaw-er-month-cols {
     grid-template-columns: 18px minmax(8rem, 1.2fr) minmax(9.25rem, 1fr) minmax(7.25rem, 0.9fr) minmax(8.25rem, 0.9fr);
@@ -582,9 +501,7 @@
   .tanaw-er-month-row,
   .tanaw-er-month-chevron,
   .tanaw-er-more,
-  .tanaw-er-more svg,
-  .tanaw-er-sheet__header,
-  .tanaw-er-sheet__close {
+  .tanaw-er-more svg {
     transition: none;
   }
 
@@ -602,13 +519,5 @@
   .tanaw-er-log,
   .tanaw-er-fade {
     animation: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .tanaw-er-sheet__close:hover,
-  .tanaw-er-sheet__close:active {
-    rotate: none;
-    scale: none;
   }
 }

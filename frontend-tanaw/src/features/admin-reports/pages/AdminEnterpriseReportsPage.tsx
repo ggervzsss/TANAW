@@ -1,16 +1,17 @@
 import { FileSearch } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { currentReportingMonth, monthIndexOf } from "@/features/reports/model/reportStatuses";
 import { Alert, Button, EmptyState, MonthPicker, Pagination, PortalPageHeader, SearchField, Select, Skeleton } from "@/shared/ui-kit";
 import { PhoneFilterSheet } from "@/features/admin-enterprises/components/PhoneFilterSheet";
 import { EnterpriseReportList } from "../components/EnterpriseReportList";
-import { EnterpriseReportModal } from "../components/EnterpriseReportModal";
+import { EnterpriseReportDetail } from "../components/EnterpriseReportDetail";
 import { useEnterpriseReportsData } from "../hooks/useEnterpriseReportsData";
 import { buildReportRows, filterReportRows, type SubmissionFilter } from "../model/enterpriseReports";
 import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
 import { readReportLink, withReportClosed, withReportMonth, withReportOpen } from "../model/reportLinks";
 import { minMonth, monthFromKeyId, monthKeyId, monthOfDate, periodLabel, type MonthKey } from "../model/reportMonths";
+import { routes } from "@/app/routers/routes";
 import "../admin-reports.css";
 
 const PAGE_SIZE = 10;
@@ -31,7 +32,8 @@ function defaultReportingMonth(today: Date): MonthKey {
  * Enterprise Reports (admin): who sent the monthly report for a reporting month, when it arrived and where
  * it is in review. The reporting month and an open enterprise live in the address
  * (`?enterprise=<enterpriseId>&month=October&year=2026`, see model/reportLinks.ts), so other screens can
- * link straight to one enterprise's report details.
+ * link straight to one enterprise's report details. An open enterprise takes the whole page; its
+ * back link (and the browser's Back) returns to the list with its filters, page and focus kept.
  */
 export function AdminEnterpriseReportsPage() {
   const [today] = useState(() => new Date());
@@ -94,7 +96,41 @@ export function AdminEnterpriseReportsPage() {
     setPage(1);
   };
   const openEnterprise = (id: string) => setSearchParams(withReportOpen(searchParams, id, month));
-  const closeEnterprise = () => setSearchParams(withReportClosed(searchParams));
+  const backToList = `${routes.admin.reports}?${withReportClosed(searchParams).toString()}`;
+
+  // Opening an enterprise starts its page at the top; coming back puts focus on the row it was opened from.
+  const lastOpened = useRef<string | null>(null);
+  useEffect(() => {
+    if (link.enterpriseId) {
+      lastOpened.current = link.enterpriseId;
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    const id = lastOpened.current;
+    if (!id) return;
+    lastOpened.current = null;
+    document.querySelector<HTMLElement>(`[data-enterprise-id="${CSS.escape(id)}"]`)?.focus();
+  }, [link.enterpriseId]);
+
+  if (link.enterpriseId && (openProfile || isLoading)) {
+    return openProfile ? (
+      <EnterpriseReportDetail
+        key={`${openProfile.id}-${monthId}`}
+        profile={openProfile}
+        viewedMonth={month}
+        latestDue={latestDue}
+        reportIndex={reportIndex}
+        reviewers={reviewers}
+        logs={logs}
+        finalReports={finalReports}
+        today={today}
+        backTo={backToList}
+        onMonthChange={(next) => setSearchParams(withReportMonth(searchParams, next), { replace: true })}
+      />
+    ) : (
+      <ReportDetailSkeleton backTo={backToList} />
+    );
+  }
 
   return (
     <div className="w-full">
@@ -171,7 +207,7 @@ export function AdminEnterpriseReportsPage() {
         />
       ) : (
         <>
-          <EnterpriseReportList rows={pageRows} openEnterpriseId={openProfile?.id ?? null} onOpen={openEnterprise} />
+          <EnterpriseReportList rows={pageRows} onOpen={openEnterprise} />
           <Pagination
             page={currentPage}
             pageCount={pageCount}
@@ -182,20 +218,36 @@ export function AdminEnterpriseReportsPage() {
           />
         </>
       )}
+    </div>
+  );
+}
 
-      {openProfile && (
-        <EnterpriseReportModal
-          key={`${openProfile.id}-${monthId}`}
-          profile={openProfile}
-          viewedMonth={month}
-          reportIndex={reportIndex}
-          reviewers={reviewers}
-          logs={logs}
-          finalReports={finalReports}
-          today={today}
-          onClose={closeEnterprise}
-        />
-      )}
+/** An enterprise's report page while the lists load: the back link, the title, then the status and facts lines. */
+function ReportDetailSkeleton({ backTo }: { backTo: string }) {
+  return (
+    <div className="w-full">
+      <PortalPageHeader
+        back={{ to: backTo, label: "Enterprise Reports", ariaLabel: "Back to Enterprise Reports" }}
+        className="mb-6"
+        title={
+          <>
+            <span className="sr-only">Loading enterprise report</span>
+            <Skeleton className="inline-block h-[0.8em] w-md max-w-full align-middle" />
+          </>
+        }
+        description={<Skeleton className="inline-block h-4 w-sm max-w-full align-middle" />}
+      />
+      <div aria-hidden="true" className="border-y border-(--tanaw-border-soft) py-4">
+        <Skeleton className="h-4 w-64 max-w-full" />
+      </div>
+      <div aria-hidden="true" className="grid grid-cols-3 gap-10 py-6 max-sm:grid-cols-1 max-sm:gap-4">
+        {[0, 1, 2].map((index) => (
+          <span key={index} className="block">
+            <Skeleton className="h-3 w-28" />
+            <Skeleton className="mt-2 h-4 w-32" />
+          </span>
+        ))}
+      </div>
     </div>
   );
 }
