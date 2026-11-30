@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# Load TANAW's generated development dataset into the local backend and the desktop app.
+# See docs/mock-data.md for what it creates.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+DESKTOP_ROOT="$REPO_ROOT/desktop-tanaw"
+BACKEND_ROOT="$REPO_ROOT/backend-tanaw"
+ML_PORT="${TANAW_ML_SERVICE_PORT:-8765}"
+
+usage() {
+  echo "Usage: ./scripts/mockdata-on [--now ISO_TIME]"
+  echo "Replaces the generated TANAW dataset in the backend and the desktop app, then keeps"
+  echo "the generated places checking in. Close the TANAW desktop app first."
+  echo "Options are passed to the backend command: docker compose exec backend uv run mock-data on."
+}
+
+for ARG in "$@"; do
+  case "$ARG" in
+    -h | --help)
+      usage
+      echo
+      cd "$REPO_ROOT"
+      exec docker compose exec -T backend uv run mock-data on --help
+      ;;
+  esac
+done
+
+refuse_if_desktop_running() {
+  if pgrep -af "electron.*$DESKTOP_ROOT" >/dev/null 2>&1; then
+    echo "TANAW is still running. Use the tray menu to Quit TANAW and stop npm run dev with Ctrl+C, then run this again." >&2
+    exit 1
+  fi
+  local listener_pid=""
+  if command -v lsof >/dev/null 2>&1; then
+    listener_pid="$(lsof -nP -iTCP:"$ML_PORT" -sTCP:LISTEN -t 2>/dev/null | head -n 1 || true)"
+  elif command -v ss >/dev/null 2>&1; then
+    if [ -n "$(ss -Hltn "sport = :$ML_PORT" 2>/dev/null || true)" ]; then
+      listener_pid="unknown"
+    fi
+  fi
+  if [ -z "$listener_pid" ]; then
+    return 0
+  fi
+  local listener_command=""
+  if [ "$listener_pid" != "unknown" ]; then
+    listener_command="$(ps -p "$listener_pid" -o command= 2>/dev/null || true)"
+  fi
+  if [[ "$listener_command" == *"$DESKTOP_ROOT/ml-service"* ]]; then
+    echo "The TANAW ML service is still running (PID $listener_pid on port $ML_PORT). Quit TANAW from its tray menu and stop npm run dev, then run this again." >&2
+  else
+    echo "Port $ML_PORT is in use (PID $listener_pid). Stop that process, or quit TANAW, before loading desktop data." >&2
+  fi
+  exit 1
+}
+
+if command -v python3 >/dev/null 2>&1; then
+  PYTHON=(python3)
+else
+  PYTHON=(uv run --no-project --quiet python)
+fi
+
+# Reads the JSON document that a command printed (skipping any lines before it) from stdin.
+#   get KEY[.KEY...]  print one value (empty when missing)
+#   on-summary        print the sign-in summary of `mock-data on`
+#   desktop-summary   print one line about the desktop import
+read -r -d '' JSON_TOOL <<'PY' || true
+import json
+import sys
+
+
+def document():
+    lines = sys.stdin.read().splitlines(keepends=True)
+    start = next((i for i, line in enumerate(lines) if line.startswith("{")), None)
+    if start is None:
+        sys.exit("No JSON summary was printed.")
+    value, _ = json.JSONDecoder().raw_decode("".join(lines[start:]))
+    return value
+
+
+def pick(data, path):
+    for key in path.split("."):
+        data = data.get(key) if isinstance(data, dict) else None
+    return data
+
+
+data = document()
+mode = sys.argv[1]
+if mode == "get":
+    value = pick(data, sys.argv[2])
+    print("" if value is None else value)
+elif mode == "on-summary":
+    sign_in = data.get("desktopSignIn") or {}
+    months = data.get("desktopMonths") or {}
+    data_range = data.get("range") or {}
+    print(f"Data range: {data_range.get('start')} to {data_range.get('end')} (generated {data.get('generatedAt')})")
+    print()
+    print(f"Desktop sign-in ({sign_in.get('enterpriseName')})")
+    print(f"  Email:          {sign_in.get('email')}")
+    print(f"  Enterprise ID:  {sign_in.get('enterpriseId')}")
+    print(f"  Password:       {sign_in.get('password')}")
+    print()
+    print("Enterprise accounts (all use the password above):")
+    for item in data.get("enterprises") or []:
+        print(f"  {item.get('name'):<34} {item.get('email'):<38} {item.get('enterpriseId')}")
+    print()
+    pending = ", ".join(months.get("pending") or []) or "none"
+    missing = ", ".join(months.get("missing") or []) or "none"
+    print(f"Desktop reports: Pending {pending}; Missing {missing}.")
+    fault = data.get("fault")
+    if fault:
+        print(f"Camera fault: {fault.get('enterprise')}, {fault.get('camera')} ({fault.get('alertCode')}, {fault.get('status')}).")
+    print(f"Reports are reviewed and consolidated as {data.get('preparedBy')}.")
+    print("Portal: sign in with the existing development accounts (by default it@email.com, admin@email.com and staff@email.com).")
+    for warning in data.get("warnings") or []:
+        print(f"Warning: {warning}")
+elif mode == "desktop-summary":
+    print(
+        f"Desktop ledger: {data.get('daysWritten')} days ({data.get('firstDay')} to {data.get('lastDay')}), "
+        f"{data.get('visits')} visits, {data.get('submissions')} sent reports, {data.get('drafts')} report drafts."
+    )
+    print(f"  Saved in {data.get('databasePath')}")
+else:
+    sys.exit(f"Unknown mode {mode}.")
+PY
+
+json_tool() {
+  "${PYTHON[@]}" -c "$JSON_TOOL" "$@"
+}
+
+refuse_if_desktop_running
+cd "$REPO_ROOT"
+
+echo "Generating the backend dataset (this takes about a minute)..."
+if ! BACKEND_OUTPUT="$(docker compose exec -T backend uv run mock-data on "$@")"; then
+  echo "[FAILED] mockdata-on: The backend dataset was not created. Nothing was changed on the desktop." >&2
+  exit 1
+fi
+
+BUNDLE_IN_CONTAINER="$(json_tool get bundlePath <<<"$BACKEND_OUTPUT")"
+case "$BUNDLE_IN_CONTAINER" in
+  /app/*) BUNDLE="$BACKEND_ROOT/${BUNDLE_IN_CONTAINER#/app/}" ;;
+  *)
+    echo "[FAILED] mockdata-on: The desktop bundle was written to $BUNDLE_IN_CONTAINER, outside the backend-tanaw folder that Docker shares with this computer." >&2
+    exit 1
+    ;;
+esac
+if [ ! -f "$BUNDLE" ]; then
+  echo "[FAILED] mockdata-on: The backend dataset is in place, but the desktop bundle is missing at $BUNDLE. Check that Docker mounts backend-tanaw at /app, then run ./scripts/mockdata-on again." >&2
+  exit 1
+fi
+
+echo "Loading the desktop enterprise's local data (this takes about half a minute)..."
+if ! DESKTOP_OUTPUT="$(npm --prefix "$DESKTOP_ROOT" run mock-data -- seed --bundle "$BUNDLE")"; then
+  echo "[FAILED] mockdata-on: The backend dataset is in place, but the desktop data was not loaded. Fix the problem above and run ./scripts/mockdata-on again." >&2
+  exit 1
+fi
+
+if ! docker compose exec -d backend uv run mock-data feed; then
+  echo "[FAILED] mockdata-on: The data is loaded, but live check-ins could not be started. Run: docker compose exec -d backend uv run mock-data feed" >&2
+  exit 1
+fi
+
+echo
+echo "[SUCCESS] mockdata-on: Backend and desktop data loaded; live check-ins started."
+echo
+json_tool on-summary <<<"$BACKEND_OUTPUT"
+json_tool desktop-summary <<<"$DESKTOP_OUTPUT"
+echo "Live check-ins continue every 30 seconds until ./scripts/mockdata-off, the next mockdata-on, or a backend restart."

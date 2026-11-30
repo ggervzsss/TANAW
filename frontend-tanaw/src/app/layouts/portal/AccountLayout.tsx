@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { routes } from "@/app/routers/routes";
 import { isRoleSettingsPath } from "@/app/routers/roleRoutes";
 import { scheduleAuthorizedRoutePreload } from "@/app/routers/routeModules";
@@ -22,7 +22,6 @@ type AccountLayoutProps = {
 export function AccountLayout({ role }: AccountLayoutProps) {
   const theme = usePortalThemePreference();
   const mainRef = useRef<HTMLElement>(null);
-  const typedBufferRef = useRef("");
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const token = useAuthStore((state) => state.token);
@@ -38,7 +37,6 @@ export function AccountLayout({ role }: AccountLayoutProps) {
     },
     [pathname],
   );
-  const [isDevLogUnlocked, setIsDevLogUnlocked] = useState(false);
   const isSettings = isRoleSettingsPath(role, pathname);
   const title = pageHeader?.pathname === pathname ? pageHeader.title : undefined;
   const titleClassName = "tanaw-page-title tanaw-page-title--signed mb-7 shrink-0 max-sm:mb-5";
@@ -101,37 +99,6 @@ export function AccountLayout({ role }: AccountLayoutProps) {
     };
   }, [scrollStateKey]);
 
-  useEffect(() => {
-    typedBufferRef.current = "";
-    if (pathname !== routes.it.devLog) {
-      const resetDevLogUnlock = window.setTimeout(() => setIsDevLogUnlocked(false), 0);
-      return () => window.clearTimeout(resetDevLogUnlock);
-    }
-    return undefined;
-  }, [pathname]);
-
-  useEffect(() => {
-    if (role !== "it" || import.meta.env.PROD) return undefined;
-
-    const unlockPhrase = "devlog";
-    const handleDevLogShortcut = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (event.key.length !== 1) return;
-
-      const nextBuffer = `${typedBufferRef.current}${event.key.toLowerCase()}`.slice(-unlockPhrase.length);
-      typedBufferRef.current = nextBuffer;
-
-      if (nextBuffer === unlockPhrase) {
-        setIsDevLogUnlocked(true);
-        typedBufferRef.current = "";
-        navigate(routes.it.devLog);
-      }
-    };
-
-    window.addEventListener("keydown", handleDevLogShortcut);
-    return () => window.removeEventListener("keydown", handleDevLogShortcut);
-  }, [navigate, role]);
-
   const outlet = (
     <Suspense fallback={<PortalRouteSkeleton pathname={pathname} label="Preparing workspace..." />}>
       <Outlet context={theme} />
@@ -141,7 +108,7 @@ export function AccountLayout({ role }: AccountLayoutProps) {
   return (
     <section className={sectionClassName}>
       <div className={`relative flex min-w-0 flex-1 flex-col overflow-hidden ${windowScrolls}`}>
-        <PortalTopbar role={role} resolvedTheme={theme.resolvedTheme} theme={theme.theme} onThemeChange={theme.selectTheme} showDevLog={!import.meta.env.PROD && isDevLogUnlocked} />
+        <PortalTopbar role={role} resolvedTheme={theme.resolvedTheme} theme={theme.theme} onThemeChange={theme.selectTheme} />
         <PortalMaintenanceBanner />
 
         <main ref={mainRef} data-page-scroller className={isSettings ? `tanaw-settings-page overflow-auto ${windowScrolls}` : `${mainClassName} ${fitViewport} has-data-fit-viewport:pb-6`}>
@@ -150,11 +117,7 @@ export function AccountLayout({ role }: AccountLayoutProps) {
           ) : (
             <div className={mainContentClassName}>
               {title && <h1 className={titleClassName}>{title}</h1>}
-              {pathname === routes.it.devLog && (import.meta.env.PROD || !isDevLogUnlocked) ? (
-                <Navigate to={routes.it.requests} replace />
-              ) : (
-                <PageHeaderProvider setHeader={registerPageHeader}>{outlet}</PageHeaderProvider>
-              )}
+              <PageHeaderProvider setHeader={registerPageHeader}>{outlet}</PageHeaderProvider>
             </div>
           )}
         </main>

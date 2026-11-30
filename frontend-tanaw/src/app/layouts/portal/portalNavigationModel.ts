@@ -4,9 +4,8 @@ import { roleNavigation } from "./navigation";
 
 export type TopbarEntry = { type: "link"; item: NavigationItem } | { type: "menu"; id: string; label: string; icon: NavigationItem["icon"]; children: NavigationItem[] };
 
-export function getPortalNavigation(role: UserRole, showDevLog: boolean) {
-  const navigation = roleNavigation[role] ?? [];
-  return role === "it" && !showDevLog ? navigation.filter((item) => item.id !== "dev-log") : navigation;
+export function getPortalNavigation(role: UserRole) {
+  return roleNavigation[role] ?? [];
 }
 
 /** Every portal shows its screens as one row of links; IT has four: Requests, Enterprises, LGU Personnel and System. */

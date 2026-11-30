@@ -13,7 +13,6 @@ export const routes = {
     personnel: "/it/personnel",
     system: "/it/system",
     notifications: "/it/notifications",
-    devLog: "/it/dev-log",
     profile: "/it/settings/profile",
     security: "/it/settings/security",
     displayPreferences: "/it/settings/appearance",

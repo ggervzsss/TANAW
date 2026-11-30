@@ -31,6 +31,7 @@
     "lint:tailwind": "node scripts/lint-tailwind-canonical.mjs",
     "lint:tailwind:fix": "node scripts/lint-tailwind-canonical.mjs --fix",
     "local-data": "uv run --directory ml-service python -m app.tools.local_data_cli",
+    "mock-data": "uv run --directory ml-service python -m app.tools.mock_data",
     "models:setup": "uv --cache-dir .uv-cache run --directory ml-service python scripts/setup_detector_models.py",
     "models:setup:openvino": "uv --cache-dir .uv-cache run --directory ml-service python scripts/setup_detector_models.py --export-openvino",
     "models:setup:reid": "uv --cache-dir .uv-cache run --directory ml-service --group export python -m scripts.export_person_reid_onnx --profile all",

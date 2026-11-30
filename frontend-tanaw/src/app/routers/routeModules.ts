@@ -8,7 +8,6 @@ const modules = {
   adminEnterprises: () => import("@/features/admin-enterprises"),
   adminReports: () => import("@/features/admin-reports"),
   alerts: () => import("@/features/alerts-monitor"),
-  devLog: () => import("@/features/dev-log"),
   itEnterprises: () => import("@/features/it-enterprises"),
   itPersonnel: () => import("@/features/it-personnel"),
   itRequests: () => import("@/features/it-requests"),
@@ -32,7 +31,6 @@ export const ITEnterprisesPage = lazy(() => modules.itEnterprises().then((module
 export const ITEnterpriseManagePage = lazy(() => modules.itEnterprises().then((module) => ({ default: module.ITEnterpriseManagePage })));
 export const ITPersonnelPage = lazy(() => modules.itPersonnel().then((module) => ({ default: module.ITPersonnelPage })));
 export const ITSystemPage = lazy(() => modules.itSystem().then((module) => ({ default: module.ITSystemPage })));
-export const ITDevLogPage = import.meta.env.DEV ? lazy(() => modules.devLog().then((module) => ({ default: module.ITDevLogPage }))) : null;
 export const ActivateAccountPage = lazy(() => modules.login().then((module) => ({ default: module.ActivateAccountPage })));
 export const EnterpriseAccessPage = lazy(() => modules.login().then((module) => ({ default: module.EnterpriseAccessPage })));
 export const LoginPage = lazy(() => modules.login().then((module) => ({ default: module.LoginPage })));
@@ -61,11 +59,9 @@ const portalModuleByPath: Partial<Record<string, () => Promise<unknown>>> = {
   [routes.staff.generalSettings]: modules.settings,
 };
 
-if (import.meta.env.DEV) portalModuleByPath[routes.it.devLog] = modules.devLog;
-
 const authorizedPaths: Partial<Record<UserRole, string[]>> = {
   admin: Object.values(routes.admin).filter((path) => !path.includes(":")),
-  it: Object.values(routes.it).filter((path) => !path.includes(":") && (import.meta.env.DEV || path !== routes.it.devLog)),
+  it: Object.values(routes.it).filter((path) => !path.includes(":")),
   staff: Object.values(routes.staff),
 };
 

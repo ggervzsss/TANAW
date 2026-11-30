@@ -41,7 +41,6 @@ function followPointer(event: ReactPointerEvent<HTMLDivElement>) {
 
 type PortalTopbarProps = {
   role: UserRole;
-  showDevLog?: boolean;
   resolvedTheme: ResolvedTheme;
   /** The chosen theme and how to change it, for the theme switch in the phone menu. */
   theme?: ThemePreference;
@@ -64,7 +63,7 @@ export function PortalBrand({ role }: { role: UserRole }) {
   );
 }
 
-export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeChange, showDevLog = false }: PortalTopbarProps) {
+export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeChange }: PortalTopbarProps) {
   const authUser = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
   const navigate = useNavigate();
@@ -186,7 +185,7 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
   // Once the links are back in the bar, the menu sheet has nothing left to offer.
   if (desktopNav && showMobileNav) setShowMobileNav(false);
 
-  const navigation = useMemo(() => getPortalNavigation(role, showDevLog), [role, showDevLog]);
+  const navigation = useMemo(() => getPortalNavigation(role), [role]);
   const topbarItems = useMemo(() => getTopbarEntries(role, navigation), [navigation, role]);
   const navigationBadges = useNavigationBadges(role);
 

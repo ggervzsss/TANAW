@@ -27,7 +27,6 @@ export const realtimeEventTypes = [
   "report.archived",
   "report.failed",
   "email_delivery.updated",
-  "dev_log.created",
   "telemetry.updated",
   "system_setting.updated"
 ] as const;
@@ -77,7 +76,7 @@ export interface components {
          * RealtimeEventType
          * @enum {string}
          */
-        RealtimeEventType: "request.created" | "request.updated" | "request.message.created" | "request.status.changed" | "notification.created" | "notification.updated" | "alert.created" | "alert.updated" | "alert.status.changed" | "alert.resolved" | "account_request.created" | "account_request.updated" | "account_request.approved" | "account_request.declined" | "enterprise.created" | "enterprise.updated" | "user.created" | "user.updated" | "user.status.changed" | "activity.created" | "report.created" | "report.updated" | "report.processing" | "report.finalized" | "report.archived" | "report.failed" | "email_delivery.updated" | "dev_log.created" | "telemetry.updated" | "system_setting.updated";
+        RealtimeEventType: "request.created" | "request.updated" | "request.message.created" | "request.status.changed" | "notification.created" | "notification.updated" | "alert.created" | "alert.updated" | "alert.status.changed" | "alert.resolved" | "account_request.created" | "account_request.updated" | "account_request.approved" | "account_request.declined" | "enterprise.created" | "enterprise.updated" | "user.created" | "user.updated" | "user.status.changed" | "activity.created" | "report.created" | "report.updated" | "report.processing" | "report.finalized" | "report.archived" | "report.failed" | "email_delivery.updated" | "telemetry.updated" | "system_setting.updated";
         /** RealtimeHeartbeat */
         RealtimeHeartbeat: {
             /**

@@ -145,10 +145,12 @@ Changing startup settings does not reset an existing account.
 Sign in as IT Personnel and create an enterprise under **Enterprise Accounts**.
 Complete the activation link and choose its password before using desktop login.
 
-In local email log mode, messages appear in the development email viewer.
-While signed in as IT in the development portal, click outside an input and
-type devlog. Copy the new enterprise's activation link from its message.
-Previews disappear after a backend restart.
+In local email log mode, nothing is sent: the backend prints each email to its
+log instead. Find the new enterprise's message and copy its activation link:
+
+```shell
+docker compose logs backend | grep -A 25 "Email (log mode, not sent)"
+```
 
 Confirm the generated Enterprise ID in the account details or desktop Profile.
 For example, the seed lolouweng may produce lolouweng_001@tanaw.sanpedro.
@@ -236,6 +238,22 @@ To carry one report through the real ML service, desktop sync, PostgreSQL and
 Staff consolidation, run `node scripts/e2e-stack/run.mjs` from the repository
 root. Its header lists the prerequisites.
 
+## Load the development dataset
+
+To review the portal and desktop with a realistic history (nine enterprises
+from January 2024 to now, their reports, final reports, check-ins and one
+camera fault), keep the Docker stack running with the development accounts
+enabled, quit the desktop app, and run from the repository root:
+
+```shell
+./scripts/mockdata-on
+```
+
+On Windows, use scripts\mockdata-on.ps1. The script prints the desktop
+sign-in details and keeps the generated places checking in. Remove the
+dataset with ./scripts/mockdata-off (or scripts\mockdata-off.ps1). See
+docs/mock-data.md for what it contains.
+
 ## Check changes before committing
 
 From frontend-tanaw or desktop-tanaw, install dependencies with npm ci, then:
@@ -255,10 +273,10 @@ Use npm run test:e2e for browser workflows. From desktop-tanaw, npm run
 test:electron checks the real Electron bridge. Browser fixtures do not run
 camera inference or replace physical-camera testing.
 
-The frontend's development email scenario uses TANAW_E2E_DEV_LOG=true with
-npm run test:e2e. Its real-backend activation scenario requires
-TANAW_E2E_REAL_BACKEND=true and the disposable database and IT account
-settings listed in that test.
+The frontend's real-backend activation scenario in npm run test:e2e requires
+TANAW_E2E_REAL_BACKEND=true, the disposable database and IT account settings
+listed in that test, and TANAW_E2E_BACKEND_LOG pointing to the backend's log
+file, where log mode prints the activation email.
 
 From backend-tanaw, prepare local Python tools with uv sync --frozen, then:
 

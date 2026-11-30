@@ -20,3 +20,6 @@ release/
 -docs/
 test-videos
 documentation
+
+# Generated development dataset files (scripts/mockdata-on)
+backend-tanaw/.mock-data/

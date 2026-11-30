@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import process from "node:process";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -219,8 +220,10 @@ test("activates and signs in an LGU account through a real backend and PostgreSQ
   const apiUrl = process.env.TANAW_E2E_API_URL;
   const itUsername = process.env.TANAW_E2E_IT_USERNAME;
   const itPassword = process.env.TANAW_E2E_IT_PASSWORD;
-  if (!apiUrl || !itUsername || !itPassword) {
-    throw new Error("Real E2E requires TANAW_E2E_API_URL and TANAW_E2E_IT_* credentials.");
+  // In log mode the backend prints each email to its log instead of sending it.
+  const backendLog = process.env.TANAW_E2E_BACKEND_LOG;
+  if (!apiUrl || !itUsername || !itPassword || !backendLog) {
+    throw new Error("Real E2E requires TANAW_E2E_API_URL, TANAW_E2E_IT_* credentials and TANAW_E2E_BACKEND_LOG.");
   }
 
   const loginResponse = await request.post(`${apiUrl}/auth/login`, {
@@ -246,16 +249,12 @@ test("activates and signs in an LGU account through a real backend and PostgreSQ
   await expect
     .poll(
       async () => {
-        const deliveriesResponse = await request.get(`${apiUrl}/dev/deliveries`, {
-          headers: authorization,
-        });
-        if (!deliveriesResponse.ok()) return "";
-        const deliveries = (await deliveriesResponse.json()) as {
-          recipient: string;
-          body: string;
-        }[];
-        const delivery = deliveries.find((candidate) => candidate.recipient === email);
-        const match = delivery?.body.match(/\/activate-account#token=([A-Za-z0-9_-]+)/);
+        const log = await readFile(backendLog, "utf8").catch(() => "");
+        const start = log.lastIndexOf(`to=${email} `);
+        if (start < 0) return "";
+        const next = log.indexOf("Email (log mode, not sent)", start);
+        const message = log.slice(start, next < 0 ? undefined : next);
+        const match = message.match(/\/activate-account#token=([A-Za-z0-9_-]+)/);
         activationToken = match?.[1] ?? "";
         return activationToken;
       },

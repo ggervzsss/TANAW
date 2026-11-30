@@ -20,14 +20,12 @@ from app.db.commit_signal import (
 from app.db.session import AsyncSessionLocal
 from app.features.accounts.models import AccountRole
 from app.features.mail.client import BrevoAPIError
-from app.features.mail.dev_log import record_dev_delivery
 from app.features.mail.models import EmailDeliveryAttempt, EmailOutbox, EmailOutboxStatus
 from app.features.mail.rendering import EmailRenderCancelled, render_outbox_email
 from app.features.mail.runtime import EmailRuntimeError, get_brevo_client
 from app.features.mail.service import (
     BREVO_IDEMPOTENCY_WINDOW,
     MANUAL_RETRY_SAFETY_MARGIN,
-    REDACTED_EMAIL_BODY,
 )
 from app.features.mail.templates import EmailContent
 from app.features.notifications.service import (
@@ -177,22 +175,23 @@ async def _dispatch_claim(settings: Settings, claim: ClaimedEmail) -> None:
             recipient = outbox.recipient
             idempotency_key = outbox.idempotency_key
             tags = _load_tags(outbox.tags_json)
-            account_id = outbox.account_id
             sender = outbox.sender
             delivery_provider = outbox.provider
 
         if delivery_provider == "local":
+            # Log mode sends nothing. The message goes to the backend log so developers can follow
+            # activation links and reset codes locally; production requires Brevo.
+            logger.info(
+                "Email (log mode, not sent) to=%s subject=%s\n%s",
+                recipient,
+                content.subject,
+                content.text,
+            )
             await _record_success(
-                settings,
                 claim,
-                account_id=account_id,
-                recipient=recipient,
-                content=content,
                 provider="local",
                 provider_message_id=None,
-                delivery_status="recorded",
                 outbox_status=EmailOutboxStatus.RECORDED,
-                retained_body=content.text,
                 attempt_started_at=attempt_started_at,
             )
             return
@@ -227,16 +226,10 @@ async def _dispatch_claim(settings: Settings, claim: ClaimedEmail) -> None:
             tags=tags,
         )
         await _record_success(
-            settings,
             claim,
-            account_id=account_id,
-            recipient=recipient,
-            content=content,
             provider="brevo",
             provider_message_id=sent.id,
-            delivery_status="accepted",
             outbox_status=EmailOutboxStatus.ACCEPTED,
-            retained_body=REDACTED_EMAIL_BODY,
             attempt_started_at=attempt_started_at,
         )
     except EmailRenderCancelled as exc:
@@ -288,17 +281,11 @@ async def _dispatch_claim(settings: Settings, claim: ClaimedEmail) -> None:
 
 
 async def _record_success(
-    settings: Settings,
     claim: ClaimedEmail,
     *,
-    account_id: str,
-    recipient: str,
-    content: EmailContent,
     provider: str,
     provider_message_id: str | None,
-    delivery_status: str,
     outbox_status: EmailOutboxStatus,
-    retained_body: str,
     attempt_started_at: datetime,
 ) -> None:
     now = datetime.now(UTC)
@@ -321,15 +308,6 @@ async def _record_success(
                 provider_message_id=provider_message_id,
             )
         )
-        if not settings.is_production:
-            record_dev_delivery(
-                account_id=account_id,
-                recipient=recipient,
-                subject=content.subject,
-                body=retained_body,
-                status=delivery_status,
-                created_at=now,
-            )
         await db.commit()
         await _mark_email_problem_resolved(db, outbox.id)
     logger.info(
@@ -423,15 +401,6 @@ async def _record_failure(
                 outcome_uncertain=outcome_uncertain,
             )
         )
-        if not settings.is_production:
-            record_dev_delivery(
-                account_id=outbox.account_id,
-                recipient=outbox.recipient,
-                subject="Email delivery attempt",
-                body=REDACTED_EMAIL_BODY,
-                status="failed",
-                created_at=now,
-            )
         await db.commit()
         if outbox.status in {
             EmailOutboxStatus.TERMINAL_FAILED.value,

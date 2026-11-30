@@ -18,22 +18,13 @@ from app.features.accounts.models import (
     AccountRole,
     AccountStatus,
     EnterpriseProfile,
-    SystemConfiguration,
 )
 from app.features.accounts.opening_hours import local_time
 from app.features.activity_logs.service import get_actor_role_label
 from app.features.activity_logs.service import record_activity_log as record_operational_log
-from app.features.auth.system_settings import (
-    load_system_settings_values,
-    resolve_busy_alert_percent,
-)
 from app.features.monitoring.alerts import (
-    evaluate_busy_alert,
-    evaluate_camera_alerts,
     list_live_alerts,
     live_alerts_by_enterprise,
-    record_alert_events,
-    resolve_camera_wait_minutes,
     utc_now,
 )
 from app.features.monitoring.backups import (
@@ -41,6 +32,7 @@ from app.features.monitoring.backups import (
     get_desktop_backup,
     save_desktop_backup,
 )
+from app.features.monitoring.check_ins import record_desktop_check_in
 from app.features.monitoring.health import (
     find_enterprise,
     get_enterprise_health,
@@ -65,7 +57,7 @@ from app.features.monitoring.schemas import (
     VisitorInsightsSummary,
     VisitorRankingSummary,
 )
-from app.features.monitoring.telemetry import ingest_telemetry, list_latest_telemetry
+from app.features.monitoring.telemetry import list_latest_telemetry
 from app.features.monitoring.visitor_insights import (
     InvalidInsightRangeError,
     get_visitor_insights,
@@ -92,18 +84,7 @@ async def ingest_desktop_telemetry(
     account: EnterpriseAccount,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> TelemetrySnapshotSummary:
-    snapshot = await ingest_telemetry(db, account, payload)
-    now = utc_now()
-    record = await db.scalar(select(SystemConfiguration).where(SystemConfiguration.id == "default"))
-    settings = load_system_settings_values(record)
-    events = await evaluate_busy_alert(
-        db, account, payload, now=now, trigger_percent=resolve_busy_alert_percent(settings)
-    )
-    events += await evaluate_camera_alerts(
-        db, account, payload, now=now, wait_minutes=resolve_camera_wait_minutes(settings)
-    )
-    await record_alert_events(db, events)
-    return snapshot
+    return await record_desktop_check_in(db, account, payload)
 
 
 @router.post("/desktop/connection-gap", status_code=status.HTTP_204_NO_CONTENT)

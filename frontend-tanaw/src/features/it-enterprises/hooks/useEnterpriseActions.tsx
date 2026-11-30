@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast/headless";
-import { devDeliveriesQueryKey } from "@/features/dev-log";
 import { emailDeliveriesQueryKey } from "@/features/email-deliveries";
 import { enterpriseAccountsQueryKey } from "@/features/enterprise-accounts/services";
 import { resendAccountActivation, updateAccountStatus } from "@/shared/services/accountService";
@@ -33,7 +32,7 @@ export function refreshEnterprises(queryClient: QueryClient, options: { emails?:
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: enterpriseAccountsQueryKey }),
     queryClient.invalidateQueries({ queryKey: enterpriseHealthQueryKey }),
-    ...(options.emails ? [queryClient.invalidateQueries({ queryKey: devDeliveriesQueryKey }), queryClient.invalidateQueries({ queryKey: emailDeliveriesQueryKey })] : []),
+    ...(options.emails ? [queryClient.invalidateQueries({ queryKey: emailDeliveriesQueryKey })] : []),
   ]);
 }
 

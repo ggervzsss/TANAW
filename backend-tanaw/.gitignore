@@ -16,3 +16,6 @@ wheels/
 .coverage
 coverage.json
 htmlcov/
+
+# Generated desktop ledger bundle (uv run mock-data on)
+.mock-data/

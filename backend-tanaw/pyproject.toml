@@ -20,6 +20,9 @@ dependencies = [
     "uvicorn[standard]>=0.47.0",
 ]
 
+[project.scripts]
+mock-data = "app.features.mock_data.cli:main"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

@@ -1437,10 +1437,7 @@ def upgrade() -> None:
                 audience_value := '["admin","staff"]'::jsonb;
 
             ELSIF TG_TABLE_NAME = 'email_outbox' THEN
-                event_type_value := CASE
-                    WHEN NEW.provider = 'local' AND NEW.status = 'recorded' THEN 'dev_log.created'
-                    ELSE 'email_delivery.updated'
-                END;
+                event_type_value := 'email_delivery.updated';
                 scope_value := CASE
                     WHEN NEW.account_id IS NULL THEN '{}'::jsonb
                     ELSE jsonb_build_object('recipient_account_id', NEW.account_id)

@@ -124,7 +124,7 @@ async function openPersonnel(page: Page, options: { theme?: PortalTheme; viewer?
 
   const signedIn = options.viewer ?? viewer;
   await mockPortalSession(page, signedIn, { theme: options.theme ?? "light" });
-  await mockEmptyCollections(page, ["**/operational/notifications", "**/operational/alerts", "**/operational/requests", "**/activity-logs", "**/mail/deliveries*", "**/dev/deliveries*"]);
+  await mockEmptyCollections(page, ["**/operational/notifications", "**/operational/alerts", "**/operational/requests", "**/activity-logs", "**/mail/deliveries*"]);
   await page.route("**/auth/system-settings", (route) => route.fulfill(json({ values: { "display.dateFormat": "MMM d, yyyy", "display.timeFormat": "12-hour" } })));
   await page.route("**/accounts/lgu", async (route) => {
     if (route.request().method() === "POST") {

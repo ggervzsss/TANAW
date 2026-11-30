@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import toast from "react-hot-toast/headless";
-import { devDeliveriesQueryKey } from "@/features/dev-log";
 import { emailDeliveriesQueryKey } from "@/features/email-deliveries";
 import { createLguUpdatePayload, getInitialLguEditState, getInvalidLguEditFieldNames, validateLguEditForm, type LguEditErrors, type LguEditState } from "@/features/lgu-accounts/model";
 import { createLguAccount, lguAccountsQueryKey, updateLguAccount, type CreateLguAccountPayload } from "@/features/lgu-accounts/services";
@@ -39,7 +38,6 @@ export function PersonnelDialog({ account, lockedRoleReason, onClose, onInvited 
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: lguAccountsQueryKey }),
-      queryClient.invalidateQueries({ queryKey: devDeliveriesQueryKey }),
       queryClient.invalidateQueries({ queryKey: emailDeliveriesQueryKey }),
     ]);
 
