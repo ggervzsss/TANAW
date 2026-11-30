@@ -1,1 +1,0 @@
-export { useDevDeliveries } from "./useDevDeliveries";
