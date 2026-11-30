@@ -125,6 +125,9 @@ test("Dashboard chart clicks never paint native SVG focus rectangles in Electron
     };
     for (const theme of ["light", "dark"]) {
       await page.evaluate((value) => document.documentElement.classList.toggle("dark", value === "dark"), theme);
+      // Start each pass from the pointer: the previous pass ends with the chart keyboard-focused, and a
+      // click inside an already focused element rightly keeps its keyboard focus ring.
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await chart.scrollIntoViewIfNeeded();
       const before = await chart.boundingBox();
       const columns = chart.locator(".dash-hit");

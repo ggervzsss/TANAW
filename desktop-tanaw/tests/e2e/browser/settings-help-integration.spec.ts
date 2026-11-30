@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mlResponse, mockMlRequest } from "./support/preload";
+import { fluidRootSize, rootFontSize } from "../support/type-scale";
 
 const user = {
   id: "enterprise-integration",
@@ -41,7 +42,10 @@ test("integrates Enterprise display and Help Center navigation at practical wind
   await page.setViewportSize({ width: 800, height: 600 });
   await mockEnterprise(page);
   await page.goto("/#/enterprise/dashboard");
-  await expect(page.locator("html")).toHaveCSS("font-size", "20px");
+  // The account's Extra Large choice scales this window's fluid root size by 1.25.
+  await expect(page.locator("html")).toHaveAttribute("data-text-size", "extra-large");
+  const fluidRoot = await fluidRootSize(page);
+  await expect.poll(() => rootFontSize(page)).toBeCloseTo(fluidRoot * 1.25, 3);
   await expect(page.getByRole("button", { name: /Switch to .* mode/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Notifications", exact: true }).click();
   await expect(page.getByRole("button", { name: "View all notifications" })).toBeVisible();

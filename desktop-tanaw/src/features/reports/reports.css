@@ -1500,6 +1500,8 @@
   outline-offset: 2px;
 }
 .tanaw-reports-workspace .report-history-table-scroll {
+  /* The containing block for the table's visually hidden labels, so they scroll with it instead of widening the page. */
+  position: relative;
   border: 0;
   border-radius: 0;
   overflow: auto;

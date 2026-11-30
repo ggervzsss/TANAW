@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mockRememberedSession } from "./support/preload";
 import { selectLightThemeInSettings, token } from "../support/theme-and-filters";
+import { rootFontSize } from "../support/type-scale";
 
 const enterpriseUser = {
   id: "enterprise-brand-test",
@@ -76,7 +77,8 @@ test("keeps the Enterprise card usable at supported Electron window sizes", asyn
 
     expect(box).not.toBeNull();
     expect(box!.width).toBeGreaterThanOrEqual(416);
-    expect(box!.width).toBeLessThanOrEqual(504);
+    // At most 31.5rem: the card grows with the fluid root size on larger windows.
+    expect(box!.width).toBeLessThanOrEqual(31.5 * (await rootFontSize(page)) + 0.5);
     expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
     expect(box!.y).toBeGreaterThanOrEqual(0);
     expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);

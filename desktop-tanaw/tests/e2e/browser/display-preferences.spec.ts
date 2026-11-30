@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mlResponse, mockMlRequest } from "./support/preload";
+import { rootFontSize } from "../support/type-scale";
 
 const user = {
   id: "enterprise-display-user",
@@ -43,6 +44,9 @@ test("applies and reloads enterprise display preferences", async ({ page }) => {
   await expect(page.getByRole("radiogroup", { name: "Text size" }).getByRole("radio")).toHaveCount(4);
   const previewCard = page.getByTestId("display-preview").locator(".tanaw-display-preview-card");
   await expect(previewCard).toHaveCSS("font-size", "16px");
+  // The fluid root size for this window at the default choice; Large multiplies it by 1.125.
+  await expect(page.locator("html")).toHaveAttribute("data-text-size", "default");
+  const defaultRoot = await rootFontSize(page);
   await page.getByRole("radio", { name: /Large Makes text easier/ }).check({ force: true });
   await expect(page.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
   await expect(page.locator(".tanaw-toast--success").filter({ hasText: "Display preferences saved." })).toHaveCount(1);
@@ -59,6 +63,7 @@ test("applies and reloads enterprise display preferences", async ({ page }) => {
   await expect(page.locator(".tanaw-toast--success")).toHaveCount(0);
   await expect(page.getByRole("radio", { name: /Large Makes text easier/ })).toBeChecked();
   await page.reload();
-  await expect(page.locator("html")).toHaveCSS("font-size", "18px");
+  await expect(page.locator("html")).toHaveAttribute("data-text-size", "large");
+  await expect.poll(() => rootFontSize(page)).toBeCloseTo(defaultRoot * 1.125, 3);
   await expect(page.locator("html")).not.toHaveAttribute("data-interface-scale");
 });

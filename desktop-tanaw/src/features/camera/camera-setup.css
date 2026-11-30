@@ -2773,6 +2773,11 @@ html.dark .camera-management .camera-settings .connection-status + div input {
   background: var(--cs-field);
   color: var(--theme-text);
 }
+/* The tinted field is lighter than the usual inset, so the placeholder steps up to muted text to keep 4.5:1. */
+html.dark .camera-management .camera-settings .settings-field input::placeholder,
+html.dark .camera-management .camera-settings .connection-status + div input::placeholder {
+  color: var(--tanaw-text-muted);
+}
 html.dark .camera-management .camera-settings .settings-field input:focus,
 html.dark .camera-management .camera-settings .connection-status + div input:focus {
   border-color: var(--theme-accent, var(--tanaw-accent-ink));
