@@ -42,7 +42,7 @@ class ApiContractTest(unittest.TestCase):
         self.assertIn(("POST", "/backup/local/ledger/restore"), http_routes)
         self.assertIn(("POST", "/backup/local/ledger/revision"), http_routes)
         self.assertIn(("POST", "/backup/local/ledger/pending"), http_routes)
-        # Contract 2's paths are gone, so a contract-3 desktop never reaches them.
+        # Contract 3 moved these operations to ledger-scoped paths.
         self.assertNotIn(("POST", "/backup/local/restore"), http_routes)
         self.assertNotIn(("POST", "/backup/local/revision"), http_routes)
         self.assertIn(("POST", "/camera/start"), http_routes)
@@ -65,7 +65,7 @@ class ApiContractTest(unittest.TestCase):
 
         self.assertEqual(health["service_version"], SERVICE_VERSION)
         self.assertEqual(health["api_contract_version"], API_CONTRACT_VERSION)
-        self.assertEqual(API_CONTRACT_VERSION, 3)
+        self.assertEqual(API_CONTRACT_VERSION, 7)
         self.assertEqual(
             HealthResponse.model_fields["api_contract_version"].default, API_CONTRACT_VERSION
         )

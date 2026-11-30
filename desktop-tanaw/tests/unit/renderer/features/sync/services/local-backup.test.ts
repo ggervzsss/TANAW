@@ -1,4 +1,5 @@
 import { AxiosError, type AxiosResponse } from "axios";
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiDesktopBackup, ApiDesktopBackupUpload } from "../../../../../../src/contracts/api";
 import { staffApi } from "../../../../../../src/lib/axios";
@@ -43,6 +44,7 @@ const BASE_URL = "http://127.0.0.1:8765";
 const LEDGER_ID = "0".repeat(32);
 const DEVICE_ID = `desktop-for-${ENTERPRISE_ID}`;
 const CAPTURED_AT = new Date("2026-11-16T04:00:00.000Z");
+const DOORWAY_CHECKPOINT = { version: 1, business_date: "2026-11-16", balance: 7, through_at: "2026-11-16T11:00:00.123456+08:00" } as const;
 const RESTORED = { restored: true, days: 1, drafts: 1, submissions: 1, cameras: 1, custom_cameras: 0 };
 
 function signIn(token: string, enterpriseId: string) {
@@ -52,6 +54,8 @@ function signIn(token: string, enterpriseId: string) {
 function localBackup(overrides: Partial<LocalBackup> = {}): LocalBackup {
   return {
     enterprise_id: ENTERPRISE_ID,
+    schema_version: 2,
+    doorway_checkpoint: DOORWAY_CHECKPOINT,
     ledger_id: LEDGER_ID,
     pending_upload: null,
     state: { reconciled: true, server_revision: 3 },
@@ -142,7 +146,8 @@ describe("desktop local backup", () => {
     const upload = toBackupUpload(local, "desktop-1", CAPTURED_AT);
 
     expect(upload).toMatchObject({
-      schemaVersion: 1,
+      schemaVersion: 2,
+      doorwayCheckpoint: { version: 1, businessDate: "2026-11-16", balance: 7, throughAt: DOORWAY_CHECKPOINT.through_at },
       deviceId: "desktop-1",
       capturedAt: "2026-11-16T04:00:00.000Z",
       baseRevision: 3,
@@ -155,6 +160,8 @@ describe("desktop local backup", () => {
       ledger_id: LEDGER_ID,
       expected_revision: 3,
       server_revision: 4,
+      schema_version: 2,
+      doorway_checkpoint: DOORWAY_CHECKPOINT,
       days: local.days,
       drafts: local.drafts,
       submissions: local.submissions,
@@ -168,7 +175,52 @@ describe("desktop local backup", () => {
 
     expect(backupFingerprint(reordered)).toBe(backupFingerprint(first));
     expect(backupFingerprint(toBackupUpload(localBackup({ days: [] }), "desktop-1", CAPTURED_AT))).not.toBe(backupFingerprint(first));
+    expect(backupFingerprint({ ...first, doorwayCheckpoint: null })).not.toBe(backupFingerprint(first));
+    expect(backupFingerprint({ ...first, doorwayCheckpoint: { ...first.doorwayCheckpoint!, balance: 8 } })).not.toBe(backupFingerprint(first));
+    expect(backupFingerprint({ ...first, doorwayCheckpoint: { ...first.doorwayCheckpoint!, throughAt: "2026-11-16T03:00:00.123457Z" } })).not.toBe(backupFingerprint(first));
     expect(backupFingerprint(toBackupUpload(localBackup({ state: { reconciled: true, server_revision: 4 } }), "desktop-1", CAPTURED_AT))).not.toBe(backupFingerprint(first));
+  });
+
+  it("uploads a balance-only backup from an empty reporting ledger", async () => {
+    mockLedger(localBackup({ days: [], drafts: [], submissions: [], cameras: [], state: { reconciled: true, server_revision: null } }));
+    vi.mocked(staffApi.put).mockResolvedValue({ data: { revision: 1 } } as AxiosResponse);
+    await expect(uploadDesktopBackup(session(), null, CAPTURED_AT)).resolves.toMatchObject({ status: "uploaded" });
+    expect(vi.mocked(staffApi.put).mock.calls[0][1]).toMatchObject({ days: [], doorwayCheckpoint: { balance: 7 } });
+  });
+
+  it("restores an existing format-1 backup without a checkpoint", () => {
+    const legacy = { ...serverBackup(), schemaVersion: 1, doorwayCheckpoint: null } as const;
+    expect(toRestoreRequest(legacy, ENTERPRISE_ID, LEDGER_ID, 3)).toMatchObject({
+      schema_version: 1, doorway_checkpoint: null, days: localBackup().days,
+    });
+  });
+
+  it("acknowledges a committed format-1 upload that timed out before the upgrade", async () => {
+    const digest = createHash("sha256").update('{"cameras":[],"days":[],"drafts":[],"schemaVersion":1,"submissions":[]}').digest("hex");
+    const ledger = mockLedger(localBackup({
+      pending_upload: { device_id: DEVICE_ID, base_revision: 3, captured_at: CAPTURED_AT.toISOString(), digest },
+    }));
+    vi.mocked(staffApi.get).mockResolvedValue({ data: {
+      ...serverBackup(), deviceId: DEVICE_ID, schemaVersion: 1, doorwayCheckpoint: null,
+      cameras: [], days: [], drafts: [], submissions: [],
+    } } as AxiosResponse);
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      await expect(reconcileDesktopBackup(session())).resolves.toBeNull();
+      expect(ledger.read()).toMatchObject({ pending_upload: null, state: { server_revision: 4 } });
+      expect(restoreLocalBackup).not.toHaveBeenCalled();
+      expect(warning).not.toHaveBeenCalled();
+    } finally {
+      warning.mockRestore();
+    }
+  });
+
+  it("keeps its revision when the server returns an older copy", async () => {
+    const ledger = mockLedger();
+    vi.mocked(staffApi.get).mockResolvedValue({ data: serverBackup(2) } as AxiosResponse);
+    await expect(reconcileDesktopBackup(session())).rejects.toThrow(/older than the local backup revision/);
+    expect(ledger.read().state.server_revision).toBe(3);
+    expect(restoreLocalBackup).not.toHaveBeenCalled();
   });
 
   it("uploads changed data once with the session's own token, then records the new revision", async () => {
@@ -435,6 +487,7 @@ describe("desktop local backup", () => {
     vi.mocked(staffApi.put).mockImplementationOnce(async (_url, value) => {
       const backup = savedBackup(value as ApiDesktopBackupUpload, 4);
       backup.capturedAt = "2026-11-16T12:00:00+08:00";
+      backup.doorwayCheckpoint!.throughAt = "2026-11-16T03:00:00.123456Z";
       backup.drafts![0].updatedAt = "2026-11-16T03:00:00.123456Z";
       backup.drafts![0].payload = { nested: [{ notes: null }, "x"], updatedAt: payload.updatedAt };
       backup.submissions![0].submittedAt = "2026-11-02T03:00:00Z";

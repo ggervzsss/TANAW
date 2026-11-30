@@ -10,15 +10,26 @@ import json
 import threading
 from collections import Counter
 from datetime import UTC, datetime, timedelta
+from sqlite3 import Connection
 from time import monotonic
 from typing import Any
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
+from app.analytics.clock import CONTINUITY_LIMIT_SECONDS, clock_discontinuous
 from app.analytics.establishment_hourly import hourly_activity
 from app.analytics.establishment_movements import daily_movements
-from app.analytics.restored_day import RESTORED_BASELINE_KEY, merge_restored_day
+from app.analytics.restored_day import (
+    DEDUP_RESTARTED_KEY,
+    DOORWAY_CHECKPOINT_KEY,
+    DOORWAY_CORRECTION_ROWID_KEY,
+    RESTORED_BASELINE_KEY,
+    merge_restored_day,
+    open_space_unique_count,
+)
 from app.analytics.visitor_sex import daily_sex_counts
+from app.attributes.sex_estimator import SEX_VIEWS_KEY
+from app.config.report_config import DoorwayCheckpoint
 from app.storage.local_database import LocalDatabase
 
 TIMEZONE = ZoneInfo("Asia/Manila")
@@ -81,7 +92,10 @@ class EstablishmentRepository:
     def __init__(self, database: LocalDatabase) -> None:
         self.database = database
         self._changed_key = str(database.path.resolve())
-        self._balance_cache: tuple[tuple[str, int], int] | None = None
+        self._balance_cache: (
+            tuple[tuple[str, int], datetime | None, datetime | None, int] | None
+        ) = None
+        self._checkpoint_clock: tuple[datetime, float] | None = None
         self._camera_figures: (
             tuple[str, int, int, float, dict[tuple[int, str], dict[str, int]]] | None
         ) = None
@@ -98,7 +112,7 @@ class EstablishmentRepository:
         """
         if observations:
             # Live camera figures are recomputed once this change is visible to other readers.
-            self.database.after_commit(self._observations_changed)
+            self.database.after_commit(self.invalidate_camera_figures)
         with self.database.connection() as db:
             db.execute(
                 "insert into establishment_dirty_days (business_date,marked_at,observations) "
@@ -287,20 +301,38 @@ class EstablishmentRepository:
             }
         for source in _restored_sources(restored):
             camera = source.get("camera_id")
-            if not isinstance(camera, int) or "entrance_exit" not in source.get(
-                "analysis_modes", ["entrance_exit"]
-            ):
+            if not isinstance(camera, int):
                 continue
-            target = figures.setdefault((camera, "entrance_exit"), dict(_EMPTY_CAMERA_FIGURES))
-            target["entries"] += int(source.get("entries") or 0)
-            target["exits"] += int(source.get("exits") or 0)
+            modes = source.get("analysis_modes", ["entrance_exit"])
+            if "entrance_exit" in modes:
+                target = figures.setdefault((camera, "entrance_exit"), dict(_EMPTY_CAMERA_FIGURES))
+                target["entries"] += int(source.get("entries") or 0)
+                target["exits"] += int(source.get("exits") or 0)
+            if "open_space" in modes:
+                target = figures.setdefault((camera, "open_space"), dict(_EMPTY_CAMERA_FIGURES))
+                target["estimated_unique_count"] += open_space_unique_count(source)
         # Published with the observation version read before the scan: a change committed
         # meanwhile makes this result stale at once.
         self._camera_figures = (business_date, observations, version, monotonic(), figures)
         return figures
 
-    def _observations_changed(self) -> None:
+    def invalidate_camera_figures(self) -> None:
         self._observation_version += 1
+
+    def area_day_writable(self, business_date: str, now: datetime) -> bool:
+        if (
+            business_date
+            < (now.astimezone(TIMEZONE).date() - timedelta(days=RETENTION_DAYS)).isoformat()
+        ):
+            return False
+        with self.database.connection() as db:
+            return (
+                db.execute(
+                    "select 1 from establishment_daily_summaries where business_date=? and finalized=1",
+                    (business_date,),
+                ).fetchone()
+                is None
+            )
 
     def save_observation(self, record: dict[str, Any]) -> bool:
         with self.database.connection() as db:
@@ -313,6 +345,21 @@ class EstablishmentRepository:
                 existing[key] != record[key] for key in ("camera_id", "track_key", "kind")
             ):
                 raise ValueError("An observation ID cannot be reassigned to another source.")
+            # A loaded head without usable views is an evidence-free refresh.
+            if (
+                existing is not None
+                and record.get("sex_model") is not None
+                and record.get("sex_weight", 0.0) <= 0
+            ):
+                payload = json.loads(record["payload_json"])
+                payload.pop(SEX_VIEWS_KEY, None)
+                record = {
+                    **record,
+                    "payload_json": json.dumps(payload, sort_keys=True),
+                    "sex_logit_sum": None,
+                    "sex_weight": 0.0,
+                    "sex_model": None,
+                }
             db.execute(
                 """insert into establishment_observations values (
                     :observation_id,:business_date,:camera_id,:analysis_mode,:kind,:track_key,
@@ -331,7 +378,12 @@ class EstablishmentRepository:
                     last_at=max(establishment_observations.last_at,excluded.last_at),
                     ended_at=coalesce(excluded.ended_at,establishment_observations.ended_at),
                     departure_observed=max(establishment_observations.departure_observed,
-                        excluded.departure_observed),payload_json=excluded.payload_json,
+                        excluded.departure_observed),
+                    payload_json=case when excluded.sex_model is null
+                        and json_type(establishment_observations.payload_json,:sex_views_path)='array'
+                        then json_set(excluded.payload_json,:sex_views_path,
+                            json_extract(establishment_observations.payload_json,:sex_views_path))
+                        else excluded.payload_json end,
                     sex_logit_sum=case when excluded.sex_model is null
                         then establishment_observations.sex_logit_sum
                         else excluded.sex_logit_sum end,
@@ -339,7 +391,13 @@ class EstablishmentRepository:
                         then establishment_observations.sex_weight
                         else excluded.sex_weight end,
                     sex_model=coalesce(excluded.sex_model,establishment_observations.sex_model)""",
-                {"sex_logit_sum": None, "sex_weight": 0.0, "sex_model": None, **record},
+                {
+                    "sex_logit_sum": None,
+                    "sex_weight": 0.0,
+                    "sex_model": None,
+                    "sex_views_path": f"$.{SEX_VIEWS_KEY}",
+                    **record,
+                },
             )
             return (
                 existing is None
@@ -357,9 +415,16 @@ class EstablishmentRepository:
                 )
                 or (
                     record.get("sex_model") is not None
-                    and any(
-                        existing[key] != record[key]
-                        for key in ("sex_logit_sum", "sex_weight", "sex_model")
+                    and (
+                        any(
+                            existing[key] != record[key]
+                            for key in ("sex_logit_sum", "sex_weight", "sex_model")
+                        )
+                        or (
+                            existing["payload_json"] != record["payload_json"]
+                            and json.loads(existing["payload_json"]).get(SEX_VIEWS_KEY)
+                            != json.loads(record["payload_json"]).get(SEX_VIEWS_KEY)
+                        )
                     )
                 )
             )
@@ -425,8 +490,8 @@ class EstablishmentRepository:
             dict(row)
             for row in db.execute(
                 "select correction_id,camera_id,old_occupancy,new_occupancy,delta,reason,"
-                "recorded_at from occupancy_corrections where recorded_at>=? and recorded_at<? "
-                "order by recorded_at",
+                "recorded_at,rowid from occupancy_corrections where recorded_at>=? and recorded_at<? "
+                "order by recorded_at,rowid",
                 (begin, end),
             )
         ]
@@ -442,20 +507,71 @@ class EstablishmentRepository:
         """The shared Entry / Exit balance since the start of today's business day."""
         now = now or datetime.now(UTC)
         business_date = business_date_for(now)
-        # The live views read this several times a second; replay the day only after a change.
+        # Reuse a result only while the dated events visible at the requested clock are the same.
         key = (business_date, self.database.change_version)
         cached = self._balance_cache
-        if cached is not None and cached[0] == key:
-            return cached[1]
+        cacheable = not self.database.in_transaction
+        if cached is not None and cacheable:
+            cached_key, latest_movement, next_movement, balance = cached
+            if (
+                cached_key == key
+                and (latest_movement is None or latest_movement <= now)
+                and (next_movement is None or now < next_movement)
+            ):
+                return balance
         with self.database.connection() as db:
-            rows, corrections = self._day_inputs(db, business_date)
-        balance = int(daily_movements(rows, business_date, corrections, until=now)["balance"])
-        self._balance_cache = (key, balance)
+            if not self.database.in_transaction:
+                db.execute("begin")
+            movement, _ = self._live_doorway_movements(db, business_date, now)
+        balance = int(movement["balance"])
+        if cacheable:
+            self._balance_cache = (
+                key,
+                movement["latest_movement_at"],
+                movement["next_movement_at"],
+                balance,
+            )
         return balance
+
+    def doorway_checkpoint(self, db: Connection, now: datetime) -> DoorwayCheckpoint | None:
+        """Capture the shared balance in the caller's backup read snapshot."""
+        business_date = business_date_for(now)
+        movement, restored = self._live_doorway_movements(db, business_date, now)
+        through = movement["latest_movement_at"]
+        if restored is not None and (through is None or through < restored.through_at):
+            # A wall-clock reversal must not erase a checkpoint already carried forward.
+            return restored
+        if through is None:
+            return None
+        return DoorwayCheckpoint(
+            version=1,
+            business_date=now.astimezone(TIMEZONE).date(),
+            balance=movement["balance"],
+            through_at=through,
+        )
+
+    def _live_doorway_movements(
+        self, db: Connection, business_date: str, now: datetime
+    ) -> tuple[dict[str, Any], DoorwayCheckpoint | None]:
+        rows, corrections = self._day_inputs(db, business_date)
+        saved = db.execute(
+            "select json_extract(metrics_json, ?), json_extract(metrics_json, ?) "
+            "from establishment_daily_summaries "
+            "where business_date=?",
+            (f"$.{DOORWAY_CHECKPOINT_KEY}", f"$.{DOORWAY_CORRECTION_ROWID_KEY}", business_date),
+        ).fetchone()
+        checkpoint = DoorwayCheckpoint.model_validate_json(saved[0]) if saved and saved[0] else None
+        correction_rowid = saved[1] if saved else None
+        return (
+            daily_movements(rows, business_date, corrections, now, checkpoint, correction_rowid),
+            checkpoint,
+        )
 
     def rebuild_day(self, business_date: str, now: datetime) -> dict[str, Any]:
         with self.database.connection() as db:
             rows, corrections = self._day_inputs(db, business_date)
+            for correction in corrections:
+                correction.pop("rowid")
             identities = {
                 row["visitor_id"]
                 for row in rows
@@ -545,6 +661,21 @@ class EstablishmentRepository:
                             }
                         ),
                         "qualified_observations": len(source_rows),
+                        **(
+                            {
+                                "open_space_unique_count": len(
+                                    {
+                                        units[row["observation_id"]]
+                                        for row in source_rows
+                                        if row["analysis_mode"] == "open_space"
+                                        and row["kind"] != "exit"
+                                        and units[row["observation_id"]] is not None
+                                    }
+                                )
+                            }
+                            if "open_space" in source_modes[camera_id]
+                            else {}
+                        ),
                         "configuration_revisions": sorted(
                             {
                                 row["revision_id"]
@@ -617,13 +748,15 @@ class EstablishmentRepository:
                 "where business_date=? and finalized=0",
                 (business_date,),
             ).fetchone()
-            baseline = (
-                json.loads(restored["metrics_json"]).get(RESTORED_BASELINE_KEY)
-                if restored is not None
-                else None
-            )
+            restored_metrics = json.loads(restored["metrics_json"]) if restored is not None else {}
+            baseline = restored_metrics.get(RESTORED_BASELINE_KEY)
             if isinstance(baseline, dict):
                 metrics = merge_restored_day(metrics, baseline)
+            if restored_metrics.get(DEDUP_RESTARTED_KEY) is True:
+                metrics[DEDUP_RESTARTED_KEY] = True
+            for key in (DOORWAY_CHECKPOINT_KEY, DOORWAY_CORRECTION_ROWID_KEY):
+                if key in restored_metrics:
+                    metrics[key] = restored_metrics[key]
             db.execute(
                 "insert into establishment_daily_summaries values (?,?,?,0,?) "
                 "on conflict(business_date) do update set metrics_json=excluded.metrics_json,"
@@ -650,14 +783,19 @@ class EstablishmentRepository:
             raise ValueError("Daily summaries require Asia/Manila midnight boundaries.")
         self.rebuild_changed_days(fresh=fresh)
         with self.database.connection() as db:
-            days = [
-                {**json.loads(row["metrics_json"]), "finalized": bool(row["finalized"])}
-                for row in db.execute(
-                    "select * from establishment_daily_summaries where business_date>=? "
-                    "and business_date<? order by business_date",
-                    (start_day, end.astimezone(TIMEZONE).date().isoformat()),
-                )
-            ]
+            days = []
+            for row in db.execute(
+                "select * from establishment_daily_summaries where business_date>=? "
+                "and business_date<? order by business_date",
+                (start_day, end.astimezone(TIMEZONE).date().isoformat()),
+            ):
+                day = json.loads(row["metrics_json"])
+                day.pop(DOORWAY_CHECKPOINT_KEY, None)
+                day.pop(DOORWAY_CORRECTION_ROWID_KEY, None)
+                day.pop(RESTORED_BASELINE_KEY, None)
+                for source in day.get("source_breakdown", []):
+                    source.pop("open_space_unique_count", None)
+                days.append({**day, "finalized": bool(row["finalized"])})
         result: dict[str, Any] = {
             key: sum(day[key] for day in days)
             for key in (
@@ -883,11 +1021,16 @@ class EstablishmentRepository:
 
     def _checkpoint_occupancy(self, snapshot: dict[str, Any], now: datetime) -> None:
         at = timestamp(now)
+        clock = (now, monotonic())
         with self.database.connection() as db:
             previous = db.execute(
                 "select * from establishment_occupancy_intervals order by interval_id desc limit 1"
             ).fetchone()
             if previous is not None and at <= previous["end_at"]:
+                if at < previous["end_at"]:
+                    # An earlier wall instant cannot replace or overlap stored coverage.
+                    # Crossing the watermark again starts a new interval.
+                    self.database.after_commit(lambda: setattr(self, "_checkpoint_clock", None))
                 return
             sources = json.dumps(snapshot, sort_keys=True)
 
@@ -902,10 +1045,12 @@ class EstablishmentRepository:
             )
             continuous = (
                 previous is not None
+                and self._checkpoint_clock is not None
+                and not clock_discontinuous(*clock, *self._checkpoint_clock)
                 and (
                     datetime.fromisoformat(at) - datetime.fromisoformat(previous["end_at"])
                 ).total_seconds()
-                <= 5
+                <= CONTINUITY_LIMIT_SECONDS
             )
             if continuous and previous is not None:
                 db.execute(
@@ -933,6 +1078,7 @@ class EstablishmentRepository:
                 if previous_day != day:
                     # The interval crossed midnight: yesterday's coverage changed as well.
                     self.mark_day_changed(previous_day.isoformat(), now, observations=False)
+            self.database.after_commit(lambda: setattr(self, "_checkpoint_clock", clock))
 
 
 def _restored_sources(restored: Any) -> list[dict[str, Any]]:

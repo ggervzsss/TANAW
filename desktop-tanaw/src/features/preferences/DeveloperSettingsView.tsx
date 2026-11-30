@@ -82,20 +82,12 @@ export function DeveloperSettingsView() {
       </SettingsGroup>
 
       <SettingsGroup icon={<Code2 size={17} aria-hidden="true" />} title="Camera preview" description="Normally each detected person shows only a plain box.">
-        <div className="space-y-3">
-          <DesignSwitch
-            label="Detection details"
-            description="Show each person's tracker number, tracking state (for example In monitored area) and detection confidence."
-            checked={settings.detectionLabels}
-            onChange={(detectionLabels) => updateDeveloperSettings({ detectionLabels })}
-          />
-          <DesignSwitch
-            label="Male/female estimate"
-            description="Show each person's live estimate and how much evidence it rests on. It is not saved; Reports keep only daily totals. Estimates need a clear view of the body."
-            checked={settings.demographics}
-            onChange={(demographics) => updateDeveloperSettings({ demographics })}
-          />
-        </div>
+        <DesignSwitch
+          label="Detection details"
+          description="Show each person's tracker number, tracking state (for example In monitored area) and detection confidence."
+          checked={settings.detectionLabels}
+          onChange={(detectionLabels) => updateDeveloperSettings({ detectionLabels })}
+        />
       </SettingsGroup>
     </div>
   );

@@ -30,8 +30,7 @@ configure_third_party_directories()
 PERSON_CLASS_IDS = (0,)
 # Serializes inference and every use of Ultralytics' process-wide track ID counter.
 _GLOBAL_INFERENCE_LOCK = Lock()
-# Lowest detector confidence the tracker configs use (``track_low_thresh``): boxes between it
-# and the tracking confidence only extend existing tracks, so they must reach the tracker.
+# Detector floor for the tracker configs' weak continuation stage.
 TRACKER_LOW_CONFIDENCE = 0.08
 
 
@@ -42,6 +41,51 @@ class TrackResult:
     confidence: float
     centroid: Centroid
     counting_point: Centroid
+
+
+def person_track_results(
+    boxes: Any, *, minimum_confidence: float, observed_xyxy: np.ndarray | None = None
+) -> list[TrackResult]:
+    if boxes is None:
+        return []
+
+    xyxy = boxes.xyxy.cpu().tolist()
+    confidences = boxes.conf.cpu().tolist()
+    class_ids = (
+        boxes.cls.int().cpu().tolist()
+        if getattr(boxes, "cls", None) is not None
+        else [PERSON_CLASS_IDS[0] for _ in range(len(xyxy))]
+    )
+    track_ids = (
+        boxes.id.int().cpu().tolist()
+        if boxes.id is not None
+        else [-(index + 1) for index in range(len(xyxy))]
+    )
+
+    tracked: list[TrackResult] = []
+    for index, (bbox, track_id, score, class_id) in enumerate(
+        zip(xyxy, track_ids, confidences, class_ids, strict=False)
+    ):
+        if int(class_id) not in PERSON_CLASS_IDS or score < minimum_confidence:
+            continue
+        x1, y1, x2, y2 = bbox
+        centroid = bbox_centroid(x1, y1, x2, y2)
+        # Sparse Kalman updates can lag a measured box across a doorway line.
+        # Count from the current observation and keep the tracked box for identity.
+        counting_point = (
+            bbox_centroid(*observed_xyxy[index].tolist()) if observed_xyxy is not None else centroid
+        )
+        tracked.append(
+            TrackResult(
+                track_id=int(track_id),
+                bbox=(int(x1), int(y1), int(x2), int(y2)),
+                confidence=float(score),
+                centroid=centroid,
+                counting_point=counting_point,
+            )
+        )
+
+    return tracked
 
 
 class YoloPersonTracker:
@@ -177,6 +221,8 @@ class YoloPersonTracker:
             import torch
             from ultralytics import YOLO
 
+            from app.detection.cadence_tracker import on_predict_start
+
             model_path = _resolve_model_path_for(
                 self.model_path, self.effective_profile, self.selected_runtime
             )
@@ -190,6 +236,7 @@ class YoloPersonTracker:
             try:
                 self._loading = True
                 self._model = YOLO(model_source, task="detect")
+                self._model.add_callback("on_predict_start", on_predict_start)
                 self._resolved_model_path = model_source
                 self._device = (
                     "cuda:0"
@@ -228,69 +275,55 @@ class YoloPersonTracker:
         if last_error is not None:
             raise last_error
 
-    def track_people(self, frame: np.ndarray, confidence: float) -> list[TrackResult]:
+    def track_people(
+        self, frame: np.ndarray, confidence: float, *, captured_at: float | None = None
+    ) -> list[TrackResult]:
+        """Keep detector, track association and reporting confidence separate.
+
+        The detector supplies boxes down to 0.08. The tracker initiates at 0.28,
+        confirms on a second high-band observation (0.25, or 0.28 for sparse
+        motion confirmation), and can continue an active ID with weaker IoU matches.
+        The requested confidence filters observations reaching both TANAW resolvers.
+        Weak matches below it can preserve the internal ID until recovery. Open
+        Space can show confirmed tracks at the requested threshold. Doorway can
+        show unconfirmed boxes and requires the separate counting confidence for
+        display. Only confirmed IDs with counting confidence and eligible geometry
+        supply count observations in either mode.
+        """
+        frame_at = monotonic() if captured_at is None else captured_at
         model = self._load_model()
         try:
-            results = self._track_with_config(model, frame, confidence)
+            boxes, observed_xyxy = self._track_with_config(model, frame, frame_at)
         except Exception as exc:
             if not self._fallback_tracker_after_failure(exc):
                 raise
             self._replace_trackers(model)
-            results = self._track_with_config(model, frame, confidence)
+            boxes, observed_xyxy = self._track_with_config(model, frame, frame_at)
 
-        if not results:
-            return []
-
-        boxes = results[0].boxes
-        if boxes is None:
-            return []
-
-        xyxy = boxes.xyxy.cpu().tolist()
-        confidences = boxes.conf.cpu().tolist()
-        class_ids = (
-            boxes.cls.int().cpu().tolist()
-            if getattr(boxes, "cls", None) is not None
-            else [PERSON_CLASS_IDS[0] for _ in range(len(xyxy))]
-        )
-        track_ids = (
-            boxes.id.int().cpu().tolist()
-            if boxes.id is not None
-            else [-(index + 1) for index in range(len(xyxy))]
+        return person_track_results(
+            boxes,
+            minimum_confidence=max(confidence, TRACKER_LOW_CONFIDENCE),
+            observed_xyxy=observed_xyxy,
         )
 
-        tracked: list[TrackResult] = []
-        for bbox, track_id, score, class_id in zip(
-            xyxy, track_ids, confidences, class_ids, strict=False
-        ):
-            if int(class_id) not in PERSON_CLASS_IDS:
-                continue
-            x1, y1, x2, y2 = bbox
-            centroid = bbox_centroid(x1, y1, x2, y2)
-            tracked.append(
-                TrackResult(
-                    track_id=int(track_id),
-                    bbox=(int(x1), int(y1), int(x2), int(y2)),
-                    confidence=float(score),
-                    centroid=centroid,
-                    counting_point=centroid,
-                )
-            )
-
-        return tracked
-
-    def _track_with_config(self, model: Any, frame: np.ndarray, confidence: float) -> Any:
+    def _track_with_config(
+        self, model: Any, frame: np.ndarray, captured_at: float
+    ) -> tuple[Any, np.ndarray | None]:
         started_at = monotonic()
+        boxes, observed_xyxy = None, None
         # Each camera owns an independent YOLO/tracker instance so that BoT-SORT
         # state can never leak across streams. GPU execution is serialized here
         # because the runtime and driver stack are shared process-wide.
         with _GLOBAL_INFERENCE_LOCK, self._own_track_ids():
             locked_at = monotonic()
-            results = model.track(
+            # Predict in tracking mode with the TANAW startup callback. Calling
+            # YOLO.track would register Ultralytics' built-in tracker callbacks.
+            results = model.predict(
                 frame,
-                persist=True,
+                mode="track",
                 tracker=self.tracker_config_path,
                 classes=list(PERSON_CLASS_IDS),
-                conf=min(confidence, TRACKER_LOW_CONFIDENCE),
+                conf=TRACKER_LOW_CONFIDENCE,
                 device=self._device,
                 half=self._use_half,
                 imgsz=self.image_size,
@@ -299,9 +332,29 @@ class YoloPersonTracker:
                 agnostic_nms=False,
                 verbose=False,
             )
+            if results:
+                result = results[0]
+                tracker = model.predictor.trackers[0]
+                boxes = result.boxes
+                detections = boxes.cpu().numpy()
+                rows = tracker.update(
+                    detections,
+                    result.orig_img,
+                    getattr(result, "feats", None),
+                    captured_at=captured_at,
+                )
+                if len(rows):
+                    import torch
+
+                    indices = rows[:, -1].astype(np.intp)
+                    if tracker.last_update_was_sparse:
+                        observed_xyxy = detections.xyxy[indices]
+                    tracked = result[indices]
+                    tracked.update(boxes=torch.as_tensor(rows[:, :-1]))
+                    boxes = tracked.boxes
         completed_at = monotonic()
         self._record_inference_time(started_at, completed_at, locked_at)
-        return results
+        return boxes, observed_xyxy
 
     def _benchmark_predict(self, model: Any) -> None:
         blank_frame = np.zeros((self.image_size, self.image_size, 3), dtype=np.uint8)
@@ -340,19 +393,12 @@ class YoloPersonTracker:
         Ultralytics keeps trackers on the predictor once created, so changing the config path
         alone would leave the failed tracker in place.
         """
-        predictor: Any = getattr(model, "predictor", None)
-        trackers = getattr(predictor, "trackers", None)
-        if predictor is None or not trackers:
-            return
-        from ultralytics.trackers.track import TRACKER_MAP
-        from ultralytics.utils import YAML, IterableSimpleNamespace
+        from app.detection.cadence_tracker import create_cadence_tracker
 
-        config = IterableSimpleNamespace(**YAML.load(self.tracker_config_path))
         with _GLOBAL_INFERENCE_LOCK, self._own_track_ids():
-            counter = self._track_id_counter
-            predictor.trackers = [TRACKER_MAP[config.tracker_type](args=config) for _ in trackers]
-            # Creating a tracker resets the counter; keep numbering after this camera's IDs.
-            _set_shared_track_id_counter(counter)
+            predictor = model.predictor
+            if predictor is not None:
+                predictor.trackers = [create_cadence_tracker(self.tracker_config_path)]
 
     def _fallback_after_runtime_failure(self, exc: Exception) -> bool:
         """Move to the next usable detector after a load or warmup failure.

@@ -10,17 +10,17 @@ describe("developer settings", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("starts off and ignores malformed values", () => {
-    expect(parseDeveloperSettings(null)).toEqual({ detectionLabels: false, demographics: false });
-    expect(parseDeveloperSettings("{not json")).toEqual({ detectionLabels: false, demographics: false });
-    expect(parseDeveloperSettings('{"detectionLabels":"yes","demographics":true}')).toEqual({ detectionLabels: false, demographics: true });
+    expect(parseDeveloperSettings(null)).toEqual({ detectionLabels: false });
+    expect(parseDeveloperSettings("{not json")).toEqual({ detectionLabels: false });
+    expect(parseDeveloperSettings('{"detectionLabels":"yes"}')).toEqual({ detectionLabels: false });
   });
 
-  it("saves each switch on this computer", () => {
-    const values = new Map<string, string>();
+  it("preserves detection details and drops the obsolete preference on write", () => {
+    const values = new Map([[DEVELOPER_SETTINGS_STORAGE_KEY, '{"detectionLabels":true,"demographics":true}']]);
     vi.stubGlobal("localStorage", { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => void values.set(key, value) });
-    updateDeveloperSettings({ demographics: true });
-    expect(JSON.parse(values.get(DEVELOPER_SETTINGS_STORAGE_KEY)!)).toEqual({ detectionLabels: false, demographics: true });
-    updateDeveloperSettings({ detectionLabels: true });
-    expect(readDeveloperSettings()).toEqual({ detectionLabels: true, demographics: true });
+    expect(readDeveloperSettings()).toEqual({ detectionLabels: true });
+    updateDeveloperSettings({ detectionLabels: false });
+    expect(JSON.parse(values.get(DEVELOPER_SETTINGS_STORAGE_KEY)!)).toEqual({ detectionLabels: false });
+    expect(readDeveloperSettings()).toEqual({ detectionLabels: false });
   });
 });

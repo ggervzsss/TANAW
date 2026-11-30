@@ -53,7 +53,7 @@ def test_multiple_deferred_entries_are_durable_and_identity_does_not_recount(
         ),
     )
     try:
-        with patch.object(manager, "_schedule_track_embedding"):
+        with patch.object(manager, "_admit_track_embeddings"):
             for _ in range(2):
                 manager._detect_and_count(session, np.zeros((200, 200, 3), dtype=np.uint8), 0.35)
         assert len(manager._pending_entry_events) == 2
@@ -90,7 +90,7 @@ def test_exit_cannot_overtake_an_entry_waiting_for_reid(tmp_path: Path) -> None:
     )
     try:
         with (
-            patch.object(manager, "_schedule_track_embedding"),
+            patch.object(manager, "_admit_track_embeddings"),
             patch("app.camera.camera_manager.time.monotonic", return_value=1000.0) as clock,
         ):
             for index in range(3):
@@ -431,7 +431,7 @@ def test_delayed_identity_cannot_reorder_occupancy_across_cameras(tmp_path: Path
         ),
     )
     try:
-        with patch.object(manager, "_schedule_track_embedding"):
+        with patch.object(manager, "_admit_track_embeddings"):
             for _ in range(2):
                 manager._detect_and_count(session, np.zeros((200, 200, 3), dtype=np.uint8), 0.35)
         other_camera = SessionStore(str(tmp_path), "review", camera_id=2)

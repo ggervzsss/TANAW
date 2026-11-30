@@ -710,21 +710,18 @@ class LocalDataStoreTest(unittest.TestCase):
             self.assertEqual(first.metrics_summary()["entries"], 1)
             self.assertEqual(second.metrics_summary()["entries"], 0)
 
-    def test_sync_acknowledgements_update_local_state(self) -> None:
+    def test_report_acknowledgement_updates_local_state(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             store = LocalDataStore(str(Path(directory)), "target@tanaw.test")
             store.append_count_event(_event("entry", entry=1, exit=0, occupancy=1))
             submission = store.record_report_submission("REP-001", "Current Period")
 
-            self.assertEqual(store.metrics_summary(include_submitted=True)["unsynced_events"], 1)
             self.assertFalse(store.mark_report_synced("REP-001", str(uuid4())))
             self.assertTrue(store.mark_report_synced("REP-001", str(submission["submission_id"])))
-            self.assertEqual(store.mark_events_synced(), 1)
 
             report = store.list_report_submissions()[0]
             self.assertEqual(report["sync_status"], "synced")
             self.assertIsNotNone(report["synced_at"])
-            self.assertEqual(store.metrics_summary(include_submitted=True)["unsynced_events"], 0)
             # A synced report is never marked as refused afterwards.
             self.assertFalse(
                 store.mark_report_upload_rejected("REP-001", str(submission["submission_id"]))

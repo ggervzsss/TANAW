@@ -114,21 +114,31 @@ class OccupancyEventRepository:
             )
         return True
 
-    def finalize_pending(self, camera_id: int | None = None) -> None:
+    def is_entry_pending(self, event_id: str) -> bool:
+        with self._database.connection() as connection:
+            row = connection.execute(
+                "select 1 from count_events where event_id=? and direction='entry' "
+                "and reid_decision='pending' and submitted_report_id is null",
+                (event_id,),
+            ).fetchone()
+        return row is not None
+
+    def finalize_pending(self, camera_id: int | None = None) -> int:
         """Keep interrupted or submitted entries as explicit degraded unique estimates."""
         with self._database.connection() as connection:
-            where = "reid_decision='pending' and submitted_report_id is null"
+            where = "direction='entry' and reid_decision='pending' and submitted_report_id is null"
             parameters: tuple[Any, ...] = ()
             if camera_id is not None:
                 where += " and camera_id=?"
                 parameters = (camera_id,)
-            connection.execute(
+            cursor = connection.execute(
                 "update count_events set is_unique_entry=1, identity_confidence='degraded', "
                 "reid_decision='degraded_pending', payload_json=json_set(payload_json, "
                 "'$.is_unique_entry',json('true'),'$.identity_confidence','degraded', "
                 "'$.reid_decision','degraded_pending') where " + where,
                 parameters,
             )
+            return cursor.rowcount
 
     def record_correction(
         self,

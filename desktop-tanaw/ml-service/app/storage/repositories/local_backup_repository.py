@@ -26,13 +26,27 @@ import sqlite3
 from datetime import date, datetime, timedelta
 from typing import Any, cast
 
-from app.analytics.restored_day import RESTORED_BASELINE_KEY, merge_restored_day
-from app.config.report_config import LocalBackupPendingUpload, reporting_period_key
+from app.analytics.restored_day import (
+    DEDUP_RESTARTED_KEY,
+    DOORWAY_CHECKPOINT_KEY,
+    DOORWAY_CORRECTION_ROWID_KEY,
+    RESTORED_BASELINE_KEY,
+    merge_restored_day,
+)
+from app.config.report_config import (
+    DoorwayCheckpoint,
+    LocalBackupPendingUpload,
+    reporting_period_key,
+)
 from app.storage.backup_camera_policy import backup_camera_profile
 from app.storage.local_data_serialization import _load_json_object
 from app.storage.local_database import LocalDatabase
 from app.storage.repositories.camera_repository import CameraRepository
-from app.storage.repositories.establishment_repository import TIMEZONE, timestamp
+from app.storage.repositories.establishment_repository import (
+    TIMEZONE,
+    EstablishmentRepository,
+    timestamp,
+)
 
 # Report drafts for an open month use ``period:<Month YYYY>``; revisions use ``report:<id>``.
 BACKUP_DRAFT_PREFIXES = ("period:", "report:")
@@ -103,10 +117,18 @@ def set_pending_upload(
     return pending_upload
 
 
-def export_local_backup(database: LocalDatabase, now: datetime) -> dict[str, Any]:
-    today = now.astimezone(TIMEZONE).date()
-    start = backup_window_start(today)
-    with database.connection() as db:
+def export_local_backup(
+    database: LocalDatabase,
+    now: datetime | None = None,
+    *,
+    repository: EstablishmentRepository | None = None,
+) -> dict[str, Any]:
+    repository = repository or EstablishmentRepository(database)
+    with database.transaction() as db:
+        repository.rebuild_changed_days()
+        now = now or datetime.now(TIMEZONE)
+        today = now.astimezone(TIMEZONE).date()
+        start = backup_window_start(today)
         state = _read_state(db)
         # Only a report the server confirmed is safe to leave out of the backup.
         delivered = {
@@ -119,7 +141,7 @@ def export_local_backup(database: LocalDatabase, now: datetime) -> dict[str, Any
             {
                 "business_date": str(row["business_date"]),
                 "finalized": bool(row["finalized"]),
-                "metrics": json.loads(row["metrics_json"]),
+                "metrics": _backup_metrics(json.loads(row["metrics_json"])),
             }
             for row in db.execute(
                 "select business_date, metrics_json, finalized "
@@ -178,12 +200,14 @@ def export_local_backup(database: LocalDatabase, now: datetime) -> dict[str, Any
                 (PENDING_SYNC_STATUS, MAX_BACKUP_SUBMISSIONS),
             )
         ]
-    cameras = [
-        camera
-        for profile in CameraRepository(database).list_profiles()
-        if (camera := backup_camera_profile(profile)) is not None
-    ]
+        checkpoint = repository.doorway_checkpoint(db, now)
+        cameras = [
+            camera
+            for profile in CameraRepository(repository.database).list_profiles()
+            if (camera := backup_camera_profile(profile)) is not None
+        ]
     return {
+        "schema_version": 2,
         "days": days,
         "drafts": drafts,
         "submissions": submissions,
@@ -191,6 +215,15 @@ def export_local_backup(database: LocalDatabase, now: datetime) -> dict[str, Any
         "state": _public_state(state),
         "ledger_id": state["ledger_id"],
         "pending_upload": _pending_upload(state),
+        "doorway_checkpoint": checkpoint,
+    }
+
+
+def _backup_metrics(metrics: dict[str, Any]) -> dict[str, Any]:
+    return {
+        key: value
+        for key, value in metrics.items()
+        if key not in (RESTORED_BASELINE_KEY, DOORWAY_CHECKPOINT_KEY, DOORWAY_CORRECTION_ROWID_KEY)
     }
 
 
@@ -229,8 +262,10 @@ def restore_local_backup(
     submissions: list[dict[str, Any]] | None = None,
     cameras: list[dict[str, Any]] | None = None,
     max_cameras: int = 32,
-    now: datetime,
+    now: datetime | None = None,
     ledger_id: str | None = None,
+    doorway_checkpoint: DoorwayCheckpoint | None = None,
+    repository: EstablishmentRepository | None = None,
 ) -> dict[str, Any]:
     """Merge a server backup into this computer's local data, in one transaction.
 
@@ -238,15 +273,38 @@ def restore_local_backup(
     restored baseline, so the counts recorded from now on are added to them. A
     record this computer already has is kept as it is.
 
-    Returns ``restored: False`` when this database already merged ``server_revision``.
+    Returns ``restored: False`` when the revision is current or older.
     """
-    today = now.astimezone(TIMEZONE).date()
     with database.transaction() as db:
+        now = now or datetime.now(TIMEZONE)
+        today = now.astimezone(TIMEZONE).date()
         state = _expect_revision(db, expected_revision)
         _expect_pending_upload(state, ledger_id, None)
-        if state["reconciled"] and state["server_revision"] == server_revision:
+        if state["server_revision"] is not None and state["server_revision"] >= server_revision:
             return {"restored": False, **dict.fromkeys(_COUNT_KEYS, 0)}
-        restored_days = sum(_restore_day(db, day, today, now) for day in days)
+        repository = repository or EstablishmentRepository(database)
+        # Include observations committed while waiting for recovery before merging totals.
+        repository.rebuild_changed_days()
+        checkpoint = (
+            doorway_checkpoint
+            if doorway_checkpoint is not None and doorway_checkpoint.business_date == today
+            else None
+        )
+        added_cameras, camera_ids = _restore_cameras(database, cameras or [], max_cameras)
+        today_key = today.isoformat()
+        restored_days = sum(
+            _restore_day(
+                db,
+                day,
+                today,
+                now,
+                camera_ids,
+                checkpoint if day["business_date"] == today_key else None,
+            )
+            for day in days
+        )
+        if checkpoint is not None and not any(day["business_date"] == today_key for day in days):
+            restored_days += _restore_balance_only(repository, db, checkpoint, now)
         restored_drafts = 0
         for draft in drafts:
             if not str(draft["draft_key"]).startswith(BACKUP_DRAFT_PREFIXES):
@@ -267,8 +325,9 @@ def restore_local_backup(
         restored_submissions = sum(
             _restore_submission(db, submission) for submission in submissions or []
         )
-        added_cameras = _restore_cameras(database, cameras or [], max_cameras)
         _write_state(db, server_revision, now)
+        if restored_days:
+            database.after_commit(repository.invalidate_camera_figures)
     return {
         "restored": True,
         "days": restored_days,
@@ -282,37 +341,60 @@ def restore_local_backup(
 _COUNT_KEYS = ("days", "drafts", "submissions", "cameras", "custom_cameras")
 
 
-def _restore_day(db: Any, day: dict[str, Any], today: date, now: datetime) -> int:
+def _restore_day(
+    db: sqlite3.Connection,
+    day: dict[str, Any],
+    today: date,
+    now: datetime,
+    camera_ids: dict[int, int],
+    checkpoint: DoorwayCheckpoint | None = None,
+) -> int:
     business_date = date.fromisoformat(str(day["business_date"]))
     if business_date > today:
         return 0
-    metrics = {key: value for key, value in day["metrics"].items() if key != RESTORED_BASELINE_KEY}
-    metrics["business_date"] = business_date.isoformat()
+    day_key = business_date.isoformat()
+    metrics = {**_backup_metrics(day["metrics"]), "business_date": day_key}
     finalized = business_date < today
+    if not finalized:
+        metrics[DEDUP_RESTARTED_KEY] = True
+        if isinstance(metrics.get("source_breakdown"), list):
+            metrics["source_breakdown"] = [
+                _remap_source(source, camera_ids) for source in metrics["source_breakdown"]
+            ]
     existing = db.execute(
         "select metrics_json, finalized from establishment_daily_summaries where business_date=?",
-        (business_date.isoformat(),),
+        (day_key,),
     ).fetchone()
     if existing is not None:
-        # Today counted here while recovery was unresolved: the backup becomes its baseline.
-        local = json.loads(existing["metrics_json"])
-        if finalized or existing["finalized"] or RESTORED_BASELINE_KEY in local:
+        if finalized or existing["finalized"]:
             return 0
-        merged = merge_restored_day(local, metrics)
+        local = json.loads(existing["metrics_json"])
+        has_totals = RESTORED_BASELINE_KEY in local
+        has_checkpoint = DOORWAY_CHECKPOINT_KEY in local
+        if has_totals and (checkpoint is None or has_checkpoint):
+            return 0
+        # An aggregate from another revision can fill a gap, but cannot be safely
+        # added to totals or a balance already restored for the day.
+        merged = local if has_totals else merge_restored_day(local, metrics)
+        if checkpoint is not None and not has_checkpoint:
+            _restore_checkpoint(db, merged, checkpoint)
+        merged[DEDUP_RESTARTED_KEY] = True
         db.execute(
             "update establishment_daily_summaries set metrics_json=?, updated_at=? "
             "where business_date=?",
-            (json.dumps(merged, sort_keys=True), timestamp(now), business_date.isoformat()),
+            (json.dumps(merged, sort_keys=True), timestamp(now), day_key),
         )
         return 1
     if not finalized:
         metrics = {**metrics, RESTORED_BASELINE_KEY: dict(metrics)}
+        if checkpoint is not None:
+            _restore_checkpoint(db, metrics, checkpoint)
     db.execute(
         "insert into establishment_daily_summaries "
         "(business_date, metrics_json, policy_version, finalized, updated_at) "
         "values (?,?,?,?,?)",
         (
-            business_date.isoformat(),
+            day_key,
             json.dumps(metrics, sort_keys=True),
             int(metrics.get("policy_version") or 0),
             int(finalized),
@@ -320,6 +402,51 @@ def _restore_day(db: Any, day: dict[str, Any], today: date, now: datetime) -> in
         ),
     )
     return 1
+
+
+def _restore_balance_only(
+    repository: EstablishmentRepository,
+    db: sqlite3.Connection,
+    checkpoint: DoorwayCheckpoint,
+    now: datetime,
+) -> int:
+    business_date = checkpoint.business_date.isoformat()
+    existing = db.execute(
+        "select metrics_json, finalized from establishment_daily_summaries where business_date=?",
+        (business_date,),
+    ).fetchone()
+    if existing is None:
+        metrics = repository.rebuild_day(business_date, now)
+    else:
+        metrics = json.loads(existing["metrics_json"])
+        if existing["finalized"] or DOORWAY_CHECKPOINT_KEY in metrics:
+            return 0
+    metrics[DEDUP_RESTARTED_KEY] = True
+    _restore_checkpoint(db, metrics, checkpoint)
+    db.execute(
+        "update establishment_daily_summaries set metrics_json=?,updated_at=? where business_date=?",
+        (json.dumps(metrics, sort_keys=True), timestamp(now), business_date),
+    )
+    return 1
+
+
+def _restore_checkpoint(
+    db: sqlite3.Connection, metrics: dict[str, Any], checkpoint: DoorwayCheckpoint
+) -> None:
+    metrics[DOORWAY_CHECKPOINT_KEY] = checkpoint.model_dump(mode="json")
+    metrics[DOORWAY_CORRECTION_ROWID_KEY] = db.execute(
+        "select coalesce(max(rowid), 0) from occupancy_corrections"
+    ).fetchone()[0]
+
+
+def _remap_source(source: Any, camera_ids: dict[int, int]) -> Any:
+    if not isinstance(source, dict) or not isinstance(camera_id := source.get("camera_id"), int):
+        return source
+    local_id = camera_ids.get(camera_id)
+    if local_id is None and "open_space" in (source.get("analysis_modes") or []):
+        # Keep the report source, but never attribute its area baseline to an unrelated tile.
+        return {**source, "open_space_unique_count": 0}
+    return source if local_id is None else {**source, "camera_id": local_id}
 
 
 def _restore_submission(db: Any, submission: dict[str, Any]) -> int:
@@ -369,29 +496,36 @@ def _restore_submission(db: Any, submission: dict[str, Any]) -> int:
 
 def _restore_cameras(
     database: LocalDatabase, cameras: list[dict[str, Any]], max_cameras: int
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], dict[int, int]]:
     """Add the backed-up cameras this computer lacks; one set up here is kept as it is."""
     repository = CameraRepository(database)
     existing = repository.list_profiles()
-    hosts = {str(camera.get("cameraHost")) for camera in existing}
+    hosts = {str(camera.get("cameraHost")): int(camera["id"]) for camera in existing}
     used_ids = {int(camera["id"]) for camera in existing}
     added: list[dict[str, Any]] = []
+    # A number alone cannot match a previously configured local camera to a backup source.
+    camera_ids: dict[int, int] = {}
     for camera in cameras:
         # The restored copy passes the same allowlist as an export.
         allowed = backup_camera_profile(camera)
-        if allowed is None or allowed["cameraHost"] in hosts:
+        if allowed is None:
+            continue
+        source_id = int(allowed["id"])
+        host = str(allowed["cameraHost"])
+        if host in hosts:
+            camera_ids[source_id] = hosts[host]
             continue
         if len(existing) + len(added) >= max_cameras:
-            break
+            continue
         if allowed["id"] in used_ids:
             allowed["id"] = max(used_ids) + 1
         used_ids.add(allowed["id"])
-        hosts.add(allowed["cameraHost"])
+        hosts[host] = camera_ids[source_id] = allowed["id"]
         # A restored camera has no saved password yet, so it is tested again.
         added.append({**allowed, "status": "untested"})
     if added:
         repository.replace_profiles([*existing, *added])
-    return added
+    return added, camera_ids
 
 
 def _read_state(db: sqlite3.Connection) -> sqlite3.Row:

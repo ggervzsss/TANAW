@@ -20,9 +20,6 @@ from app.detection.yolo_detector import YoloPersonTracker
 class _InstantModel:
     predictor = None
 
-    def track(self, *args: Any, **kwargs: Any) -> list[Any]:
-        return []
-
     def predict(self, *args: Any, **kwargs: Any) -> list[Any]:
         return []
 
@@ -39,7 +36,7 @@ def test_lock_wait_and_inference_are_reported_separately() -> None:
     holder.start()
     time.sleep(0.05)
     threading.Timer(0.2, release.set).start()
-    tracker._track_with_config(_InstantModel(), np.zeros((8, 8, 3), np.uint8), 0.15)
+    tracker._track_with_config(_InstantModel(), np.zeros((8, 8, 3), np.uint8), 0.0)
     holder.join(5)
 
     status = tracker._telemetry()

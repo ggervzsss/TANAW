@@ -3,8 +3,9 @@ from datetime import date, datetime
 from ipaddress import IPv4Address
 from typing import Any, Literal
 from urllib.parse import parse_qsl, urlsplit
+from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 MAX_TELEMETRY_CAMERA_ITEMS = 32
 MAX_TELEMETRY_SERIALIZED_BYTES = 256 * 1024
@@ -454,10 +455,25 @@ class DesktopBackupCamera(_StrictBackupModel):
         return self
 
 
-class DesktopBackupUpload(BaseModel):
+class DesktopBackupDoorwayCheckpoint(_StrictBackupModel):
+    """Shared Entry / Exit balance and inclusive event-time cutoff for a Manila business day."""
+
+    version: Literal[1]
+    businessDate: date
+    balance: int = Field(ge=0, strict=True)
+    throughAt: AwareDatetime
+
+    @model_validator(mode="after")
+    def validate_business_date(self) -> DesktopBackupDoorwayCheckpoint:
+        if self.throughAt.astimezone(ZoneInfo("Asia/Manila")).date() != self.businessDate:
+            raise ValueError("The doorway cutoff must fall on its business date.")
+        return self
+
+
+class _DesktopBackupContents(BaseModel):
     """Unsubmitted report data and camera settings, without passwords or raw tracking data."""
 
-    schemaVersion: Literal[1]
+    schemaVersion: Literal[1, 2]
     deviceId: str | None = Field(default=None, max_length=120)
     capturedAt: datetime
     # The server revision this desktop last restored or saved, or None when it has
@@ -470,9 +486,12 @@ class DesktopBackupUpload(BaseModel):
         default_factory=list, max_length=MAX_BACKUP_SUBMISSIONS
     )
     cameras: list[DesktopBackupCamera] = Field(default_factory=list, max_length=MAX_BACKUP_CAMERAS)
+    doorwayCheckpoint: DesktopBackupDoorwayCheckpoint | None = None
 
     @model_validator(mode="after")
-    def validate_backup(self) -> DesktopBackupUpload:
+    def validate_backup(self) -> _DesktopBackupContents:
+        if self.schemaVersion == 1 and self.doorwayCheckpoint is not None:
+            raise ValueError("Doorway checkpoints require backup format 2.")
         dates = [day.businessDate for day in self.days]
         if len(dates) != len(set(dates)):
             raise ValueError("Each backed-up day must appear once.")
@@ -486,6 +505,15 @@ class DesktopBackupUpload(BaseModel):
         camera_ids = [camera.id for camera in self.cameras]
         if len(camera_ids) != len(set(camera_ids)):
             raise ValueError("Each backed-up camera must appear once.")
+        return self
+
+
+class DesktopBackupUpload(_DesktopBackupContents):
+    schemaVersion: Literal[2]
+
+    @model_validator(mode="after")
+    def validate_upload_size(self) -> DesktopBackupUpload:
+        # The server adds its own metadata on read. Apply the limit to the upload only.
         serialized_size = len(self.model_dump_json().encode("utf-8"))
         if serialized_size > MAX_BACKUP_SERIALIZED_BYTES:
             raise ValueError(
@@ -495,7 +523,7 @@ class DesktopBackupUpload(BaseModel):
         return self
 
 
-class DesktopBackup(DesktopBackupUpload):
+class DesktopBackup(_DesktopBackupContents):
     # The establishment this copy belongs to, so the desktop can check it before restoring.
     enterpriseId: str
     revision: int = Field(ge=1)

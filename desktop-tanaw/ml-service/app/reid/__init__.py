@@ -1,5 +1,5 @@
 from app.reid.appearance_buffer import TrackAppearanceBuffer
-from app.reid.async_worker import AsyncReIdWorker, ReIdResult
+from app.reid.async_worker import AsyncReIdWorker, ReIdGeneration, ReIdResult
 from app.reid.model_registry import (
     REID_MODEL_PROFILES,
     SEX_HEAD_FILENAMES,
@@ -19,6 +19,7 @@ __all__ = [
     "PersonReIdentifier",
     "REID_MODEL_PROFILES",
     "SEX_HEAD_FILENAMES",
+    "ReIdGeneration",
     "ReIdResult",
     "ReIdModelKey",
     "ReIdModelProfile",

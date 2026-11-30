@@ -23,14 +23,12 @@ Typical use::
 
 import argparse
 import json
-import os
 import tempfile
 from collections import defaultdict
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from pathlib import Path
-from threading import Event
 from typing import Any
 from unittest.mock import patch
 
@@ -39,73 +37,31 @@ import numpy as np
 
 from app.camera import camera_manager as camera_module
 from app.camera.camera_manager import CameraProcessingManager
-from app.camera.models import ProcessingSession
 from app.config.camera_config import CameraStartRequest, RegionOfInterest
 from app.config.open_space_config import OpenSpaceConfig, ZonePoint
-from app.detection.yolo_detector import TrackResult
+from app.detection.yolo_detector import _tracker_config_path
 from app.evaluation.detection_cache import (
     CachedDetectionFrame,
     load_detection_cache,
     sha256_file,
 )
+from app.evaluation.live_replay import (
+    WALL_START,
+    LiveReplay,
+    ReplayClock,
+    interval_summary,
+    memory_databases,
+)
+from app.evaluation.local_video import open_recorded_capture
+from app.evaluation.replay_queue import ReIdQueueMode, queue_schedule
 from app.evaluation.unique_visitors import score_unique_visitors
 from app.identity import establishment_registry as establishment_module
 from app.identity.models import VisitorIdentity
 from app.identity.unique_visitor_registry import UniqueVisitorRegistry
-from app.reid import PersonReIdentifier
-from app.reid.async_worker import ReIdResult
 from app.storage.repositories.establishment_repository import business_date_for
 from app.tracking import LostTrackLinker, ResolvedTrack
 
-WALL_START = datetime(2026, 1, 15, 2, tzinfo=UTC)
-MONOTONIC_START = 1_000.0
 FULL_FRAME = ((0.02, 0.02), (0.98, 0.02), (0.98, 0.98), (0.02, 0.98))
-
-
-class SynchronousReIdWorker:
-    """Embeds at submission and hands results over at the next poll, like the live worker."""
-
-    def __init__(self, reidentifier: PersonReIdentifier) -> None:
-        self._reidentifier = reidentifier
-        self._results: list[ReIdResult] = []
-
-    def submit(
-        self,
-        *,
-        session_id: int,
-        track_id: int,
-        source_track_id: int,
-        crop: np.ndarray,
-        quality: float,
-        requested_at: float,
-    ) -> bool:
-        result = self._reidentifier.embed_crop(crop)
-        self._results.append(
-            ReIdResult(
-                session_id,
-                track_id,
-                source_track_id,
-                result.embedding if result is not None else None,
-                quality,
-                requested_at,
-                requested_at,
-            )
-        )
-        return True
-
-    def poll(self, session_id: int) -> list[ReIdResult]:
-        ready = [result for result in self._results if result.session_id == session_id]
-        self._results = [result for result in self._results if result.session_id != session_id]
-        return ready
-
-    def begin_session(self, session_id: int) -> None:
-        self._results.clear()
-
-    def end_session(self, session_id: int) -> None:
-        self._results.clear()
-
-    def close(self) -> None:
-        self._results.clear()
 
 
 @contextmanager
@@ -140,30 +96,28 @@ def _legacy_learning(
 
 
 def video_frames(
-    video: Path, frames: list[CachedDetectionFrame]
+    video: Path, frames: list[CachedDetectionFrame], *, interpolation: int = cv2.INTER_LINEAR
 ) -> Iterator[tuple[CachedDetectionFrame, np.ndarray]]:
-    # The service's low-latency RTSP options (``nobuffer``, ``low_delay``) apply to every
-    # capture and break decoding of recorded files partway through, so files open without them.
-    options = os.environ.pop("OPENCV_FFMPEG_CAPTURE_OPTIONS", None)
-    try:
-        capture = cv2.VideoCapture(str(video))
-    finally:
-        if options is not None:
-            os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = options
+    capture = open_recorded_capture(video)
     position = 0
     try:
         for cached in frames:
             target = cached.frame_index
-            image = None
+            if position > target:
+                raise ValueError("Replay frame indexes must increase strictly.")
             while position <= target:
-                ok, image = capture.read()
+                if not capture.grab():
+                    raise RuntimeError(f"Could not decode frame {position} of {video}.")
                 position += 1
-                if not ok:
-                    # A partial replay would silently understate every count.
-                    raise RuntimeError(f"Could not decode frame {position - 1} of {video}.")
-            if image is None:
-                raise RuntimeError(f"The detection cache and {video} disagree on frame order.")
-            yield cached, cv2.resize(image, (cached.frame_width, cached.frame_height))
+            ok, image = capture.retrieve()
+            if not ok or image is None:
+                raise RuntimeError(f"Could not retrieve frame {target} of {video}.")
+            yield (
+                cached,
+                cv2.resize(
+                    image, (cached.frame_width, cached.frame_height), interpolation=interpolation
+                ),
+            )
     finally:
         capture.release()
 
@@ -175,6 +129,7 @@ def replay(
     polygon: tuple[tuple[float, float], ...] = FULL_FRAME,
     reid_mode: str = "fast",
     legacy: bool = False,
+    reid_queue: ReIdQueueMode = "sync",
     collect_crops: bool = False,
 ) -> dict[str, Any]:
     metadata, cached_frames = load_detection_cache(cache)
@@ -189,6 +144,9 @@ def replay(
     crops: dict[int, tuple[int, np.ndarray]] = {}
 
     with tempfile.TemporaryDirectory() as directory, ExitStack() as stack:
+        stack.enter_context(memory_databases(Path(directory)))
+        clock = ReplayClock()
+        stack.enter_context(clock.activate())
         if legacy:
             stack.enter_context(legacy_counting())
         manager = CameraProcessingManager(directory, camera_id=1)
@@ -201,30 +159,13 @@ def replay(
             roi=RegionOfInterest(top=0.0, left=0.0, width=1.0, height=1.0),
             open_space=OpenSpaceConfig(polygon=[ZonePoint(x=x, y=y) for x, y in polygon]),
         )
-        clock_now = [MONOTONIC_START]
-        stack.enter_context(
-            patch.object(camera_module.time, "monotonic", side_effect=lambda: clock_now[0])
+        driver = LiveReplay(
+            manager, config, clock, processing_fps=fps, queue_mode=reid_queue, stack=stack
         )
-        wall = stack.enter_context(patch.object(camera_module, "datetime"))
-        wall.now.side_effect = lambda *_args: (
-            WALL_START + timedelta(seconds=clock_now[0] - MONOTONIC_START)
-        )
-        for worker in (manager._reid_worker, manager._quality_reid_worker):
-            worker.close()
-        fast_worker = SynchronousReIdWorker(manager._reidentifier)
-        quality_worker = SynchronousReIdWorker(manager._quality_reidentifier)
-        manager._reid_worker = fast_worker  # type: ignore[assignment]
-        manager._quality_reid_worker = quality_worker  # type: ignore[assignment]
-        manager._config = config
-        manager._configure_reid_locked(config)
-        manager._configure_tracking_locked(config, fps)
         if legacy:
             manager._area_linker = LostTrackLinker(match_threshold=2.0)
             for buffer in (manager._appearance_buffer, manager._quality_appearance_buffer):
                 buffer.max_occlusion_fraction = 1.0
-        session = ProcessingSession(1, config, Event(), "replay")
-        manager._active_session = session
-        manager._begin_area(config, "replay")
 
         resolve = manager._counting_track_resolver.resolve
 
@@ -235,17 +176,8 @@ def replay(
             return resolved
 
         manager._counting_track_resolver.resolve = recording_resolve  # type: ignore[method-assign]
-        current: list[CachedDetectionFrame] = []
-
-        def cached_tracks(frame: np.ndarray, confidence: float) -> list[TrackResult]:
-            return list(current[0].tracks)
-
-        manager._tracker.track_people = cached_tracks  # type: ignore[method-assign]
-        last_sweep = MONOTONIC_START
         try:
             for cached, image in video_frames(video, frames):
-                clock_now[0] = MONOTONIC_START + cached.timestamp
-                current[:] = [cached]
                 for track in cached.tracks:
                     if track.track_id <= 0:
                         continue
@@ -257,19 +189,9 @@ def replay(
                         crop = image[max(0, y1) : y2, max(0, x1) : x2]
                         if crop.size:
                             crops[track.track_id] = (y2 - y1, crop.copy())
-                manager._detect_and_count(
-                    session,
-                    image,
-                    config.tracking_confidence,
-                    config.counting_confidence,
-                    observed_at=clock_now[0],
-                )
-                if clock_now[0] - last_sweep >= camera_module.PENDING_IDENTITY_SWEEP_SECONDS:
-                    manager._finalize_pending_identities()
-                    last_sweep = clock_now[0]
-            manager._finish_area("evaluation_end")
-            clock_now[0] += establishment_module.PROVISIONAL_DECISION_SECONDS + 1
-            manager._finalize_pending_identities()
+                driver.push(cached.timestamp, image, list(cached.tracks))
+            driver.finish()
+            outcomes = manager.reid_outcomes()
             registry = manager._establishment_registry
             assert registry is not None
             business_date = business_date_for(WALL_START)
@@ -283,6 +205,7 @@ def replay(
             manager.close()
 
     track_visitors: dict[str, str | None] = {}
+    visitor_ordinals: dict[str, str] = {}
     for row in rows:
         if not row["qualified"]:
             continue
@@ -290,12 +213,28 @@ def replay(
         confirmed = row["identity_confidence"] == "high"
         track_visitors.setdefault(key, None)
         if row["visitor_id"] is not None and confirmed:
-            track_visitors[key] = row["visitor_id"]
+            track_visitors[key] = visitor_ordinals.setdefault(
+                row["visitor_id"], str(len(visitor_ordinals) + 1)
+            )
     return {
         "cache": str(cache),
         "video": str(video),
         "legacy": legacy,
         "reid_mode": reid_mode,
+        "reid_queue": queue_schedule(reid_queue),
+        "reid_outcomes": outcomes,
+        "input_fingerprints": {
+            "video_sha256": metadata.video_sha256,
+            "detection_settings": metadata.fingerprint(),
+            "post_association_proxy_sha256": sha256_file(cache),
+        },
+        "sampled_frame_indexes": [frame.frame_index for frame in frames],
+        "analysed_interval_ms": interval_summary([frame.timestamp for frame in frames]),
+        "tracker_profile": metadata.tracker_profile,
+        "tracker_config_sha256": sha256_file(
+            _tracker_config_path(metadata.processing_profile, metadata.tracker_profile)
+        ),
+        "phase": 0,
         "processing_fps": round(fps, 2),
         "frames": len(frames),
         "detector_source_tracks": len(source_spans),
@@ -366,6 +305,7 @@ def main() -> None:
     parser.add_argument("--video", required=True, type=Path)
     parser.add_argument("--reid-mode", choices=["fast", "quality"], default="fast")
     parser.add_argument("--legacy", action="store_true")
+    parser.add_argument("--reid-queue", choices=["sync", "live"], default="sync")
     parser.add_argument("--labels", type=Path)
     parser.add_argument("--label-sheet", type=Path)
     parser.add_argument("--output", type=Path)
@@ -376,6 +316,7 @@ def main() -> None:
         args.video,
         reid_mode=args.reid_mode,
         legacy=args.legacy,
+        reid_queue=args.reid_queue,
         collect_crops=args.label_sheet is not None,
     )
     if args.label_sheet is not None:
