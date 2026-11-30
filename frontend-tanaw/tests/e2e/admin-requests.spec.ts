@@ -264,6 +264,32 @@ test("explains a deep link to a request that is not listed", async ({ page }) =>
   await expect(page.getByRole("article").getByRole("heading", { level: 2, name: "Entrance camera is offline" })).toBeVisible();
 });
 
+test("keeps the list in view under the topbar while the details scroll with the page", async ({ page }) => {
+  // A short window, so the details run past the bottom of the screen.
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await openRequests(page, "/admin/requests?request=request-1");
+  const list = page.getByRole("navigation", { name: "Requests" });
+  // On wide screens the page scrolls inside its scroller, below the topbar.
+  const scroller = page.locator("[data-page-scroller]");
+  // Part way down, the list holds at the top of the page (inside its top padding) while the details move on.
+  const topPadding = await scroller.evaluate((element) => Math.round(parseFloat(getComputedStyle(element).paddingTop)));
+  await scroller.evaluate((element) => element.scrollTo({ top: 800 }));
+  await expect.poll(async () => Math.round((await list.boundingBox())!.y - (await scroller.boundingBox())!.y)).toBe(topPadding);
+  await scroller.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+  await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  // The list sticks inside the visible page, whole: its last request can be reached without scrolling back.
+  const scrollerBox = (await scroller.boundingBox())!;
+  const listBox = (await list.boundingBox())!;
+  expect(listBox.y).toBeGreaterThanOrEqual(scrollerBox.y);
+  expect(listBox.y + listBox.height).toBeLessThanOrEqual(scrollerBox.y + scrollerBox.height);
+  // The list scrolls on its own to its last request, without moving the page.
+  const pageScroll = await scroller.evaluate((element) => element.scrollTop);
+  await list.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+  await expect(list.getByRole("button").last()).toBeInViewport();
+  expect(await scroller.evaluate((element) => element.scrollTop)).toBe(pageScroll);
+  await expect(page.getByRole("button", { name: "Add note" })).toBeInViewport();
+});
+
 test("stacks the list above the details on narrow screens in light and dark mode", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 900, height: 1000 });
   await openRequests(page, "/admin/requests?request=request-1");

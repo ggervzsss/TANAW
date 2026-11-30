@@ -1,27 +1,28 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { useEffect, useId, useMemo, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { formatShortDate, reviewTone, submissionTone } from "@/features/reports/model/reportStatuses";
-import { SegmentedControl, Select, StatusPill, cn } from "@/shared/ui-kit";
+import { MonthPicker, StatusPill, cn } from "@/shared/ui-kit";
 import type { FinalReport, SystemLog } from "@/shared/types";
-import { HISTORY_PREVIEW_MONTHS, missingNote, pendingNote, yearOptionNote, type ReportMonthEntry, type YearSummary } from "../model/enterpriseReports";
+import { HISTORY_PREVIEW_MONTHS, missingNote, pendingNote, type ReportMonthEntry, type YearSummary } from "../model/enterpriseReports";
+import type { MonthKey } from "../model/reportMonths";
 import { buildReportLog } from "../model/reportLog";
-
-/** Up to this many years show as one row of choices; more use a dropdown. */
-const YEAR_CHOICES_MAX = 4;
 
 type ReportHistoryProps = {
   year: number;
-  years: readonly number[];
-  yearSummaries: readonly YearSummary[];
+  /** The month the page shows, chosen in the month dropdown. */
+  month: MonthKey;
+  minMonth: MonthKey;
+  maxMonth: MonthKey;
+  /** The latest month whose report is due, marked in the dropdown. */
+  latestDue: MonthKey;
   summary: YearSummary;
   entries: readonly ReportMonthEntry[];
   expandedKey: string | null;
   showAll: boolean;
-  today: Date;
   enterpriseName: string;
   logs: readonly SystemLog[];
   finalReports: readonly FinalReport[];
-  onYearChange: (year: number) => void;
+  onMonthChange: (month: MonthKey) => void;
   onToggleMonth: (key: string) => void;
   onToggleShowAll: () => void;
 };
@@ -34,36 +35,28 @@ function sentLine(entry: ReportMonthEntry) {
 }
 
 /**
- * Report Submission History: the year, the year's figures, and its months as a one-open-at-a-time
- * list. The table, header included, scrolls with the dialog as one piece (no scroll box or pinned
- * header of its own), and an opened month scrolls its report log into view.
+ * Report Submission History: a month dropdown at the upper right, the year's three figures (each
+ * label above its number), and the year's months as a one-open-at-a-time list. The table, header
+ * included, scrolls with the page as one piece, and an opened month scrolls its report log into view.
  */
 export function ReportHistory({
   year,
-  years,
-  yearSummaries,
+  month,
+  minMonth,
+  maxMonth,
+  latestDue,
   summary,
   entries,
   expandedKey,
   showAll,
-  today,
   enterpriseName,
   logs,
   finalReports,
-  onYearChange,
+  onMonthChange,
   onToggleMonth,
   onToggleShowAll,
 }: ReportHistoryProps) {
   const headingId = useId();
-  const thisYear = today.getFullYear();
-  const yearOptions = useMemo(
-    () =>
-      years.map((value) => {
-        const item = yearSummaries.find((candidate) => candidate.year === value);
-        return { value: String(value), label: value === thisYear ? `${value} (this year)` : String(value), meta: item ? yearOptionNote(item) : undefined };
-      }),
-    [thisYear, yearSummaries, years],
-  );
   const visible = showAll ? entries : entries.slice(0, HISTORY_PREVIEW_MONTHS);
   const hasMore = entries.length > HISTORY_PREVIEW_MONTHS;
 
@@ -83,7 +76,7 @@ export function ReportHistory({
   }, [expandedKey]);
 
   const figures = [
-    { label: "Submitted", sub: `of the reports due in ${year}`, value: `${summary.submitted} of ${summary.due}`, note: null, color: undefined },
+    { label: "Reports submitted", sub: `due reports in ${year}`, value: `${summary.submitted} of ${summary.due}`, note: null, color: undefined },
     {
       label: "Pending",
       sub: "not sent yet, before the due date",
@@ -102,35 +95,33 @@ export function ReportHistory({
 
   return (
     <section aria-labelledby={headingId} className="mt-2 border-t border-(--tanaw-border-soft) pt-6">
-
-      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
-        <div>
-          <h3 id={headingId} className="text-(length:--tanaw-fs-heading,1.25rem) leading-snug font-[650] tracking-[-0.01em]">
+      <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
+        <div className="min-w-0">
+          <h2 id={headingId} className="text-(length:--tanaw-fs-heading,1.25rem) leading-snug font-[650] tracking-[-0.01em]">
             Report Submission History
-          </h3>
-          <p className="mt-1 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">Select a month to see its report log.</p>
+          </h2>
+          <p className="mt-1 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">Monthly reports sent by this enterprise. Select a month to see its report log.</p>
         </div>
-        {years.length === 1 ? null : years.length <= YEAR_CHOICES_MAX ? (
-          <SegmentedControl
-            ariaLabel="Year"
-            value={String(year)}
-            onChange={(value) => onYearChange(Number(value))}
-            options={years.map((value) => ({ value: String(value), label: String(value) }))}
-            size="sm"
-          />
-        ) : (
-          <Select label="Year" value={String(year)} onChange={(value) => onYearChange(Number(value))} options={yearOptions} className="min-w-56" />
-        )}
+        <MonthPicker
+          label="Reporting month"
+          value={month}
+          onChange={onMonthChange}
+          min={minMonth}
+          max={maxMonth}
+          highlight={latestDue}
+          highlightLabel="Latest month due"
+          className="w-64 max-sm:w-full"
+        />
       </div>
 
-      <dl className="tanaw-er-figures mt-5">
+      <dl className="tanaw-er-figures">
         {figures.map((figure) => (
           <div key={figure.label} className="tanaw-er-figure">
             <dt>
               <span className="block text-(length:--tanaw-fs-body,1rem) font-semibold">{figure.label}</span>
               <span className="block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">{figure.sub}</span>
             </dt>
-            <dd className="m-0">
+            <dd className="m-0 mt-2">
               <span className={cn("font-display block text-[1.75rem] leading-none font-bold tabular-nums", figure.color)}>{figure.value}</span>
               {figure.note && <span className="tanaw-er-figure__note">{figure.note}</span>}
             </dd>
@@ -146,7 +137,7 @@ export function ReportHistory({
           <span />
           <span>Period</span>
           <span className="tanaw-er-optional">Report ID</span>
-          <span>Sent</span>
+          <span>Sent on</span>
           <span>Submission</span>
           <span>Staff review</span>
           <span className="tanaw-er-optional">Reviewed by</span>

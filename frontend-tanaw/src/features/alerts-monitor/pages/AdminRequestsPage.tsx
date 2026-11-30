@@ -158,7 +158,7 @@ export function AdminRequestsPage() {
           onSelect={select}
           empty={<ListEmptyState isLoading={isLoading} filtered={filtered} onClear={clearFilters} />}
         />
-        <div className="tanaw-requests-page__detail sticky top-4 min-w-0 max-[980px]:static">
+        <div className="tanaw-requests-page__detail sticky top-0 min-w-0 max-[980px]:static">
           <button type="button" onClick={backToList} className="tanaw-requests-back">
             <ArrowLeft size={18} aria-hidden="true" />
             All requests

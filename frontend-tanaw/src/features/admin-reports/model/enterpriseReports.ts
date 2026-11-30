@@ -33,7 +33,7 @@ export type EnterpriseReportProfile = {
   contactPerson: string | null;
   email: string | null;
   phone: string | null;
-  /** "6, all monitoring"; null when the map has no camera summary for it. */
+  /** "6/6": cameras monitoring out of all set up; null when the map has no camera summary for it. */
   cameras: string | null;
   /** When the enterprise account was created; null when the account list is not available. */
   registeredAt: Date | null;
@@ -68,15 +68,14 @@ export const SUBMIT_LOG_ACTION = "Submit Enterprise Report";
 
 const SUBMISSION_ORDER: Record<SubmissionStatus, number> = { Missing: 0, Pending: 1, Submitted: 2 };
 
-/** "6, all monitoring", "6, 4 monitoring", "None set up", or null without a camera summary. */
+/** Cameras monitoring out of all set up: "6/6", "4/6", "0/2"; "None set up", or null without a camera summary. */
 export function cameraSummary(enterprise: Pick<MapEnterprise, "cameraMonitoring"> | undefined) {
   const cameras = enterprise?.cameraMonitoring;
   if (!cameras) return null;
   const total = cameras.configuredCameraCount;
   if (total <= 0) return "None set up";
-  const monitoring = Math.min(cameras.healthyCameraCount, total);
-  if (monitoring === total) return `${total}, all monitoring`;
-  return `${total}, ${monitoring === 0 ? "none" : monitoring} monitoring`;
+  const monitoring = Math.max(0, Math.min(cameras.healthyCameraCount, total));
+  return `${monitoring}/${total}`;
 }
 
 function contactName(account: AccountSummary | undefined) {
@@ -188,7 +187,11 @@ export function buildMonthEntry(enterpriseId: string, month: MonthKey, reports: 
   };
 }
 
-/** One row per enterprise registered by the month, sorted Missing, Pending, then Submitted, then by name. */
+/**
+ * One row per enterprise registered by the month. While any report is still out, rows go Missing,
+ * Pending, then Submitted, each by name. Once every enterprise has sent its report, rows go in the
+ * order the reports arrived, first sent first, so the list reads as who complied first.
+ */
 export function buildReportRows(
   profiles: readonly EnterpriseReportProfile[],
   reports: ReportIndex,
@@ -197,11 +200,25 @@ export function buildReportRows(
   today: Date,
   dueDay = getReportDueDay(),
 ): EnterpriseReportRow[] {
-  return profiles
+  const rows = profiles
     .filter((profile) => isRegisteredBy(profile, month))
-    .map((enterprise) => ({ enterprise, entry: buildMonthEntry(enterprise.id, month, reports, reviewers, today, dueDay) }))
+    .map((enterprise) => ({ enterprise, entry: buildMonthEntry(enterprise.id, month, reports, reviewers, today, dueDay) }));
+  if (allSubmitted(rows)) return rows.sort((left, right) => sentTime(left) - sentTime(right) || byName(left, right));
+  return rows.sort((left, right) => SUBMISSION_ORDER[left.entry.submission] - SUBMISSION_ORDER[right.entry.submission] || byName(left, right));
+}
 
-    .sort((left, right) => SUBMISSION_ORDER[left.entry.submission] - SUBMISSION_ORDER[right.entry.submission] || left.enterprise.name.localeCompare(right.enterprise.name));
+/** True when the month has enterprises and every one of them has sent its report. */
+export function allSubmitted(rows: readonly EnterpriseReportRow[]) {
+  return rows.length > 0 && rows.every((row) => row.entry.submission === "Submitted");
+}
+
+function byName(left: EnterpriseReportRow, right: EnterpriseReportRow) {
+  return left.enterprise.name.localeCompare(right.enterprise.name);
+}
+
+/** When the report was sent, for sorting; a report without a send time goes last. */
+function sentTime(row: EnterpriseReportRow) {
+  return row.entry.sentAt?.getTime() ?? Number.POSITIVE_INFINITY;
 }
 
 /** Search matches the enterprise, its barangay, the report ID or the reviewer. */
@@ -248,11 +265,6 @@ export function summarizeYear(year: number, entries: readonly ReportMonthEntry[]
   const missing = entries.filter((entry) => entry.submission === "Missing");
   const pending = entries.filter((entry) => entry.submission === "Pending");
   return { year, submitted, due: submitted + missing.length, pending, missing };
-}
-
-/** "9 of 10 submitted", or "None due yet" for a year with nothing due. */
-export function yearOptionNote(summary: YearSummary) {
-  return summary.due === 0 ? "None due yet" : `${summary.submitted} of ${summary.due} submitted`;
 }
 
 /** "November, due Dec 10", or "None in 2025". */

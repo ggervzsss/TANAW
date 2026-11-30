@@ -338,7 +338,7 @@ export const helpFaqs: HelpFaq[] = [
   {
     id: "faq-it-amber-count",
     question: "What is the amber count beside Requests?",
-    answer: ["The number of open requests nobody in IT has picked up yet. Choose Not picked up under Status to list them, then select Start on it to take one."],
+    answer: ["The number of open requests nobody in IT has picked up yet. They are the rows marked Not picked up yet, in bold, under Open; select Start on it to take one."],
     roles: ["it"],
     category: "Requests and IT support",
     keywords: ["amber", "count", "badge", "not picked up"],

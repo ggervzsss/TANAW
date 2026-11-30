@@ -19,6 +19,7 @@ export { Tooltip, type TooltipProps } from "./components/Tooltip";
 
 // Patterns
 export { MetricStrip, type Metric, type MetricStripControl, type MetricStripProps, type MetricTone } from "./patterns/MetricStrip";
+export { MonthPicker, type MonthChoice, type MonthPickerProps, type PickerMonth } from "./patterns/MonthPicker";
 export { PasswordMatchIndicator, PasswordRequirements, type PasswordMatchIndicatorProps, type PasswordRequirementStatus, type PasswordRequirementsProps } from "./patterns/PasswordRequirements";
 export { TopbarNavigation } from "./patterns/TopbarNavigation";
 export { ViewSkeleton, type ViewSkeletonProps, type ViewSkeletonVariant } from "./patterns/ViewSkeleton";

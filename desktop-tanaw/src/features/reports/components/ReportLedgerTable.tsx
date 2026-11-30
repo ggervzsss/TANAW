@@ -3,11 +3,11 @@ import { ChevronRight, Search } from "lucide-react";
 import { SelectDropdown } from "../../../components/SelectDropdown";
 import { ExpandableText } from "../../../components/ExpandableText";
 import { ReportPopover } from "./ReportPopover";
-import { Skeleton, useSkeletonReveal } from "../../../ui-kit";
+import { MonthPicker, Skeleton, useSkeletonReveal } from "../../../ui-kit";
 import type { ReportRecord } from "../../../types/enterprise";
 import { useSystemDisplayPreferences } from "../../preferences/system-display-preferences";
 import { formatPhilippineDateTime } from "../../../utils/date-time";
-import { formatReportingPeriodLabel, reportingMonthKey } from "../utils/reporting-period";
+import { formatReportingPeriodChoice, formatReportingPeriodLabel, matchesReportingPeriodChoice, reportingMonthBounds, type ReportingPeriodChoice } from "../utils/reporting-period";
 import type { ReportLedgerRow } from "../model/report-ledger";
 import { uploadStatusLabel } from "../model/report-workspace";
 import { isReopenedReport, isUploadRejected, reportReference } from "../model/report-lifecycle";
@@ -34,21 +34,21 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = fal
   };
   const { timeFormat } = useSystemDisplayPreferences();
   const [searchQuery, setSearchQuery] = useState("");
-  const [periodFilter, setPeriodFilter] = useState("year");
+  const thisYear = Number(new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Manila" }).format(new Date()));
+  const [periodFilter, setPeriodFilter] = useState<ReportingPeriodChoice>(() => ({ kind: "year", year: thisYear }));
   const [statusFilter, setStatusFilter] = useState("All");
-  const thisYear = new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Manila" }).format(new Date());
-  const periods = useMemo(() => Array.from(new Set(ledgerRows.map((row) => row.report.period ?? row.report.date))), [ledgerRows]);
+  // The month dropdown offers the months from the first reporting period listed to the latest one.
+  const bounds = useMemo(() => reportingMonthBounds(ledgerRows.map((row) => row.report.period ?? row.report.date)), [ledgerRows]);
   const filteredRows = useMemo(
     () =>
       ledgerRows.filter((row) => {
         const period = row.report.period ?? row.report.date;
-        const matchesPeriod =
-          periodFilter === "all" || (periodFilter === "year" ? reportingMonthKey(period).startsWith(`${thisYear}-`) : reportingMonthKey(period) === reportingMonthKey(periodFilter));
         const text = [row.report.id, row.reportLabel, row.reportDescription, period, formatReportingPeriodLabel(period), row.statusLabel].join(" ").toLowerCase();
-        return matchesPeriod && (statusFilter === "All" || row.statusLabel === statusFilter) && (!searchQuery.trim() || text.includes(searchQuery.trim().toLowerCase()));
+        return matchesReportingPeriodChoice(period, periodFilter) && (statusFilter === "All" || row.statusLabel === statusFilter) && (!searchQuery.trim() || text.includes(searchQuery.trim().toLowerCase()));
       }),
-    [ledgerRows, periodFilter, statusFilter, thisYear, searchQuery],
+    [ledgerRows, periodFilter, statusFilter, searchQuery],
   );
+  const periodKey = periodFilter.kind === "all" ? "all" : periodFilter.kind === "year" ? String(periodFilter.year) : `${periodFilter.year}-${periodFilter.monthIndex}`;
   // The reports fade in where their placeholder rows stood, when those rows were seen.
   const reveal = useSkeletonReveal(isLoading && !filteredRows.length);
 
@@ -64,18 +64,20 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = fal
           event.preventDefault();
         }}
       >
-        <label>
-          <span>Reporting Period</span>
-          <SelectDropdown
+        <div className="report-history-filter">
+          <span aria-hidden="true">Reporting Period</span>
+          <MonthPicker
             value={periodFilter}
             onChange={setPeriodFilter}
-            options={[["all", "All Periods"], ["year", `This Year (${thisYear})`], ...periods.map((period) => [period, formatReportingPeriodLabel(period)] as const)]}
+            formatValue={(choice) => formatReportingPeriodChoice(choice, thisYear)}
             ariaLabel="Filter reports by reporting period"
-            menuClassName="reports-dropdown-menu"
-            restoreFocusOnTab
-            reportsDismissal
+            min={bounds?.first}
+            max={bounds?.last}
+            allowWholeYear
+            allLabel="All periods"
+            panelClassName="tanaw-dropdown-menu reports-dropdown-menu"
           />
-        </label>
+        </div>
         <label>
           <span>Reporting Status</span>
           <SelectDropdown
@@ -110,7 +112,7 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = fal
               </th>
             </tr>
           </thead>
-          <tbody key={`${periodFilter}:${statusFilter}:${searchQuery}`} className="report-history-results">
+          <tbody key={`${periodKey}:${statusFilter}:${searchQuery}`} className="report-history-results">
             {filteredRows.map((row) => {
               const report = row.report;
               const submitted = report.submittedAt && !Number.isNaN(Date.parse(report.submittedAt)) ? report.submittedAt : null;
