@@ -42,6 +42,11 @@ export function VisitorDetails({ days, hasDailyOrigins, demo, metrics, isReadOnl
           <p>{day.unique ? `Enter the male and female for each visitor origin. The total must equal ${day.unique.toLocaleString()}` : "TANAW recorded no visitors on this day."}</p>
           <ReportDayPicker days={days} selectedDate={day.date} onSelect={selected.select} />
         </div>
+        {day.dedupRestartedAfterRestore && (
+          <p className="report-restore-note" role="status">
+            TANAW restarted same-day visitor matching after restoring this day’s backup. Some returning visitors may be counted again.
+          </p>
+        )}
       </header>
       <div className="report-origin-table-scroll">
         <table className="report-origin-table" aria-label={`Visitor origins for ${formatReportDate(day.date)}`}>

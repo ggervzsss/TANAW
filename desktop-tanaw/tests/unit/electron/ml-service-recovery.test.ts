@@ -140,7 +140,7 @@ describe("ML service recovery", () => {
         requests.push(request);
         const intercepted = intercept(request);
         if (intercepted) return intercepted;
-        if (path === "/health") return json({ api_contract_version: 3, live_stream_frames_only: true, tripwire_hot_update: true, max_configured_cameras: 6, max_concurrent_cameras: 6 });
+        if (path === "/health") return json({ api_contract_version: 7, live_stream_frames_only: true, tripwire_hot_update: true, max_configured_cameras: 6, max_concurrent_cameras: 6 });
         if (path === "/context/enterprise") {
           bound = String(request.body.enterprise_id);
           return json({ enterprise_id: bound, changed: true });

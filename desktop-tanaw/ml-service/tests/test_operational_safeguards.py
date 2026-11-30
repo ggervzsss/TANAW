@@ -15,6 +15,7 @@ import pytest
 from support.cameras import (
     FakePipeline,
     FakeTracker,
+    doorway_crossing,
     manager_with_store,
     pipeline_config,
     processing_session,
@@ -99,8 +100,10 @@ def test_frame_from_before_a_reconnect_writes_no_crossing(tmp_path: Path) -> Non
     manager._config, manager._active_session = session.config, session
 
     class ReconnectDuringInference(FakeTracker):
-        def track_people(self, frame: np.ndarray, confidence: float) -> list[Any]:
-            tracks = super().track_people(frame, confidence)
+        def track_people(
+            self, frame: np.ndarray, confidence: float, *, captured_at: float | None = None
+        ) -> list[Any]:
+            tracks = super().track_people(frame, confidence, captured_at=captured_at)
             if not self._responses:
                 with manager._raw_frame_condition:
                     manager._invalidate_stream_frames_locked()
@@ -114,7 +117,7 @@ def test_frame_from_before_a_reconnect_writes_no_crossing(tmp_path: Path) -> Non
     )
     frame = np.zeros((200, 200, 3), dtype=np.uint8)
     try:
-        with patch.object(manager, "_schedule_track_embedding"):
+        with patch.object(manager, "_admit_track_embeddings"):
             for _ in range(2):
                 manager._detect_and_count(
                     session, frame, 0.35, generation=manager._stream_generation
@@ -134,7 +137,7 @@ def test_a_reconnect_restarts_partial_crossings(tmp_path: Path) -> None:
     )
     frame = np.zeros((200, 200, 3), dtype=np.uint8)
     try:
-        with patch.object(manager, "_schedule_track_embedding"):
+        with patch.object(manager, "_admit_track_embeddings"):
             manager._detect_and_count(session, frame, 0.35, generation=manager._stream_generation)
             with manager._raw_frame_condition:
                 manager._invalidate_stream_frames_locked()
@@ -180,7 +183,7 @@ def test_reid_worker_survives_an_unexpected_embedding_error() -> None:
                 source_track_id=1,
                 crop=np.zeros((8, 8, 3), np.uint8),
                 quality=1.0,
-                requested_at=0.0,
+                requested_at=monotonic(),
             )
             deadline = monotonic() + 2.0
             results: list[Any] = []
@@ -289,7 +292,9 @@ def test_a_failed_observation_leaves_no_raw_crossing_behind(tmp_path: Path) -> N
             patch.object(registry, "observe", side_effect=RuntimeError("disk full")),
             pytest.raises(RuntimeError),
         ):
-            manager._persist_count_event(session, _resolved(manager), "exit")
+            manager._persist_count_event(
+                session, _resolved(manager), "exit", crossing=doorway_crossing()
+            )
         with registry.database.connection() as db:
             assert db.execute("select count(*) from count_events").fetchone()[0] == 0
     finally:
@@ -304,7 +309,9 @@ def test_an_attached_camera_identifies_entries_only_in_the_establishment_gallery
         track = _resolved(manager)
         with patch.object(manager._visitor_registry, "resolve_entry") as legacy:
             decision = manager._resolve_unique_entry(session, track)
-            saved = manager._persist_count_event(session, track, "entry", decision)
+            saved = manager._persist_count_event(
+                session, track, "entry", decision, crossing=doorway_crossing()
+            )
         legacy.assert_not_called()
         assert saved is not None and saved.business_date
         with registry.database.connection() as db:
@@ -368,10 +375,11 @@ def test_an_unchanged_zone_visit_is_not_re_identified_every_checkpoint(tmp_path:
         "arrival_observed": True,
         "first_inside_at": WHEN.isoformat(),
         "last_observed_at": WHEN.isoformat(),
+        "inside_days": {WHEN.astimezone(MANILA).date().isoformat(): (WHEN, WHEN)},
     }
     try:
         with patch.object(registry, "observe") as observe:
-            manager._save_establishment_visits([record])
+            manager._area_observed = manager._save_establishment_visits([record])
             manager._save_establishment_visits([record])
             assert observe.call_count == 1
             manager._save_establishment_visits([{**record, "ended_at": WHEN.isoformat()}])

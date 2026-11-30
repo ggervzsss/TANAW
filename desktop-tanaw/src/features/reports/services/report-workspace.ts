@@ -1,6 +1,6 @@
 import type { DailyOrigins } from "../../../types/enterprise";
 import { DEFAULT_ML_SERVICE_BASE_URL, deleteLocalReportDraft, getMlServiceStatus, saveLocalReportDraft } from "../../camera/services/ml-service";
-import { isRefusedUpload, syncDesktopReportSubmission } from "../../sync/services/cloud-sync";
+import { syncDesktopReportSubmission } from "../../sync/services/cloud-sync";
 
 const LEGACY_DEMOGRAPHIC_DRAFT_STORAGE_PREFIX = "tanaw-desktop-report-demographics:";
 
@@ -38,8 +38,8 @@ export function clearLegacyBrowserDemographicDrafts() {
 
 export async function syncSubmittedReportToCloud(reportId: string, submissionId: string): Promise<"confirmed" | "pending" | "rejected"> {
   try {
-    return (await syncDesktopReportSubmission(reportId, submissionId)) ? "confirmed" : "pending";
-  } catch (error) {
-    return isRefusedUpload(error) ? "rejected" : "pending";
+    return await syncDesktopReportSubmission(reportId, submissionId);
+  } catch {
+    return "pending";
   }
 }

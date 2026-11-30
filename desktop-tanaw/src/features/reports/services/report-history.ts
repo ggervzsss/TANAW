@@ -1,3 +1,4 @@
+import type { AxiosRequestConfig } from "axios";
 import type { ApiSchemas } from "../../../contracts/api";
 import { staffApi } from "../../../lib/axios";
 
@@ -43,7 +44,7 @@ export async function listEnterpriseReportHistory() {
   return response.data;
 }
 
-export async function listEnterpriseFinalReports() {
-  const response = await staffApi.get<EnterpriseFinalReport[]>("/operational/reports/final");
+export async function listEnterpriseFinalReports(config?: AxiosRequestConfig) {
+  const response = await staffApi.get<EnterpriseFinalReport[]>("/operational/reports/final", config);
   return response.data;
 }

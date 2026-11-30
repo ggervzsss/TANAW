@@ -16,7 +16,7 @@ describe("ML service compatibility contract", () => {
 
   it("rejects a legacy runtime that can emit placeholder video", () => {
     expect(
-      hasCompatibleMlHealth({ api_contract_version: 3, tripwire_hot_update: true, max_configured_cameras: 6, max_concurrent_cameras: 2 }),
+      hasCompatibleMlHealth({ api_contract_version: 7, tripwire_hot_update: true, max_configured_cameras: 6, max_concurrent_cameras: 2 }),
     ).toBe(false);
   });
 
@@ -35,7 +35,7 @@ describe("ML service compatibility contract", () => {
   it("requires both the contract version and collection runtime shape", () => {
     expect(
       hasCompatibleMlHealth({
-        api_contract_version: 3,
+        api_contract_version: 7,
         live_stream_frames_only: true,
         max_configured_cameras: 6,
         max_concurrent_cameras: 6,
@@ -44,7 +44,7 @@ describe("ML service compatibility contract", () => {
     ).toBe(true);
     expect(
       hasCompatibleMlHealth({
-        api_contract_version: 4,
+        api_contract_version: 6,
         live_stream_frames_only: true,
         max_configured_cameras: 6,
         max_concurrent_cameras: 6,
@@ -53,7 +53,7 @@ describe("ML service compatibility contract", () => {
     ).toBe(false);
     expect(
       hasCompatibleMlHealth({
-        api_contract_version: 3,
+        api_contract_version: 7,
         live_stream_frames_only: true,
         max_concurrent_cameras: 6,
         tripwire_hot_update: true,

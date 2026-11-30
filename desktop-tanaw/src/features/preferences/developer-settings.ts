@@ -7,12 +7,10 @@ import { useSyncExternalStore } from "react";
 export type DeveloperSettings = {
   /** Tracker number, tracking state and detection confidence on each person's box. */
   detectionLabels: boolean;
-  /** Each person's live male/female estimate. Never stored; Reports keep only daily totals. */
-  demographics: boolean;
 };
 
 export const DEVELOPER_SETTINGS_STORAGE_KEY = "tanaw:developer-settings";
-export const DEFAULT_DEVELOPER_SETTINGS: DeveloperSettings = { detectionLabels: false, demographics: false };
+export const DEFAULT_DEVELOPER_SETTINGS: DeveloperSettings = { detectionLabels: false };
 
 const listeners = new Set<() => void>();
 let cached: { raw: string | null; value: DeveloperSettings } | null = null;
@@ -32,7 +30,6 @@ export function parseDeveloperSettings(raw: string | null): DeveloperSettings {
     const record = value as Record<string, unknown>;
     return {
       detectionLabels: record.detectionLabels === true,
-      demographics: record.demographics === true,
     };
   } catch {
     return { ...DEFAULT_DEVELOPER_SETTINGS };

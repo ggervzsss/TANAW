@@ -7,7 +7,7 @@ day's unique visitors. Entries, exits, occupancy and Open Space presence are nev
 for people without a settled identity, so the split always covers the reported unique count.
 
 A visitor's probability of being female comes from the quality-weighted mean of the calibrated
-logits of every observation linked to them (any camera, any track). The day's female count is
+logits of distinct views linked to them (any camera, any track). The day's female count is
 the *sum* of visitor probabilities: unlike labelling each person by the likelier side, summed
 probabilities do not push every borderline visitor the same way.
 
@@ -21,10 +21,13 @@ split toward half.
 
 from __future__ import annotations
 
+import json
 import math
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import Any, Literal, cast
+
+from app.attributes.sex_estimator import SEX_VIEWS_KEY, SexView
 
 # Quality scores lie in (0, 1]; a visitor needs at least one usable view.
 MIN_EVIDENCE_WEIGHT = 0.05
@@ -69,19 +72,47 @@ def visitor_female_probabilities(
     sums: dict[str, float] = {}
     weights: dict[str, float] = {}
     models: set[str] = set()
+    evidence_rows: list[tuple[str, float, float, list[SexView] | None]] = []
+    view_owners: dict[str, tuple[tuple[bool, bool], int]] = {}
     for row in rows:
         visitor = row.get("visitor_id")
         model = row.get("sex_model")
         if visitor not in visitors or model is None:
             continue
         models.add(str(model))
-        weight = float(row.get("sex_weight") or 0.0)
-        logit_sum = row.get("sex_logit_sum")
         sums.setdefault(visitor, 0.0)
         weights.setdefault(visitor, 0.0)
-        if weight > 0 and logit_sum is not None and math.isfinite(float(logit_sum)):
-            sums[visitor] += float(logit_sum)
-            weights[visitor] += weight
+        weight = float(row.get("sex_weight") or 0.0)
+        logit_sum = row.get("sex_logit_sum")
+        if not (weight > 0 and logit_sum is not None and math.isfinite(float(logit_sum))):
+            continue
+        evidence = json.loads(row.get("payload_json") or "{}").get(SEX_VIEWS_KEY)
+        samples = None
+        if evidence is not None:
+            quality_head, samples = cast(tuple[bool, list[SexView]], evidence)
+            # If a view was carried across counting units, prefer a confirmed binding.
+            # Quality wins between equally confident bindings. In a tie keep the first
+            # observation in the repository's capture-time and observation-ID order.
+            priority = (row.get("identity_confidence") == "high", quality_head)
+            for key, _, _ in samples:
+                previous = view_owners.get(key)
+                if previous is None or priority > previous[0]:
+                    view_owners[key] = (priority, len(evidence_rows))
+        evidence_rows.append((visitor, float(logit_sum), weight, samples))
+
+    # Keep the same summation order for non-overlapping rows, including retained rows
+    # with aggregate evidence only.
+    for index, (visitor, logit_sum, weight, samples) in enumerate(evidence_rows):
+        if samples is not None:
+            logit_sum, weight = 0.0, 0.0
+            for key, weighted_logit, sample_weight in samples:
+                owner = view_owners.get(key)
+                if owner is not None and owner[1] == index:
+                    logit_sum += weighted_logit
+                    weight += sample_weight
+                    del view_owners[key]
+        sums[visitor] += logit_sum
+        weights[visitor] += weight
     probabilities: dict[str, float | None] = {
         visitor: sigmoid(sums[visitor] / weights[visitor])
         if weights[visitor] >= MIN_EVIDENCE_WEIGHT

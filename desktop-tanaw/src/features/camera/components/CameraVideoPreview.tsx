@@ -120,7 +120,7 @@ export function CameraVideoPreview({
   const heldTracks = useHeldTracks(confidentTracks, activeCam.id);
   const visibleTracks = freshDetections ? heldTracks : NO_DISPLAYED_TRACKS;
   const developer = useDeveloperSettings();
-  const showsTrackLabels = developer.detectionLabels || developer.demographics;
+  const showsTrackLabels = developer.detectionLabels;
 
   const clearPreviewTimers = useCallback(() => {
     if (connectWatchdogRef.current !== null) {

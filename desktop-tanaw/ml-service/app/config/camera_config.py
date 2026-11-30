@@ -266,6 +266,9 @@ class HealthResponse(BaseModel):
     quality_reid_tasks_pending: int = 0
     quality_reid_tasks_dropped: int = 0
     quality_reid_tasks_completed: int = 0
+    quality_reid_tasks_failed: int = 0
+    quality_reid_tasks_empty: int = 0
+    quality_reid_evidence_degraded: bool = False
     quality_reid_worker_p50_ms: float | None = None
     quality_reid_worker_p95_ms: float | None = None
     processing_profile: str | None = None
@@ -310,6 +313,9 @@ class HealthResponse(BaseModel):
     reid_tasks_pending: int = 0
     reid_tasks_dropped: int = 0
     reid_tasks_completed: int = 0
+    reid_tasks_failed: int = 0
+    reid_tasks_empty: int = 0
+    reid_evidence_degraded: bool = False
     reid_worker_p50_ms: float | None = None
     reid_worker_p95_ms: float | None = None
     identity_active_tracks: int = 0
@@ -356,14 +362,6 @@ class CountResponse(BaseModel):
     error: str | None = None
 
 
-class LiveSexEstimate(BaseModel):
-    """A track's current male/female estimate, shown only in developer mode and never stored."""
-
-    female_probability: float | None = None
-    evidence_weight: float = 0.0
-    model: str
-
-
 class DetectionTrackResponse(BaseModel):
     track_id: int
     source_track_id: int
@@ -383,7 +381,6 @@ class DetectionTrackResponse(BaseModel):
     identity_score: float | None = None
     identity_source: str | None = None
     counting_debug: dict[str, Any] | None = None
-    sex_estimate: LiveSexEstimate | None = None
 
 
 class DetectionResponse(BaseModel):

@@ -76,8 +76,15 @@ function pinned(session: BackupSession): AxiosRequestConfig {
 }
 
 export function toBackupUpload(local: LocalBackup, deviceId: string, capturedAt: Date): ApiDesktopBackupUpload {
+  const checkpoint = local.doorway_checkpoint;
   return {
-    schemaVersion: 1,
+    schemaVersion: local.schema_version,
+    doorwayCheckpoint: checkpoint && {
+      version: checkpoint.version,
+      businessDate: checkpoint.business_date,
+      balance: checkpoint.balance,
+      throughAt: checkpoint.through_at,
+    },
     deviceId,
     capturedAt: capturedAt.toISOString(),
     baseRevision: local.state.server_revision,
@@ -114,11 +121,19 @@ export function toBackupUpload(local: LocalBackup, deviceId: string, capturedAt:
 }
 
 export function toRestoreRequest(backup: ApiDesktopBackup, enterpriseId: string, ledgerId: string, expectedRevision: number | null): LocalBackupRestoreRequest {
+  const checkpoint = backup.schemaVersion === 2 ? backup.doorwayCheckpoint : null;
   return {
     enterprise_id: enterpriseId,
     ledger_id: ledgerId,
     expected_revision: expectedRevision,
     server_revision: backup.revision,
+    schema_version: backup.schemaVersion,
+    doorway_checkpoint: checkpoint ? {
+      version: checkpoint.version,
+      business_date: checkpoint.businessDate,
+      balance: checkpoint.balance,
+      through_at: checkpoint.throughAt,
+    } : null,
     days: (backup.days ?? []).map((day) => ({ business_date: day.businessDate, finalized: day.finalized, metrics: day.metrics })),
     drafts: (backup.drafts ?? []).map((draft) => ({
       draft_key: draft.draftKey,
@@ -157,7 +172,7 @@ export function backupFingerprint(upload: ApiDesktopBackupUpload) {
 }
 
 function hasBackupContent(upload: ApiDesktopBackupUpload) {
-  return Boolean(upload.days?.length || upload.drafts?.length || upload.submissions?.length || upload.cameras?.length);
+  return Boolean(upload.doorwayCheckpoint || upload.days?.length || upload.drafts?.length || upload.submissions?.length || upload.cameras?.length);
 }
 
 function restoredSomething(result: LocalBackupRestoreResult) {
@@ -178,9 +193,10 @@ async function exportForSession(session: BackupSession) {
   const local = await exportLocalBackup(baseUrl);
   assertSessionCurrent(session);
   if (local.enterprise_id !== session.enterpriseId) throw new Error("Local data belongs to a different establishment.");
-  // An older service (API contract 2) exports no ledger or pending-upload marker.
-  // Without them recovery cannot tell this computer's own upload from another's.
-  if (typeof local.ledger_id !== "string" || local.pending_upload === undefined) throw new Error(OUTDATED_LOCAL_SERVICE_MESSAGE);
+  if (local.schema_version !== 2 || local.doorway_checkpoint === undefined ||
+      typeof local.ledger_id !== "string" || local.pending_upload === undefined) {
+    throw new Error(OUTDATED_LOCAL_SERVICE_MESSAGE);
+  }
   return { baseUrl, local };
 }
 
@@ -243,6 +259,9 @@ async function reconcileBackup(session: BackupSession, scope: LocalBackupScope):
   const expected = local.state.server_revision;
   const pending = local.pending_upload;
 
+  if (revision !== null && expected !== null && revision < expected) {
+    throw new Error("The server backup revision is older than the local backup revision.");
+  }
   if (local.state.reconciled && revision === expected) {
     // A timed-out PUT can still arrive. Keep its marker until a revision resolves it
     // or the next PUT atomically replaces it at the same base.
@@ -451,9 +470,14 @@ function normalizeBackupCamera(camera: BackupCamera) {
 }
 
 /** Compare the server's validated fields, preserving list order and opaque JSON verbatim. */
-function canonicalBackupContents(backup: Pick<ApiDesktopBackupUpload, "schemaVersion" | "days" | "drafts" | "submissions" | "cameras">) {
+function canonicalBackupContents(backup: Pick<ApiDesktopBackup, "schemaVersion" | "doorwayCheckpoint" | "days" | "drafts" | "submissions" | "cameras">) {
+  const checkpoint = backup.doorwayCheckpoint;
   return stableStringify({
     schemaVersion: backup.schemaVersion,
+    // Preserve the exact format-1 digest for in-flight uploads at cutover.
+    ...(backup.schemaVersion === 2 && {
+      doorwayCheckpoint: checkpoint ? { ...checkpoint, throughAt: normalizeBackupTimestamp(checkpoint.throughAt) } : null,
+    }),
     days: (backup.days ?? []).map(({ businessDate, finalized, metrics }) => ({ businessDate, finalized, metrics })),
     drafts: (backup.drafts ?? []).map(({ draftKey, period, reportId, payload, updatedAt }) => ({
       draftKey, period, reportId: reportId ?? null, payload, updatedAt: normalizeBackupTimestamp(updatedAt),

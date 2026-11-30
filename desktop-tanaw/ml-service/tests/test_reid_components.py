@@ -67,8 +67,8 @@ class ReIdComponentsTest(unittest.TestCase):
 
     def test_appearance_buffer_returns_weighted_normalized_embedding(self) -> None:
         buffer = TrackAppearanceBuffer()
-        buffer.record_sample(1, np.array([1.0, 0.0], dtype=np.float32), quality=0.9, frame_index=1)
-        buffer.record_sample(1, np.array([0.0, 1.0], dtype=np.float32), quality=0.1, frame_index=2)
+        buffer.record_sample(1, np.array([1.0, 0.0], dtype=np.float32), quality=0.9, requested_at=1)
+        buffer.record_sample(1, np.array([0.0, 1.0], dtype=np.float32), quality=0.1, requested_at=2)
 
         embedding = buffer.embedding_for_track(1)
 
@@ -82,7 +82,7 @@ class ReIdComponentsTest(unittest.TestCase):
     def test_quality_buffer_stops_sampling_when_full(self) -> None:
         buffer = TrackAppearanceBuffer(max_samples_per_track=1, stop_when_full=True)
         track = _track(confidence=0.9, bbox=(10, 10, 90, 180))
-        buffer.record_sample(1, np.array([1.0, 0.0], dtype=np.float32), quality=0.9, frame_index=1)
+        buffer.record_sample(1, np.array([1.0, 0.0], dtype=np.float32), quality=0.9, requested_at=1)
 
         self.assertFalse(buffer.should_sample(track, 200, 200, 2))
 

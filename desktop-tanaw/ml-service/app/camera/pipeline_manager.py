@@ -6,6 +6,7 @@ import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from time import monotonic
 from typing import Any, cast
 from uuid import uuid4
 
@@ -22,6 +23,7 @@ from app.config.camera_config import (
     TripwireLine,
     TripwirePoint,
 )
+from app.config.report_config import DoorwayCheckpoint
 from app.identity.establishment_registry import EstablishmentRegistry
 from app.runtime.hardware import cached_runtime_capabilities
 from app.storage.local_data_schema import local_database_needs_reset, set_aside_local_data
@@ -34,6 +36,10 @@ from app.storage.repositories.local_backup_repository import (
     export_local_backup,
     record_server_revision,
     restore_local_backup,
+)
+from app.storage.repositories.telemetry_repository import (
+    acknowledge_telemetry,
+    telemetry_event_counts,
 )
 
 logger = logging.getLogger(__name__)
@@ -113,7 +119,7 @@ class CameraPipelineRegistry:
         self._summary_stop = threading.Event()
         self._summary_lock = threading.Lock()
         self._summary_thread: threading.Thread | None = None
-        self._summary_last_cleanup: datetime | None = None
+        self._summary_last_cleanup: float | None = None
 
     @property
     def max_concurrent_cameras(self) -> int:
@@ -155,6 +161,13 @@ class CameraPipelineRegistry:
                     self._enterprise_id = normalized_id
                     self._enterprise_name = normalized_name
                 self.area_repository().recover()
+                recovered = self._reporting.recover_pending_entries()
+                if recovered:
+                    logger.warning(
+                        "Recovered %d interrupted doorway entries as degraded for enterprise %s.",
+                        recovered,
+                        normalized_id,
+                    )
                 self._establishment_registry = EstablishmentRegistry(
                     self._app_data_dir, normalized_id
                 )
@@ -605,16 +618,17 @@ class CameraPipelineRegistry:
                 continue
             try:
                 if self._establishment_registry is not None:
-                    snapshot = self.establishment_live()
                     now = datetime.now(UTC)
+                    snapshot = self._establishment_live_locked(now, observed_only=True)
                     self.establishment_repository().checkpoint_occupancy(snapshot, now)
                     self.establishment_repository().rebuild_changed_days(fresh=False)
+                    elapsed_at = monotonic()
                     if (
                         self._summary_last_cleanup is None
-                        or (now - self._summary_last_cleanup).total_seconds() >= 60
+                        or elapsed_at - self._summary_last_cleanup >= 60
                     ):
                         self._establishment_registry.cleanup(now)
-                        self._summary_last_cleanup = now
+                        self._summary_last_cleanup = elapsed_at
             except Exception:
                 logger.exception("Unable to checkpoint establishment analytics.")
             finally:
@@ -624,7 +638,28 @@ class CameraPipelineRegistry:
         with self._lifecycle_lock:
             return self._establishment_live_locked(now)
 
-    def _establishment_live_locked(self, now: datetime | None = None) -> dict[str, Any]:
+    def telemetry_snapshot(
+        self, enterprise_id: str, start: datetime, end: datetime
+    ) -> dict[str, Any]:
+        with self._lifecycle_lock:
+            self._require_bound(enterprise_id)
+            repository = self.establishment_repository()
+            profiles = self.list_camera_profiles()
+            # Camera state takes pipeline locks. Collect it before reserving the SQLite writer.
+            states = {state["camera_id"]: state for state in self.camera_states()["cameras"]}
+            with repository.database.transaction():
+                now = datetime.now(UTC)
+                summary = repository.summary(start, end, fresh=False)
+                live = self._live_occupancy(profiles, states, now, repository.today_balance(now))
+                return {
+                    **telemetry_event_counts(repository.database),
+                    "summary": summary,
+                    "current_occupancy": live["occupancy"],
+                }
+
+    def _establishment_live_locked(
+        self, now: datetime | None = None, *, observed_only: bool = False
+    ) -> dict[str, Any]:
         """Live occupancy: the shared Entry / Exit balance plus every Open Space zone.
 
         A camera that is stopped or not delivering fresh frames is left out and listed
@@ -635,6 +670,17 @@ class CameraPipelineRegistry:
         states = {state["camera_id"]: state for state in self.camera_states()["cameras"]}
         now = now or datetime.now(UTC)
         balance = repository.today_balance(now)
+        return self._live_occupancy(profiles, states, now, balance, observed_only=observed_only)
+
+    def _live_occupancy(
+        self,
+        profiles: list[dict[str, Any]],
+        states: dict[int, dict[str, Any]],
+        now: datetime,
+        balance: int,
+        *,
+        observed_only: bool = False,
+    ) -> dict[str, Any]:
         doors: list[int] = []
         contributions: list[dict[str, Any]] = []
         missing: list[int] = []
@@ -659,6 +705,8 @@ class CameraPipelineRegistry:
                     except (ValueError, TypeError):
                         available = False
                 presence = area.get("presence") if available else None
+                if available and observed_only:
+                    presence = len(area["observed_track_ids"])
                 available &= isinstance(presence, int) and presence >= 0
             else:
                 # Analysed frames, not raw video, show that this doorway is still counting.
@@ -963,6 +1011,20 @@ class CameraPipelineRegistry:
         with self._lifecycle_lock:
             return self._reporting.list_report_submissions(limit=limit)
 
+    def list_pending_report_submissions(
+        self, enterprise_id: str, limit: int, after: str
+    ) -> dict[str, Any]:
+        with self._lifecycle_lock:
+            self._require_bound(enterprise_id)
+            return self._reporting.list_pending_report_submissions(limit, after)
+
+    def get_report_submission(
+        self, enterprise_id: str, report_id: str, submission_id: str
+    ) -> dict[str, Any] | None:
+        with self._lifecycle_lock:
+            self._require_bound(enterprise_id)
+            return self._reporting.get_report_submission(report_id, submission_id)
+
     def get_report_draft(self, draft_key: str) -> dict[str, Any] | None:
         return self._reporting.get_report_draft(draft_key)
 
@@ -972,17 +1034,29 @@ class CameraPipelineRegistry:
     def delete_report_draft(self, draft_key: str) -> bool:
         return self._reporting.delete_report_draft(draft_key)
 
-    def mark_report_synced(self, report_id: str, submission_id: str) -> bool:
-        return self._reporting.mark_report_synced(report_id, submission_id)
+    def mark_report_synced(self, enterprise_id: str, report_id: str, submission_id: str) -> bool:
+        with self._lifecycle_lock:
+            self._require_bound(enterprise_id)
+            return self._reporting.mark_report_synced(report_id, submission_id)
 
-    def mark_report_upload_rejected(self, report_id: str, submission_id: str) -> bool:
-        return self._reporting.mark_report_upload_rejected(report_id, submission_id)
+    def mark_report_upload_rejected(
+        self, enterprise_id: str, report_id: str, submission_id: str
+    ) -> bool:
+        with self._lifecycle_lock:
+            self._require_bound(enterprise_id)
+            return self._reporting.mark_report_upload_rejected(report_id, submission_id)
 
-    def purge_report_raw_events(self, report_id: str) -> dict[str, Any]:
-        return self._reporting.purge_report_raw_events(report_id)
+    def purge_report_raw_events(self, report_id: str, enterprise_id: str) -> dict[str, Any]:
+        with self._lifecycle_lock:
+            self._require_bound(enterprise_id)
+            return self._reporting.purge_report_raw_events(report_id)
 
-    def mark_events_synced(self) -> int:
-        return self._reporting.mark_events_synced()
+    def mark_events_synced(self, enterprise_id: str, ledger_id: str, event_id_through: int) -> int:
+        with self._lifecycle_lock:
+            self._require_bound(enterprise_id)
+            return acknowledge_telemetry(
+                self.establishment_repository().database, ledger_id, event_id_through
+            )
 
     def prepare_sample_counts(
         self, *, enterprise_id: str, enterprise_name: str | None, **values: Any
@@ -1021,11 +1095,8 @@ class CameraPipelineRegistry:
     def export_local_backup(self) -> dict[str, Any]:
         with self._lifecycle_lock:
             repository = self.establishment_repository()
-            # The backup carries materialized days: bring every changed day up to date first.
-            repository.rebuild_changed_days()
-            database = repository.database
             return {
-                **export_local_backup(database, datetime.now(UTC)),
+                **export_local_backup(repository.database, repository=repository),
                 "enterprise_id": self._enterprise_id,
             }
 
@@ -1053,6 +1124,7 @@ class CameraPipelineRegistry:
         drafts: list[dict[str, Any]],
         submissions: list[dict[str, Any]],
         cameras: list[dict[str, Any]],
+        doorway_checkpoint: DoorwayCheckpoint | None = None,
     ) -> dict[str, Any]:
         """Merge the server backup into the bound enterprise's local data.
 
@@ -1062,22 +1134,19 @@ class CameraPipelineRegistry:
         with self._lifecycle_lock:
             self._require_bound(enterprise_id)
             repository = self.establishment_repository()
-            # Local days with pending inputs are rebuilt in the same transaction first, so the
-            # restore sees them as local days and never finalizes a server day over them.
-            with repository.database.transaction():
-                repository.rebuild_changed_days()
-                restored = restore_local_backup(
-                    repository.database,
-                    ledger_id=ledger_id,
-                    expected_revision=expected_revision,
-                    server_revision=server_revision,
-                    days=days,
-                    drafts=drafts,
-                    submissions=submissions,
-                    cameras=cameras,
-                    max_cameras=self._max_configured_cameras,
-                    now=datetime.now(UTC),
-                )
+            restored = restore_local_backup(
+                repository.database,
+                ledger_id=ledger_id,
+                expected_revision=expected_revision,
+                server_revision=server_revision,
+                days=days,
+                drafts=drafts,
+                submissions=submissions,
+                cameras=cameras,
+                doorway_checkpoint=doorway_checkpoint,
+                max_cameras=self._max_configured_cameras,
+                repository=repository,
+            )
         if restored["restored"]:
             logger.info(
                 "Local data merged from the server backup.",

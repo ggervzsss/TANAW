@@ -268,7 +268,7 @@ def session(request: Request) -> SessionResponse:
 
 @router.get("/cameras/runtime", response_model=CameraStatesResponse)
 def camera_states(request: Request) -> CameraStatesResponse:
-    return CameraStatesResponse.model_validate(_registry(request).camera_states())
+    return build_camera_states(_registry(request))
 
 
 @router.get("/metrics/summary", response_model=MetricsSummaryResponse)
@@ -404,12 +404,14 @@ def build_health_payload(registry: CameraPipelineRegistry) -> dict[str, Any]:
     ).model_dump(mode="json")
 
 
+def build_camera_states(registry: CameraPipelineRegistry) -> CameraStatesResponse:
+    return CameraStatesResponse.model_validate(registry.camera_states())
+
+
 def build_camera_state_envelope(registry: CameraPipelineRegistry) -> dict[str, Any]:
     return {
         "type": "camera.states",
-        "data": CameraStatesResponse.model_validate(registry.camera_states()).model_dump(
-            mode="json"
-        ),
+        "data": build_camera_states(registry).model_dump(mode="json"),
     }
 
 

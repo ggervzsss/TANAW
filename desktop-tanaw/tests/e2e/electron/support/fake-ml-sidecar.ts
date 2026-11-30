@@ -124,22 +124,38 @@ function responseForPath(path: string, query: URLSearchParams): { body: unknown;
     return {
       status: 200,
       body: {
-        api_contract_version: 3,
+        api_contract_version: 7,
         live_stream_frames_only: true,
         max_configured_cameras: 6,
         max_concurrent_cameras: 6,
         tripwire_hot_update: true,
         running: false,
         model_ready: true,
+        reid_tasks_completed: 0,
+        reid_tasks_failed: 0,
+        reid_tasks_empty: 0,
+        reid_evidence_degraded: false,
+        quality_reid_tasks_completed: 0,
+        quality_reid_tasks_failed: 0,
+        quality_reid_tasks_empty: 0,
+        quality_reid_evidence_degraded: false,
       },
     };
   }
   if (path === "/cameras/runtime") return { status: 200, body: cameraStatesEvent().data };
+  if (path === "/backup/local") {
+    return {
+      status: 200,
+      body: {
+        schema_version: 2, doorway_checkpoint: null, enterprise_id: "enterprise-1",
+        ledger_id: "0".repeat(32), pending_upload: null, state: { reconciled: true, server_revision: null },
+        days: [], drafts: [], submissions: [], cameras: [],
+      },
+    };
+  }
   if (path === "/context/enterprise") {
     return { status: 200, body: { enterprise_id: "enterprise-1", enterprise_name: "Electron Test Enterprise", changed: true, session_restored: false } };
   }
-  // Cloud telemetry also reads the current establishment endpoints. Returning
-  // 404 here used to stop the IPC integration test before its telemetry assert.
   if (path === "/metrics/establishment/live") {
     return {
       status: 200,
@@ -155,35 +171,43 @@ function responseForPath(path: string, query: URLSearchParams): { body: unknown;
       } satisfies EstablishmentLive,
     };
   }
-  if (path === "/metrics/establishment/summary") {
+  if (path === "/metrics/establishment/summary" || path === "/metrics/telemetry-snapshot") {
+    const summary = {
+      enterprise_id: "enterprise-1",
+      from_at: query.get("start")!,
+      to_at: query.get("end")!,
+      timezone: "Asia/Manila",
+      days: [],
+      days_available: 0,
+      days_requested: 1,
+      snapshot_version: "electron-empty-history",
+      unique_count: 0,
+      confirmed_unique_count: 0,
+      entries: 0,
+      exits: 0,
+      repeat_entry_count: 0,
+      unresolved_observations: 0,
+      qualified_observations: 0,
+      peak_occupancy: null,
+      covered_ms: 0,
+      counting_basis: "sum_of_daily_establishment_unique_visitors",
+      policy_version: 1,
+      reconciliation_state: "not_collected",
+      movement_state: "unavailable",
+      identification_state: "unavailable",
+      coverage_ratio: 0,
+      source_breakdown: [],
+    } satisfies EstablishmentSummary;
+    if (path === "/metrics/establishment/summary") return { status: 200, body: summary };
     return {
       status: 200,
       body: {
-        enterprise_id: "enterprise-1",
-        from_at: query.get("start")!,
-        to_at: query.get("end")!,
-        timezone: "Asia/Manila",
-        days: [],
-        days_available: 0,
-        days_requested: 1,
-        snapshot_version: "electron-empty-history",
-        unique_count: 0,
-        confirmed_unique_count: 0,
-        entries: 0,
-        exits: 0,
-        repeat_entry_count: 0,
-        unresolved_observations: 0,
-        qualified_observations: 0,
-        peak_occupancy: null,
-        covered_ms: 0,
-        counting_basis: "sum_of_daily_establishment_unique_visitors",
-        policy_version: 1,
-        reconciliation_state: "not_collected",
-        movement_state: "unavailable",
-        identification_state: "unavailable",
-        coverage_ratio: 0,
-        source_breakdown: [],
-      } satisfies EstablishmentSummary,
+        watermark: { enterprise_id: summary.enterprise_id, ledger_id: "fake-ledger", event_id_through: "0" },
+        summary,
+        current_occupancy: 1,
+        unsubmitted_events: 0,
+        unsynced_events: 0,
+      },
     };
   }
   if (path === "/metrics/summary") {
@@ -214,6 +238,8 @@ function responseForPath(path: string, query: URLSearchParams): { body: unknown;
     return { status: 200, body: { running: false, status: "stopped", error: null, camera_id: null, camera_name: null, updated_at: null } };
   }
   if (path === "/cameras" || path === "/reports/local") return { status: 200, body: [] };
+  if (path === "/reports/local/pending") return { status: 200, body: { submissions: [], next_after: null } };
+  if (/^\/reports\/local\/[^/]+\/submissions\/[^/]+$/.test(path)) return { status: 200, body: null };
   if (path === "/metrics/mark-synced") return { status: 200, body: { updated: 0 } };
   return { status: 404, body: { detail: "Not found" } };
 }
@@ -257,6 +283,14 @@ function cameraStatesEvent() {
           health: {
             running: true,
             model_ready: true,
+            reid_tasks_completed: 0,
+            reid_tasks_failed: 0,
+            reid_tasks_empty: 0,
+            reid_evidence_degraded: false,
+            quality_reid_tasks_completed: 0,
+            quality_reid_tasks_failed: 0,
+            quality_reid_tasks_empty: 0,
+            quality_reid_evidence_degraded: false,
             processed_frame_stale_ms: 5,
             estimated_unique_count: 1,
             confirmed_unique_count: 1,

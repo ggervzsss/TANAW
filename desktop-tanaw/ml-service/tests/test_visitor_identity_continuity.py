@@ -279,9 +279,14 @@ def test_open_space_person_hidden_long_enough_to_get_a_new_track_stays_one_visit
             patch.object(manager._reidentifier, "status", return_value={"reid_model_ready": True}),
             patch.object(manager._tracker, "track_people", return_value=[]),
             patch.object(manager._counting_track_resolver, "resolve") as motion,
+            patch.object(
+                manager._counting_track_resolver,
+                "source_mapping_matches",
+                side_effect=lambda track_id, source_id: track_id == source_id,
+            ),
             patch.object(manager._reid_worker, "poll") as fast,
             patch.object(manager._quality_reid_worker, "poll", return_value=[]),
-            patch.object(manager, "_schedule_track_embedding"),
+            patch.object(manager, "_admit_track_embeddings"),
         ):
             manager._begin_area(config)
             tracker = manager._area_tracker
@@ -307,7 +312,18 @@ def test_open_space_person_hidden_long_enough_to_get_a_new_track_stays_one_visit
                     else []
                 )
                 fast.return_value = (
-                    [ReIdResult(1, track_id, track_id, embedding, 0.9, observed - 0.1, observed)]
+                    [
+                        ReIdResult(
+                            1,
+                            track_id,
+                            track_id,
+                            embedding,
+                            0.9,
+                            observed - 0.1,
+                            observed,
+                            manager._reid_generation(session),
+                        )
+                    ]
                     if track_id is not None and embedding is not None
                     else []
                 )

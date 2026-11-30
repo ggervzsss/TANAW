@@ -21,6 +21,7 @@ import {
   type LocalReportDraft,
   type LocalReportSubmission,
   type LocalReportSubmissionRecord,
+  type LocalTelemetrySnapshot,
   type MlCameraStates,
   type MlCounts,
   type MlDetections,
@@ -29,8 +30,10 @@ import {
   type MlServiceErrorCode,
   type MlServiceStatus,
   type MlSession,
+  type PendingLocalReportPage,
   type SamplePreparationRequest,
   type SamplePreparationResult,
+  type TelemetryWatermark,
 } from "./ml-service.types";
 
 export * from "./ml-service.types";
@@ -233,6 +236,21 @@ export async function listLocalReportSubmissions(baseUrl: string, limit = 100): 
   return requestJson<LocalReportSubmissionRecord[]>(`${baseUrl}/reports/local?${params.toString()}`, { method: "GET" }, 2500);
 }
 
+export async function listPendingLocalReportSubmissions(baseUrl: string, enterpriseId: string, limit: number, after: string | null): Promise<PendingLocalReportPage> {
+  const query = new URLSearchParams({ enterprise_id: enterpriseId, limit: String(limit) });
+  if (after !== null) query.set("after", after);
+  return requestJson<PendingLocalReportPage>(`${baseUrl}/reports/local/pending?${query}`, { method: "GET" }, 2500);
+}
+
+function localReportSubmissionPath(reportId: string, submissionId: string) {
+  return `/reports/local/${encodeURIComponent(reportId)}/submissions/${encodeURIComponent(submissionId)}`;
+}
+
+export async function getLocalReportSubmission(baseUrl: string, enterpriseId: string, reportId: string, submissionId: string): Promise<LocalReportSubmissionRecord | null> {
+  const query = new URLSearchParams({ enterprise_id: enterpriseId });
+  return requestJson<LocalReportSubmissionRecord | null>(`${baseUrl}${localReportSubmissionPath(reportId, submissionId)}?${query}`, { method: "GET" }, 2500);
+}
+
 export async function getLocalReportDraft(baseUrl: string, draftKey: string): Promise<LocalReportDraft | null> {
   return requestJson<LocalReportDraft | null>(`${baseUrl}/reports/drafts/${encodeURIComponent(draftKey)}`, { method: "GET" }, 2500);
 }
@@ -260,23 +278,32 @@ export async function deleteLocalReportDraft(baseUrl: string, draftKey: string):
   return result;
 }
 
-export async function markLocalReportSynced(baseUrl: string, reportId: string, submissionId: string): Promise<{ updated: number }> {
-  return requestJson<{ updated: number }>(`${baseUrl}/reports/local/${encodeURIComponent(reportId)}/submissions/${encodeURIComponent(submissionId)}/synced`, { method: "POST" }, 2500);
+export async function markLocalReportSynced(baseUrl: string, enterpriseId: string, reportId: string, submissionId: string): Promise<{ updated: number }> {
+  const query = new URLSearchParams({ enterprise_id: enterpriseId });
+  return requestJson<{ updated: number }>(`${baseUrl}${localReportSubmissionPath(reportId, submissionId)}/synced?${query}`, { method: "POST" }, 2500);
 }
 
 /** Marks a submission the backend refused, so the background upload stops retrying it. */
-export async function markLocalReportUploadRejected(baseUrl: string, reportId: string, submissionId: string): Promise<{ updated: number }> {
-  return requestJson<{ updated: number }>(`${baseUrl}/reports/local/${encodeURIComponent(reportId)}/submissions/${encodeURIComponent(submissionId)}/upload-rejected`, { method: "POST" }, 2500);
+export async function markLocalReportUploadRejected(baseUrl: string, enterpriseId: string, reportId: string, submissionId: string): Promise<{ updated: number }> {
+  const query = new URLSearchParams({ enterprise_id: enterpriseId });
+  return requestJson<{ updated: number }>(`${baseUrl}${localReportSubmissionPath(reportId, submissionId)}/upload-rejected?${query}`, { method: "POST" }, 2500);
 }
 
-export async function purgeLocalReportRawEvents(baseUrl: string, reportId: string): Promise<{ report_id: string; purged_events: number; raw_purged_at: string | null }> {
-  return requestJson<{ report_id: string; purged_events: number; raw_purged_at: string | null }>(`${baseUrl}/reports/local/${encodeURIComponent(reportId)}/purge-raw`, { method: "POST" }, 5000);
+export async function purgeLocalReportRawEvents(baseUrl: string, enterpriseId: string, reportId: string): Promise<{ report_id: string; purged_events: number; raw_purged_at: string | null }> {
+  const query = new URLSearchParams({ enterprise_id: enterpriseId });
+  return requestJson<{ report_id: string; purged_events: number; raw_purged_at: string | null }>(`${baseUrl}/reports/local/${encodeURIComponent(reportId)}/purge-raw?${query}`, { method: "POST" }, 5000);
 }
 
-export async function markLocalEventsSynced(baseUrl: string): Promise<{ updated: number }> {
-  return requestJson<{ updated: number }>(`${baseUrl}/metrics/mark-synced`, { method: "POST" }, 2500);
+export async function getLocalTelemetrySnapshot(baseUrl: string, enterpriseId: string, start: string, end: string): Promise<LocalTelemetrySnapshot> {
+  const query = new URLSearchParams({ enterprise_id: enterpriseId, start, end });
+  return requestJson<LocalTelemetrySnapshot>(`${baseUrl}/metrics/telemetry-snapshot?${query}`, { method: "GET" }, 10_000);
 }
 
+export async function markLocalEventsSynced(baseUrl: string, watermark: TelemetryWatermark): Promise<{ updated: number }> {
+  return requestJson<{ updated: number }>(`${baseUrl}/metrics/mark-synced`, { method: "POST", body: JSON.stringify(watermark) }, 2500);
+}
+
+/** Reads reporting aggregates and the doorway checkpoint from one ledger snapshot. */
 export async function exportLocalBackup(baseUrl: string): Promise<LocalBackup> {
   return requestJson<LocalBackup>(`${baseUrl}/backup/local`, { method: "GET" }, 10_000);
 }

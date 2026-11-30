@@ -8,8 +8,10 @@ from threading import Event
 from typing import Any
 from unittest.mock import patch
 
+from support.cameras import doorway_crossing
+
 from app.camera.camera_manager import CameraProcessingManager
-from app.camera.models import ProcessingSession
+from app.camera.models import PendingEntryEvent, ProcessingSession
 from app.config.camera_config import CameraStartRequest, UniqueCountingMode
 from app.counting.geometry import Centroid
 from app.identity.establishment_registry import EstablishmentRegistry
@@ -61,7 +63,10 @@ def test_crossing_processed_after_midnight_counts_on_the_day_its_frame_arrived(
     door, session = _door(tmp_path)
     try:
         door._persist_count_event(
-            session, _track(), "exit", event_id="late-exit", observed_wall=BEFORE_MIDNIGHT
+            session,
+            _track(),
+            "exit",
+            crossing=doorway_crossing("late-exit", observed_wall=BEFORE_MIDNIGHT),
         )
 
         [observation] = _observations(door)
@@ -78,13 +83,10 @@ def test_entry_identified_after_midnight_keeps_its_crossing_day(tmp_path: Path) 
     door, session = _door(tmp_path, unique_counting_mode="estimated_reid")
     try:
         now = time.monotonic()
-        decision = door._resolve_or_queue_unique_entry(
-            session, _track(), now, "late-entry", observed_wall=BEFORE_MIDNIGHT
-        )
-        assert decision is None
-        door._persist_count_event(
-            session, _track(), "entry", None, event_id="late-entry", observed_wall=BEFORE_MIDNIGHT
-        )
+        crossing = doorway_crossing("late-entry", observed_wall=BEFORE_MIDNIGHT)
+        decision = door._prepare_unique_entry(session, _track(), now, crossing)
+        assert isinstance(decision, PendingEntryEvent)
+        door._persist_count_event(session, _track(), "entry", decision, crossing=crossing)
 
         # Identification settles later (here: forced), after the business day ended.
         door._flush_pending_entry_events(session, now + 60, force=True)
@@ -99,18 +101,16 @@ def test_entry_identified_after_midnight_keeps_its_crossing_day(tmp_path: Path) 
 def test_entry_only_crossing_dates_its_ledger_fields_by_the_frame(tmp_path: Path) -> None:
     door, session = _door(tmp_path, unique_counting_mode="entry_only")
     try:
-        decision = door._resolve_or_queue_unique_entry(
-            session, _track(), time.monotonic(), "entry-only", observed_wall=BEFORE_MIDNIGHT
-        )
-        assert decision is not None
+        crossing = doorway_crossing("entry-only", observed_wall=BEFORE_MIDNIGHT)
+        decision = door._prepare_unique_entry(session, _track(), time.monotonic(), crossing)
+        assert not isinstance(decision, PendingEntryEvent)
         assert decision.business_date == "2026-11-09"
         door._persist_count_event(
             session,
             _track(),
             "entry",
             decision,
-            event_id="entry-only",
-            observed_wall=BEFORE_MIDNIGHT,
+            crossing=crossing,
         )
 
         with door._session_store._data_store._connection() as db:
@@ -137,7 +137,9 @@ def test_physical_track_continuity_uses_the_frames_capture_time(tmp_path: Path) 
 
         captured = time.monotonic() - 4.0
         with (
-            patch.object(door._tracker, "track_people", lambda frame, confidence: []),
+            patch.object(
+                door._tracker, "track_people", lambda frame, confidence, *, captured_at: []
+            ),
             patch.object(door._counting_track_resolver, "resolve", record),
         ):
             door._detect_and_count_locked(

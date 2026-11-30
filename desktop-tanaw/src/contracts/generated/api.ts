@@ -1758,6 +1758,7 @@ export interface components {
             days?: components["schemas"]["DesktopBackupDay"][];
             /** Deviceid */
             deviceId?: string | null;
+            doorwayCheckpoint?: components["schemas"]["DesktopBackupDoorwayCheckpoint"] | null;
             /** Drafts */
             drafts?: components["schemas"]["DesktopBackupDraft"][];
             /** Enterpriseid */
@@ -1771,9 +1772,9 @@ export interface components {
             revision: number;
             /**
              * Schemaversion
-             * @constant
+             * @enum {integer}
              */
-            schemaVersion: 1;
+            schemaVersion: 1 | 2;
             /** Submissions */
             submissions?: components["schemas"]["DesktopBackupSubmission"][];
         };
@@ -1869,6 +1870,29 @@ export interface components {
             metrics: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * DesktopBackupDoorwayCheckpoint
+         * @description Shared Entry / Exit balance and inclusive event-time cutoff for a Manila business day.
+         */
+        DesktopBackupDoorwayCheckpoint: {
+            /** Balance */
+            balance: number;
+            /**
+             * Businessdate
+             * Format: date
+             */
+            businessDate: string;
+            /**
+             * Throughat
+             * Format: date-time
+             */
+            throughAt: string;
+            /**
+             * Version
+             * @constant
+             */
+            version: 1;
         };
         /** DesktopBackupDraft */
         DesktopBackupDraft: {
@@ -2004,10 +2028,7 @@ export interface components {
             entry: components["schemas"]["DesktopBackupTripwire"];
             exit: components["schemas"]["DesktopBackupTripwire"];
         };
-        /**
-         * DesktopBackupUpload
-         * @description Unsubmitted report data and camera settings, without passwords or raw tracking data.
-         */
+        /** DesktopBackupUpload */
         DesktopBackupUpload: {
             /** Baserevision */
             baseRevision: number | null;
@@ -2022,13 +2043,14 @@ export interface components {
             days?: components["schemas"]["DesktopBackupDay"][];
             /** Deviceid */
             deviceId?: string | null;
+            doorwayCheckpoint?: components["schemas"]["DesktopBackupDoorwayCheckpoint"] | null;
             /** Drafts */
             drafts?: components["schemas"]["DesktopBackupDraft"][];
             /**
              * Schemaversion
              * @constant
              */
-            schemaVersion: 1;
+            schemaVersion: 2;
             /** Submissions */
             submissions?: components["schemas"]["DesktopBackupSubmission"][];
         };

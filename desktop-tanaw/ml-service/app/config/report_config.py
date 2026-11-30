@@ -3,11 +3,11 @@ from __future__ import annotations
 import re
 from calendar import month_abbr, month_name, monthrange
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 REPORTING_TIME_ZONE = ZoneInfo("Asia/Manila")
 REPORTING_PERIOD_MONTH_RE = re.compile(
@@ -235,6 +235,33 @@ class ReportSubmissionRecordResponse(BaseModel):
     camera_breakdown: list[ReportCameraTotalResponse] = Field(default_factory=list)
 
 
+class PendingReportPage(BaseModel):
+    submissions: list[ReportSubmissionRecordResponse]
+    next_after: str | None
+
+
+class TelemetryWatermark(BaseModel):
+    enterprise_id: str = Field(min_length=1)
+    ledger_id: str = Field(min_length=1)
+    # SQLite can assign ids larger than the renderer can round-trip as JSON numbers.
+    event_id_through: str = Field(pattern=r"^(0|[1-9][0-9]{0,18})$")
+
+    @field_validator("event_id_through")
+    @classmethod
+    def validate_event_id(cls, event_id: str) -> str:
+        if int(event_id) > 2**63 - 1:
+            raise ValueError("The event sequence exceeds the SQLite integer range.")
+        return event_id
+
+
+class TelemetrySnapshot(BaseModel):
+    watermark: TelemetryWatermark
+    summary: dict[str, Any]
+    current_occupancy: int | None
+    unsubmitted_events: int
+    unsynced_events: int
+
+
 class ReportRawDataPurgeResponse(BaseModel):
     report_id: str
     purged_events: int
@@ -298,13 +325,32 @@ class LocalBackupPendingUpload(BaseModel):
     digest: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 
+class DoorwayCheckpoint(BaseModel):
+    """Shared balance through the last doorway event included in the snapshot."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    version: Literal[1]
+    business_date: date
+    balance: int = Field(ge=0, strict=True)
+    through_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def validate_business_date(self) -> DoorwayCheckpoint:
+        if self.through_at.astimezone(REPORTING_TIME_ZONE).date() != self.business_date:
+            raise ValueError("The doorway cutoff must fall on its business date.")
+        return self
+
+
 class LocalBackupResponse(BaseModel):
     """Unsubmitted report data and allowlisted camera settings for the server backup."""
 
     enterprise_id: str | None
+    schema_version: Literal[2]
     state: LocalBackupState
     ledger_id: str
     pending_upload: LocalBackupPendingUpload | None
+    doorway_checkpoint: DoorwayCheckpoint | None
     days: list[LocalBackupDay]
     drafts: list[LocalBackupDraft]
     submissions: list[LocalBackupSubmission]
@@ -317,10 +363,20 @@ class LocalBackupRestoreRequest(BaseModel):
     ledger_id: str = Field(pattern=r"^[0-9a-f]{32}$")
     expected_revision: int | None = Field(ge=1)
     server_revision: int = Field(ge=1)
+    schema_version: Literal[1, 2] = 1
+    doorway_checkpoint: DoorwayCheckpoint | None = None
     days: list[LocalBackupDay] = Field(default_factory=list, max_length=62)
     drafts: list[LocalBackupDraft] = Field(default_factory=list, max_length=12)
     submissions: list[LocalBackupSubmission] = Field(default_factory=list, max_length=12)
     cameras: list[dict[str, Any]] = Field(default_factory=list, max_length=32)
+
+    @model_validator(mode="after")
+    def validate_checkpoint_version(self) -> LocalBackupRestoreRequest:
+        if self.schema_version == 1 and self.doorway_checkpoint is not None:
+            raise ValueError("Doorway checkpoints require backup format 2.")
+        if len({day.business_date for day in self.days}) != len(self.days):
+            raise ValueError("Each backed-up day must appear once.")
+        return self
 
 
 class LocalBackupRestoreResponse(BaseModel):

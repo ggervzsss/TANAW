@@ -5,6 +5,27 @@ import { openSettings, settings, setup } from "./support/cameraSetup";
 
 test.describe.configure({ timeout: 60_000 });
 
+test("shows only detection details on camera tracks in both themes", async ({ page }) => {
+  await setup(page);
+  const trackLabel = page.getByTestId("track-developer-label");
+  await expect(trackLabel).toHaveCount(0);
+
+  for (const theme of ["light", "dark"] as const) {
+    await switchTheme(page, theme);
+    await page.goto("/#/enterprise/developer-settings");
+    await expect(page.getByRole("heading", { name: "Camera preview" })).toBeVisible();
+    await expect(page.getByRole("switch", { name: "Male/female estimate" })).toHaveCount(0);
+    const detectionDetails = page.getByRole("switch", { name: "Detection details" });
+    await expect(detectionDetails).toBeVisible();
+    await expect(detectionDetails).toBeChecked({ checked: theme === "dark" });
+    if (theme === "light") await detectionDetails.click();
+
+    await page.goto("/#/enterprise/cameras");
+    await expect(trackLabel).toBeVisible();
+    await expect(trackLabel).toHaveText("#5 · In monitored area · 95%");
+  }
+});
+
 test("camera startup and reconnect do not attach a stream until the service reports real video", async ({ page }, info) => {
   const state = await setup(page);
   const overlay = page.locator(".camera-preview-state");

@@ -27,6 +27,7 @@ class PendingEmbedding:
     source_track_id: int
     embedding: np.ndarray
     quality: float
+    requested_at: float
 
 
 class ReplayIdentityUpdate(TypedDict):
@@ -39,7 +40,14 @@ class ReplayIdentityUpdate(TypedDict):
 class ReplayReIdCoordinator:
     """Deterministic, one-frame-delayed equivalent of the live ReID workers."""
 
-    def __init__(self, mode: ReIdReplayMode, sex_estimator: SexEstimator | None = None) -> None:
+    def __init__(
+        self,
+        mode: ReIdReplayMode,
+        sex_estimator: SexEstimator | None = None,
+        *,
+        legacy_counter_remaps: bool = False,
+    ) -> None:
+        self._legacy_counter_remaps = legacy_counter_remaps
         missing = missing_reid_models(mode)
         if missing:
             names = ", ".join(profile.filename for profile in missing)
@@ -62,6 +70,8 @@ class ReplayReIdCoordinator:
         self.fast_buffer = TrackAppearanceBuffer()
         self.quality_buffer = TrackAppearanceBuffer(
             max_samples_per_track=2,
+            sample_interval_seconds=4.0,
+            track_ttl_seconds=15.0,
             min_detection_confidence=0.60,
             min_bbox_height_px=96,
             max_edge_clip_fraction=0.25,
@@ -87,7 +97,6 @@ class ReplayReIdCoordinator:
         self,
         resolver: TrackIdentityResolver,
         counter: TripwireCounter,
-        frame_index: int,
         now: float,
     ) -> tuple[ReplayIdentityUpdate, ...]:
         updates: list[ReplayIdentityUpdate] = []
@@ -106,7 +115,8 @@ class ReplayReIdCoordinator:
                     resolution.track_id,
                     pending.embedding,
                     pending.quality,
-                    frame_index,
+                    pending.requested_at,
+                    pending.requested_at,
                 )
                 if self.fast is not None:
                     self._sex_tally.add(
@@ -133,7 +143,8 @@ class ReplayReIdCoordinator:
                     resolution.track_id,
                     pending.embedding,
                     pending.quality,
-                    frame_index,
+                    pending.requested_at,
+                    pending.requested_at,
                 )
                 if self.quality is not None:
                     self._sex_tally.add(
@@ -146,15 +157,16 @@ class ReplayReIdCoordinator:
 
         self._pending_fast = []
         self._pending_quality = []
-        self.fast_buffer.begin_frame(frame_index)
-        self.quality_buffer.begin_frame(frame_index)
+        resolver.retire_aliases(set())
+        self.fast_buffer.begin_frame(now)
+        self.quality_buffer.begin_frame(now)
         return tuple(updates)
 
     def sample_tracks(
         self,
         frame: np.ndarray,
         tracks: list[ResolvedTrack],
-        frame_index: int,
+        now: float,
         frame_width: int,
         frame_height: int,
     ) -> None:
@@ -165,10 +177,10 @@ class ReplayReIdCoordinator:
         for track in tracks:
             covered = occlusion.get(track.track_id, 0.0)
             sample_fast = self.fast_buffer.should_sample(
-                track, frame_width, frame_height, frame_index, covered
+                track, frame_width, frame_height, now, covered
             )
             sample_quality = self.quality is not None and self.quality_buffer.should_sample(
-                track, frame_width, frame_height, frame_index, covered
+                track, frame_width, frame_height, now, covered
             )
             if not sample_fast and not sample_quality:
                 continue
@@ -183,7 +195,7 @@ class ReplayReIdCoordinator:
                 if result is None:
                     self._failed_samples += 1
                 else:
-                    self.fast_buffer.mark_sample_requested(track.track_id, frame_index)
+                    self.fast_buffer.mark_sample_requested(track.track_id, now)
                     self._fast_inference_ms.append(result.inference_ms)
                     self._pending_fast.append(
                         PendingEmbedding(
@@ -191,6 +203,7 @@ class ReplayReIdCoordinator:
                             source_track_id=track.source_track_id,
                             embedding=result.embedding,
                             quality=quality,
+                            requested_at=now,
                         )
                     )
 
@@ -200,7 +213,7 @@ class ReplayReIdCoordinator:
                 if result is None:
                     self._failed_samples += 1
                 else:
-                    self.quality_buffer.mark_sample_requested(track.track_id, frame_index)
+                    self.quality_buffer.mark_sample_requested(track.track_id, now)
                     self._quality_inference_ms.append(result.inference_ms)
                     self._pending_quality.append(
                         PendingEmbedding(
@@ -208,6 +221,7 @@ class ReplayReIdCoordinator:
                             source_track_id=track.source_track_id,
                             embedding=result.embedding,
                             quality=quality,
+                            requested_at=now,
                         )
                     )
 
@@ -268,7 +282,8 @@ class ReplayReIdCoordinator:
             and resolution.swap_from is not None
             and resolution.swap_to is not None
         ):
-            counter.swap_tracks(resolution.swap_from, resolution.swap_to)
+            if self._legacy_counter_remaps:
+                counter.swap_tracks(resolution.swap_from, resolution.swap_to)
             self._swaps += 1
             updates.append(
                 {
@@ -280,7 +295,8 @@ class ReplayReIdCoordinator:
             )
         if resolution.remap_from is None or resolution.remap_to is None:
             return tuple(updates)
-        counter.remap_track(resolution.remap_from, resolution.remap_to)
+        if self._legacy_counter_remaps:
+            counter.remap_track(resolution.remap_from, resolution.remap_to)
         self.fast_buffer.remap_track(resolution.remap_from, resolution.remap_to)
         self.quality_buffer.remap_track(resolution.remap_from, resolution.remap_to)
         self._sex_tally.remap(resolution.remap_from, resolution.remap_to)

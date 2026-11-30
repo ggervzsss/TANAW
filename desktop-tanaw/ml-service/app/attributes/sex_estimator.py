@@ -24,6 +24,10 @@ import numpy as np
 logger = logging.getLogger(__name__)
 
 SEX_HEAD_FORMAT = 1
+SEX_VIEWS_KEY = "sex_views"
+
+# Anonymous view key, weighted logit, and weight, in the existing observation payload.
+type SexView = tuple[str, float, float]
 
 
 @dataclass(frozen=True)
@@ -37,6 +41,8 @@ class SexEvidence:
     logit_sum: float
     weight: float
     model: str
+    views: tuple[SexView, ...] | None = None
+    quality_head: bool = False
 
 
 @dataclass(frozen=True)
@@ -135,21 +141,50 @@ class SexEstimator:
         self, samples: Iterable[tuple[np.ndarray, float]], embedding_space: str | None
     ) -> SexEvidence | None:
         """Quality-weighted evidence from a track's kept samples, or None without a head."""
+        return self._evidence(
+            ((None, embedding, weight) for embedding, weight in samples), embedding_space
+        )
+
+    def evidence_for_views(
+        self,
+        samples: Iterable[tuple[str, np.ndarray, float]],
+        embedding_space: str | None,
+        *,
+        quality_head: bool,
+    ) -> SexEvidence | None:
+        """Carry each scored view's key so overlapping observations can be combined."""
+        return self._evidence(samples, embedding_space, quality_head=quality_head)
+
+    def _evidence(
+        self,
+        samples: Iterable[tuple[str | None, np.ndarray, float]],
+        embedding_space: str | None,
+        *,
+        quality_head: bool = False,
+    ) -> SexEvidence | None:
         head = self.head_for(embedding_space)
         if head is None:
             return None
         logit_sum = 0.0
         weight = 0.0
-        for embedding, quality in samples:
-            if not math.isfinite(quality) or quality <= 0:
+        views: dict[str, SexView] = {}
+        for key, embedding, quality in samples:
+            if key in views or not math.isfinite(quality) or quality <= 0:
                 continue
             try:
                 logit = head.logit(embedding)
             except ValueError:
                 continue
-            logit_sum += quality * logit
+            weighted_logit = quality * logit
+            if key is not None:
+                if not math.isfinite(weighted_logit):
+                    continue
+                views[key] = (key, weighted_logit, quality)
+            logit_sum += weighted_logit
             weight += quality
-        return SexEvidence(logit_sum=logit_sum, weight=weight, model=head.version)
+        return SexEvidence(
+            logit_sum, weight, head.version, tuple(views.values()) or None, quality_head
+        )
 
     def status(self, active_spaces: Iterable[str] = ()) -> dict[str, Any]:
         active = [space for space in active_spaces if space]
