@@ -74,6 +74,7 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
       return { status: 200, body };
     }
     if (url.pathname === "/reports/local") return { status: 200, body: records };
+    if (url.pathname === "/reports/local/pending") return { status: 200, body: { submissions: records.filter((record) => record.sync_status === "pending_cloud_sync"), next_after: null } };
     if (url.pathname === "/reports/local-submit") {
       const body = await readBody();
       submissions.push(body);
@@ -95,11 +96,13 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
       records.push(record);
       return { status: 200, body: record };
     }
-    if (url.pathname.endsWith("/synced")) {
-      const id = decodeURIComponent(url.pathname.split("/").at(-2)!);
-      const record = records.find((item) => item.report_id === id);
+    if (url.pathname.startsWith("/reports/local/")) {
+      const [, , , reportId, , submissionId, action] = url.pathname.split("/").map(decodeURIComponent);
+      const record = records.find((item) => item.report_id === reportId && item.submission_id === submissionId);
+      if (request.method === "GET") return { status: 200, body: record ?? null };
+      if (action !== "synced") return undefined;
       if (record) record.sync_status = "synced";
-      return { status: 200, body: { updated: 1 } };
+      return { status: 200, body: { updated: record ? 1 : 0 } };
     }
     return undefined;
   };

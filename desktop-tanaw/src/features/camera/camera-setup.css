@@ -1843,6 +1843,7 @@ body:has(.camera-dialog) [aria-label="Current system issues"] {
   outline: none;
 }
 .camera-area-dialog .counting-editor-preview--zone {
+  max-height: 52dvh;
   padding: 13px;
   margin-bottom: 0;
 }
@@ -1875,8 +1876,18 @@ body:has(.camera-dialog) [aria-label="Current system issues"] {
   stroke-width: 3;
 }
 .open-space-point[data-selected="true"] .open-space-point-mark {
-  fill: #fbbf24;
-  stroke: #10241b;
+  fill: var(--tanaw-action);
+  stroke: var(--tanaw-on-action);
+}
+.open-space-point-focus {
+  pointer-events: none;
+  fill: none;
+  stroke: var(--tanaw-focus-ring);
+  stroke-width: 2;
+  opacity: 0;
+}
+.open-space-point > [role="button"]:focus-visible ~ .open-space-point-focus {
+  opacity: 1;
 }
 .camera-dialog > header .design-icon-button {
   flex: none;

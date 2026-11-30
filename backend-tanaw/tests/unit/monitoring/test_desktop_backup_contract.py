@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from app.features.monitoring.schemas import (
     MAX_BACKUP_DAYS,
     MAX_BACKUP_SERIALIZED_BYTES,
+    DesktopBackup,
     DesktopBackupUpload,
 )
 
@@ -130,12 +131,69 @@ def test_backup_requires_the_base_revision() -> None:
 
 def test_backup_rejects_unknown_schema_versions() -> None:
     with pytest.raises(ValidationError):
-        DesktopBackupUpload.model_validate({**_backup(), "schemaVersion": 2})
+        DesktopBackupUpload.model_validate({**_backup(), "schemaVersion": 3})
+
+
+CHECKPOINT = {
+    "version": 1,
+    "businessDate": "2026-11-16",
+    "balance": 2,
+    "throughAt": "2026-11-15T16:00:00.123456Z",
+}
+
+
+def test_current_upload_and_legacy_read_contracts() -> None:
+    v2 = DesktopBackupUpload.model_validate(_backup(days=[], doorwayCheckpoint=CHECKPOINT))
+    assert v2.model_dump(mode="json")["doorwayCheckpoint"] == CHECKPOINT
+
+    legacy = _backup(
+        schemaVersion=1, enterpriseId="park", revision=3, receivedAt="2026-11-16T04:00:00Z"
+    )
+    assert DesktopBackup.model_validate(legacy).doorwayCheckpoint is None
+    with pytest.raises(ValidationError, match="schemaVersion"):
+        DesktopBackupUpload.model_validate(legacy)
+    with pytest.raises(ValidationError, match="format 2"):
+        DesktopBackup.model_validate({**legacy, "doorwayCheckpoint": CHECKPOINT})
+
+
+def test_server_metadata_does_not_make_a_valid_saved_backup_too_large_to_read() -> None:
+    values = _backup(days=[{**_day("2026-11-16"), "metrics": {"padding": ""}}])
+    upload = DesktopBackupUpload.model_validate(values)
+    upload.days[0].metrics["padding"] = "a" * (
+        MAX_BACKUP_SERIALIZED_BYTES - len(upload.model_dump_json().encode())
+    )
+    payload = DesktopBackupUpload.model_validate(upload.model_dump())
+    readback = DesktopBackup.model_validate(
+        {
+            **payload.model_dump(exclude={"baseRevision"}),
+            "enterpriseId": "park",
+            "revision": 1,
+            "receivedAt": payload.capturedAt,
+        }
+    )
+    assert len(readback.model_dump_json().encode()) > MAX_BACKUP_SERIALIZED_BYTES
+    assert readback.days == upload.days
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"version": 2},
+        {"balance": -1},
+        {"balance": True},
+        {"businessDate": "2026-11-15"},
+        {"throughAt": "2026-11-15T16:00:00"},
+        {"visitorId": "not an aggregate"},
+    ],
+)
+def test_backup_rejects_invalid_checkpoint(overrides: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError, match="doorwayCheckpoint|cutoff"):
+        DesktopBackupUpload.model_validate(_backup(doorwayCheckpoint={**CHECKPOINT, **overrides}))
 
 
 def _backup(**overrides: Any) -> dict[str, Any]:
     return {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "deviceId": "desktop-1",
         "capturedAt": "2026-11-16T04:00:00Z",
         "baseRevision": None,

@@ -292,6 +292,12 @@
   line-height: 1.25rem;
   color: var(--reports-muted);
 }
+.report-visitor-heading .report-restore-note {
+  margin: 8px 0 12px;
+  padding: 4px 0 4px 12px;
+  border-inline-start: 2px solid var(--tanaw-border);
+  color: var(--reports-muted);
+}
 
 /* ---- Day picker */
 .report-day-picker > button {

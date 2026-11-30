@@ -74,8 +74,11 @@ class LocalDataStore:
     def update_count_event_identity(self, event_id: str, fields: dict[str, Any]) -> bool:
         return self._occupancy_events.update_identity(event_id, fields)
 
-    def finalize_pending_entries(self, camera_id: int | None = None) -> None:
-        self._occupancy_events.finalize_pending(camera_id)
+    def is_entry_pending(self, event_id: str) -> bool:
+        return self._occupancy_events.is_entry_pending(event_id)
+
+    def finalize_pending_entries(self, camera_id: int | None = None) -> int:
+        return self._occupancy_events.finalize_pending(camera_id)
 
     def runtime_metrics(self, camera_id: int | None = None) -> dict[str, Any]:
         """Only identity totals are needed on the live path, never report/peak reconstruction."""
@@ -723,15 +726,6 @@ class LocalDataStore:
             "raw_purged_at": next_purged_at,
         }
 
-    def mark_events_synced(self, synced_at: str | None = None) -> int:
-        synced_at = synced_at or _utc_now()
-        with self._connection() as connection:
-            result = connection.execute(
-                "update count_events set synced_at = ? where synced_at is null",
-                (synced_at,),
-            )
-        return result.rowcount
-
     def _report_submission(self, report_id: str) -> dict[str, Any] | None:
         with self._connection() as connection:
             row = connection.execute(
@@ -760,10 +754,7 @@ class LocalDataStore:
 
         if row is None:
             return None
-        return {
-            **_report_submission_row(row),
-            "camera_breakdown": self._report_camera_breakdown(str(row["report_id"])),
-        }
+        return self._report_record(row)
 
     def _report_submission_for_period(self, period: str) -> dict[str, Any] | None:
         with self._connection() as connection:
@@ -794,10 +785,7 @@ class LocalDataStore:
             ).fetchone()
         if row is None:
             return None
-        return {
-            **_report_submission_row(row),
-            "camera_breakdown": self._report_camera_breakdown(str(row["report_id"])),
-        }
+        return self._report_record(row)
 
     def list_report_submissions(self, limit: int = 100) -> list[dict[str, Any]]:
         limit = max(1, min(limit, 500))
@@ -827,13 +815,40 @@ class LocalDataStore:
                 (limit,),
             ).fetchall()
 
-        return [
-            {
-                **_report_submission_row(row),
-                "camera_breakdown": self._report_camera_breakdown(str(row["report_id"])),
+        return [self._report_record(row) for row in rows]
+
+    def list_pending_report_submissions(self, limit: int, after: str) -> dict[str, Any]:
+        """Page on the stable report key even when the caller removes rows from the outbox."""
+        limit = max(1, min(limit, 500))
+        with self._connection() as connection:
+            if not self._database.in_transaction:
+                connection.execute("begin")
+            rows = connection.execute(
+                "select * from report_submissions "
+                "where sync_status = 'pending_cloud_sync' and report_id > ? "
+                "order by report_id limit ?",
+                (after, limit + 1),
+            ).fetchall()
+            return {
+                "next_after": str(rows[limit - 1]["report_id"]) if len(rows) > limit else None,
+                "submissions": [self._report_record(row) for row in rows[:limit]],
             }
-            for row in rows
-        ]
+
+    def get_report_submission(self, report_id: str, submission_id: str) -> dict[str, Any] | None:
+        with self._connection() as connection:
+            if not self._database.in_transaction:
+                connection.execute("begin")
+            row = connection.execute(
+                "select * from report_submissions where report_id = ? and submission_id = ?",
+                (report_id, submission_id),
+            ).fetchone()
+            return self._report_record(row) if row is not None else None
+
+    def _report_record(self, row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            **_report_submission_row(row),
+            "camera_breakdown": self._report_camera_breakdown(str(row["report_id"])),
+        }
 
     def get_report_draft(self, draft_key: str) -> dict[str, Any] | None:
         return self._report_drafts.get(draft_key)

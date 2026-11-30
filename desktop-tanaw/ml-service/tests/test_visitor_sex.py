@@ -1,5 +1,6 @@
 """Daily male/female counts: one per unique visitor, always summing to the unique count."""
 
+import json
 import math
 import random
 from datetime import UTC, datetime, timedelta
@@ -52,6 +53,52 @@ def test_visitor_probability_combines_every_observation_by_weight() -> None:
     assert probabilities["c"] == pytest.approx(sigmoid(3.0))
     assert "d" not in probabilities
     assert models == {MODEL}
+
+
+def test_duplicate_views_use_one_confirmed_binding_and_one_preferred_head() -> None:
+    rows = [
+        row(
+            "track:alternate",
+            4.0,
+            identity_confidence="pending",
+            payload_json=json.dumps({"sex_views": [True, [["shared", 4.0, 1.0]]]}),
+        ),
+        row("confirmed", 4.0, payload_json=json.dumps({"sex_views": [False, [["shared", 4, 1]]]})),
+        row(
+            "confirmed",
+            -2.0,
+            payload_json=json.dumps({"sex_views": [True, [["shared", -4, 1], ["other", 0, 1]]]}),
+        ),
+    ]
+    visitors = {"track:alternate", "confirmed"}
+    probabilities, _ = visitor_female_probabilities(rows, visitors)
+    assert probabilities == {"track:alternate": None, "confirmed": pytest.approx(sigmoid(-2.0))}
+    assert daily_sex_counts(rows, visitors).evidence_share == 0.5
+
+
+def test_distinct_views_preserve_weighted_totals() -> None:
+    rows = [row("a", 4.0, 0.75), row("a", -1.0, 0.5), row("b", -3.0), row("c", None)]
+    with_keys = [
+        {
+            **entry,
+            "payload_json": json.dumps(
+                {
+                    "sex_views": [
+                        False,
+                        [[f"view-{index}", entry["sex_logit_sum"], entry["sex_weight"]]],
+                    ]
+                }
+            ),
+        }
+        if entry["sex_weight"]
+        else entry
+        for index, entry in enumerate(rows)
+    ]
+    visitors = {"a", "b", "c"}
+    assert daily_sex_counts(with_keys, visitors) == daily_sex_counts(rows, visitors)
+    assert visitor_female_probabilities(with_keys, visitors) == visitor_female_probabilities(
+        rows, visitors
+    )
 
 
 def test_every_visitor_is_male_or_female_and_unseen_visitors_count_as_half() -> None:
@@ -195,6 +242,29 @@ def test_later_evidence_replaces_earlier_and_missing_evidence_keeps_it(tmp_path:
     observe(service, "door", vector, sex_evidence=SexEvidence(18.0, 2.0, MODEL))
     assert day_summary(service)["female_count"] == 1
     observe(service, "door", vector)
+    assert day_summary(service)["female_count"] == 1
+
+
+def test_provenance_only_updates_rebuild_the_day_and_survive_missing_evidence(
+    tmp_path: Path,
+) -> None:
+    service = EstablishmentRegistry(str(tmp_path), "park")
+    vector = np.array([1, 0, 0], dtype=np.float32)
+    duplicate = SexEvidence(4, 1, MODEL, (("shared", 4, 1),))
+    distinct = SexEvidence(4, 1, MODEL, (("distinct", 4, 1),))
+    both = SexEvidence(-2, 2, MODEL, (("shared", 4, 1), ("negative", -6, 1)))
+    later = NOW + timedelta(minutes=5)
+    observe(service, "door", vector, sex_evidence=both)
+    observe(service, "area", vector, camera=2, observed_at=later, sex_evidence=duplicate)
+    assert day_summary(service)["female_count"] == 0
+
+    # An evidence-free update must preserve the sample keys together with the old weight.
+    observe(service, "area", vector, camera=2, observed_at=later)
+    service.repository.mark_day_changed("2026-11-10", NOW)
+    assert day_summary(service)["female_count"] == 0
+
+    # Equal weights, logits and model can represent a new view that changes the daily split.
+    observe(service, "area", vector, camera=2, observed_at=later, sex_evidence=distinct)
     assert day_summary(service)["female_count"] == 1
 
 

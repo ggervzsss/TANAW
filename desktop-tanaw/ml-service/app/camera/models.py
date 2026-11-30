@@ -1,10 +1,12 @@
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime
 
 import numpy as np
 
 from app.camera.frame_renderer import DisplayTrack, NormalizedPath
 from app.config.camera_config import CameraStartRequest, RegionOfInterest
+from app.reid.appearance_buffer import AppearanceSample
 from app.tracking import ResolvedTrack
 
 
@@ -44,10 +46,27 @@ class ProcessingSession:
 
 
 @dataclass(frozen=True, slots=True)
-class PendingEntryEvent:
+class DoorwayCrossing:
     event_id: str
+    track_key: str
+    captured_at: float
+    observed_wall: datetime
+
+
+@dataclass(slots=True)
+class DoorwayEvidenceBank:
+    frame: int
+    sequence_frame: int | None
+    stream_generation: int
+    samples: list[AppearanceSample] = field(default_factory=list)
+
+
+@dataclass(frozen=True, slots=True)
+class PendingEntryEvent:
+    crossing: DoorwayCrossing
     session_id: int
     track: ResolvedTrack
-    direction: str
-    created_at: float
+    evidence_track_id: int
     expires_at: float
+    doorway_bank: tuple[int, int] | None = None
+    retrying: bool = False

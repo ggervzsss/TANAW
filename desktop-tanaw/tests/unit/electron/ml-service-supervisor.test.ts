@@ -12,7 +12,9 @@ vi.mock("../../../electron/ml-service-diagnostics", () => ({
 
 describe("ML service startup recovery", () => {
   const originalResourcesPath = Object.getOwnPropertyDescriptor(process, "resourcesPath");
-  beforeEach(() => {
+  let service: typeof import("../../../electron/services/ml-service-supervisor");
+
+  beforeEach(async () => {
     vi.resetModules();
     vi.useFakeTimers();
     vi.stubEnv("APP_ROOT", "test-app");
@@ -20,6 +22,7 @@ describe("ML service startup recovery", () => {
     Object.defineProperty(process, "resourcesPath", { configurable: true, value: "test-resources" });
     mocks.spawn.mockReset();
     mocks.write.mockReset();
+    service = await import("../../../electron/services/ml-service-supervisor");
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -29,7 +32,7 @@ describe("ML service startup recovery", () => {
     else Reflect.deleteProperty(process, "resourcesPath");
   });
 
-  async function setup(readyAt: number) {
+  function setup(readyAt: number) {
     const start = Date.now();
     const child = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), pid: 1234 });
     mocks.spawn.mockReturnValue(child);
@@ -40,13 +43,12 @@ describe("ML service startup recovery", () => {
         return new Response(
           JSON.stringify(
             String(url).endsWith("/health")
-              ? { api_contract_version: 2, live_stream_frames_only: true, tripwire_hot_update: true, max_configured_cameras: 6, max_concurrent_cameras: 2 }
+              ? { api_contract_version: 7, live_stream_frames_only: true, tripwire_hot_update: true, max_configured_cameras: 6, max_concurrent_cameras: 2 }
               : { cameras: [], pending_camera_ids: [], enterprise_occupancy: 0 },
           ),
         );
       }),
     );
-    const service = await import("../../../electron/services/ml-service-supervisor");
     return { child, service };
   }
 
@@ -60,7 +62,7 @@ describe("ML service startup recovery", () => {
   }
 
   it("allows a cold launch taking longer than twenty seconds", async () => {
-    const { service } = await setup(35_000);
+    const { service } = setup(35_000);
     const starting = service.startMlService();
     await advanceStartupClock(35_000);
     await starting;
@@ -72,7 +74,7 @@ describe("ML service startup recovery", () => {
   });
 
   it("waits for the packaged runtime before binding an enterprise on early sign-in", async () => {
-    const { service } = await setup(4000);
+    const { service } = setup(4000);
     const starting = service.startMlService();
     const binding = service.proxyMlServiceJsonRequest({
       url: "http://127.0.0.1:8766/context/enterprise",
@@ -89,7 +91,7 @@ describe("ML service startup recovery", () => {
   });
 
   it("recovers automatically when the service becomes healthy after the startup deadline", async () => {
-    const { service } = await setup(95_000);
+    const { service } = setup(95_000);
     const starting = service.startMlService();
     await advanceStartupClock(91_000);
     await starting;
@@ -99,7 +101,7 @@ describe("ML service startup recovery", () => {
   });
 
   it("preserves the actual native crash code instead of replacing it with a startup timeout", async () => {
-    const { child, service } = await setup(999_000);
+    const { child, service } = setup(999_000);
     const starting = service.startMlService();
     await vi.advanceTimersByTimeAsync(1000);
     child.emit("exit", 3221225781, null);
@@ -109,7 +111,7 @@ describe("ML service startup recovery", () => {
   });
 
   it("blocks an old stream before any placeholder bytes reach the renderer", async () => {
-    const { service } = await setup(0);
+    const { service } = setup(0);
     const request = new Request("tanaw-ml://service/camera/1/stream?overlay=0");
     const legacy = new Response("legacy JPEG payload");
     vi.mocked(fetch).mockResolvedValueOnce(legacy);

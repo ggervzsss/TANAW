@@ -4,15 +4,22 @@ import tempfile
 import unittest
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from unittest.mock import patch
 
 import pytest
+from fastapi.testclient import TestClient
 from support.cameras import FakePipeline
 
-from app.analytics.restored_day import RESTORED_BASELINE_KEY
+from app.analytics.restored_day import (
+    DEDUP_RESTARTED_KEY,
+    DOORWAY_CHECKPOINT_KEY,
+    RESTORED_BASELINE_KEY,
+)
 from app.camera.pipeline_manager import CameraPipelineRegistry
+from app.config.report_config import DoorwayCheckpoint
 from app.identity.establishment_registry import EstablishmentRegistry
+from app.main import create_app
 from app.storage.backup_camera_policy import backup_camera_profile
 from app.storage.local_data_store import LocalDataStore
 from app.storage.repositories import local_backup_repository
@@ -104,6 +111,205 @@ def test_export_covers_undelivered_months_and_their_drafts(tmp_path: Path) -> No
     assert backup["submissions"] == []
 
 
+def test_pending_upload_survives_restart_and_acknowledges_without_restoring(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = str(tmp_path)
+    original = CameraPipelineRegistry(root)
+    original.bind_enterprise("park")
+    service = EstablishmentRegistry(root, "park")
+    prepare(service, "November 2026")
+    summaries = daily_summaries(service)
+    original.record_backup_revision(enterprise_id="park", expected_revision=None, server_revision=3)
+
+    marker = {
+        "device_id": "desktop-1",
+        "base_revision": 3,
+        "captured_at": "2026-11-16T04:00:00.000Z",
+        "digest": "a" * 64,
+    }
+    with TestClient(create_app(original)) as client:
+        exported = client.get("/backup/local").json()
+        guard = {
+            "enterprise_id": "park",
+            "ledger_id": exported["ledger_id"],
+            "expected_revision": 3,
+            "expected_pending_upload": None,
+        }
+        assert exported["pending_upload"] is None
+        saved = client.post(
+            "/backup/local/ledger/pending", json={**guard, "pending_upload": marker}
+        )
+        assert saved.status_code == 200
+        assert saved.json() == marker
+        stale = client.post("/backup/local/ledger/pending", json={**guard, "pending_upload": None})
+        assert stale.status_code == 409
+        assert daily_summaries(service) == summaries
+
+    restarted = CameraPipelineRegistry(root)
+    restarted.bind_enterprise("park")
+    summaries_after_restart = daily_summaries(service)
+    with TestClient(create_app(restarted), raise_server_exceptions=False) as client:
+        exported = client.get("/backup/local").json()
+        assert exported["ledger_id"] == guard["ledger_id"]
+        assert exported["pending_upload"] == marker
+
+        revision = {**guard, "expected_pending_upload": marker, "server_revision": 4}
+        restore = client.post(
+            "/backup/local/ledger/restore",
+            json={
+                "enterprise_id": "park",
+                "ledger_id": guard["ledger_id"],
+                "expected_revision": 3,
+                "server_revision": 4,
+            },
+        )
+        assert restore.status_code == 409
+
+        write_state = local_backup_repository._write_state
+
+        def lose_transaction(db: sqlite3.Connection, revision: int | None, now: datetime) -> None:
+            write_state(db, revision, now)
+            raise sqlite3.OperationalError("disk I/O error")
+
+        with monkeypatch.context() as fault:
+            fault.setattr(local_backup_repository, "_write_state", lose_transaction)
+            assert client.post("/backup/local/ledger/revision", json=revision).status_code == 500
+
+        exported = client.get("/backup/local").json()
+        assert exported["state"] == {"reconciled": True, "server_revision": 3}
+        assert exported["pending_upload"] == marker
+
+        acknowledgement = client.post("/backup/local/ledger/revision", json=revision)
+        assert acknowledgement.status_code == 200
+        assert acknowledgement.json() == {"reconciled": True, "server_revision": 4}
+        assert client.get("/backup/local").json()["pending_upload"] is None
+        assert client.post("/backup/local/ledger/revision", json=revision).status_code == 409
+
+    assert daily_summaries(service) == summaries_after_restart
+
+
+def test_restore_requires_the_ledger_it_was_decided_from(tmp_path: Path) -> None:
+    registry = CameraPipelineRegistry(str(tmp_path))
+    registry.bind_enterprise("park")
+    with TestClient(create_app(registry)) as client:
+        ledger_id = client.get("/backup/local").json()["ledger_id"]
+        restore = {"enterprise_id": "park", "expected_revision": None, "server_revision": 1}
+
+        # Another database (a reset or replaced local service) refuses the restore.
+        other = client.post("/backup/local/ledger/restore", json={**restore, "ledger_id": "f" * 32})
+        assert other.status_code == 409
+        assert client.get("/backup/local").json()["state"]["server_revision"] is None
+        # A restore without a ledger is not a contract-3 request.
+        assert client.post("/backup/local/ledger/restore", json=restore).status_code == 422
+        # Contract 2's paths are refused, so an older desktop cannot mutate without a ledger.
+        assert client.post("/backup/local/restore", json=restore).status_code in {404, 405}
+
+        same = client.post("/backup/local/ledger/restore", json={**restore, "ledger_id": ledger_id})
+        assert same.status_code == 200
+        assert client.get("/backup/local").json()["state"] == {
+            "reconciled": True,
+            "server_revision": 1,
+        }
+
+
+def test_local_backup_routes_round_trip_a_typed_checkpoint(tmp_path: Path) -> None:
+    now = datetime.now(UTC)
+    business_date = now.astimezone(local_backup_repository.TIMEZONE).date().isoformat()
+    registry = CameraPipelineRegistry(str(tmp_path))
+    registry.bind_enterprise("park")
+    with TestClient(create_app(registry)) as client:
+        empty = client.get("/backup/local").json()
+        assert empty["schema_version"] == 2
+        assert empty["doorway_checkpoint"] is None
+        request = {
+            "enterprise_id": "park",
+            "ledger_id": empty["ledger_id"],
+            "expected_revision": None,
+            "server_revision": 1,
+            "doorway_checkpoint": {
+                "version": 1,
+                "business_date": business_date,
+                "balance": 2,
+                "through_at": now.isoformat(),
+            },
+        }
+        path = "/backup/local/ledger/restore"
+        assert client.post(path, json={**request, "schema_version": 1}).status_code == 422
+        response = client.post(path, json={**request, "schema_version": 2})
+        assert response.status_code == 200
+        assert response.json()["days"] == 1
+        exported = client.get("/backup/local").json()
+        assert DoorwayCheckpoint.model_validate(
+            exported["doorway_checkpoint"]
+        ) == DoorwayCheckpoint.model_validate(request["doorway_checkpoint"])
+        assert exported["days"][0]["metrics"][DEDUP_RESTARTED_KEY] is True
+        assert exported["state"] == {
+            "reconciled": True,
+            "server_revision": 1,
+        }
+
+
+def test_pending_upload_write_rejects_stale_ledger_and_other_establishment(tmp_path: Path) -> None:
+    original = CameraPipelineRegistry(str(tmp_path / "original"))
+    original.bind_enterprise("park")
+    original_id = original.export_local_backup()["ledger_id"]
+    reset = CameraPipelineRegistry(str(tmp_path / "reset"))
+    reset.bind_enterprise("park")
+    marker = {
+        "device_id": "desktop-1",
+        "base_revision": None,
+        "captured_at": "2026-11-16T04:00:00.000Z",
+        "digest": "b" * 64,
+    }
+    with TestClient(create_app(reset)) as client:
+        exported = client.get("/backup/local").json()
+        assert exported["ledger_id"] != original_id
+        assert exported["pending_upload"] is None
+        assert exported["state"] == {"reconciled": False, "server_revision": None}
+
+        guard = {
+            "enterprise_id": "park",
+            "ledger_id": exported["ledger_id"],
+            "expected_revision": None,
+            "expected_pending_upload": None,
+        }
+        prior_ledger = {**guard, "ledger_id": original_id}
+        for rejected in ({**guard, "enterprise_id": "museum"}, prior_ledger):
+            assert (
+                client.post(
+                    "/backup/local/ledger/pending", json={**rejected, "pending_upload": marker}
+                ).status_code
+                == 409
+            )
+            assert (
+                client.post(
+                    "/backup/local/ledger/revision", json={**rejected, "server_revision": 1}
+                ).status_code
+                == 409
+            )
+
+        assert (
+            client.post(
+                "/backup/local/ledger/pending", json={**guard, "pending_upload": marker}
+            ).status_code
+            == 409
+        )
+        assert (
+            client.post(
+                "/backup/local/ledger/revision", json={**guard, "server_revision": None}
+            ).status_code
+            == 200
+        )
+        assert (
+            client.post(
+                "/backup/local/ledger/pending", json={**guard, "pending_upload": marker}
+            ).status_code
+            == 200
+        )
+        assert client.get("/backup/local").json()["pending_upload"] == marker
+
+
 def test_restore_closes_earlier_days_and_keeps_counting_today(tmp_path: Path) -> None:
     original = EstablishmentRegistry(str(tmp_path / "original"), "park")
     prepare(original, "November 2026")
@@ -159,6 +365,262 @@ def test_restore_skips_days_after_today(tmp_path: Path) -> None:
 
     assert (result["restored"], result["days"]) == (True, 0)
     assert local_data_is_empty(service.database)
+
+
+def _movement(
+    service: EstablishmentRegistry,
+    kind: Literal["entry", "exit", "area_visit"],
+    camera: int,
+    at: datetime,
+    key: str,
+) -> None:
+    service.observe(
+        observation_id=key,
+        camera_id=camera,
+        track_key=key,
+        kind=kind,
+        analysis_mode="open_space" if kind == "area_visit" else "entrance_exit",
+        qualified=True,
+        first_at=at,
+        observed_at=at,
+    )
+
+
+def test_checkpoint_uses_event_order_and_reexports_after_recovery(tmp_path: Path) -> None:
+    source = EstablishmentRegistry(str(tmp_path / "source"), "park")
+    cutoff = NOW + timedelta(seconds=3)
+    _movement(source, "entry", 1, cutoff, "entry")
+    _movement(source, "exit", 2, NOW, "exit-before-entry")
+    backup = export_local_backup(source.database, cutoff)
+    assert backup["schema_version"] == 2
+    assert backup["doorway_checkpoint"] == DoorwayCheckpoint(
+        version=1, business_date=date.fromisoformat(TODAY), balance=1, through_at=cutoff
+    )
+    assert backup["days"][0]["metrics"]["entries"] == backup["days"][0]["metrics"]["exits"] == 1
+
+    target_path = str(tmp_path / "target")
+    receiver = EstablishmentRegistry(target_path, "park")
+    _movement(receiver, "entry", 2, cutoff - timedelta(seconds=1), "earlier-local")
+    _movement(receiver, "entry", 1, cutoff, "tied-local")
+    receiver.repository.record_occupancy_correction(new_occupancy=7, reason="At cutoff", now=cutoff)
+    later = cutoff + timedelta(seconds=2)
+    _movement(receiver, "entry", 2, later, "during-recovery")
+    _movement(receiver, "exit", 1, later + timedelta(seconds=20), "after-export")
+    assert receiver.repository.today_balance(later) == 8
+    assert _restore(receiver, backup, now=later)["days"] == 1
+    assert receiver.repository.today_balance(later) == 2
+    assert receiver.repository.today_balance(cutoff - timedelta(seconds=1)) == 1
+    assert receiver.repository.today_balance(cutoff) == 1
+    _movement(receiver, "exit", 1, cutoff, "delayed-after-restore")
+    assert receiver.repository.today_balance(later) == 2
+
+    reopened = EstablishmentRegistry(target_path, "park")
+    assert reopened.repository.today_balance(later) == 2
+    reexported = export_local_backup(reopened.database, later)
+    day, _ = daily_summaries(reopened)[TODAY]
+    assert (day["entries"], day["exits"], day[DEDUP_RESTARTED_KEY]) == (4, 3, True)
+    assert day[DOORWAY_CHECKPOINT_KEY]["balance"] == 1
+    checkpoint = reexported["doorway_checkpoint"]
+    assert (checkpoint.balance, checkpoint.through_at) == (2, later)
+    assert export_local_backup(reopened.database, later + timedelta(seconds=1)) == reexported
+    assert RESTORED_BASELINE_KEY not in reexported["days"][0]["metrics"]
+    assert DOORWAY_CHECKPOINT_KEY not in reexported["days"][0]["metrics"]
+
+    fresh = EstablishmentRegistry(str(tmp_path / "fresh"), "park")
+    _restore(fresh, reexported, revision=4, now=later)
+    assert fresh.repository.today_balance(later) == 2
+    assert export_local_backup(fresh.database, later)["days"] == reexported["days"]
+    for revision in (4, 3):
+        assert (
+            _restore(fresh, backup, expected=4, revision=revision, now=later)["restored"] is False
+        )
+    assert backup_state(fresh.database)["server_revision"] == 4
+    assert fresh.repository.today_balance(later) == 2
+    assert _restore(fresh, backup, expected=4, revision=5, now=later)["days"] == 0
+    assert fresh.repository.today_balance(later) == 2
+
+    tomorrow = later + timedelta(days=1)
+    next_day = EstablishmentRegistry(str(tmp_path / "next-day"), "park")
+    _restore(next_day, reexported, now=tomorrow)
+    assert next_day.repository.today_balance(tomorrow) == 0
+    closed, finalized = daily_summaries(next_day)[TODAY]
+    assert (closed[DEDUP_RESTARTED_KEY], finalized) == (True, 1)
+    assert DOORWAY_CHECKPOINT_KEY not in closed
+    assert export_local_backup(next_day.database, tomorrow)["doorway_checkpoint"] is None
+
+
+def test_balance_only_checkpoint_keeps_corrections_in_ledger_tie_order(tmp_path: Path) -> None:
+    source = EstablishmentRegistry(str(tmp_path / "source"), "park")
+    source.repository.record_occupancy_correction(new_occupancy=5, reason="First", now=NOW)
+    source.repository.record_occupancy_correction(new_occupancy=2, reason="Second", now=NOW)
+    _movement(source, "exit", 2, NOW, "tied-exit")
+    _movement(source, "entry", 1, NOW, "tied-entry")
+    backup = export_local_backup(source.database, NOW)
+    assert backup["doorway_checkpoint"].balance == 2
+
+    target = EstablishmentRegistry(str(tmp_path / "target"), "park")
+    assert target.repository.today_balance(NOW) == 0
+    assert _restore(target, {**backup, "days": []})["days"] == 1
+    assert target.repository.today_balance(NOW) == 2
+    [report_day] = export_local_backup(target.database, NOW)["days"]
+    assert report_day["metrics"]["entries"] == report_day["metrics"]["exits"] == 0
+    assert report_day["metrics"][DEDUP_RESTARTED_KEY] is True
+    correction = target.repository.record_occupancy_correction(
+        new_occupancy=7, reason="After restore, tied with cutoff", now=NOW
+    )
+    assert correction["old_occupancy"] == 2
+    assert target.repository.today_balance(NOW) == 7
+    tied_export = export_local_backup(target.database, NOW)
+    assert tied_export["doorway_checkpoint"].balance == 7
+    assert tied_export["doorway_checkpoint"].through_at == NOW
+    assert "doorway_checkpoint_correction_rowid" not in tied_export["days"][0]["metrics"]
+    assert "rowid" not in tied_export["days"][0]["metrics"]["occupancy_corrections"][0]
+    then = NOW + timedelta(seconds=1)
+    correction = target.repository.record_occupancy_correction(
+        new_occupancy=4, reason="Later", now=then
+    )
+    assert correction["old_occupancy"] == 7
+    assert target.repository.today_balance(then) == 4
+    assert export_local_backup(target.database, then)["doorway_checkpoint"].balance == 4
+    assert (
+        export_local_backup(target.database, NOW - timedelta(seconds=1))["doorway_checkpoint"]
+        == backup["doorway_checkpoint"]
+    )
+
+
+def test_backward_clock_correction_applies_and_reexports_at_the_cutoff(tmp_path: Path) -> None:
+    source = EstablishmentRegistry(str(tmp_path / "source"), "park")
+    _movement(source, "entry", 1, NOW, "source-entry")
+    backup = export_local_backup(source.database, NOW)
+    target_path = str(tmp_path / "target")
+    target = EstablishmentRegistry(target_path, "park")
+    _restore(target, backup)
+
+    # Raw time goes backward across two corrections. At the checkpoint they take
+    # effect in insertion order, while their original timestamps remain in the audit.
+    first = NOW - timedelta(seconds=1)
+    earlier = NOW - timedelta(seconds=2)
+    for at, value in ((first, 6), (earlier, 8)):
+        target.repository.record_occupancy_correction(
+            new_occupancy=value, reason="Clock moved backward", now=at
+        )
+        assert target.repository.today_balance(at) == value
+        checkpoint = export_local_backup(target.database, at)["doorway_checkpoint"]
+        assert (checkpoint.balance, checkpoint.through_at) == (value, NOW)
+
+    assert target.repository.today_balance(NOW) == 8
+    assert _restore(target, backup, expected=1, revision=2)["days"] == 0
+    reopened = EstablishmentRegistry(target_path, "park")
+    assert reopened.repository.today_balance(NOW) == 8
+    reexported = export_local_backup(reopened.database, NOW)
+    assert reexported["doorway_checkpoint"].balance == 8
+    assert [
+        item["recorded_at"] for item in reexported["days"][0]["metrics"]["occupancy_corrections"]
+    ] == [earlier.isoformat(), first.isoformat()]
+
+
+@pytest.mark.parametrize("balance_first", [True, False])
+def test_newer_backup_can_supply_a_missing_same_day_component(
+    tmp_path: Path, balance_first: bool
+) -> None:
+    source = EstablishmentRegistry(str(tmp_path / "source"), "park")
+    _movement(source, "entry", 1, NOW, "entry")
+    backup = export_local_backup(source.database, NOW)
+    balance_only = {**backup, "days": []}
+    totals_only = {**backup, "doorway_checkpoint": None}
+    target = EstablishmentRegistry(str(tmp_path / "target"), "park")
+
+    first, second = (balance_only, totals_only) if balance_first else (totals_only, balance_only)
+    assert _restore(target, first)["days"] == 1
+    assert _restore(target, second, expected=1, revision=2)["days"] == 1
+    assert target.repository.today_balance(NOW) == 1
+    assert daily_summaries(target)[TODAY][0]["entries"] == 1
+    assert _restore(target, backup, expected=2, revision=3)["days"] == 0
+    assert target.repository.today_balance(NOW) == 1
+    assert daily_summaries(target)[TODAY][0]["entries"] == 1
+
+
+def test_area_baseline_follows_the_restored_source_after_camera_id_collision(
+    tmp_path: Path,
+) -> None:
+    source = EstablishmentRegistry(str(tmp_path / "source"), "park")
+    CameraRepository(source.database).replace_profiles([_profile(1), _profile(2)])
+    _movement(source, "area_visit", 1, NOW, "area-1")
+    _movement(source, "area_visit", 2, NOW, "area-2")
+    _movement(source, "area_visit", 2, NOW, "area-3")
+    _movement(source, "entry", 2, NOW, "mixed-mode")
+    _movement(source, "area_visit", 3, NOW, "profile-missing")
+    backup = export_local_backup(source.database, NOW)
+
+    target = EstablishmentRegistry(str(tmp_path / "target"), "park")
+    CameraRepository(target.database).replace_profiles([{**_profile(7), "id": 1}])
+    _restore(target, backup)
+    assert target.repository.camera_unique_count(1, TODAY) == 0
+    assert target.repository.camera_unique_count(2, TODAY) == 1
+    assert target.repository.camera_unique_count(3, TODAY) == 2
+    assert target.repository.today_balance(NOW) == 1
+    _movement(target, "area_visit", 3, NOW + timedelta(seconds=1), "local-area")
+    assert target.repository.camera_unique_count(3, TODAY) == 3
+    assert target.repository.today_balance(NOW + timedelta(seconds=1)) == 1
+
+
+def test_v1_area_baseline_requires_an_area_only_source(tmp_path: Path) -> None:
+    source = EstablishmentRegistry(str(tmp_path / "source"), "park")
+    CameraRepository(source.database).replace_profiles([_profile(1), _profile(2)])
+    _movement(source, "area_visit", 1, NOW, "area")
+    _movement(source, "area_visit", 2, NOW, "mixed-area")
+    _movement(source, "entry", 2, NOW, "mixed-door")
+    backup = export_local_backup(source.database, NOW)
+    for stored_source in backup["days"][0]["metrics"]["source_breakdown"]:
+        stored_source.pop("open_space_unique_count")
+        # Format 1 stored the aggregate confirmed count for each camera.
+        stored_source["unique_count"] = 1
+    backup.pop("doorway_checkpoint")
+
+    target = EstablishmentRegistry(str(tmp_path / "target"), "park")
+    assert target.repository.camera_unique_count(1, TODAY) == 0  # Prime the live figure cache.
+    _restore(target, backup)
+    assert target.repository.today_balance(NOW) == 0
+    assert target.repository.camera_unique_count(1, TODAY) == 1
+    assert target.repository.camera_unique_count(2, TODAY) == 0
+    assert daily_summaries(target)[TODAY][0][DEDUP_RESTARTED_KEY] is True
+
+
+def test_checkpoint_restore_rolls_back_at_commit(tmp_path: Path) -> None:
+    source = EstablishmentRegistry(str(tmp_path / "source"), "park")
+    _movement(source, "entry", 1, NOW, "entry")
+    backup = export_local_backup(source.database, NOW)
+    target = EstablishmentRegistry(str(tmp_path / "target"), "park")
+    assert target.repository.today_balance(NOW) == 0
+    connect = sqlite3.connect
+
+    class FailingCommit(sqlite3.Connection):
+        def commit(self) -> None:
+            if self.total_changes:
+                [metrics] = self.execute(
+                    "select metrics_json from establishment_daily_summaries"
+                ).fetchone()
+                assert json.loads(metrics)[DOORWAY_CHECKPOINT_KEY]["balance"] == 1
+                [revision] = self.execute(
+                    "select server_revision from server_backup_state"
+                ).fetchone()
+                assert revision == 1
+                raise sqlite3.OperationalError("injected commit failure")
+            super().commit()
+
+    def failing_connect(*args: Any, **kwargs: Any) -> sqlite3.Connection:
+        return connect(*args, **kwargs, factory=FailingCommit)
+
+    with (
+        patch("app.storage.local_database.sqlite3.connect", side_effect=failing_connect),
+        pytest.raises(sqlite3.OperationalError, match="commit failure"),
+    ):
+        _restore(target, backup)
+    assert target.repository.today_balance(NOW) == 0
+    assert local_data_is_empty(target.database)
+    assert backup_state(target.database)["server_revision"] is None
+    assert _restore(target, backup)["restored"] is True
+    assert target.repository.today_balance(NOW) == 1
 
 
 def test_a_failed_restore_leaves_nothing_behind_and_can_be_retried(tmp_path: Path) -> None:
@@ -428,6 +890,8 @@ def _restore(
         drafts=backup["drafts"],
         submissions=backup.get("submissions", []),
         cameras=backup.get("cameras", []),
+        doorway_checkpoint=backup.get("doorway_checkpoint"),
+        repository=service.repository,
         now=now,
     )
 

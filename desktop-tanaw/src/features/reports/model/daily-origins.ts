@@ -31,6 +31,7 @@ export type ReportDay = {
   weekday: string;
   /** Unique visitors TANAW counted; null when nothing was recorded that day. */
   unique: number | null;
+  dedupRestartedAfterRestore: boolean;
   /** Confirmed origins, or null when the user has not confirmed this day. */
   origins: DayOrigins | null;
   /** Visitors left in This City after the other origins are deducted. */
@@ -105,6 +106,7 @@ export function reportDays(period: string, metrics: Metrics, origins: DailyOrigi
       weekdayIndex: weekdayDate.getUTCDay(),
       weekday: new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "UTC" }).format(weekdayDate),
       unique,
+      dedupRestartedAfterRestore: record?.dedup_restarted_after_restore === true,
       origins: dayOrigins,
       thisCity,
       systemMale,

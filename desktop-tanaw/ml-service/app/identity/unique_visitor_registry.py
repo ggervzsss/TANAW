@@ -137,6 +137,15 @@ class UniqueVisitorRegistry:
         self._stashed_track_visitors.clear()
         self._track_learned_views.clear()
 
+    def invalidate_gallery(self) -> None:
+        """Discard the standalone camera's uncommitted identity state."""
+        self.reset_session_tracks()
+        self._business_date = None
+        self._gallery.clear()
+        self._quality_gallery.clear()
+        self._provisional_since.clear()
+        self._last_cleanup_at = None
+
     def refresh_gallery(self, camera_id: int | None, now: datetime) -> None:
         """Reload persisted identities without discarding current physical-track bindings."""
         self.prepare(camera_id, now)
@@ -151,6 +160,8 @@ class UniqueVisitorRegistry:
 
     def forget_session_track(self, track_id: int) -> None:
         self._track_visitors.pop(track_id, None)
+        for bindings in self._stashed_track_visitors.values():
+            bindings.pop(track_id, None)
         self._track_learned_views.pop(track_id, None)
 
     def confirmed_visitor_count(self, camera_id: int | None, now: datetime | None = None) -> int:
@@ -480,6 +491,17 @@ class UniqueVisitorRegistry:
         return self._gallery_store.load_quality_gallery(
             business_date, camera_id, now, valid_visitor_ids
         )
+
+    def match_quality_only(
+        self, embedding: np.ndarray, excluded: frozenset[str]
+    ) -> tuple[str | None, float | None, str]:
+        """Match consensus to a confirmed visitor without teaching either gallery."""
+        identity, score, margin = self._best_quality_match(embedding, excluded)
+        if identity is None or score is None or score < self.quality_confirmed_match_threshold:
+            return None, score, "quality_only_unmatched"
+        if margin < self.quality_top_match_margin or identity.identity_status != "confirmed":
+            return None, score, "quality_only_ambiguous"
+        return identity.visitor_id, score, "matched_existing_quality_only"
 
     def _identity_for_visitor(self, visitor_id: str) -> VisitorIdentity | None:
         return next(

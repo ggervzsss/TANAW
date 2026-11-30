@@ -13,6 +13,27 @@ describe("CameraLiveMetrics", () => {
     expect(markup).not.toContain(">0</div>");
     expect(markup).toContain("Unavailable");
   });
+  it("shows this camera's doorway entries, exits and visitors", () => {
+    const counts = { ...EMPTY_ML_COUNTS, entry: 4, exit: 2, occupancy: 2 };
+    const markup = renderToStaticMarkup(<CameraLiveMetrics activeCam={camera} runtimeReady counts={counts} health={{ estimated_unique_count: 3 } as MlHealth} />);
+    expect(markup).toContain('data-mode="entrance-exit"');
+    for (const label of ["Entry", "Exit", "Live Occupancy", "Visitors"]) expect(markup).toContain(`>${label}<`);
+    expect(markup).toContain(">4</div>");
+    expect(markup).toContain(">2</div>");
+    expect(markup).toContain(">3</div>");
+  });
+  it("explains a sustained low processing rate in plain language", () => {
+    const counts = { ...EMPTY_ML_COUNTS, entry: 1, exit: 0, occupancy: 1 };
+    const slow = renderToStaticMarkup(<CameraLiveMetrics activeCam={camera} runtimeReady counts={counts} health={{ low_processing_rate: true, analytics_fps: 0.4 } as MlHealth} />);
+    expect(slow).toContain("about once every 3 seconds");
+    expect(slow).toContain("lighter performance profile");
+    const twice = renderToStaticMarkup(<CameraLiveMetrics activeCam={camera} runtimeReady counts={counts} health={{ low_processing_rate: true, analytics_fps: 2.1 } as MlHealth} />);
+    expect(twice).toContain("about 2 times a second");
+    const normal = renderToStaticMarkup(<CameraLiveMetrics activeCam={camera} runtimeReady counts={counts} health={{ low_processing_rate: false, analytics_fps: 6 } as MlHealth} />);
+    expect(normal).not.toContain("low-processing-rate");
+    const notReady = renderToStaticMarkup(<CameraLiveMetrics activeCam={camera} runtimeReady={false} counts={counts} health={{ low_processing_rate: true, analytics_fps: 0.4 } as MlHealth} />);
+    expect(notReady).not.toContain("low-processing-rate");
+  });
   it("uses the zone visitor estimate and keeps tracking gaps internal", () => {
     const area: MlAreaState = {
       available: true,

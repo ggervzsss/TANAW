@@ -126,7 +126,9 @@ export function DashboardView({ enterpriseName, cameras: liveCameras = [] }: { e
   // TANAW Insights lives in the shell; on the dashboard its answers follow this range and the latest report shown here.
   const assistantPeriod = assistantFilter(range);
   const latestReport = reports[0] ?? null;
-  useEffect(() => setAssistantDashboard({ filter: assistantPeriod, report: latestReport }), [setAssistantDashboard, assistantPeriod, latestReport]);
+  useEffect(() => {
+    setAssistantDashboard({ filter: assistantPeriod, report: latestReport });
+  }, [setAssistantDashboard, assistantPeriod, latestReport]);
   useEffect(() => () => setAssistantDashboard(null), [setAssistantDashboard]);
 
   const isToday = single && range.from === today;
