@@ -5,6 +5,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.config.api_contract import API_CONTRACT_VERSION
 from app.config.open_space_config import OpenSpaceConfig
 from app.config.rtsp_source import normalize_rtsp_source as _normalize_rtsp_source
 
@@ -231,7 +232,7 @@ class CameraTestResponse(BaseModel):
 class HealthResponse(BaseModel):
     status: Literal["ok"] = "ok"
     service_version: str = "0.1.0"
-    api_contract_version: int = 2
+    api_contract_version: int = API_CONTRACT_VERSION
     live_stream_frames_only: bool = True
     analysis_modes: list[str] = Field(default_factory=lambda: ["entrance_exit", "open_space"])
     tripwire_hot_update: bool = True
@@ -267,6 +268,9 @@ class HealthResponse(BaseModel):
     quality_reid_tasks_pending: int = 0
     quality_reid_tasks_dropped: int = 0
     quality_reid_tasks_completed: int = 0
+    quality_reid_tasks_failed: int = 0
+    quality_reid_tasks_empty: int = 0
+    quality_reid_evidence_degraded: bool = False
     quality_reid_worker_p50_ms: float | None = None
     quality_reid_worker_p95_ms: float | None = None
     processing_profile: str | None = None
@@ -288,8 +292,17 @@ class HealthResponse(BaseModel):
     target_processing_fps: float | None = None
     detector_p50_ms: float | None = None
     detector_p95_ms: float | None = None
+    detector_lock_wait_p50_ms: float | None = None
+    detector_lock_wait_p95_ms: float | None = None
+    detector_inference_p50_ms: float | None = None
+    detector_inference_p95_ms: float | None = None
     analytics_fps: float | None = None
     processing_frame_age_ms: float | None = None
+    processing_latency_ms: float | None = None
+    processing_frame_age_p50_ms: float | None = None
+    processing_frame_age_p95_ms: float | None = None
+    frames_analysed: int = 0
+    low_processing_rate: bool = False
     processing_frames_skipped: int = 0
     raw_frame_id: int = 0
     processed_frame_id: int = 0
@@ -302,6 +315,9 @@ class HealthResponse(BaseModel):
     reid_tasks_pending: int = 0
     reid_tasks_dropped: int = 0
     reid_tasks_completed: int = 0
+    reid_tasks_failed: int = 0
+    reid_tasks_empty: int = 0
+    reid_evidence_degraded: bool = False
     reid_worker_p50_ms: float | None = None
     reid_worker_p95_ms: float | None = None
     identity_active_tracks: int = 0
@@ -348,14 +364,6 @@ class CountResponse(BaseModel):
     error: str | None = None
 
 
-class LiveSexEstimate(BaseModel):
-    """A track's current male/female estimate, shown only in developer mode and never stored."""
-
-    female_probability: float | None = None
-    evidence_weight: float = 0.0
-    model: str
-
-
 class DetectionTrackResponse(BaseModel):
     track_id: int
     source_track_id: int
@@ -375,7 +383,6 @@ class DetectionTrackResponse(BaseModel):
     identity_score: float | None = None
     identity_source: str | None = None
     counting_debug: dict[str, Any] | None = None
-    sex_estimate: LiveSexEstimate | None = None
 
 
 class DetectionResponse(BaseModel):

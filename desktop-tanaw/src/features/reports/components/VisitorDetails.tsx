@@ -50,6 +50,11 @@ export function VisitorDetails({ selected, hasDailyOrigins, demo, metrics, isLoa
             "TANAW recorded no visitors on this day."
           )}
         </p>
+        {!isLoading && day.dedupRestartedAfterRestore && (
+          <p className="report-restore-note" role="status">
+            TANAW restarted same-day visitor matching after restoring this day’s backup. Some returning visitors may be counted again.
+          </p>
+        )}
       </header>
       <div className="report-origin-table-scroll">
         <table className="report-origin-table" aria-label={`Visitor origins for ${formatReportDate(day.date)}`}>

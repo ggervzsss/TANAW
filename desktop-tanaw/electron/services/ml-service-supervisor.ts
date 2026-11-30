@@ -6,6 +6,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
+import { buildCameraStartPayload } from "../../src/shared/camera-start-request";
+import type { Camera } from "../../src/types/enterprise";
+import type { MlCameraStates } from "../../src/features/camera/services/ml-service.types";
 import { getMlServiceCommand } from "../ml-service-command";
 import { validateMlServiceRequest, type ValidatedMlServiceRequest } from "../ml-service-request-policy";
 import { hasCompatibleCameraRuntime, hasCompatibleMlHealth } from "../ml-service-contract";
@@ -20,16 +23,17 @@ import {
   shouldTerminateExternalService,
   waitForListenerRelease,
 } from "../ml-service-process";
+import { setAuthSessionIdentityChangeListener } from "../stores/auth-session-store";
 import { getCameraCredential, normalizeCameraCredentialId } from "../stores/camera-credential-store";
 import {
   forgetAllCounting,
   forgetCountingCamera,
-  keepCountingCameras,
   listCountingIntents,
   rememberCountingStart,
   updateCountingPerformance,
 } from "../stores/camera-counting-intent-store";
 import { resolveCameraRequestCredential } from "../camera-credential-validation";
+import { CameraCommandQueue } from "./camera-command-queue";
 import { SerializedOperationQueue } from "./serialized-operation-queue";
 import { MlReportLiveEventStream } from "./ml-report-live-events";
 import { createCountingPowerGuard } from "./counting-power-guard";
@@ -50,6 +54,7 @@ const reportLiveEvents = new MlReportLiveEventStream({
 export const ML_SERVICE_CRASH_RESTART_DELAYS_MS = [2_000, 5_000, 15_000, 30_000, 60_000] as const;
 /** A service that stayed up this long before crashing restarts from the shortest delay again. */
 const ML_SERVICE_STABLE_RUN_MS = 5 * 60_000;
+const ENTERPRISE_REBIND_DELAYS_MS = [2_000, 5_000, 15_000, 30_000] as const;
 /** How often cameras that should be counting but are not (offline at start, failed) are retried. */
 export const COUNTING_RESUME_INTERVAL_MS = 60_000;
 
@@ -57,15 +62,32 @@ let mlServiceProcess: ChildProcess | null = null;
 let mlServiceError: string | null = null;
 let mlServiceConnectedExternally = false;
 let statusChangeListener: () => void = () => undefined;
-// The last enterprise the signed-in user bound; a restarted service is bound to it again so
-// counting and reports keep working without signing in again.
-let lastEnterpriseContext: ValidatedMlServiceRequest | null = null;
+type EnterpriseContext = { id: string | null; request: ValidatedMlServiceRequest };
+// Keep the last successful binding across child exits, while tracking readiness for this child.
+let lastEnterpriseContext: EnterpriseContext | null = null;
+let boundEnterpriseContext: EnterpriseContext | null = null;
+// The tray can still stop the service's cameras after the renderer signs out.
+let serviceEnterpriseId: string | null = null;
+let contextGeneration = 0;
+let cameraGenerations = new Map<string, number>();
+let cameraCommands = new CameraCommandQueue();
+
+type EnterpriseRebind = {
+  context: EnterpriseContext;
+  commands: CameraCommandQueue;
+  attempts: number;
+  running: boolean;
+  timer: ReturnType<typeof setTimeout> | null;
+};
+let pendingRebind: EnterpriseRebind | null = null;
 let crashRestartTimer: ReturnType<typeof setTimeout> | null = null;
 let crashRestartAttempts = 0;
 let mlServiceReadyAt = 0;
 let shuttingDown = false;
 let resumeTimer: ReturnType<typeof setInterval> | null = null;
-let resuming: Promise<void> | null = null;
+let resuming: { scope: typeof cameraGenerations; operation: Promise<void> } | null = null;
+
+setAuthSessionIdentityChangeListener(changeEnterpriseContext);
 
 const countingPowerGuard = createCountingPowerGuard(async () => {
   if (!isMlServiceRunning()) return false;
@@ -108,8 +130,10 @@ async function startMlServiceUnlocked() {
 
   const existingService = await probeMlServiceCompatibility();
   if (existingService.compatible) {
+    replaceServiceScope();
     mlServiceConnectedExternally = true;
     mlServiceError = null;
+    startRecoveryTimers();
     reportLiveEvents.reconnectAfterServiceRestart();
     notifyStatusChange();
     return;
@@ -152,7 +176,9 @@ async function startMlServiceUnlocked() {
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,
   });
+  replaceServiceScope();
   mlServiceProcess = child;
+  startRecoveryTimers();
   notifyStatusChange();
 
   const stdout = createMlDiagnosticOutput((message) => {
@@ -177,6 +203,7 @@ async function startMlServiceUnlocked() {
 
     mlServiceError = error.message;
     diagnostic.write(`ML service launch failed: ${error.message}`);
+    replaceServiceScope();
     mlServiceProcess = null;
     mlServiceConnectedExternally = false;
     notifyStatusChange();
@@ -190,6 +217,7 @@ async function startMlServiceUnlocked() {
     const exit = code === null ? `signal ${signal ?? "unknown"}` : `code ${code} (0x${(code >>> 0).toString(16)})`;
     mlServiceError = `ML service exited with ${exit}. Details: ${diagnostic.file}`;
     diagnostic.write(mlServiceError);
+    replaceServiceScope();
     mlServiceProcess = null;
     mlServiceConnectedExternally = false;
     notifyStatusChange();
@@ -208,54 +236,94 @@ async function startMlServiceUnlocked() {
     diagnostic.write("ML service is ready.");
     mlServiceReadyAt = Date.now();
     reportLiveEvents.reconnectAfterServiceRestart();
-    countingPowerGuard.start();
-    resumeTimer ??= setInterval(() => void resumeCounting(), COUNTING_RESUME_INTERVAL_MS);
   }
 }
 
-function currentEnterpriseId() {
-  try {
-    const body = JSON.parse(lastEnterpriseContext?.body ?? "null") as { enterprise_id?: unknown } | null;
-    return typeof body?.enterprise_id === "string" && body.enterprise_id.trim() ? body.enterprise_id.trim() : null;
-  } catch {
-    return null;
-  }
+function changeEnterpriseContext() {
+  contextGeneration += 1;
+  lastEnterpriseContext = null;
+  invalidateCameraScope();
+  return contextGeneration;
 }
 
-/**
- * Start every camera the operator left counting that is not counting now.
- *
- * Runs after the service starts or is rebound, and periodically, so a crash, a reboot, or a
- * camera that was unreachable when it was started does not leave visitors uncounted.
- */
+function replaceServiceScope() {
+  serviceEnterpriseId = null;
+  cameraCommands = new CameraCommandQueue();
+  invalidateCameraScope();
+}
+
+function invalidateCameraScope() {
+  // The map identity fences every ticket from the former account or process.
+  cameraGenerations = new Map();
+  boundEnterpriseContext = null;
+  cancelEnterpriseRebind();
+}
+
+function cancelEnterpriseRebind() {
+  if (pendingRebind?.timer) clearTimeout(pendingRebind.timer);
+  pendingRebind = null;
+}
+
+function advanceCameraGeneration(cameraId: string) {
+  cameraGenerations.set(cameraId, (cameraGenerations.get(cameraId) ?? 0) + 1);
+}
+
+function startRecoveryTimers() {
+  countingPowerGuard.start();
+  resumeTimer ??= setInterval(() => {
+    if (pendingRebind) void attemptEnterpriseRebind(pendingRebind);
+    else void resumeCounting();
+  }, COUNTING_RESUME_INTERVAL_MS);
+}
+
+/** Recover the cameras the operator left counting, using the saved profiles in this service. */
 export function resumeCounting() {
-  resuming ??= resumeCountingNow().finally(() => {
-    resuming = null;
+  const scope = cameraGenerations;
+  const enterpriseId = boundEnterpriseContext?.id;
+  if (!enterpriseId || shuttingDown || !isMlServiceRunning()) return Promise.resolve();
+  if (resuming?.scope === scope) return resuming.operation;
+
+  const operation = resumeCountingNow(enterpriseId, scope).finally(() => {
+    if (resuming?.operation === operation) resuming = null;
   });
-  return resuming;
+  resuming = { scope, operation };
+  return operation;
 }
 
-async function resumeCountingNow() {
-  const enterpriseId = currentEnterpriseId();
-  if (!enterpriseId || shuttingDown || !isMlServiceRunning() || mlServiceError) return;
-  const intents = listCountingIntents(enterpriseId);
-  if (!intents.length) return;
+async function resumeCountingNow(enterpriseId: string, scope: typeof cameraGenerations) {
+  const commands = cameraCommands;
+  const candidates = listCountingIntents(enterpriseId)
+    .map((intent) => ({ intent, stillIdle: commands.observeIdleCamera(intent.cameraId), generation: scope.get(intent.cameraId) }))
+    .filter(({ stillIdle }) => stillIdle !== null);
+  if (!candidates.length) return;
+
   try {
     const [runtime, profiles] = await Promise.all([getMlServiceJson("/cameras/runtime"), getMlServiceJson("/cameras")]);
-    const states = runtime as { enterprise_id?: string; cameras?: Array<{ camera_id?: number; counts?: { running?: boolean } }>; pending_camera_ids?: number[] };
-    if (states.enterprise_id !== enterpriseId || !Array.isArray(profiles)) return;
-    const configured = new Set(profiles.map((profile) => String((profile as { id?: unknown }).id)));
-    keepCountingCameras(enterpriseId, configured);
+    if (!hasCompatibleCameraRuntime(runtime) || !Array.isArray(profiles)) return;
+    const states = runtime as MlCameraStates;
+    if (states.enterprise_id !== enterpriseId) return;
+    const configured = new Map((profiles as Camera[]).map((profile) => [String(profile.id), profile]));
     const counting = new Set([
-      ...(states.cameras ?? []).filter((camera) => camera.counts?.running).map((camera) => String(camera.camera_id)),
-      ...(states.pending_camera_ids ?? []).map(String),
+      ...states.cameras.filter((camera) => camera.counts?.running).map((camera) => String(camera.camera_id)),
+      ...states.pending_camera_ids.map(String),
     ]);
-    for (const intent of intents) {
-      if (!configured.has(intent.cameraId) || counting.has(intent.cameraId)) continue;
-      try {
-        await requestCameraWithCredentials(intent.scope, intent.cameraId, "start", intent.payload);
-      } catch (error) {
-        console.warn(`[tanaw-ml] Camera ${intent.cameraId} could not resume counting; retrying later.`, error);
+    for (const { intent, stillIdle, generation } of candidates) {
+      if (scope !== cameraGenerations || shuttingDown) return;
+      if (!stillIdle?.() || scope.get(intent.cameraId) !== generation) continue;
+      const profile = configured.get(intent.cameraId);
+      if (!profile) {
+        advanceCameraGeneration(intent.cameraId);
+        forgetCountingCamera(enterpriseId, intent.cameraId);
+      } else if (!counting.has(intent.cameraId)) {
+        try {
+          await commands.run(intent.cameraId, async () => {
+            if (scope !== cameraGenerations || scope.get(intent.cameraId) !== generation || shuttingDown) return;
+            await sendCameraWithCredentials(intent.scope, intent.cameraId, "start", buildCameraStartPayload(profile, intent.overrides));
+            if (scope === cameraGenerations && scope.get(intent.cameraId) === generation) void countingPowerGuard.refresh();
+          });
+        } catch (error) {
+          console.warn(`[tanaw-ml] Camera ${intent.cameraId} could not resume counting; retrying later.`, error);
+        }
       }
     }
   } catch (error) {
@@ -267,30 +335,6 @@ async function getMlServiceJson(pathname: string): Promise<unknown> {
   const response = await fetch(`${mlServiceUrl}${pathname}`, { cache: "no-store", headers: mlServiceHeaders(), signal: AbortSignal.timeout(5000) });
   if (!response.ok) throw new Error(`ML service request ${pathname} failed (${response.status}).`);
   return response.json() as Promise<unknown>;
-}
-
-/** Keep the remembered counting cameras in step with what the operator just did. */
-function followCountingChanges(request: ValidatedMlServiceRequest, responseBody: string) {
-  const enterpriseId = currentEnterpriseId();
-  if (!enterpriseId) return;
-  const { pathname } = request.url;
-  const stopped = /^\/camera\/(\d+)\/stop$/.exec(pathname);
-  if (request.method === "POST" && stopped) forgetCountingCamera(enterpriseId, stopped[1]);
-  else if (request.method === "POST" && pathname === "/cameras/stop") forgetAllCounting(enterpriseId);
-  else if (request.method === "PUT" && pathname === "/cameras") {
-    try {
-      const profiles = JSON.parse(responseBody) as Array<{ id?: unknown }>;
-      if (Array.isArray(profiles)) keepCountingCameras(enterpriseId, new Set(profiles.map((profile) => String(profile.id))));
-    } catch {
-      // An unreadable answer leaves the list as it was.
-    }
-  } else if (request.method === "POST" && pathname === "/cameras/performance-profile") {
-    try {
-      updateCountingPerformance(enterpriseId, JSON.parse(request.body ?? "{}") as Record<string, unknown>);
-    } catch {
-      // A malformed request body was rejected by the service as well.
-    }
-  }
 }
 
 function scheduleCrashRestart(log: (message: string) => void) {
@@ -305,7 +349,7 @@ function scheduleCrashRestart(log: (message: string) => void) {
       .run(async () => {
         if (shuttingDown || isMlServiceRunning()) return;
         await startMlServiceUnlocked();
-        await rebindEnterpriseContext();
+        void rebindEnterpriseContext();
       })
       .catch((error: unknown) => recordMlServiceError(error));
   }, delay);
@@ -313,20 +357,61 @@ function scheduleCrashRestart(log: (message: string) => void) {
 
 /** Bind a freshly started service to the signed-in enterprise again. */
 async function rebindEnterpriseContext() {
-  if (!lastEnterpriseContext || !isMlServiceRunning() || mlServiceError) return;
+  if (!lastEnterpriseContext || boundEnterpriseContext || !isMlServiceRunning() || shuttingDown) return;
+  pendingRebind ??= { context: lastEnterpriseContext, commands: cameraCommands, attempts: 0, running: false, timer: null };
+  await attemptEnterpriseRebind(pendingRebind);
+}
+
+async function attemptEnterpriseRebind(rebind: EnterpriseRebind) {
+  if (pendingRebind !== rebind || rebind.running || rebind.timer) return;
+  rebind.running = true;
   try {
-    const response = await sendMlServiceJsonRequest(lastEnterpriseContext);
-    if (response.ok) {
-      reportLiveEvents.reconnectAfterServiceRestart();
-      setTimeout(() => void resumeCounting(), 0);
-    } else mlServiceError = `The restarted ML service could not reopen this establishment (${response.status}).`;
+    const { compatible } = await probeMlServiceCompatibility();
+    if (pendingRebind !== rebind) return;
+    if (compatible) {
+      await rebind.commands.runForAll(async () => {
+        if (pendingRebind !== rebind) return;
+        const response = await sendMlServiceJsonRequest(rebind.context.request);
+        if (pendingRebind !== rebind) return;
+        if (response.ok) finishEnterpriseBind(rebind.context);
+        else mlServiceError = `The restarted ML service could not reopen this establishment (${response.status}).`;
+      });
+    }
   } catch (error) {
-    mlServiceError = error instanceof Error ? error.message : "The restarted ML service could not reopen this establishment.";
+    if (pendingRebind === rebind) {
+      mlServiceError = error instanceof Error ? error.message : "The restarted ML service could not reopen this establishment.";
+    }
+  } finally {
+    rebind.running = false;
+  }
+
+  if (pendingRebind !== rebind) return;
+  const delay = ENTERPRISE_REBIND_DELAYS_MS[rebind.attempts];
+  rebind.attempts += 1;
+  if (delay !== undefined) {
+    rebind.timer = setTimeout(() => {
+      rebind.timer = null;
+      void attemptEnterpriseRebind(rebind);
+    }, delay);
   }
   notifyStatusChange();
 }
 
+function finishEnterpriseBind(context: EnterpriseContext) {
+  lastEnterpriseContext = boundEnterpriseContext = context;
+  serviceEnterpriseId = context.id;
+  cancelEnterpriseRebind();
+  mlServiceError = null;
+  reportLiveEvents.reconnectAfterServiceRestart();
+  notifyStatusChange();
+  const scope = cameraGenerations;
+  setTimeout(() => {
+    if (scope === cameraGenerations) void resumeCounting();
+  }, 0);
+}
+
 async function stopMlService(waitMs = 0) {
+  replaceServiceScope();
   mlServiceConnectedExternally = false;
   if (!mlServiceProcess) {
     notifyStatusChange();
@@ -361,7 +446,9 @@ export function isMlServiceRunning() {
 export async function getMlServiceStatusPayload() {
   // A slow first launch can become healthy after the initial deadline. Clear
   // the startup error only after checking the actual authenticated API.
-  if (mlServiceError && isMlServiceRunning() && (await probeMlServiceCompatibility()).compatible) {
+  const error = mlServiceError;
+  const scope = cameraGenerations;
+  if (error && !pendingRebind && isMlServiceRunning() && (await probeMlServiceCompatibility()).compatible && scope === cameraGenerations && error === mlServiceError && !pendingRebind) {
     mlServiceError = null;
     reportLiveEvents.reconnectAfterServiceRestart();
     notifyStatusChange();
@@ -379,34 +466,133 @@ export async function getMlServiceStatusPayload() {
 
 export async function proxyMlServiceJsonRequest(requestInput: unknown) {
   const request = validateMlServiceRequest(requestInput, mlServiceUrl);
-  if (request.method !== "POST" || request.url.pathname !== "/context/enterprise") {
-    const response = await sendMlServiceJsonRequest(request);
-    if (response.ok) followCountingChanges(request, response.body);
-    if (request.method === "POST" && /^\/cameras?\/(\d+\/)?stop$/.test(request.url.pathname)) void countingPowerGuard.refresh();
-    return response;
+  const { pathname } = request.url;
+  if (request.method === "POST") {
+    if (pathname === "/context/enterprise") return bindEnterpriseContext(request);
+    if (pathname === "/cameras/stop") return requestStopAll(request);
+    const stopped = /^\/camera\/(\d+)\/stop$/.exec(pathname);
+    if (stopped) return requestCameraStop(String(Number(stopped[1])), request);
+    if (pathname === "/camera/start") {
+      const id = requestBody(request)?.camera_id;
+      const cameraId = typeof id === "number" || typeof id === "string" ? Number(id) : Number.NaN;
+      if (Number.isSafeInteger(cameraId) && cameraId > 0) return enqueueCameraRequest(request, String(cameraId));
+    }
+    if (pathname === "/cameras/performance-profile") {
+      const settings = requestBody(request);
+      return enqueueCameraRequest(request, null, (enterpriseId) => {
+        if (settings) updateCountingPerformance(enterpriseId, settings);
+      });
+    }
   }
+  if (request.method === "PUT" && pathname === "/cameras") return replaceCameraProfiles(request);
+  const edited = /^\/camera\/(\d+)\/counting-config$/.exec(pathname);
+  if (request.method === "PATCH" && edited) return enqueueCameraRequest(request, String(Number(edited[1])));
+  return sendMlServiceJsonRequest(request);
+}
 
-  // Sign-in can finish while the native service is still starting. Keep the
-  // first enterprise binding behind startup and any in-progress restart.
+function bindEnterpriseContext(request: ValidatedMlServiceRequest) {
+  const id = requestBody(request)?.enterprise_id;
+  const context = { id: typeof id === "string" ? id.trim() : null, request };
+  const sameEnterprise = context.id === (boundEnterpriseContext ?? lastEnterpriseContext)?.id;
+  const generation = sameEnterprise ? contextGeneration : changeEnterpriseContext();
+  // The first sign-in may arrive before the native service is ready.
   return lifecycleOperations.run(async () => {
+    if (generation !== contextGeneration || shuttingDown) return serviceUnavailable();
     await startMlServiceUnlocked();
     const status = await getMlServiceStatusPayload();
-    if (status.error || !status.running) {
-      return {
-        body: JSON.stringify({ code: "service_unavailable", message: status.error ?? "The local ML service could not start." }),
-        ok: false,
-        status: 503,
-        statusText: "Service Unavailable",
-      };
+    const commands = cameraCommands;
+    if (!status.running || (status.error && !(sameEnterprise && pendingRebind && (await probeMlServiceCompatibility()).compatible))) {
+      return serviceUnavailable(status.error ?? "The local ML service could not start.");
+    }
+
+    return commands.runForAll(async () => {
+      const isCurrent = () => generation === contextGeneration && commands === cameraCommands;
+      if (!isCurrent()) return serviceUnavailable();
+      const response = await sendMlServiceJsonRequest(request);
+      if (response.ok && isCurrent()) finishEnterpriseBind(context);
+      return response;
+    });
+  });
+}
+
+function serviceUnavailable(message = "The local ML service context changed. Wait for it to reconnect and retry.") {
+  return {
+    body: JSON.stringify({ code: "service_unavailable", message }),
+    ok: false,
+    status: 503,
+    statusText: "Service Unavailable",
+  };
+}
+
+function requestCameraStop(cameraId: string, request: ValidatedMlServiceRequest) {
+  advanceCameraGeneration(cameraId);
+  const enterpriseId = lastEnterpriseContext?.id;
+  if (enterpriseId) forgetCountingCamera(enterpriseId, cameraId);
+  return enqueueCameraRequest(request, cameraId).finally(() => void countingPowerGuard.refresh());
+}
+
+function requestStopAll(request: ValidatedMlServiceRequest) {
+  const enterpriseId = lastEnterpriseContext?.id ?? serviceEnterpriseId;
+  for (const cameraId of cameraCommands.cameraIds()) advanceCameraGeneration(cameraId);
+  if (enterpriseId) {
+    for (const { cameraId } of listCountingIntents(enterpriseId)) advanceCameraGeneration(cameraId);
+    forgetAllCounting(enterpriseId);
+  }
+  return enqueueCameraRequest(request, null, (boundId) => {
+    // A bind ahead of this command may have changed which cameras Stop All reached.
+    if (boundId !== enterpriseId) forgetAllCounting(boundId);
+  }).finally(() => void countingPowerGuard.refresh());
+}
+
+function replaceCameraProfiles(request: ValidatedMlServiceRequest) {
+  const scope = cameraGenerations;
+  const requestedProfiles = requestBody(request)?.cameras;
+  const enterpriseId = lastEnterpriseContext?.id;
+  if (Array.isArray(requestedProfiles)) {
+    const retained = new Set(requestedProfiles.map((profile) => String(profile?.id)));
+    const known = new Set(cameraCommands.cameraIds());
+    if (enterpriseId) for (const { cameraId } of listCountingIntents(enterpriseId)) known.add(cameraId);
+    for (const cameraId of known) {
+      if (!retained.has(cameraId)) advanceCameraGeneration(cameraId);
+    }
+  }
+  const generations = new Map(scope);
+  return enqueueCameraRequest(request, null, (enterpriseId, body) => {
+    let profiles: unknown;
+    try {
+      profiles = JSON.parse(body);
+    } catch {
+      return;
+    }
+    if (!Array.isArray(profiles)) return;
+    const retained = new Set(profiles.map((profile) => String(profile?.id)));
+    for (const { cameraId } of listCountingIntents(enterpriseId)) {
+      if (!retained.has(cameraId) && generations.get(cameraId) === scope.get(cameraId)) forgetCountingCamera(enterpriseId, cameraId);
+    }
+  });
+}
+
+function enqueueCameraRequest(request: ValidatedMlServiceRequest, cameraId: string | null, onSuccess?: (enterpriseId: string, body: string) => void) {
+  const scope = cameraGenerations;
+  const operation = async () => {
+    const enterpriseId = boundEnterpriseContext?.id;
+    if (scope !== cameraGenerations || !isMlServiceRunning() || (!enterpriseId && request.url.pathname !== "/cameras/stop")) {
+      return serviceUnavailable();
     }
     const response = await sendMlServiceJsonRequest(request);
-    if (response.ok) {
-      lastEnterpriseContext = request;
-      reportLiveEvents.reconnectAfterServiceRestart();
-      setTimeout(() => void resumeCounting(), 0);
-    }
+    if (response.ok && enterpriseId && scope === cameraGenerations) onSuccess?.(enterpriseId, response.body);
     return response;
-  });
+  };
+  return cameraId === null ? cameraCommands.runForAll(operation) : cameraCommands.run(cameraId, operation);
+}
+
+function requestBody(request: ValidatedMlServiceRequest) {
+  try {
+    const body: unknown = JSON.parse(request.body ?? "null");
+    return isObjectRecord(body) ? body : null;
+  } catch {
+    return null;
+  }
 }
 
 async function sendMlServiceJsonRequest({ body, method, timeoutMs, url }: ValidatedMlServiceRequest) {
@@ -510,37 +696,48 @@ async function waitForCompatibleMlService(timeoutMs: number, isCurrentProcess: (
   return false;
 }
 
-/** An operator's Stop Monitoring: stop every camera and do not resume them later. */
+/** An operator's Stop Monitoring: stop every camera and cancel automatic recovery. */
 export async function stopCameraProcessingFromTray() {
-  const enterpriseId = currentEnterpriseId();
-  if (enterpriseId) forgetAllCounting(enterpriseId);
-  await stopAllCameraProcessing();
+  await stopAllCameraProcessing(true);
 }
 
-/** Stop every camera but keep them remembered, e.g. while TANAW quits. */
-async function stopAllCameraProcessing() {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 2500);
-
+/** Quitting uses the same barrier while preserving the intent for the next launch. */
+async function stopAllCameraProcessing(operatorStop = false) {
+  const scope = cameraGenerations;
+  const request = { url: new URL("/cameras/stop", mlServiceUrl), method: "POST", timeoutMs: 2500 };
   try {
-    await fetch(`${mlServiceUrl}/cameras/stop`, { headers: mlServiceHeaders(), method: "POST", signal: controller.signal });
-    mlServiceError = null;
+    const response = await (operatorStop ? requestStopAll(request) : enqueueCameraRequest(request, null));
+    if (scope === cameraGenerations && response.ok && !pendingRebind) mlServiceError = null;
   } catch (error) {
-    mlServiceError = error instanceof Error ? error.message : "Unable to stop camera processing.";
+    if (scope === cameraGenerations) mlServiceError = error instanceof Error ? error.message : "Unable to stop camera processing.";
   } finally {
-    clearTimeout(timeout);
-    notifyStatusChange();
-    void countingPowerGuard.refresh();
+    if (scope === cameraGenerations) notifyStatusChange();
+    if (!operatorStop) void countingPowerGuard.refresh();
   }
 }
 
 export async function requestCameraWithCredentials(scopeInput: unknown, cameraIdInput: unknown, operationInput: unknown, payloadInput: unknown) {
   const cameraId = normalizeCameraCredentialId(cameraIdInput);
   const operation = operationInput === "test" || operationInput === "start" ? operationInput : null;
-  if (!operation || !isObjectRecord(payloadInput)) {
-    throw new Error("Unsupported secure camera request.");
-  }
-  const stored = getCameraCredential(scopeInput, cameraIdInput);
+  if (!operation || !isObjectRecord(payloadInput)) throw new Error("Unsupported secure camera request.");
+  if (operation === "test") return sendCameraWithCredentials(scopeInput, cameraId, operation, payloadInput);
+
+  const scope = cameraGenerations;
+  const generation = scope.get(cameraId);
+  return cameraCommands.run(cameraId, async () => {
+    const enterpriseId = boundEnterpriseContext?.id;
+    if (scope !== cameraGenerations || !enterpriseId || shuttingDown) throw new Error("The local ML service context changed. Wait for it to reconnect and retry.");
+    const response = await sendCameraWithCredentials(scopeInput, cameraId, operation, payloadInput);
+    if (scope === cameraGenerations && scope.get(cameraId) === generation) {
+      rememberCountingStart(enterpriseId, String(scopeInput), cameraId, payloadInput);
+      void countingPowerGuard.refresh();
+    }
+    return response;
+  });
+}
+
+async function sendCameraWithCredentials(scopeInput: unknown, cameraId: string, operation: "test" | "start", payloadInput: Record<string, unknown>) {
+  const stored = getCameraCredential(scopeInput, cameraId);
   // Test replacements in memory; starting a camera always uses saved credentials.
   const credentials = resolveCameraRequestCredential(operation, payloadInput, stored ?? undefined);
   if (!credentials?.username) {
@@ -550,13 +747,7 @@ export async function requestCameraWithCredentials(scopeInput: unknown, cameraId
     throw new Error("Enter the camera password.");
   }
 
-  const payload = { ...payloadInput };
-  delete payload.username;
-  delete payload.password;
-  payload.camera_id = Number(cameraId);
-  payload.username = credentials?.username ?? null;
-  payload.password = credentials?.password ?? null;
-
+  const payload = { ...payloadInput, camera_id: Number(cameraId), username: credentials.username, password: credentials.password };
   const response = await fetch(`${mlServiceUrl}/camera/${operation}`, {
     body: JSON.stringify(payload),
     headers: mlServiceHeaders({ "Content-Type": "application/json" }),
@@ -566,11 +757,6 @@ export async function requestCameraWithCredentials(scopeInput: unknown, cameraId
   });
   if (!response.ok) {
     throw new Error(`Camera ${operation} request failed (${response.status}).`);
-  }
-  if (operation === "start") {
-    const enterpriseId = currentEnterpriseId();
-    if (enterpriseId) rememberCountingStart(enterpriseId, String(scopeInput), cameraId, payload);
-    void countingPowerGuard.refresh();
   }
   return response.json() as Promise<unknown>;
 }
@@ -602,8 +788,9 @@ async function restartMlServiceUnlocked() {
 }
 
 async function stopExternalMlService(waitMs = 0) {
-  const pid = await findMlServiceListenerPid();
+  replaceServiceScope();
   mlServiceConnectedExternally = false;
+  const pid = await findMlServiceListenerPid();
 
   if (!pid) {
     notifyStatusChange();
@@ -739,6 +926,7 @@ export function shutdownMlService() {
 
 async function shutdownMlServiceUnlocked() {
   shuttingDown = true;
+  cancelEnterpriseRebind();
   if (crashRestartTimer) clearTimeout(crashRestartTimer);
   crashRestartTimer = null;
   countingPowerGuard.dispose();

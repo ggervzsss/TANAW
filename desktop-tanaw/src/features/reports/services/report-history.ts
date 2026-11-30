@@ -1,4 +1,4 @@
-import { isAxiosError } from "axios";
+import { isAxiosError, type AxiosRequestConfig } from "axios";
 import { apiPaths, type ApiSchemas } from "../../../contracts/api";
 import { staffApi } from "../../../lib/axios";
 import type { ReportReviewStatus } from "../../../types/enterprise";
@@ -55,7 +55,7 @@ export async function listEnterpriseReportSubmissions(period?: string) {
   }
 }
 
-export async function listEnterpriseFinalReports() {
-  const response = await staffApi.get<EnterpriseFinalReport[]>("/operational/reports/final");
+export async function listEnterpriseFinalReports(config?: AxiosRequestConfig) {
+  const response = await staffApi.get<EnterpriseFinalReport[]>("/operational/reports/final", config);
   return response.data;
 }

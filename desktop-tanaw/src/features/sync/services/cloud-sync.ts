@@ -5,15 +5,15 @@ import { DAY_MS, philippineDayStart } from "../../../utils/date-time";
 import { useAuthStore } from "../../login/stores/auth-store";
 import {
   DEFAULT_ML_SERVICE_BASE_URL,
-  getEstablishmentLive,
-  getEstablishmentSummary,
-  getLocalMetricsSummary,
+  getLocalReportSubmission,
+  getLocalTelemetrySnapshot,
   getMlCameraStates,
   getMlHealth,
   getMlServiceStatus,
   getMlSession,
   listLocalCameras,
   listLocalReportSubmissions,
+  listPendingLocalReportSubmissions,
   markLocalEventsSynced,
   markLocalReportSynced,
   markLocalReportUploadRejected,
@@ -37,6 +37,22 @@ export const DESKTOP_SAMPLE_PREPARED_EVENT = "tanaw:desktop-sample-prepared";
 const DEVICE_ID_STORAGE_KEY = "tanaw-desktop-device-id";
 
 type DesktopTelemetryPayload = ApiDesktopTelemetry;
+type SyncSession = { enterpriseId: string; headers: { Authorization: string } };
+
+function captureSyncSession(): SyncSession {
+  const { token, user } = useAuthStore.getState();
+  if (!token || !user?.enterpriseId || user.role !== "enterprise") {
+    throw new Error("Sign in with an enterprise account to sync local data.");
+  }
+  return { enterpriseId: user.enterpriseId, headers: { Authorization: `Bearer ${token}` } };
+}
+
+function assertSyncSessionCurrent(session: SyncSession) {
+  const { token, user } = useAuthStore.getState();
+  if (!token || user?.enterpriseId !== session.enterpriseId || session.headers.Authorization !== `Bearer ${token}`) {
+    throw new Error("The signed-in account changed while syncing local data.");
+  }
+}
 
 export type BackendSamplePreparationCounts = ApiSchemas["SamplePreparationCounts"];
 export type BackendSamplePreparation = ApiSchemas["SamplePreparationSummary"];
@@ -85,21 +101,22 @@ export async function prepareDesktopSampleCounts() {
 
 export async function syncDesktopTelemetry() {
   const capturedAt = new Date();
-  const enterpriseId = useAuthStore.getState().user?.enterpriseId;
+  const syncSession = captureSyncSession();
+  const { enterpriseId } = syncSession;
   const today = philippineDayStart(capturedAt);
   const serviceStatus = await getMlServiceStatus();
   const baseUrl = serviceStatus.baseUrl || DEFAULT_ML_SERVICE_BASE_URL;
-  const [profiles, live, summary, localMetrics, session, health, cameraStates, app] = await Promise.all([
+  const [profiles, snapshot, session, health, cameraStates, app] = await Promise.all([
     listLocalCameras(baseUrl),
-    getEstablishmentLive(baseUrl),
-    getEstablishmentSummary(baseUrl, { start: new Date(today).toISOString(), end: new Date(today + DAY_MS).toISOString() }),
-    getLocalMetricsSummary(baseUrl, { includeSubmitted: true }),
+    getLocalTelemetrySnapshot(baseUrl, enterpriseId, new Date(today).toISOString(), new Date(today + DAY_MS).toISOString()),
     resolveOptional(() => getMlSession(baseUrl)),
     resolveOptional(() => getMlHealth(baseUrl)),
     resolveOptional(() => getMlCameraStates(baseUrl)),
     getDesktopAppInfo(),
   ]);
-  if (enterpriseId !== useAuthStore.getState().user?.enterpriseId || (enterpriseId && (live.enterprise_id !== enterpriseId || summary.enterprise_id !== enterpriseId))) {
+  assertSyncSessionCurrent(syncSession);
+  const { summary, watermark } = snapshot;
+  if (watermark.enterprise_id !== enterpriseId || summary.enterprise_id !== enterpriseId || (cameraStates?.enterprise_id && cameraStates.enterprise_id !== enterpriseId)) {
     throw new Error("Local counts belong to a different establishment.");
   }
   const monitoring = buildCameraMonitoringSummary(profiles, cameraStates, serviceStatus);
@@ -107,20 +124,20 @@ export async function syncDesktopTelemetry() {
   const hasUniqueEstimate = summary.identification_state !== "unavailable" && (summary.reconciliation_state === "estimated" || summary.reconciliation_state === "partial");
 
   const payload: DesktopTelemetryPayload = {
-    deviceId: getDesktopDeviceId(),
+    deviceId: getDesktopDeviceId(enterpriseId),
     capturedAt: capturedAt.toISOString(),
     app,
     metrics: {
       entries: hasMovement ? summary.entries : null,
       exits: hasMovement ? summary.exits : null,
       peakOccupancy: summary.peak_occupancy,
-      currentOccupancy: live.occupancy,
+      currentOccupancy: snapshot.current_occupancy,
       uniqueCount: hasUniqueEstimate ? summary.unique_count : null,
       confirmedUniqueCount: hasUniqueEstimate ? summary.confirmed_unique_count : 0,
       degradedUniqueCount: hasUniqueEstimate ? summary.unique_count - summary.confirmed_unique_count : 0,
       totalEvents: summary.qualified_observations,
-      unsubmittedEvents: localMetrics.unsubmitted_events,
-      unsyncedEvents: localMetrics.unsynced_events,
+      unsubmittedEvents: snapshot.unsubmitted_events,
+      unsyncedEvents: snapshot.unsynced_events,
       firstEventAt: summary.days[0]?.first_event_at ?? null,
       lastEventAt: summary.days[0]?.last_event_at ?? null,
     },
@@ -140,11 +157,12 @@ export async function syncDesktopTelemetry() {
   };
 
   try {
-    await staffApi.post(apiPaths.desktopTelemetry, payload);
+    await staffApi.post(apiPaths.desktopTelemetry, payload, { headers: syncSession.headers });
   } catch (error) {
     throw new CloudCheckInError(error);
   }
-  await markLocalEventsSynced(baseUrl);
+  assertSyncSessionCurrent(syncSession);
+  await markLocalEventsSynced(baseUrl, watermark);
   return payload;
 }
 
@@ -158,11 +176,9 @@ export class CloudCheckInError extends Error {
 
 /** Backend answers that will not change on retry: the report itself was refused. */
 const REFUSED_UPLOAD_STATUSES = new Set([400, 409, 413, 422]);
+const PASS_STOP_STATUSES = new Set([401, 403, 429]);
+export type ReportUploadResult = { status: "confirmed" } | { status: "pending" } | { status: "rejected"; reason: string | null };
 
-/**
- * Whether the backend refused a report upload for good. An expired sign-in (401, 403), a
- * missing route, a timeout or rate limit, and server errors are worth retrying instead.
- */
 export function isRefusedUpload(error: unknown) {
   const status = isAxiosError(error) ? error.response?.status : undefined;
   return status !== undefined && REFUSED_UPLOAD_STATUSES.has(status);
@@ -179,49 +195,53 @@ export function refusedUploadReason(error: unknown) {
 }
 
 export async function syncDesktopReportSubmissions(limit = 100) {
+  const session = captureSyncSession();
   const serviceStatus = await getMlServiceStatus();
   const baseUrl = serviceStatus.baseUrl || DEFAULT_ML_SERVICE_BASE_URL;
-  const submissions = (await listLocalReportSubmissions(baseUrl, limit)).filter((submission) => submission.sync_status !== "synced" && submission.sync_status !== "upload_rejected");
   let syncedCount = 0;
-
-  for (const submission of submissions) {
-    try {
-      await syncReportSubmission(baseUrl, submission);
-      syncedCount += 1;
-    } catch (error) {
-      // A refused report must not hold back the reports after it; any other failure retries later.
-      if (!isRefusedUpload(error)) throw error;
+  let after: string | null = null;
+  do {
+    assertSyncSessionCurrent(session);
+    const page = await listPendingLocalReportSubmissions(baseUrl, session.enterpriseId, limit, after);
+    for (const submission of page.submissions) {
+      const result = await syncReportSubmission(baseUrl, session, submission);
+      if (result.status === "confirmed") syncedCount += 1;
     }
-  }
+    after = page.next_after;
+  } while (after !== null);
 
-  await resolveOptional(() => purgeFinalizedLocalReportRawData(baseUrl));
+  await resolveOptional(() => purgeFinalizedLocalReportRawData(baseUrl, session));
   return syncedCount;
 }
 
-export async function syncDesktopReportSubmission(reportId: string, submissionId: string) {
+export async function syncDesktopReportSubmission(reportId: string, submissionId: string): Promise<ReportUploadResult> {
+  const session = captureSyncSession();
   const serviceStatus = await getMlServiceStatus();
   const baseUrl = serviceStatus.baseUrl || DEFAULT_ML_SERVICE_BASE_URL;
-  const submission = (await listLocalReportSubmissions(baseUrl, 500)).find((item) => item.report_id === reportId && item.submission_id === submissionId);
-  if (!submission) return false;
-  if (submission.sync_status === "synced") return true;
+  const submission = await getLocalReportSubmission(baseUrl, session.enterpriseId, reportId, submissionId);
+  assertSyncSessionCurrent(session);
+  if (!submission) return { status: "pending" };
+  if (submission.sync_status === "synced") return { status: "confirmed" };
+  if (submission.sync_status === "upload_rejected") return { status: "rejected", reason: submission.rejection_reason ?? null };
 
-  await syncReportSubmission(baseUrl, submission);
-  await resolveOptional(() => purgeFinalizedLocalReportRawData(baseUrl));
-  return true;
+  const result = await syncReportSubmission(baseUrl, session, submission);
+  if (result.status === "confirmed") await resolveOptional(() => purgeFinalizedLocalReportRawData(baseUrl, session));
+  return result;
 }
 
-const reportUploads = new Map<string, Promise<void>>();
+const reportUploads = new Map<string, Promise<ReportUploadResult>>();
 
-function syncReportSubmission(baseUrl: string, submission: LocalReportSubmissionRecord) {
-  const key = submission.submission_id;
+function syncReportSubmission(baseUrl: string, session: SyncSession, submission: LocalReportSubmissionRecord) {
+  assertSyncSessionCurrent(session);
+  const key = JSON.stringify([baseUrl, session.enterpriseId, submission.submission_id]);
   const existing = reportUploads.get(key);
   if (existing) return existing;
-  const upload = uploadReportSubmission(baseUrl, submission).finally(() => reportUploads.delete(key));
+  const upload = uploadReportSubmission(baseUrl, session, submission).finally(() => reportUploads.delete(key));
   reportUploads.set(key, upload);
   return upload;
 }
 
-async function uploadReportSubmission(baseUrl: string, submission: LocalReportSubmissionRecord) {
+async function uploadReportSubmission(baseUrl: string, session: SyncSession, submission: LocalReportSubmissionRecord): Promise<ReportUploadResult> {
   const metrics = reportMetricsFromSubmission(submission);
   const payload = {
     submissionId: submission.submission_id,
@@ -244,13 +264,22 @@ async function uploadReportSubmission(baseUrl: string, submission: LocalReportSu
     },
   } satisfies ApiDesktopReportSubmission;
   try {
-    await staffApi.post(apiPaths.desktopReportSubmissions, payload);
+    await staffApi.post(apiPaths.desktopReportSubmissions, payload, { headers: session.headers });
   } catch (error) {
+    const status = isAxiosError(error) ? error.response?.status : undefined;
+    // A lost connection, expired authorization or rate limit affects the entire pass.
+    if (status === undefined || PASS_STOP_STATUSES.has(status)) throw error;
+    // Other HTTP failures leave this item pending for the next pass.
+    if (!REFUSED_UPLOAD_STATUSES.has(status)) return { status: "pending" };
+    assertSyncSessionCurrent(session);
     // TANAW's reason is kept with the report, so the person can see what to fix.
-    if (isRefusedUpload(error)) await resolveOptional(() => markLocalReportUploadRejected(baseUrl, submission.report_id, submission.submission_id, refusedUploadReason(error)));
-    throw error;
+    const reason = refusedUploadReason(error);
+    const result = await markLocalReportUploadRejected(baseUrl, session.enterpriseId, submission.report_id, submission.submission_id, reason);
+    return result.updated ? { status: "rejected", reason } : { status: "pending" };
   }
-  await markLocalReportSynced(baseUrl, submission.report_id, submission.submission_id);
+  assertSyncSessionCurrent(session);
+  const result = await markLocalReportSynced(baseUrl, session.enterpriseId, submission.report_id, submission.submission_id);
+  return result.updated ? { status: "confirmed" } : { status: "pending" };
 }
 
 function reportMetricsFromSubmission(submission: LocalReportSubmissionRecord) {
@@ -292,13 +321,15 @@ function nonNegativeInteger(value: unknown) {
   return null;
 }
 
-async function purgeFinalizedLocalReportRawData(baseUrl: string) {
-  const [localSubmissions, finalReports] = await Promise.all([listLocalReportSubmissions(baseUrl, 500), listEnterpriseFinalReports()]);
+async function purgeFinalizedLocalReportRawData(baseUrl: string, session: SyncSession) {
+  assertSyncSessionCurrent(session);
+  const [localSubmissions, finalReports] = await Promise.all([listLocalReportSubmissions(baseUrl, 500), listEnterpriseFinalReports({ headers: session.headers })]);
   const finalizedSourceCodes = new Set(finalReports.filter(isLockedFinalReport).flatMap((report) => report.sources.map((source) => source.code)));
   const purgeableSubmissions = localSubmissions.filter((submission) => finalizedSourceCodes.has(submission.report_id) && !submission.raw_purged_at);
 
   for (const submission of purgeableSubmissions) {
-    await purgeLocalReportRawEvents(baseUrl, submission.report_id);
+    assertSyncSessionCurrent(session);
+    await purgeLocalReportRawEvents(baseUrl, session.enterpriseId, submission.report_id);
   }
 
   return purgeableSubmissions.length;

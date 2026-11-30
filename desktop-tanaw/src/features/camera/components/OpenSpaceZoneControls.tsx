@@ -1,45 +1,60 @@
+import { useRef } from "react";
+import { Button } from "../../../ui-kit";
 import { MAX_ZONE_POINTS } from "../utils/open-space-editor";
 
 type Props = {
   pointCount: number;
   previewReady: boolean;
   selectedPoint: number | null;
+  canAdd: boolean;
   canDelete: boolean;
   error: string | null;
+  onAdd: () => void;
   onDelete: () => void;
   onClear: () => void;
-  onReset: () => void;
+  onReset: (focusFirstPoint: boolean) => void;
 };
 
-export function OpenSpaceZoneControls({ pointCount, previewReady, selectedPoint, canDelete, error, onDelete, onClear, onReset }: Props) {
-  const buttonClass =
-    "rounded-lg border border-(--tanaw-border-soft) bg-(--tanaw-surface-raised) px-3 py-1.5 font-semibold text-(--tanaw-text) hover:bg-(--tanaw-control-hover) disabled:cursor-not-allowed disabled:opacity-40";
+export function OpenSpaceZoneControls({ pointCount, previewReady, selectedPoint, canAdd, canDelete, error, onAdd, onDelete, onClear, onReset }: Props) {
+  const resetButton = useRef<HTMLButtonElement>(null);
   const status = !previewReady
     ? "Waiting for a live preview to place points."
     : pointCount === 0
-      ? "Click the video to place three points, or reset to a centered box."
-      : (error ?? "Use this Area, then Save Changes to apply.");
+      ? "Start with a centered box or click the video to place three points."
+      : (error ?? (selectedPoint === null ? "Focus a vertex to edit it." : `Point ${selectedPoint + 1} selected.`));
 
   return (
     <section aria-label="Monitored area editing tools" className="grid gap-2 rounded-xl border border-(--tanaw-border-soft) bg-(--tanaw-surface-inset) p-3 text-xs text-(--tanaw-text-secondary)">
-      <p className="leading-relaxed">Drag inside to move the area. Drag a corner or edge to resize it. Click an edge to add a point. Select a point and press Delete or Backspace to remove it.</p>
+      <p className="leading-relaxed">
+        Drag the area, a vertex, or an edge to adjust it. Click an edge to add a point.
+        With a vertex focused, use the arrow keys to move it, Enter to add a point after it, or Delete to remove it.
+      </p>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p role="status" className="font-semibold">
-          {selectedPoint === null ? status : canDelete ? `Point ${selectedPoint + 1} selected.` : "Deleting this point would leave an invalid area."}
-        </p>
+        <p role="status" className="font-semibold">{status}</p>
         <div className="flex flex-wrap items-center gap-2">
           <span className="tabular-nums">
             {pointCount} / {MAX_ZONE_POINTS} points
           </span>
-          <button type="button" className={buttonClass} disabled={!canDelete} onClick={onDelete}>
-            Delete Point
-          </button>
-          <button type="button" className={buttonClass} disabled={pointCount === 0} onClick={onClear}>
+          <Button variant="secondary" size="sm" disabled={!previewReady || !canAdd} onClick={onAdd}>
+            Add point
+          </Button>
+          <Button variant="secondary" size="sm" disabled={!canDelete} onClick={onDelete}>
+            Delete point
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={pointCount === 0}
+            onClick={() => {
+              onClear();
+              resetButton.current?.focus();
+            }}
+          >
             Clear zone
-          </button>
-          <button type="button" className={buttonClass} onClick={onReset}>
-            Reset box
-          </button>
+          </Button>
+          <Button ref={resetButton} variant="secondary" size="sm" onClick={(event) => onReset(event.detail === 0 && previewReady)}>
+            {pointCount === 0 ? "Start zone" : "Reset box"}
+          </Button>
         </div>
       </div>
     </section>

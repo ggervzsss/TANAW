@@ -1,10 +1,12 @@
 """Safeguards that keep identity continuity from merging people or counting too early."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+from support.cameras import doorway_crossing
 
 from app.camera.camera_manager import CameraProcessingManager
 from app.camera.models import PendingEntryEvent
@@ -194,7 +196,7 @@ def test_an_entry_identified_after_midnight_counts_on_its_crossing_day(tmp_path:
     assert service.repository.summary(start, end)["unresolved_observations"] == 0
 
 
-def test_a_queued_entry_follows_its_track_through_a_reid_relink(tmp_path: Path) -> None:
+def test_a_queued_entry_keeps_its_crossing_through_a_reid_relink(tmp_path: Path) -> None:
     manager = CameraProcessingManager(str(tmp_path), camera_id=1)
     try:
         track = ResolvedTrack(
@@ -208,17 +210,24 @@ def test_a_queued_entry_follows_its_track_through_a_reid_relink(tmp_path: Path) 
             None,
             "motion",
         )
-        manager._pending_entry_events[(1, "entry")] = PendingEntryEvent(
-            event_id="entry",
+        crossing = doorway_crossing("entry", observed_wall=NOW, track_key="scope:physical:11")
+        event = PendingEntryEvent(
+            crossing=crossing,
             session_id=1,
             track=track,
-            direction="entry",
-            created_at=0.0,
+            evidence_track_id=track.track_id,
             expires_at=2.0,
         )
-        manager._follow_remap_in_pending_entries(5, 9)
-        moved = manager._pending_entry_events[(1, "entry")].track
-        assert (moved.track_id, moved.source_track_id) == (9, 11)
+        unrelated = doorway_crossing("unrelated", track_key="scope:physical:12")
+        manager._pending_entry_events[(1, "entry")] = event
+        manager._pending_entry_events[(1, "unrelated")] = replace(event, crossing=unrelated)
+        manager._remember_track_key(5, crossing.track_key, NOW)
+        manager._follow_remap_in_pending_entries({5: 9})
+        moved = manager._pending_entry_events[(1, "entry")]
+        assert moved.crossing is crossing
+        assert moved.track is track
+        assert moved.evidence_track_id == 9
+        assert manager._pending_entry_events[(1, "unrelated")].evidence_track_id == 5
     finally:
         manager.close()
 

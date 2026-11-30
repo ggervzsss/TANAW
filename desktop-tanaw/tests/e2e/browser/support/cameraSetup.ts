@@ -36,6 +36,8 @@ export async function setup(page: Page) {
   let profiles = [camera(1), camera(2)];
   let status = "running";
   let presence = 1;
+  // Frames analysed per second while the service reports a sustained low processing rate.
+  let lowRate: number | null = null;
   let streamGeneration = 1;
   let failTest = false;
   let failWrite = false;
@@ -106,9 +108,18 @@ export async function setup(page: Page) {
       stream_generation: streamGeneration,
       raw_frame_stale_ms: 50,
       stream_frame_stale_ms: 50,
-      analytics_fps: 12,
+      analytics_fps: lowRate ?? 12,
+      low_processing_rate: lowRate !== null,
       service_version: "test",
-      api_contract_version: 2,
+      api_contract_version: 7,
+      reid_tasks_completed: 0,
+      reid_tasks_failed: 0,
+      reid_tasks_empty: 0,
+      reid_evidence_degraded: false,
+      quality_reid_tasks_completed: 0,
+      quality_reid_tasks_failed: 0,
+      quality_reid_tasks_empty: 0,
+      quality_reid_evidence_degraded: false,
       max_configured_cameras: 4,
       max_concurrent_cameras: 4,
     };
@@ -186,6 +197,9 @@ export async function setup(page: Page) {
     },
     setPresence: (next: number) => {
       presence = next;
+    },
+    setLowRate: (framesPerSecond: number | null) => {
+      lowRate = framesPerSecond;
     },
     advanceStream: () => ++streamGeneration,
     setFailTest: (value: boolean) => {

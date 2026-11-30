@@ -15,7 +15,8 @@ class SessionStore:
         database: LocalDatabase | None = None,
     ) -> None:
         self._camera_id = camera_id
-        self._data_store = LocalDataStore(app_data_dir, enterprise_id, database=database)
+        self.database = database or LocalDatabase(app_data_dir, enterprise_id)
+        self._data_store = LocalDataStore(app_data_dir, enterprise_id, database=self.database)
 
     def load_session(self) -> dict[str, Any] | None:
         return self._data_store.load_monitoring_state(self._camera_id)
@@ -37,17 +38,26 @@ class SessionStore:
         return self._data_store.replace_camera_profiles(cameras)
 
     def append_event(self, payload: dict[str, Any]) -> None:
+        # A crossing carries the time its frame was received; other events are dated now.
+        recorded_at = payload.get("recorded_at")
         event = {
             **payload,
-            "recorded_at": datetime.now(UTC).isoformat(),
+            "recorded_at": recorded_at
+            if isinstance(recorded_at, str)
+            else datetime.now(UTC).isoformat(),
         }
         self._data_store.append_count_event(event, event["recorded_at"])
 
     def update_event_identity(self, event_id: str, fields: dict[str, Any]) -> bool:
         return self._data_store.update_count_event_identity(event_id, fields)
 
-    def finalize_pending_entries(self) -> None:
-        self._data_store.finalize_pending_entries(self._camera_id)
+    def is_entry_pending(self, event_id: str) -> bool:
+        return self._data_store.is_entry_pending(event_id)
+
+    def finalize_pending_entries(self, camera_id: int | None = None) -> int:
+        if self._camera_id is not None and camera_id not in (None, self._camera_id):
+            raise ValueError("Pending entries must belong to this camera.")
+        return self._data_store.finalize_pending_entries(self._camera_id or camera_id)
 
     def upsert_visitor_identity(
         self,
@@ -214,6 +224,12 @@ class SessionStore:
     def list_report_submissions(self, limit: int = 100) -> list[dict[str, Any]]:
         return self._data_store.list_report_submissions(limit=limit)
 
+    def list_pending_report_submissions(self, limit: int, after: str) -> dict[str, Any]:
+        return self._data_store.list_pending_report_submissions(limit, after)
+
+    def get_report_submission(self, report_id: str, submission_id: str) -> dict[str, Any] | None:
+        return self._data_store.get_report_submission(report_id, submission_id)
+
     def get_report_draft(self, draft_key: str) -> dict[str, Any] | None:
         return self._data_store.get_report_draft(draft_key)
 
@@ -247,6 +263,3 @@ class SessionStore:
 
     def purge_report_raw_events(self, report_id: str) -> dict[str, int | str | None]:
         return self._data_store.purge_report_raw_events(report_id)
-
-    def mark_events_synced(self) -> int:
-        return self._data_store.mark_events_synced()

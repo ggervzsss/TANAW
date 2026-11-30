@@ -74,13 +74,13 @@ def replay(cache: Path, config: OpenSpaceConfig, confidence: float = 0.35) -> di
         lost_track_ttl_seconds=config.gap_grace_seconds, motion_match_margin=0.15
     )
     visits = []
+    presence_samples = []
     last = None
     for frame in sorted(frames.values(), key=lambda f: f.timestamp):
         if last is not None and frame.timestamp <= last:
             raise ValueError("Cache timestamps must increase strictly.")
-        if last is not None and frame.timestamp - last > 5:
-            tracker.interrupt(frame.timestamp, "stream_interrupted")
-            resolver.reset()
+        if tracker.interrupted_at(frame.timestamp):
+            resolver.forget_tracks()
         tracks = resolver.resolve(
             list(frame.tracks), frame.timestamp, frame.frame_width, frame.frame_height
         )
@@ -95,6 +95,13 @@ def replay(cache: Path, config: OpenSpaceConfig, confidence: float = 0.35) -> di
             },
             frame.timestamp,
         )
+        presence_samples.append(
+            {
+                "t_seconds": frame.timestamp,
+                "zone_id": config.zone_id,
+                "count": tracker.snapshot()["presence"],
+            }
+        )
         visits.extend(tracker.drain())
         last = frame.timestamp
     tracker.interrupt(last or 0, "end_of_recording")
@@ -106,6 +113,7 @@ def replay(cache: Path, config: OpenSpaceConfig, confidence: float = 0.35) -> di
         "frame_count": len(frames),
         "algorithm_version": 1,
         "visits": visits,
+        "presence_samples": presence_samples,
         "limitation": "Cached replay does not validate live RTSP timing or camera accuracy.",
     }
 
@@ -126,7 +134,11 @@ def main() -> None:
         )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2), encoding="utf-8")
-    print(json.dumps({k: v for k, v in report.items() if k != "visits"}, indent=2))
+    print(
+        json.dumps(
+            {k: v for k, v in report.items() if k not in {"visits", "presence_samples"}}, indent=2
+        )
+    )
 
 
 if __name__ == "__main__":

@@ -86,12 +86,6 @@ export function DeveloperSettingsView() {
             checked={settings.detectionLabels}
             onChange={(detectionLabels) => updateDeveloperSettings({ detectionLabels })}
           />
-          <DesignSwitch
-            label="Male/female estimate"
-            description="Show each person's live estimate and how much evidence it rests on. It is not saved; Reports keep only daily totals. Estimates need a clear view of the body."
-            checked={settings.demographics}
-            onChange={(demographics) => updateDeveloperSettings({ demographics })}
-          />
         </div>
       </SettingsGroup>
 

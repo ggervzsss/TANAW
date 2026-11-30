@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { MlDetectionTrack } from "../../../../../../src/features/camera/services/ml-service.types";
-import { sexEstimateLabel, trackLabelLines } from "../../../../../../src/features/camera/model/track-labels";
+import { trackLabelLines } from "../../../../../../src/features/camera/model/track-labels";
 
-const off = { detectionLabels: false, demographics: false, sampleDashboard: false };
+const off = { detectionLabels: false, sampleDashboard: false };
 
 function track(changes: Partial<MlDetectionTrack> = {}): MlDetectionTrack {
   return {
@@ -40,20 +40,14 @@ describe("person box labels", () => {
     expect(trackLabelLines(track({ track_id: -2 }), { analysisMode: "entrance_exit", inMonitoredArea: false, developer })[0]).toMatch(/^Unconfirmed · Tracking/);
   });
 
-  it("adds the live male/female estimate on the same box", () => {
-    const developer = { detectionLabels: true, demographics: true, sampleDashboard: false };
-    const lines = trackLabelLines(track({ sex_estimate: { female_probability: 0.28, evidence_weight: 2.34, model: "sex-head@x" } }), {
-      analysisMode: "open_space",
-      inMonitoredArea: true,
-      developer,
-    });
-    expect(lines).toEqual(["#4 · In monitored area · 87%", "Male 72% · evidence 2.3"]);
-  });
-
-  it("explains why an estimate is missing", () => {
-    expect(sexEstimateLabel(track({ sex_estimate: { female_probability: 0.81, evidence_weight: 1, model: "m" } }))).toBe("Female 81% · evidence 1.0");
-    expect(sexEstimateLabel(track({ sex_estimate: { female_probability: null, evidence_weight: 0, model: "m" } }))).toBe("Sex: needs a clearer view");
-    expect(sexEstimateLabel(track())).toBe("Sex: model unavailable");
-    expect(sexEstimateLabel(track({ track_id: 0 }))).toBe("Sex: waiting for tracking");
+  it.each(["entrance_exit", "open_space"] as const)("shows no sex text on %s tracks even with obsolete input", (analysisMode) => {
+    const developer = { detectionLabels: true, sampleDashboard: false, demographics: true };
+    const obsoleteTrack = {
+      ...track(),
+      sex_estimate: { female_probability: 0.28, evidence_weight: 2.34, model: "synthetic" },
+    };
+    const lines = trackLabelLines(obsoleteTrack, { analysisMode, inMonitoredArea: true, developer });
+    expect(lines).toHaveLength(1);
+    expect(lines.join(" ")).not.toMatch(/male|female|sex|evidence/i);
   });
 });

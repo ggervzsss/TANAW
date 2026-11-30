@@ -4,12 +4,14 @@ import type { EstablishmentReportPeriod } from "./establishment.types";
 import type { Camera } from "../../../types/enterprise";
 import { getMemoryCameraCredential } from "./camera-credentials";
 import { devicePerformanceRuntime, readDevicePerformanceProfile, writeDevicePerformanceProfile, type DevicePerformanceProfile } from "../model/device-performance";
-import { getTripwireAnchors, getTripwireSampledPoints, normalizeTripwireLine } from "../utils/tripwire-path";
+import { buildCameraStartPayload, toMlRoi, toMlTripwireLine } from "../../../shared/camera-start-request";
 import { assertUniqueCameraIps, canonicalizeCameraIp } from "../utils/camera-ip-uniqueness";
 import {
   MlServiceRequestError,
   type CameraTestResult,
   type LocalBackup,
+  type LocalBackupPendingUpload,
+  type LocalBackupPendingUploadRequest,
   type LocalBackupRestoreRequest,
   type LocalBackupRestoreResult,
   type LocalBackupRevisionRequest,
@@ -19,6 +21,7 @@ import {
   type LocalReportDraft,
   type LocalReportSubmission,
   type LocalReportSubmissionRecord,
+  type LocalTelemetrySnapshot,
   type MlCameraStates,
   type MlCounts,
   type MlDetections,
@@ -27,8 +30,10 @@ import {
   type MlServiceErrorCode,
   type MlServiceStatus,
   type MlSession,
+  type PendingLocalReportPage,
   type SamplePreparationRequest,
   type SamplePreparationResult,
+  type TelemetryWatermark,
 } from "./ml-service.types";
 
 export * from "./ml-service.types";
@@ -231,6 +236,21 @@ export async function listLocalReportSubmissions(baseUrl: string, limit = 100): 
   return requestJson<LocalReportSubmissionRecord[]>(`${baseUrl}/reports/local?${params.toString()}`, { method: "GET" }, 2500);
 }
 
+export async function listPendingLocalReportSubmissions(baseUrl: string, enterpriseId: string, limit: number, after: string | null): Promise<PendingLocalReportPage> {
+  const query = new URLSearchParams({ enterprise_id: enterpriseId, limit: String(limit) });
+  if (after !== null) query.set("after", after);
+  return requestJson<PendingLocalReportPage>(`${baseUrl}/reports/local/pending?${query}`, { method: "GET" }, 2500);
+}
+
+function localReportSubmissionPath(reportId: string, submissionId: string) {
+  return `/reports/local/${encodeURIComponent(reportId)}/submissions/${encodeURIComponent(submissionId)}`;
+}
+
+export async function getLocalReportSubmission(baseUrl: string, enterpriseId: string, reportId: string, submissionId: string): Promise<LocalReportSubmissionRecord | null> {
+  const query = new URLSearchParams({ enterprise_id: enterpriseId });
+  return requestJson<LocalReportSubmissionRecord | null>(`${baseUrl}${localReportSubmissionPath(reportId, submissionId)}?${query}`, { method: "GET" }, 2500);
+}
+
 export async function getLocalReportDraft(baseUrl: string, draftKey: string): Promise<LocalReportDraft | null> {
   return requestJson<LocalReportDraft | null>(`${baseUrl}/reports/drafts/${encodeURIComponent(draftKey)}`, { method: "GET" }, 2500);
 }
@@ -258,17 +278,19 @@ export async function deleteLocalReportDraft(baseUrl: string, draftKey: string):
   return result;
 }
 
-export async function markLocalReportSynced(baseUrl: string, reportId: string, submissionId: string): Promise<{ updated: number }> {
-  return requestJson<{ updated: number }>(`${baseUrl}/reports/local/${encodeURIComponent(reportId)}/submissions/${encodeURIComponent(submissionId)}/synced`, { method: "POST" }, 2500);
+export async function markLocalReportSynced(baseUrl: string, enterpriseId: string, reportId: string, submissionId: string): Promise<{ updated: number }> {
+  const query = new URLSearchParams({ enterprise_id: enterpriseId });
+  return requestJson<{ updated: number }>(`${baseUrl}${localReportSubmissionPath(reportId, submissionId)}/synced?${query}`, { method: "POST" }, 2500);
 }
 
 /**
  * Marks a submission the backend refused, so the background upload stops retrying it. The
  * backend's reason, when it gave one, is kept so the person can see what to fix.
  */
-export async function markLocalReportUploadRejected(baseUrl: string, reportId: string, submissionId: string, reason?: string | null): Promise<{ updated: number }> {
+export async function markLocalReportUploadRejected(baseUrl: string, enterpriseId: string, reportId: string, submissionId: string, reason?: string | null): Promise<{ updated: number }> {
+  const query = new URLSearchParams({ enterprise_id: enterpriseId });
   return requestJson<{ updated: number }>(
-    `${baseUrl}/reports/local/${encodeURIComponent(reportId)}/submissions/${encodeURIComponent(submissionId)}/upload-rejected`,
+    `${baseUrl}${localReportSubmissionPath(reportId, submissionId)}/upload-rejected?${query}`,
     { method: "POST", body: JSON.stringify({ reason: reason ?? null }) },
     2500,
   );
@@ -285,25 +307,36 @@ export async function reopenLocalReportSubmission(baseUrl: string, reportId: str
   return record;
 }
 
-export async function purgeLocalReportRawEvents(baseUrl: string, reportId: string): Promise<{ report_id: string; purged_events: number; raw_purged_at: string | null }> {
-  return requestJson<{ report_id: string; purged_events: number; raw_purged_at: string | null }>(`${baseUrl}/reports/local/${encodeURIComponent(reportId)}/purge-raw`, { method: "POST" }, 5000);
+export async function purgeLocalReportRawEvents(baseUrl: string, enterpriseId: string, reportId: string): Promise<{ report_id: string; purged_events: number; raw_purged_at: string | null }> {
+  const query = new URLSearchParams({ enterprise_id: enterpriseId });
+  return requestJson<{ report_id: string; purged_events: number; raw_purged_at: string | null }>(`${baseUrl}/reports/local/${encodeURIComponent(reportId)}/purge-raw?${query}`, { method: "POST" }, 5000);
 }
 
-export async function markLocalEventsSynced(baseUrl: string): Promise<{ updated: number }> {
-  return requestJson<{ updated: number }>(`${baseUrl}/metrics/mark-synced`, { method: "POST" }, 2500);
+export async function getLocalTelemetrySnapshot(baseUrl: string, enterpriseId: string, start: string, end: string): Promise<LocalTelemetrySnapshot> {
+  const query = new URLSearchParams({ enterprise_id: enterpriseId, start, end });
+  return requestJson<LocalTelemetrySnapshot>(`${baseUrl}/metrics/telemetry-snapshot?${query}`, { method: "GET" }, 10_000);
 }
 
+export async function markLocalEventsSynced(baseUrl: string, watermark: TelemetryWatermark): Promise<{ updated: number }> {
+  return requestJson<{ updated: number }>(`${baseUrl}/metrics/mark-synced`, { method: "POST", body: JSON.stringify(watermark) }, 2500);
+}
+
+/** Reads reporting aggregates and the doorway checkpoint from one ledger snapshot. */
 export async function exportLocalBackup(baseUrl: string): Promise<LocalBackup> {
   return requestJson<LocalBackup>(`${baseUrl}/backup/local`, { method: "GET" }, 10_000);
 }
 
 export async function restoreLocalBackup(baseUrl: string, payload: LocalBackupRestoreRequest): Promise<LocalBackupRestoreResult> {
-  return requestJson<LocalBackupRestoreResult>(`${baseUrl}/backup/local/restore`, { method: "POST", body: JSON.stringify(payload) }, 15_000);
+  return requestJson<LocalBackupRestoreResult>(`${baseUrl}/backup/local/ledger/restore`, { method: "POST", body: JSON.stringify(payload) }, 15_000);
+}
+
+export async function recordLocalBackupPendingUpload(baseUrl: string, payload: LocalBackupPendingUploadRequest): Promise<LocalBackupPendingUpload | null> {
+  return requestJson<LocalBackupPendingUpload | null>(`${baseUrl}/backup/local/ledger/pending`, { method: "POST", body: JSON.stringify(payload) }, 10_000);
 }
 
 /** Records that local data is reconciled with a server backup revision; refused if the state moved on. */
 export async function recordLocalBackupRevision(baseUrl: string, payload: LocalBackupRevisionRequest): Promise<LocalBackupState> {
-  return requestJson<LocalBackupState>(`${baseUrl}/backup/local/revision`, { method: "POST", body: JSON.stringify(payload) }, 10_000);
+  return requestJson<LocalBackupState>(`${baseUrl}/backup/local/ledger/revision`, { method: "POST", body: JSON.stringify(payload) }, 10_000);
 }
 
 export async function prepareLocalSampleCounts(baseUrl: string, payload: SamplePreparationRequest): Promise<SamplePreparationResult> {
@@ -355,35 +388,7 @@ export async function testCameraConnection(baseUrl: string, camera: Camera, cred
 
 export async function startCameraProcessing(baseUrl: string, camera: Camera, credentialScope?: string): Promise<{ message: string }> {
   const credential = credentialScope ? getMemoryCameraCredential(credentialScope, camera.id) : undefined;
-  const payload = {
-    auto_reconnect: true,
-    analysis_mode: camera.analysisMode ?? "entrance_exit",
-    open_space: camera.analysisMode === "open_space" ? (camera.openSpace ?? null) : null,
-    preview_only: camera.analysisMode === "open_space" && !camera.openSpace,
-    camera_name: camera.name,
-    camera_zone: camera.zone,
-    camera_id: camera.id,
-    camera_host: camera.cameraHost || null,
-    counting_confidence: camera.confidence,
-    entry_line: toMlTripwireLine(camera.config.tripwires.entry),
-    event_cooldown_seconds: 3.6,
-    exit_line: toMlTripwireLine(camera.config.tripwires.exit),
-    paired_line_max_gap_seconds: 18,
-    // Detector and appearance models follow this computer's performance profile.
-    ...devicePerformanceRuntime(readDevicePerformanceProfile()),
-    runtime_backend: "auto",
-    tracker_profile: "auto",
-    pending_reid_wait_seconds: 2,
-    reverse_direction: camera.config.reverse,
-    roi: toMlRoi(camera.config.roi),
-    stream_fps: 24,
-    stream_url: camera.rtsp,
-    camera_brand: camera.cameraBrand ?? "tapo",
-    tracking_confidence: camera.trackingConfidence ?? 0.15,
-    track_ttl_seconds: 9,
-    tripwire_position: camera.config.tripwire / 100,
-    unique_counting_mode: camera.uniqueCountingMode ?? "estimated_reid",
-  };
+  const payload = buildCameraStartPayload(camera, devicePerformanceRuntime(readDevicePerformanceProfile()));
   if (credentialScope && window.tanawCameraCredentials) {
     return window.tanawCameraCredentials.request(camera.id, "start", payload) as Promise<{ message: string }>;
   }
@@ -460,33 +465,6 @@ export function getMlCameraWebSocketUrl(baseUrl: string) {
 
 export function getPreviewStreamUrl(baseUrl: string, camera: Camera | undefined, version: number, isReady: boolean, generation?: number) {
   return camera && isReady ? getStreamUrl(baseUrl, camera.id, version, false, generation) : "";
-}
-
-function toMlTripwireLine(line: Camera["config"]["tripwires"]["entry"]) {
-  const normalized = normalizeTripwireLine(line);
-  const anchors = getTripwireAnchors(normalized).map(toMlTripwirePoint);
-  const sampledPoints = getTripwireSampledPoints(normalized).map(toMlTripwirePoint);
-
-  return {
-    start: toMlTripwirePoint(normalized.start),
-    end: toMlTripwirePoint(normalized.end),
-    points: anchors,
-    curve: normalized.curve ?? "smooth",
-    sampled_points: sampledPoints,
-  };
-}
-
-function toMlTripwirePoint(point: Camera["config"]["tripwires"]["entry"]["start"]) {
-  return { x: point.x / 100, y: point.y / 100 };
-}
-
-function toMlRoi(roi: Camera["config"]["roi"]) {
-  return {
-    top: roi.top / 100,
-    left: roi.left / 100,
-    width: roi.width / 100,
-    height: roi.height / 100,
-  };
 }
 
 function queryFromOptions(options: { includeSubmitted?: boolean }) {

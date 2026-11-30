@@ -138,7 +138,7 @@ export const settingsArticles: HelpArticle[] = [
       {
         heading: "Camera preview",
         paragraphs: [
-          "Normally each detected person shows only a plain box. Turn on Detection details or Male/female estimate to show more on the preview. They change what you see, not how TANAW counts.",
+          "Normally each detected person shows only a plain box. Turn on Detection details to show more on the preview. It changes what you see, not how TANAW counts.",
         ],
       },
       {

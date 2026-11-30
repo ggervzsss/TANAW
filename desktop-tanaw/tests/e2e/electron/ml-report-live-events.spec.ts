@@ -92,13 +92,13 @@ test("mediates authenticated report events across preload and IPC", async () => 
     await page.evaluate(() => window.__tanawReportUnsubscribe?.());
 
     const backendRequests = await configureBackendRoutes(page);
-    const metricsRequestsBeforeLogin = sidecar.requestPaths.filter((path) => path === "/metrics/summary").length;
+    const snapshotsBeforeLogin = sidecar.requestPaths.filter((path) => path === "/metrics/telemetry-snapshot").length;
     await page.goto("tanaw-app://desktop/index.html#/login", { waitUntil: "domcontentloaded" });
     await page.getByPlaceholder("Enter username or registered email").fill("enterprise@example.com");
     await page.getByPlaceholder("Enter your password").fill("Enterprise login passphrase 2026");
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page).toHaveURL(/#\/enterprise\/dashboard$/);
-    await expect.poll(() => sidecar.requestPaths.filter((path) => path === "/metrics/summary").length).toBeGreaterThan(metricsRequestsBeforeLogin);
+    await expect.poll(() => sidecar.requestPaths.filter((path) => path === "/metrics/telemetry-snapshot").length).toBeGreaterThan(snapshotsBeforeLogin);
     await expect.poll(() => backendRequests.telemetryPosts).toBeGreaterThan(0);
 
     await electronApp.evaluate(({ BrowserWindow }) => {

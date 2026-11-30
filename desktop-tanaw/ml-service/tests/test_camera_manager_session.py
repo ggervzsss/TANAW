@@ -22,7 +22,7 @@ from app.counting.geometry import Centroid
 from app.counting.tripwire_counter import TripwireCounter
 from app.detection.yolo_detector import TrackResult
 from app.storage.session_store import SessionStore
-from app.tracking import ResolvedTrack
+from app.tracking import ResolvedTrack, TrackIdentityResolver
 
 
 class CameraProcessingManagerSessionTest(unittest.TestCase):
@@ -46,6 +46,11 @@ class CameraProcessingManagerSessionTest(unittest.TestCase):
         self.assertEqual(status["reid_results_stale"], 1)
         self.assertEqual(status["raw_frame_id"], 0)
         self.assertIsNone(status["stream_frame_stale_ms"])
+        for prefix in ("reid", "quality_reid"):
+            self.assertEqual(status[f"{prefix}_tasks_completed"], 0)
+            self.assertEqual(status[f"{prefix}_tasks_failed"], 0)
+            self.assertEqual(status[f"{prefix}_tasks_empty"], 0)
+            self.assertFalse(status[f"{prefix}_evidence_degraded"])
 
     def test_high_accuracy_auto_mode_enables_quality_reid(self) -> None:
         self.assertEqual(resolve_reid_mode("auto", "high_accuracy"), "quality")
@@ -471,6 +476,7 @@ class CameraProcessingManagerSessionTest(unittest.TestCase):
                 FakeTracker(
                     [
                         [track_result(11, (40, 20, 80, 180))],
+                        [track_result(11, (64, 20, 104, 180))],
                         [track_result(29, (88, 20, 128, 180))],
                     ],
                 ),
@@ -480,8 +486,13 @@ class CameraProcessingManagerSessionTest(unittest.TestCase):
                 manager._active_session = session
 
             frame = np.zeros((200, 200, 3), dtype=np.uint8)
-            first = manager._detect_and_count(session, frame, 0.35)[0]
-            second = manager._detect_and_count(session, frame, 0.35)[0]
+            with patch("app.camera.camera_manager.time.monotonic") as clock:
+                clock.return_value = 10.0
+                first = manager._detect_and_count(session, frame, 0.35)[0]
+                clock.return_value = 10.5
+                manager._detect_and_count(session, frame, 0.35)
+                clock.return_value = 11.0
+                second = manager._detect_and_count(session, frame, 0.35)[0]
 
             self.assertEqual(first.track_id, second.track_id)
             self.assertNotEqual(first.source_track_id, second.source_track_id)
@@ -505,16 +516,19 @@ class CameraProcessingManagerSessionTest(unittest.TestCase):
                     ]
                 ),
             )
-            manager._identity_resolver = cast(Any, _ChurningAppearanceResolver([12, 8, 14]))
+            manager._identity_resolver = _ChurningAppearanceResolver([12, 8, 14])
             with manager._lock:
                 manager._config = session.config
                 manager._counter = _counter_for_config(session.config)
                 manager._active_session = session
 
             frame = np.zeros((200, 200, 3), dtype=np.uint8)
-            with patch("app.camera.camera_manager.time.monotonic", side_effect=[10.0, 10.1, 10.2]):
+            with patch("app.camera.camera_manager.time.monotonic") as clock:
+                clock.return_value = 10.0
                 first = manager._detect_and_count(session, frame, 0.35)[0]
+                clock.return_value = 10.1
                 pending = manager._detect_and_count(session, frame, 0.35)[0]
+                clock.return_value = 10.2
                 entry = manager._detect_and_count(session, frame, 0.35)[0]
 
             self.assertEqual([first.track_id, pending.track_id, entry.track_id], [12, 8, 14])
@@ -766,8 +780,9 @@ def _embedding(values: list[float]) -> np.ndarray:
     return embedding / max(norm, 1e-6)
 
 
-class _ChurningAppearanceResolver:
+class _ChurningAppearanceResolver(TrackIdentityResolver):
     def __init__(self, stable_ids: list[int]) -> None:
+        super().__init__(source_only=True)
         self._stable_ids = stable_ids
 
     def resolve(

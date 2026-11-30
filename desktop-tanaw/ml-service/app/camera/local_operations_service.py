@@ -62,6 +62,10 @@ class LocalOperationsService:
     def metrics_history(self, include_submitted: bool = False) -> dict[str, Any]:
         return self._store.metrics_history(include_submitted=include_submitted)
 
+    def recover_pending_entries(self) -> int:
+        """Settle interrupted crossings before any camera starts in the bound enterprise."""
+        return self._store.finalize_pending_entries()
+
     def record_occupancy_correction(self, **values: Any) -> dict[str, Any]:
         old_occupancy = self._store.enterprise_occupancy()
         return self._store.record_occupancy_correction(
@@ -78,6 +82,12 @@ class LocalOperationsService:
 
     def list_report_submissions(self, limit: int = 100) -> list[dict[str, Any]]:
         return self._store.list_report_submissions(limit=limit)
+
+    def list_pending_report_submissions(self, limit: int, after: str) -> dict[str, Any]:
+        return self._store.list_pending_report_submissions(limit, after)
+
+    def get_report_submission(self, report_id: str, submission_id: str) -> dict[str, Any] | None:
+        return self._store.get_report_submission(report_id, submission_id)
 
     def get_report_draft(self, draft_key: str) -> dict[str, Any] | None:
         return self._store.get_report_draft(draft_key)
@@ -101,9 +111,6 @@ class LocalOperationsService:
 
     def purge_report_raw_events(self, report_id: str) -> dict[str, Any]:
         return self._store.purge_report_raw_events(report_id)
-
-    def mark_events_synced(self) -> int:
-        return self._store.mark_events_synced()
 
     def close(self) -> None:
         return

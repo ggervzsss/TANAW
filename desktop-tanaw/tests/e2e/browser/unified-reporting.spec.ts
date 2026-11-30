@@ -16,11 +16,19 @@ const user = { id: "report-operator", email: "reports@example.test", role: "ente
 
 const ONE_REPORT_PER_MONTH = "A report for October 2026 has already been submitted. An enterprise sends one report per reporting month, and a submitted report cannot be replaced.";
 
-/** `submitted` starts with October 2026 already reported, both on this device and in TANAW. */
-async function setup(page: Page, mode: "open_space" | "entrance_exit" | "mixed", submitted = false) {
+/**
+ * `submitted` starts with October 2026 already reported, both on this device and in TANAW.
+ * `recoverBackup` starts from an empty device with a format-2 backup of today on the server.
+ */
+async function setup(page: Page, mode: "open_space" | "entrance_exit" | "mixed", submitted = false, recoverBackup = false) {
   let signedIn = false;
   const fixture = fixtures[mode.replaceAll("_", "-")];
   const counting = structuredClone(fixture.counting);
+  const checkpoint = { version: 1, businessDate: "2026-11-02", balance: 2, throughAt: "2026-11-02T01:45:00Z" };
+  const affectedDay = counting.days[0];
+  if (recoverBackup) affectedDay.business_date = checkpoint.businessDate;
+  let backupRevision: number | null = null;
+  let restoreRequests = 0;
   const metrics = { entries: fixture.entries, exits: fixture.exits, peak_occupancy: fixture.peak_occupancy, unique_count: fixture.unique_count };
   const payloadMetrics = { entries: metrics.entries, exits: metrics.exits, peak: metrics.peak_occupancy, unique: metrics.unique_count };
   const profile = (id: number, analysisMode: string) => ({
@@ -76,6 +84,15 @@ async function setup(page: Page, mode: "open_space" | "entrance_exit" | "mixed",
   await page.route("**/operational/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/desktop/report-submissions") && route.request().method() === "GET") return route.fulfill({ json: submitted ? [cloudReport] : [] });
+    if (recoverBackup && path.endsWith("/desktop/backup")) {
+      return route.request().method() === "GET"
+        ? route.fulfill({ json: {
+          schemaVersion: 2, enterpriseId: user.enterpriseId, revision: 1, deviceId: "previous-desktop",
+          capturedAt: checkpoint.throughAt, receivedAt: checkpoint.throughAt, doorwayCheckpoint: checkpoint,
+          days: [{ businessDate: checkpoint.businessDate, finalized: false, metrics: affectedDay }],
+        } })
+        : route.fulfill({ status: 503, json: { detail: "Offline test upload" } });
+    }
     if (path.endsWith("/desktop/report-submissions")) {
       uploads.push(route.request().postDataJSON());
       await uploadWait;
@@ -99,14 +116,45 @@ async function setup(page: Page, mode: "open_space" | "entrance_exit" | "mixed",
       return reply({
         status: "ok",
         service_version: "fixture",
-        api_contract_version: 2,
+        api_contract_version: 7,
+        reid_tasks_completed: 0,
+        reid_tasks_failed: 0,
+        reid_tasks_empty: 0,
+        reid_evidence_degraded: false,
+        quality_reid_tasks_completed: 0,
+        quality_reid_tasks_failed: 0,
+        quality_reid_tasks_empty: 0,
+        quality_reid_evidence_degraded: false,
         tripwire_hot_update: true,
         running: false,
         active_camera_count: 0,
         max_configured_cameras: 6,
         max_concurrent_cameras: 6,
       });
+    if (recoverBackup && path === "/backup/local") {
+      return reply({
+        schema_version: 2, enterprise_id: user.enterpriseId, ledger_id: "0".repeat(32), pending_upload: null,
+        doorway_checkpoint: null, days: [], drafts: [], submissions: [], cameras: [],
+        state: { reconciled: backupRevision !== null, server_revision: backupRevision },
+      });
+    }
+    if (recoverBackup && path === "/backup/local/ledger/restore") {
+      const { server_revision, days } = JSON.parse(request.body!);
+      backupRevision = server_revision;
+      restoreRequests += 1;
+      Object.assign(affectedDay, days[0].metrics, { dedup_restarted_after_restore: true });
+      return reply({ restored: true, days: 1, drafts: 0, submissions: 0, cameras: 0, custom_cameras: 0 });
+    }
     if (path === "/metrics/establishment/summary") return reply(counting);
+    if (path === "/metrics/telemetry-snapshot")
+      return reply({
+        watermark: { enterprise_id: user.enterpriseId, ledger_id: "fixture-ledger", event_id_through: "0" },
+        summary: counting,
+        current_occupancy: 2,
+        unsubmitted_events: 0,
+        unsynced_events: 0,
+      });
+    if (path === "/metrics/mark-synced") return reply({ updated: 0 });
     if (path === "/metrics/establishment/live")
       return reply({ enterprise_id: user.enterpriseId, occupancy: 2, partial_occupancy: 2, state: "estimated", contributions: [], missing_camera_ids: [], excluded_camera_ids: [] });
     if (path === "/metrics/establishment/periods") return reply([{ period: "October 2026", metrics, counting }]);
@@ -132,6 +180,11 @@ async function setup(page: Page, mode: "open_space" | "entrance_exit" | "mixed",
       return reply(saved);
     }
     if (path === "/reports/local") return reply(saved ? [saved] : []);
+    if (path === "/reports/local/pending") return reply({ submissions: saved?.sync_status === "pending_cloud_sync" ? [saved] : [], next_after: null });
+    if (request.method === "GET" && path.startsWith("/reports/local/")) {
+      const [, , , reportId, , submissionId] = path.split("/").map(decodeURIComponent);
+      return reply(saved?.report_id === reportId && saved?.submission_id === submissionId ? saved : null);
+    }
     if (path.endsWith("/synced")) {
       saved = { ...saved, sync_status: "synced" };
       return reply({ updated: 1 });
@@ -157,6 +210,7 @@ async function setup(page: Page, mode: "open_space" | "entrance_exit" | "mixed",
     uploads,
     getSaved: () => saved,
     getSampleRequests: () => sampleRequests,
+    getRestoreRequests: () => restoreRequests,
     enableUpload: () => {
       uploadAvailable = true;
     },
@@ -166,6 +220,21 @@ async function setup(page: Page, mode: "open_space" | "entrance_exit" | "mixed",
     holdUpload: (until: Promise<void>) => { uploadWait = until; },
   };
 }
+
+test("shows the restore disclosure on the affected Reports day in both themes", async ({ page }, testInfo) => {
+  const state = await setup(page, "mixed", false, true);
+  await expect.poll(state.getRestoreRequests).toBe(1);
+  await page.getByRole("tab", { name: "Create Reports", exact: true }).click();
+  const note = page.getByText(/TANAW restarted same-day visitor matching/);
+  for (const theme of ["light", "dark"] as const) {
+    await switchTheme(page, theme);
+    await expect(note).toBeVisible();
+    await page.locator(".report-visitor-heading").screenshot({ path: testInfo.outputPath(`restore-disclosure-${theme}.png`) });
+  }
+  await page.getByRole("button", { name: /Selected day: November 2, 2026/ }).click();
+  await page.getByRole("button", { name: /November 1, 2026, no visitors recorded/ }).click();
+  await expect(note).toHaveCount(0);
+});
 
 for (const mode of ["open_space", "entrance_exit", "mixed"] as const) {
   test(`${mode} uses one form, frozen preview and offline report upload`, async ({ page }, testInfo) => {

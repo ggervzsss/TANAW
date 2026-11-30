@@ -1,7 +1,9 @@
+import json
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 import pytest
 import pytest_asyncio
@@ -82,6 +84,10 @@ async def test_latest_backup_replaces_the_previous_copy_per_enterprise(
         assert backup.enterpriseId == first.enterprise_profile.enterprise_id
         assert backup.capturedAt == now
         assert backup.days[0].metrics["entries"] == 9
+        assert backup.schemaVersion == 2
+        assert backup.doorwayCheckpoint is not None
+        assert backup.doorwayCheckpoint.balance == 3
+        assert backup.doorwayCheckpoint.throughAt == now
         assert backup.drafts[0].draftKey == "period:November 2026"
         assert backup.submissions[0].submissionId == "SUB-OCT"
         rows = await db.scalar(
@@ -89,6 +95,8 @@ async def test_latest_backup_replaces_the_previous_copy_per_enterprise(
         )
         assert rows is not None
         assert (rows.day_count, rows.submission_count) == (1, 1)
+        assert rows.schema_version == 2
+        assert json.loads(rows.payload_json)["doorwayCheckpoint"]["balance"] == 3
         other = await get_desktop_backup(db, second)
         assert other is not None
         assert other.revision == 1
@@ -152,14 +160,68 @@ async def test_a_second_desktop_with_a_newer_timestamp_cannot_replace_an_unmerge
         assert merged.revision == 2
 
 
+@pytest.mark.asyncio
+async def test_v1_backup_can_be_read_and_replaced_by_a_balance_only_backup(
+    postgres_runtime: PostgresRuntime,
+) -> None:
+    now = datetime(2026, 11, 16, 4, tzinfo=UTC)
+    enterprise = _enterprise("cutover")
+    async with postgres_runtime.sessions() as db:
+        db.add(enterprise)
+        await db.flush()
+        db.add(
+            DesktopLocalBackup(
+                enterprise_profile_id=enterprise.id,
+                revision=1,
+                device_id="desktop-1",
+                captured_at=now,
+                received_at=now,
+                schema_version=1,
+                day_count=0,
+                draft_count=0,
+                submission_count=0,
+                camera_count=0,
+                payload_json=json.dumps(
+                    {"schemaVersion": 1, "deviceId": "desktop-1", "capturedAt": now.isoformat()}
+                ),
+            )
+        )
+        await db.commit()
+
+    async with postgres_runtime.sessions() as db:
+        legacy = await get_desktop_backup(db, enterprise)
+        assert legacy is not None
+        assert legacy.schemaVersion == 1
+        assert legacy.doorwayCheckpoint is None
+        checkpoint = _upload(now, entries=0, base=1).doorwayCheckpoint
+        payload = DesktopBackupUpload(
+            schemaVersion=2, baseRevision=1, capturedAt=now, doorwayCheckpoint=checkpoint
+        )
+        assert (await save_desktop_backup(db, enterprise, payload)).revision == 2
+        await db.commit()
+
+    async with postgres_runtime.sessions() as db:
+        restored = await get_desktop_backup(db, enterprise)
+        assert restored is not None
+        assert restored.schemaVersion == 2
+        assert restored.days == []
+        assert restored.doorwayCheckpoint == checkpoint
+
+
 def _upload(
     captured_at: datetime, *, entries: int, base: int | None, device: str = "desktop-1"
 ) -> DesktopBackupUpload:
     values: dict[str, Any] = {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "deviceId": device,
         "capturedAt": captured_at,
         "baseRevision": base,
+        "doorwayCheckpoint": {
+            "version": 1,
+            "businessDate": captured_at.astimezone(ZoneInfo("Asia/Manila")).date(),
+            "balance": 3,
+            "throughAt": captured_at,
+        },
         "days": [
             {
                 "businessDate": "2026-11-16",

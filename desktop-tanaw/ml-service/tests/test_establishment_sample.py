@@ -248,7 +248,10 @@ def test_sample_api_prepares_counts_that_can_be_submitted(tmp_path: Path) -> Non
         assert submitted.json()["unique_count"] == 90
 
         submission_id = submitted.json()["submission_id"]
-        refused = client.post(f"/reports/local/REP-OCT/submissions/{submission_id}/upload-rejected")
+        refused = client.post(
+            f"/reports/local/REP-OCT/submissions/{submission_id}/upload-rejected",
+            params={"enterprise_id": "park"},
+        )
         assert refused.json() == {"updated": 1}
         listed = client.get("/reports/local").json()
         assert [(item["report_id"], item["sync_status"]) for item in listed] == [
@@ -259,6 +262,7 @@ def test_sample_api_prepares_counts_that_can_be_submitted(tmp_path: Path) -> Non
         # TANAW's reason for refusing is kept with the report.
         client.post(
             f"/reports/local/REP-OCT/submissions/{submission_id}/upload-rejected",
+            params={"enterprise_id": "park"},
             json={"reason": "The totals do not match."},
         )
         assert client.get("/reports/local").json()[0]["rejection_reason"] == (
