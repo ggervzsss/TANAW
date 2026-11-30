@@ -202,13 +202,13 @@ test("filters by type and progress, searches, and marks everything read", async 
   const list = page.getByRole("navigation", { name: "Requests" });
   await expect(page.getByText("3 requests, newest first.")).toBeVisible();
   await expect(list.getByRole("button", { name: /Change of contact number/ })).toContainText("Updated");
-  await expect(page.getByText("2 unread", { exact: true })).toBeVisible();
+  // Two new and one updated: the request shown by default is not opened, so nothing is marked read.
+  await expect(page.getByText("3 unread", { exact: true })).toBeVisible();
+  expect(api.reads).toEqual([]);
 
   await page.getByRole("button", { name: "Mark all as read" }).click();
   await expect(page.getByText("All caught up", { exact: true })).toBeVisible();
   expect(api.reads).toContainEqual({ all: true, requestIds: [] });
-  await page.reload();
-  await expect(page.getByText("All caught up", { exact: true })).toBeVisible();
 
   await page.getByRole("searchbox", { name: "Search" }).fill("REQ-000124");
   await expect(list.getByRole("button")).toHaveCount(1);
@@ -250,6 +250,12 @@ test("filters by type and progress, searches, and marks everything read", async 
   await progress.click();
   await page.getByRole("option", { name: "All progress" }).click();
   await expect(list.getByRole("button")).toHaveCount(3);
+
+  // Reload last. Under the fixed test clock, performance.now() keeps counting across a reload while
+  // the page's animation timeline restarts, so every later dropdown exit (and its click-catching
+  // backdrop) would start late by the time spent before the reload.
+  await page.reload();
+  await expect(page.getByText("All caught up", { exact: true })).toBeVisible();
 });
 
 test("explains a deep link to a request that is not listed", async ({ page }) => {

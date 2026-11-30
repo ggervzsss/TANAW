@@ -1,6 +1,7 @@
 // Camera Settings: tabs, drafts, area editing, Add Camera, counting methods, and unsaved changes.
 import { expect, test } from "@playwright/test";
 import { openSettings, polygon, settings, setup } from "./support/cameraSetup";
+import { expectRem, rootFontSize } from "../support/type-scale";
 
 test.describe.configure({ timeout: 60_000 });
 
@@ -247,12 +248,16 @@ test("Add Camera text and actions fit in a compact window in both themes", async
   const hint = modal.getByText("Example: Main Gate, Lobby, or Park");
   for (const dark of [false, true]) {
     await page.locator("html").evaluate((element, dark) => element.classList.toggle("dark", dark), dark);
-    await expect(label).toHaveCSS("font-size", "15px");
-    await expect(input).toHaveCSS("font-size", "16px");
-    await expect(mode).toHaveCSS("font-size", "16px");
-    await expect(hint).toHaveCSS("font-size", "14px");
+    // Type is in rem of the fluid root, which settles at its 15px floor in this compact window.
+    expect(await rootFontSize(page)).toBeCloseTo(15, 3);
+    await expectRem(label, 0.9375);
+    await expectRem(input, 1);
+    await expectRem(mode, 1);
+    await expectRem(hint, 0.875);
+    // DESIGN.md keeps 13px as the smallest text.
+    expect(await hint.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(13);
     await mode.click();
-    await expect(page.getByRole("option", { name: "Open Space", exact: true })).toHaveCSS("font-size", "16px");
+    await expectRem(page.getByRole("option", { name: "Open Space", exact: true }), 1);
     await mode.press("Escape");
     await expect(modal.getByRole("button", { name: "Cancel" })).toBeInViewport({ ratio: 1 });
     await expect(modal.getByRole("button", { name: "Add Camera" })).toBeInViewport({ ratio: 1 });
@@ -260,7 +265,7 @@ test("Add Camera text and actions fit in a compact window in both themes", async
   await input.fill("Gate Camera");
   await modal.getByRole("button", { name: "Add Camera" }).click();
   const connection = page.getByRole("dialog", { name: "Camera Connection" });
-  await expect(connection.getByLabel("Camera IP Address")).toHaveCSS("font-size", "16px");
+  await expectRem(connection.getByLabel("Camera IP Address"), 1);
   await expect(connection.getByRole("button", { name: "Test & Add Camera" })).toBeInViewport({ ratio: 1 });
 });
 

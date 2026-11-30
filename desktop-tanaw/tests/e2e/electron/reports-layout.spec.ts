@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { FakeMlSidecar } from "./support/fake-ml-sidecar";
 import { openReportMonth } from "../support/reports";
+import { rootFontSize } from "../support/type-scale";
 
 test("renders the Figma Create Reports arrangement in the actual desktop renderer", async ({ playwright }, testInfo) => {
   test.setTimeout(90_000);
@@ -183,8 +184,10 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
     // window: the report body starts right under the tabs, and Create Reports never scrolls.
     expect(mainCard.y).toBeGreaterThanOrEqual(createTab.y + createTab.height);
     expect(mainCard.y - (createTab.y + createTab.height)).toBeLessThanOrEqual(24);
-    expect(createTab.width).toBe(216);
-    expect(createTab.height).toBe(50);
+    // 13.5rem x 3.125rem (216 x 50 at a 16px root), following the window's fluid root size.
+    const root = await rootFontSize(page);
+    expect(createTab.width).toBeCloseTo(13.5 * root, 1);
+    expect(createTab.height).toBeCloseTo(3.125 * root, 1);
     expect(visitor.x).toBeGreaterThanOrEqual(mainCard.x);
     expect(visitor.y).toBeGreaterThan(mainCard.y);
     expect(await page.locator(".enterprise-content").evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);

@@ -42,8 +42,10 @@ test("keeps the shared portal login card controlled across desktop viewports", a
 
     expect(box).not.toBeNull();
     // A compact floating panel: 26rem to 31.5rem wide, as tall as its content, centred on the window.
-    expect(box!.width).toBeGreaterThanOrEqual(416);
-    expect(box!.width).toBeLessThanOrEqual(504);
+    // The root size is fluid, so the card grows a little on larger screens.
+    const rem = await page.locator("html").evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+    expect(box!.width).toBeGreaterThanOrEqual(26 * rem - 0.5);
+    expect(box!.width).toBeLessThanOrEqual(31.5 * rem + 0.5);
     expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
     expect(box!.y).toBeGreaterThanOrEqual(0);
     expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
@@ -132,10 +134,13 @@ test("keeps authentication actions reachable on compact mobile viewports", async
   await page.goto("/login");
 
   const loginCard = await page.locator(".tanaw-auth-card").boundingBox();
+  const themeToggle = await page.getByRole("button", { name: /Switch to .* mode/ }).boundingBox();
+  const authMain = await page.locator(".tanaw-auth-main").boundingBox();
   expect(loginCard).not.toBeNull();
-  expect(loginCard!.y).toBeGreaterThanOrEqual(0);
+  // On a phone the card sits under the theme toggle, centred in the space left below it.
+  expect(loginCard!.y).toBeGreaterThanOrEqual(themeToggle!.y + themeToggle!.height);
   expect(loginCard!.y + loginCard!.height).toBeLessThanOrEqual(640);
-  expect(Math.abs(loginCard!.y + loginCard!.height / 2 - 320)).toBeLessThanOrEqual(4);
+  expect(Math.abs(loginCard!.y + loginCard!.height / 2 - (authMain!.y + authMain!.height / 2))).toBeLessThanOrEqual(2);
 
   await page.route("**/auth/account-activation/validate", (route) =>
     route.fulfill({

@@ -299,16 +299,34 @@ for (const mode of ["open_space", "entrance_exit", "mixed"] as const) {
     // The form shows the report alone, without the counting basis or camera evidence.
     await expect(preview.getByText("Report details and camera evidence", { exact: true })).toHaveCount(0);
     await expect(preview.getByRole("region", { name: "Establishment counting basis" })).toHaveCount(0);
-    const downloadEvent = page.waitForEvent("download");
-    await preview.getByRole("button", { name: /Download/ }).click();
-    const download = await downloadEvent;
-    await download.saveAs(testInfo.outputPath(`${mode}-unified-report.pdf`));
-    await page.screenshot({ path: testInfo.outputPath(`${mode}-unified-preview.png`) });
+    // TANAW does not hold the report until it uploads: no Print or Download PDF yet, and Submit Form
+    // says why the month cannot be sent again.
+    await expect(preview.getByRole("button", { name: /Download PDF|Print/ })).toHaveCount(0);
+    const waitingSubmit = preview.getByRole("button", { name: "Submit Form", exact: true });
+    await expect(waitingSubmit).toHaveAttribute("aria-disabled", "true");
+    await expect(waitingSubmit).toHaveAccessibleDescription(/waits to upload/);
     await preview.getByRole("button", { name: "Close preview", exact: true }).click();
+    await expect(preview).toHaveCount(0);
     const firstUpload = state.uploads[0];
     state.enableUpload();
     await page.evaluate(() => window.dispatchEvent(new Event("tanaw:desktop-report-submitted")));
     await expect.poll(() => state.getSaved()?.sync_status, { timeout: 20_000 }).toBe("synced");
+    // Opening Reports again reads the uploaded report (otherwise its 15-second refresh would).
+    await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+    await page.getByRole("button", { name: "Reports", exact: true }).click();
+    await page.getByRole("tab", { name: "Reports History", exact: true }).click();
+    await expect(savedRow).not.toContainText("Waiting to send");
+    // Once uploaded, the same preview offers Print and Download PDF.
+    await savedRow.click();
+    await expect(preview.getByRole("button", { name: "Submit Form", exact: true })).toHaveCount(0);
+    await expect(preview.getByRole("button", { name: "Print", exact: true })).toBeEnabled();
+    const downloadEvent = page.waitForEvent("download");
+    await preview.getByRole("button", { name: "Download PDF", exact: true }).click();
+    const download = await downloadEvent;
+    expect(download.suggestedFilename()).toMatch(/DOT-Visitor-Attraction\.pdf$/);
+    await download.saveAs(testInfo.outputPath(`${mode}-unified-report.pdf`));
+    await page.screenshot({ path: testInfo.outputPath(`${mode}-unified-preview.png`) });
+    await preview.getByRole("button", { name: "Close preview", exact: true }).click();
     expect(state.uploads.at(-1)?.submissionId).toBe(firstUpload.submissionId);
     expect(state.uploads.at(-1)?.uniqueCount).toBe(2);
     expect(state.submissions).toHaveLength(1);
@@ -450,7 +468,9 @@ test("report filters, preview and responsive workspace retain the existing layou
   await page.getByRole("combobox", { name: "Filter reports by status" }).click();
   await page.getByRole("option", { name: "All Statuses", exact: true }).click();
   await page.screenshot({ path: testInfo.outputPath("reports-desktop.png"), fullPage: true });
-  for (const width of [1024, 760, 430]) {
+  // 800 is the desktop window's minimum width; the narrower widths check that the history table
+  // scrolls inside its own region rather than widening the workspace.
+  for (const width of [1024, 800, 760, 430]) {
     await page.setViewportSize({ width, height: 900 });
     const workspace = page.locator("[data-reports-surface='var1-workspace']");
     await expect.poll(() => workspace.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);

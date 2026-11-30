@@ -1,4 +1,5 @@
 import { EventEmitter } from "node:events";
+import path from "node:path";
 import type { Camera } from "../../../src/types/enterprise";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -34,7 +35,8 @@ vi.mock("../../../electron/stores/camera-credential-store", () => ({
 }));
 
 const SERVICE_URL = "http://127.0.0.1:8766";
-const INTENTS_PATH = "test-profile/camera-counting-intents.json";
+// The store joins the profile path with node:path, so the separator follows the platform.
+const INTENTS_PATH = path.join("test-profile", "camera-counting-intents.json");
 
 type ServiceState = { counting: Set<number>; profiles: Camera[] };
 type ServiceRequest = { path: string; method: string; body: Record<string, unknown>; child: EventEmitter };

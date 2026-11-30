@@ -206,7 +206,9 @@ test("presents unified daily history and distinguishes observed zero from missin
   await expect(header.locator('[data-metric-segment="entries"]').getByText("3", { exact: true })).toBeVisible();
   await selectDashboardPeriod(page, "Month");
   await expect(header.locator('[data-metric-segment="entries"]').getByText("0", { exact: true })).toBeVisible();
-  await expect(header.locator('[data-metric-segment="peak"]')).toContainText("No visitors recorded yet");
+  // An observed zero is a figure, 0; "No visitors recorded yet" is kept for a period with no data.
+  await expect(header.locator('[data-metric-segment="peak"]').getByText("0", { exact: true })).toBeVisible();
+  await expect(header.locator('[data-metric-segment="peak"]')).not.toContainText("No visitors recorded yet");
   await selectDashboardPeriod(page, "Today");
   await expect(page.getByRole("button", { name: "Back to present" })).toHaveCount(0);
   await switchTheme(page, "light");

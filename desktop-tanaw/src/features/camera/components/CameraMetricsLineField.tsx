@@ -37,7 +37,13 @@ export function CameraMetricsLineField({ tone }: { tone: AmbienceTone }) {
       previousFrame = null;
     };
     const paint = () => {
-      context.clearRect(0, 0, width, height);
+      // Clear every device pixel. The panel's width is fractional while the canvas rounds up, so
+      // clearing only width x height left the last column half cleared, and strokes from the
+      // pointer animation built up there instead of returning to rest.
+      context.save();
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.restore();
       context.strokeStyle = color;
       context.beginPath();
       for (const line of lines) {

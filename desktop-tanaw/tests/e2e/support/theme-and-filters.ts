@@ -319,23 +319,35 @@ async function auditDarkContrast(page: Page, info: TestInfo, label: string, scop
       if (!text || !node.getClientRects().length || node.closest('details:not([open]),[disabled],[aria-disabled="true"],[hidden],.var1-document')) continue;
       const style = getComputedStyle(node);
       if (style.visibility !== "visible") continue;
-      const ancestors = [];
+      const ancestors: { color: string; stops: string[] }[] = [];
       let parent: HTMLElement | null = node;
-      let image = false,
+      let picture = false,
         opacity = 1;
       while (parent) {
         const s = getComputedStyle(parent);
-        ancestors.unshift(s.backgroundColor);
-        image ||= s.backgroundImage !== "none";
+        // A gradient surface is measured against each of its colour stops; a picture cannot be.
+        const stops = s.backgroundImage === "none" ? [] : (s.backgroundImage.match(/rgba?\([^)]*\)|color\([^)]*\)|#[\da-f]{3,8}\b/gi) ?? []);
+        ancestors.unshift({ color: s.backgroundColor, stops });
+        picture ||= s.backgroundImage.includes("url(");
         opacity *= Number(s.opacity);
         parent = parent.parentElement;
       }
-      if (image || opacity < 0.99) continue; // Gradients and transient animation frames need separate visual review.
-      let bg = [21, 27, 33];
-      for (const background of ancestors) bg = blend(rgba(background), bg);
-      const fg = blend(rgba(node instanceof HTMLInputElement && !node.value ? getComputedStyle(node, "::placeholder").color : style.color), bg);
-      const [light, dark] = [luminance(fg), luminance(bg)].sort((a, b) => b - a);
-      const ratio = (light + 0.05) / (dark + 0.05);
+      if (picture || opacity < 0.99) continue; // Pictures and transient animation frames need separate visual review.
+      let backgrounds = [[21, 27, 33]];
+      for (const { color, stops } of ancestors) {
+        backgrounds = backgrounds.map((under) => blend(rgba(color), under));
+        if (stops.length) backgrounds = backgrounds.flatMap((under) => stops.map((stop) => blend(rgba(stop), under)));
+        backgrounds = [...new Map(backgrounds.map((value) => [value.map(Math.round).join(), value])).values()];
+      }
+      const foreground = rgba(node instanceof HTMLInputElement && !node.value ? getComputedStyle(node, "::placeholder").color : style.color);
+      // The weakest contrast across the surface's colours.
+      let ratio = Infinity,
+        bg = backgrounds[0];
+      for (const background of backgrounds) {
+        const [light, dark] = [luminance(blend(foreground, background)), luminance(background)].sort((a, b) => b - a);
+        const candidate = (light + 0.05) / (dark + 0.05);
+        if (candidate < ratio) [ratio, bg] = [candidate, background];
+      }
       const size = Number.parseFloat(style.fontSize),
         weight = Number.parseInt(style.fontWeight);
       const required = size >= 24 || (size >= 18.66 && weight >= 700) ? 3 : 4.5;
