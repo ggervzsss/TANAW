@@ -6,6 +6,7 @@ import { isAxiosError } from "axios";
 import { useLocation, useNavigate } from "react-router-dom";
 import { CriticalAlertToasts } from "../../features/alerts/components/CriticalAlertToasts";
 import { CameraServiceStartupCard } from "../../features/camera/components/CameraServiceStartupCard";
+import { GlobalTanawAssistant } from "../../features/dashboard/components/GlobalTanawAssistant";
 import { DEFAULT_ML_SERVICE_BASE_URL, MlServiceRequestError, getMlServiceStatus, listLocalCameras, resetUnreadableLocalData, setMlEnterpriseContext } from "../../features/camera/services/ml-service";
 import { getCurrentUser, logout as logoutRequest } from "../../features/login/api/login";
 import { useAuthStore } from "../../features/login/stores/auth-store";
@@ -14,13 +15,21 @@ import { useRealtimeEvent } from "../../features/realtime/realtime-context";
 import { notifySuccess, notifyWarning } from "../../features/toasts/services/toast-service";
 import { useBackupRestoreGeneration } from "../../features/sync/hooks/useBackupRestoreGeneration";
 import { useDesktopCloudSync } from "../../features/sync/hooks/useDesktopCloudSync";
+import { reportDesktopEvent } from "../../features/sync/services/connection-gap";
 import { useSystemDisplayPreferences } from "../../features/preferences/system-display-preferences";
 import { EMPTY_CAMERAS, EMPTY_REPORTS } from "../../lib/operationalDefaults";
 import type { Camera as EnterpriseCamera, EnterpriseNotification, EnterpriseView, ReportRecord } from "../../types/enterprise";
 import { routePaths } from "../router/routePaths";
 import { createPageStateKey, readPageState, writePageState } from "../../utils/page-state";
+import { ShellMaintenanceBanner } from "../../features/system-notice/components/NoticeHosts";
 import { ThemedEnterpriseTopbar } from "./ThemedEnterpriseTopbar";
+
+import { usePageEnter } from "../../ui-kit/lib/page-enter";
+import { SkeletonScreenReveal } from "../../ui-kit/lib/skeleton";
+import { enterpriseFrameClassNames } from "./enterprise-frame";
+import { EnterpriseViewSkeleton } from "./EnterpriseViewSkeleton";
 import { buildEnterpriseNotifications, readStoredNotificationIds, upsertBackendNotification, writeStoredNotificationIds } from "../../features/notifications/model/enterprise-notifications";
+import { notificationFocusState, withoutNotificationFocus } from "../../features/notifications/model/notification-target";
 import {
   CameraManagementView,
   DashboardView,
@@ -58,6 +67,10 @@ export function EnterpriseShell({ activeView }: EnterpriseShellProps) {
   const updateUser = useAuthStore((state) => state.updateUser);
   const { timeFormat } = useSystemDisplayPreferences();
   const contentScrollRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  // A gentle fade (and a slight rise outside Settings, whose workspace must fill the page) on each
+  // change of page, so the switch reads as a change of place rather than a flash.
+  usePageEnter(mainRef, activeView, { rise: activeView === "settings" ? 0 : 4 });
   const activeViewRef = useRef(activeView);
   activeViewRef.current = activeView;
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
@@ -176,6 +189,7 @@ export function EnterpriseShell({ activeView }: EnterpriseShellProps) {
     const status = await getMlServiceStatus();
     await resetUnreadableLocalData(status.baseUrl || DEFAULT_ML_SERVICE_BASE_URL, enterpriseId);
     notifySuccess("Local data was reset. TANAW is starting with fresh local data.");
+    void reportDesktopEvent("local_data_reset");
     setMlContextAttempt((attempt) => attempt + 1);
   }, [user?.enterpriseId, user?.id]);
 
@@ -223,16 +237,19 @@ export function EnterpriseShell({ activeView }: EnterpriseShellProps) {
     }
   };
 
-  const navigateToView = (view: EnterpriseView) => {
+  /** Opens a page; `itemState` asks the page to open one item there (see `notificationFocusState`). */
+  const openView = (view: EnterpriseView, itemState: Record<string, unknown> | null) => {
     setIsNotificationsOpen(false);
     void preloadEnterpriseView(view);
     const path = viewRouteById[view];
     if (path.startsWith(routePaths.enterpriseSettings)) {
-      navigate(path, { state: activeView === "settings" ? state : { returnTo: pathname + search + hash } });
+      const settingsState = activeView === "settings" ? withoutNotificationFocus(state) : { returnTo: pathname + search + hash };
+      navigate(path, { state: itemState ? { ...settingsState, ...itemState } : settingsState });
     } else {
-      navigate(path);
+      navigate(path, itemState ? { state: itemState } : undefined);
     }
   };
+  const navigateToView = (view: EnterpriseView) => openView(view, null);
 
   const notifications = useMemo(
     () => buildEnterpriseNotifications(reportsHistory, readNotificationIds, backendNotifications, timeFormat),
@@ -240,6 +257,7 @@ export function EnterpriseShell({ activeView }: EnterpriseShellProps) {
   );
   const unreadCount = notifications.filter((notification) => !notification.read).length;
 
+  const frame = enterpriseFrameClassNames(activeView);
   const criticalToasts = notifications.filter((notification) => notification.type === "critical" && !notification.read && !dismissedCriticalIds.has(notification.id));
 
   const markNotificationsRead = (notificationsToMark: EnterpriseNotification[]) => {
@@ -256,6 +274,20 @@ export function EnterpriseShell({ activeView }: EnterpriseShellProps) {
     });
   };
 
+  /**
+   * Marks a notification read and opens what it is about: the reporting month, the report, the
+   * camera or the request, on its page. One the Notifications page can't place stays there.
+   */
+  const openNotification = (notification: EnterpriseNotification) => {
+    markNotificationsRead([notification]);
+    const { target } = notification;
+    if (target.view === "notifications" && activeView === "notifications") {
+      setIsNotificationsOpen(false);
+      return;
+    }
+    openView(target.view, notificationFocusState(target));
+  };
+
   return (
     <div className="enterprise-shell relative flex h-screen flex-col overflow-hidden bg-[#eef5f0] transition-colors duration-300 dark:bg-(--enterprise-app-bg)">
       <ThemedEnterpriseTopbar
@@ -270,27 +302,21 @@ export function EnterpriseShell({ activeView }: EnterpriseShellProps) {
         onNavigate={navigateToView}
         onOpenSettings={(profile) => navigateToView(profile ? "profile" : "settings")}
         onNavigateIntent={(view) => void preloadEnterpriseView(view)}
-        onNotificationSelect={(notification) => {
-          markNotificationsRead([notification]);
-          navigateToView(notification.target);
-        }}
+        onNotificationSelect={openNotification}
         onNotificationsClose={() => setIsNotificationsOpen(false)}
         onNotificationsToggle={() => setIsNotificationsOpen((current) => !current)}
       />
+      <ShellMaintenanceBanner />
 
-      <main className={activeView === "settings" ? "tanaw-settings-page overflow-auto" : "flex min-h-0 flex-1 flex-col overflow-hidden"}>
+      <main ref={mainRef} className={frame.main}>
         {activeView === "settings" ? (
-          <Suspense fallback={<EnterpriseViewLoadingFallback />}>
+          <Suspense fallback={<EnterpriseViewSkeleton view="settings" />}>
+            <SkeletonScreenReveal target={mainRef} />
             {user?.role === "enterprise" && <GeneralSettingsView />}
           </Suspense>
         ) : (
-          <div
-            ref={contentScrollRef}
-            data-form-scroll-container
-            data-density-adjustable={activeView !== "cameras"}
-            className={`enterprise-content flex-1 transition-colors duration-300 dark:bg-(--enterprise-app-bg) ${activeView === "cameras" ? "overflow-hidden p-4 max-xl:p-3" : "overflow-auto p-8 max-xl:p-6 max-sm:p-4"}`}
-          >
-            <div className={`mx-auto max-w-470 ${activeView === "cameras" ? "h-full min-h-0" : ""}`}>
+          <div ref={contentScrollRef} data-form-scroll-container className={frame.content}>
+            <div className={frame.page}>
               {!mlContextReady && (activeView === "dashboard" || activeView === "cameras" || activeView === "reports") && (
                 <CameraServiceStartupCard
                   error={mlContextError}
@@ -299,7 +325,9 @@ export function EnterpriseShell({ activeView }: EnterpriseShellProps) {
                   onResetLocalData={resetLocalData}
                 />
               )}
-              <Suspense fallback={<EnterpriseViewLoadingFallback />}>
+              <Suspense fallback={<EnterpriseViewSkeleton view={activeView} />}>
+                {/* The page fades in where its skeleton screen stood, when that screen was seen. */}
+                <SkeletonScreenReveal target={contentScrollRef} />
                 {activeView === "dashboard" && mlContextReady && <DashboardView enterpriseName={displayName} cameras={cameras} />}
                 {activeView === "cameras" && mlContextReady && (
                   <CameraManagementView key={enterpriseCameraStorageKey} cameras={cameras} setCameras={setCameras} storageKey={enterpriseCameraStorageKey} />
@@ -311,10 +339,7 @@ export function EnterpriseShell({ activeView }: EnterpriseShellProps) {
                     notifications={notifications}
                     unreadCount={unreadCount}
                     onMarkAllRead={() => markNotificationsRead(notifications)}
-                    onSelectNotification={(notification) => {
-                      markNotificationsRead([notification]);
-                      navigateToView(notification.target);
-                    }}
+                    onSelectNotification={openNotification}
                   />
                 )}
               </Suspense>
@@ -323,22 +348,14 @@ export function EnterpriseShell({ activeView }: EnterpriseShellProps) {
         )}
       </main>
 
+      {/* TANAW Insights opens from the topbar on every page and floats over it. */}
+      <GlobalTanawAssistant />
+
       <CriticalAlertToasts
         toasts={criticalToasts}
-        onReview={(toast) => {
-          navigateToView(toast.target);
-          markNotificationsRead([toast]);
-        }}
+        onReview={openNotification}
         onDismiss={(toastId) => setDismissedCriticalIds((current) => new Set([...current, toastId]))}
       />
-    </div>
-  );
-}
-
-function EnterpriseViewLoadingFallback() {
-  return (
-    <div className="grid min-h-64 place-items-center text-sm font-semibold text-[#047857] dark:text-emerald-300" role="status">
-      Loading view…
     </div>
   );
 }

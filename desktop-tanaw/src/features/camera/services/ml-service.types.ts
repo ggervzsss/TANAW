@@ -1,3 +1,24 @@
+import type { EstablishmentSummary } from "./establishment.types";
+
+export type TelemetryWatermark = {
+  enterprise_id: string;
+  ledger_id: string;
+  event_id_through: string;
+};
+
+export type LocalTelemetrySnapshot = {
+  watermark: TelemetryWatermark;
+  summary: EstablishmentSummary;
+  current_occupancy: number | null;
+  unsubmitted_events: number;
+  unsynced_events: number;
+};
+
+export type PendingLocalReportPage = {
+  submissions: LocalReportSubmissionRecord[];
+  next_after: string | null;
+};
+
 export type MlServiceStatus = {
   baseUrl: string;
   desktopBuild: string;
@@ -45,6 +66,9 @@ export type MlHealth = {
   quality_reid_tasks_pending: number;
   quality_reid_tasks_dropped: number;
   quality_reid_tasks_completed: number;
+  quality_reid_tasks_failed: number;
+  quality_reid_tasks_empty: number;
+  quality_reid_evidence_degraded: boolean;
   quality_reid_worker_p50_ms: number | null;
   quality_reid_worker_p95_ms: number | null;
   processing_profile: string | null;
@@ -66,8 +90,15 @@ export type MlHealth = {
   target_processing_fps: number | null;
   detector_p50_ms: number | null;
   detector_p95_ms: number | null;
+  detector_lock_wait_p50_ms?: number | null;
+  detector_lock_wait_p95_ms?: number | null;
+  detector_inference_p50_ms?: number | null;
+  detector_inference_p95_ms?: number | null;
   analytics_fps: number | null;
   processing_frame_age_ms: number | null;
+  processing_latency_ms?: number | null;
+  /** Analysing below the rate the recorded evaluations cover, for at least 30 seconds. */
+  low_processing_rate?: boolean;
   processing_frames_skipped: number;
   raw_frame_id: number;
   processed_frame_id: number;
@@ -80,6 +111,9 @@ export type MlHealth = {
   reid_tasks_pending: number;
   reid_tasks_dropped: number;
   reid_tasks_completed: number;
+  reid_tasks_failed: number;
+  reid_tasks_empty: number;
+  reid_evidence_degraded: boolean;
   reid_worker_p50_ms: number | null;
   reid_worker_p95_ms: number | null;
   identity_active_tracks: number;
@@ -143,14 +177,6 @@ export type MlDetectionTrack = {
   identity_score: number | null;
   identity_source: string | null;
   counting_debug: Record<string, unknown> | null;
-  /** Live, unsaved male/female estimate for developer mode. Older services omit it. */
-  sex_estimate?: MlLiveSexEstimate | null;
-};
-
-export type MlLiveSexEstimate = {
-  female_probability: number | null;
-  evidence_weight: number;
-  model: string;
 };
 
 export type MlDetections = {
@@ -301,6 +327,10 @@ export type LocalReportSubmissionRecord = {
   sync_status: string;
   synced_at: string | null;
   raw_purged_at?: string | null;
+  /** TANAW's reason for refusing the upload, when it gave one. */
+  rejection_reason?: string | null;
+  /** Set once this refused report was reopened to be fixed; it stays saved as history. */
+  reopened_at?: string | null;
   camera_breakdown: LocalReportCameraTotal[];
 };
 
@@ -348,10 +378,28 @@ export type LocalBackupState = {
   server_revision: number | null;
 };
 
+export type LocalBackupPendingUpload = {
+  device_id: string;
+  base_revision: number | null;
+  captured_at: string;
+  digest: string;
+};
+
+export type DoorwayCheckpoint = {
+  version: 1;
+  business_date: string;
+  balance: number;
+  through_at: string;
+};
+
 /** Unsubmitted report data and allowlisted camera settings that the server keeps as a backup. */
 export type LocalBackup = {
   enterprise_id: string | null;
+  schema_version: 2;
+  doorway_checkpoint: DoorwayCheckpoint | null;
   state: LocalBackupState;
+  ledger_id: string;
+  pending_upload: LocalBackupPendingUpload | null;
   days: LocalBackupDay[];
   drafts: LocalReportDraft[];
   submissions: LocalBackupSubmission[];
@@ -360,8 +408,12 @@ export type LocalBackup = {
 
 export type LocalBackupRestoreRequest = {
   enterprise_id: string;
+  /** The ledger of the export the restore was decided from. */
+  ledger_id: string;
   expected_revision: number | null;
   server_revision: number;
+  schema_version: 1 | 2;
+  doorway_checkpoint: DoorwayCheckpoint | null;
   days: LocalBackupDay[];
   drafts: LocalReportDraft[];
   submissions: LocalBackupSubmission[];
@@ -377,9 +429,18 @@ export type LocalBackupRestoreResult = {
   custom_cameras: number;
 };
 
-export type LocalBackupRevisionRequest = {
+export type LocalBackupLedgerRequest = {
   enterprise_id: string;
+  ledger_id: string;
   expected_revision: number | null;
+  expected_pending_upload: LocalBackupPendingUpload | null;
+};
+
+export type LocalBackupPendingUploadRequest = LocalBackupLedgerRequest & {
+  pending_upload: LocalBackupPendingUpload | null;
+};
+
+export type LocalBackupRevisionRequest = LocalBackupLedgerRequest & {
   server_revision: number | null;
 };
 
@@ -408,7 +469,11 @@ export type CameraTestResult = {
   stream_url?: string | null;
   width?: number | null;
   height?: number | null;
+  /** Why a failed test failed; absent when it passed or the service could not tell. */
+  reason?: CameraConnectionFailureReason | null;
 };
+
+export type CameraConnectionFailureReason = "unreachable" | "auth_failed" | "stream_not_found" | "unknown";
 
 export type MlServiceErrorCode =
   | "service_unavailable"

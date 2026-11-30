@@ -3,6 +3,8 @@ import { mkdtemp, rm, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { FakeMlSidecar } from "./support/fake-ml-sidecar";
+import { openReportMonth } from "../support/reports";
+import { rootFontSize } from "../support/type-scale";
 
 test("renders the Figma Create Reports arrangement in the actual desktop renderer", async ({ playwright }, testInfo) => {
   test.setTimeout(90_000);
@@ -73,6 +75,7 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
       return { status: 200, body };
     }
     if (url.pathname === "/reports/local") return { status: 200, body: records };
+    if (url.pathname === "/reports/local/pending") return { status: 200, body: { submissions: records.filter((record) => record.sync_status === "pending_cloud_sync"), next_after: null } };
     if (url.pathname === "/reports/local-submit") {
       const body = await readBody();
       submissions.push(body);
@@ -94,11 +97,13 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
       records.push(record);
       return { status: 200, body: record };
     }
-    if (url.pathname.endsWith("/synced")) {
-      const id = decodeURIComponent(url.pathname.split("/").at(-2)!);
-      const record = records.find((item) => item.report_id === id);
+    if (url.pathname.startsWith("/reports/local/")) {
+      const [, , , reportId, , submissionId, action] = url.pathname.split("/").map(decodeURIComponent);
+      const record = records.find((item) => item.report_id === reportId && item.submission_id === submissionId);
+      if (request.method === "GET") return { status: 200, body: record ?? null };
+      if (action !== "synced") return undefined;
       if (record) record.sync_status = "synced";
-      return { status: 200, body: { updated: 1 } };
+      return { status: 200, body: { updated: record ? 1 : 0 } };
     }
     return undefined;
   };
@@ -119,6 +124,8 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
     };
     await application.context().route("http://localhost:8000/**", (route) => {
       const pathname = new URL(route.request().url()).pathname;
+      // The desktop also reads its own reports from this path; only POSTs are uploads.
+      if (pathname === "/operational/desktop/report-submissions" && route.request().method() === "GET") return route.fulfill({ json: [] });
       if (pathname === "/operational/desktop/report-submissions") {
         uploads.push(route.request().postDataJSON());
         return route.fulfill({ status: 202, json: {} });
@@ -155,15 +162,16 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
     await expect(page.getByRole("heading", { name: "Monthly DOT Visitor Report" })).toBeVisible();
     await expect(page.getByText("Report Workspace", { exact: true })).toHaveCount(0);
     await expect(page.getByRole("tab", { name: "Create Reports" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("status", { name: "System unique visitor count" })).toHaveText("617");
+    await expect(page.getByRole("status", { name: "System visitor count" })).toHaveText("617");
     // TANAW fills This City for the day; it is not editable.
     await expect(page.getByLabel("This City Total", { exact: true })).toHaveText("617");
     await expect(page.getByLabel("This City Male", { exact: true })).toHaveText("300");
     await expect(page.getByLabel("This City Female", { exact: true })).toHaveText("317");
     await expect(page.getByRole("textbox", { name: "This City Male", exact: true })).toHaveCount(0);
     await expect(page.locator(".report-origin-table tfoot")).toContainText("617");
-    await page.getByRole("button", { name: "All from This City", exact: true }).click();
-    await expect(page.getByText("Visitor origins confirmed for this day.", { exact: true })).toBeVisible();
+    // No day needs confirming: until other origins are entered, all its visitors are This City.
+    await expect(page.getByRole("button", { name: "All from This City", exact: true })).toHaveCount(0);
+    await expect(page.getByText("All visitors count as This City unless you enter other origins.", { exact: true })).toHaveCount(0);
     await expect(page.locator(".report-information")).toHaveCSS("display", "grid");
     const visitor = (await page.locator(".report-visitor-card").boundingBox())!;
     const steps = (await page.locator(".report-next-steps").boundingBox())!;
@@ -172,12 +180,17 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
     const mainCard = (await page.locator(".report-create-card").boundingBox())!;
     const createTab = (await page.getByRole("tab", { name: "Create Reports" }).boundingBox())!;
     expect(Math.abs(mainCard.x - 46)).toBeLessThanOrEqual(3);
-    // Positions follow the TANAW type scale (31px page title, 16.5px subtitle).
-    expect(Math.abs(mainCard.y - 261)).toBeLessThanOrEqual(3);
-    expect(createTab.width).toBe(216);
-    expect(createTab.height).toBe(50);
-    expect(Math.abs(visitor.x - 67)).toBeLessThanOrEqual(3);
-    expect(Math.abs(visitor.y - 499)).toBeLessThanOrEqual(3);
+    // The arrangement is unchanged; the open, card-free layout sits tighter so the page fits the
+    // window: the report body starts right under the tabs, and Create Reports never scrolls.
+    expect(mainCard.y).toBeGreaterThanOrEqual(createTab.y + createTab.height);
+    expect(mainCard.y - (createTab.y + createTab.height)).toBeLessThanOrEqual(24);
+    // 13.5rem x 3.125rem (216 x 50 at a 16px root), following the window's fluid root size.
+    const root = await rootFontSize(page);
+    expect(createTab.width).toBeCloseTo(13.5 * root, 1);
+    expect(createTab.height).toBeCloseTo(3.125 * root, 1);
+    expect(visitor.x).toBeGreaterThanOrEqual(mainCard.x);
+    expect(visitor.y).toBeGreaterThan(mainCard.y);
+    expect(await page.locator(".enterprise-content").evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
     await page.keyboard.press("Escape");
     await page.locator(".reports-heading h1").click();
     await page.screenshot({ path: testInfo.outputPath("reports-create-1440.png") });
@@ -194,6 +207,64 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
     await page.screenshot({ path: testInfo.outputPath("reports-review-1440.png") });
     await preview.getByRole("button", { name: "Fit to Page", exact: true }).click();
     await expect.poll(async () => Number(await canvas.getAttribute("data-report-zoom"))).toBeLessThan(initialZoom);
+    // The draft being created is submitted from its form; a sent report is printed or downloaded.
+    await expect(preview.getByRole("button", { name: "Submit Form", exact: true })).toBeVisible();
+    await expect(preview.getByRole("button", { name: "Download PDF", exact: true })).toHaveCount(0);
+    await expect(preview.getByRole("button", { name: "Print", exact: true })).toHaveCount(0);
+    await preview.getByRole("button", { name: "Close preview", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Review Report Form", exact: true })).toBeFocused();
+    await page.getByRole("tab", { name: "Reports History" }).click();
+    await expect(page.getByRole("heading", { name: "Report History", exact: true })).toBeVisible();
+    const historyRows = page.locator(".report-history-table-scroll tbody tr");
+    await expect(historyRows).toHaveCount(5);
+    for (const row of await historyRows.all()) expect((await row.boundingBox())!.height).toBeLessThanOrEqual(65);
+    await page.screenshot({ path: testInfo.outputPath("reports-history-1440.png") });
+    await page.getByRole("combobox", { name: "Filter reports by status", exact: true }).click();
+    await page.getByRole("option", { name: "Consolidated", exact: true }).click();
+    await expect(historyRows).toHaveCount(2);
+    await page.getByRole("combobox", { name: "Filter reports by status", exact: true }).click();
+    await page.getByRole("option", { name: "All Statuses", exact: true }).click();
+    await page.getByRole("combobox", { name: "Filter reports by reporting period", exact: true }).click();
+    await page.getByRole("option", { name: "October 2026", exact: true }).click();
+    await expect(historyRows).toHaveCount(1);
+    await page.locator(".report-history-table-scroll tbody tr").filter({ hasText: "October 2026" }).click();
+    await expect(preview).toBeVisible();
+    await expect(preview.locator(".var1-document-information dd").first()).toHaveText("October 2026");
+    await page.keyboard.press("Escape");
+    await openReportMonth(page, "October 2026");
+    await expect(page.getByRole("status", { name: "System visitor count" })).toHaveText("617");
+    await expect(page.getByRole("button", { name: /Selected day: October 1, 2026/ })).toBeVisible();
+    await page.getByRole("textbox", { name: "Other City Male", exact: true }).fill("5");
+    await expect(page.getByLabel("This City Total", { exact: true })).toHaveText("612");
+    await expect(page.getByLabel("This City Male", { exact: true })).toHaveText("295");
+    await expect(page.locator(".report-origin-table tfoot td").last()).toHaveText("617");
+    await page.getByRole("button", { name: "Review Report Form", exact: true }).click();
+    await expect(page.locator(".var1-official-table tbody tr")).toHaveCount(31);
+    await page.getByRole("button", { name: "Close preview", exact: true }).click();
+    const reviewBeforeSubmission = (await page.getByRole("button", { name: "Review Report Form", exact: true }).boundingBox())!;
+    await page.getByRole("button", { name: "Submit Report", exact: true }).click();
+    await page.getByRole("dialog", { name: "Send your October 2026 report to the LGU?" }).getByRole("button", { name: "Send report", exact: true }).click();
+    await expect.poll(() => submissions.length).toBe(1);
+    await expect.poll(() => uploads.some((item) => item.reportId === submissions[0].report_id)).toBe(true);
+    await expect(page.locator(".tanaw-toast--success").getByRole("status").filter({ hasText: "Report sent" })).toContainText(`Reference ${submissions[0].report_id}.`);
+    expect(submissions[0].payload).toMatchObject({
+      demo: { thisProvMale: "300", thisProvFemale: "317", thisProvUnspecified: "0" },
+      var1: { thisCityMale: "295", thisCityFemale: "317", thisCityUnspecified: "0" },
+      origins: { "2026-10-01": { otherCity: { male: 5, female: 0 } } },
+    });
+    await expect(page.getByRole("textbox", { name: "Other City Male", exact: true })).toHaveValue("5");
+    await expect(page.getByRole("textbox", { name: "Other City Male", exact: true })).toBeDisabled();
+    // The lasting confirmation replaces the subtitle under the report title, so nothing moves.
+    const submittedInformation = page.locator(".report-status-line");
+    await expect(submittedInformation).toContainText(`Reference ${submissions[0].report_id}`);
+    await expect(submittedInformation).toContainText("Waiting for Staff review");
+    const reviewAfterSubmission = (await page.getByRole("button", { name: "Review Report Form", exact: true }).boundingBox())!;
+    expect(reviewAfterSubmission).toEqual(reviewBeforeSubmission);
+    expect((await submittedInformation.boundingBox())!.y).toBeLessThan(reviewAfterSubmission.y);
+    // The sent report's form offers Print and Download PDF in place of Submit Form.
+    await page.getByRole("button", { name: "Review Report Form", exact: true }).click();
+    await expect(preview).toBeVisible();
+    await expect(preview.getByRole("button", { name: "Submit Form", exact: true })).toHaveCount(0);
     const exportPath = testInfo.outputPath("official-var1.pdf");
     await application.evaluate(({ BrowserWindow }, savePath) => {
       const window = BrowserWindow.getAllWindows().find((candidate) => candidate.webContents.getURL().startsWith("tanaw-app://desktop"));
@@ -215,53 +286,6 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
     });
     await writeFile(testInfo.outputPath("native-print-var1.pdf"), Buffer.from(printed, "base64"));
     await preview.getByRole("button", { name: "Close preview", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Review Report Form", exact: true })).toBeFocused();
-    await page.getByRole("tab", { name: "Reports History" }).click();
-    await expect(page.getByRole("heading", { name: "Report History", exact: true })).toBeVisible();
-    const historyRows = page.locator(".report-history-table-scroll tbody tr");
-    await expect(historyRows).toHaveCount(5);
-    for (const row of await historyRows.all()) expect((await row.boundingBox())!.height).toBeLessThanOrEqual(65);
-    await page.screenshot({ path: testInfo.outputPath("reports-history-1440.png") });
-    await page.getByRole("combobox", { name: "Filter reports by status", exact: true }).click();
-    await page.getByRole("option", { name: "Consolidated", exact: true }).click();
-    await expect(historyRows).toHaveCount(2);
-    await page.getByRole("combobox", { name: "Filter reports by status", exact: true }).click();
-    await page.getByRole("option", { name: "All Statuses", exact: true }).click();
-    await page.getByRole("combobox", { name: "Filter reports by reporting period", exact: true }).click();
-    await page.getByRole("option", { name: "October 2026", exact: true }).click();
-    await expect(historyRows).toHaveCount(1);
-    await page.locator(".report-history-table-scroll tbody tr").filter({ hasText: "October 2026" }).click();
-    await expect(preview).toBeVisible();
-    await expect(preview.locator(".var1-document-information dd").first()).toHaveText("October 2026");
-    await page.keyboard.press("Escape");
-    await page.getByRole("tab", { name: "Create Reports", exact: true }).click();
-    await expect(page.getByRole("status", { name: "System unique visitor count" })).toHaveText("617");
-    await expect(page.getByRole("button", { name: /Selected day: October 1, 2026/ })).toBeVisible();
-    await page.getByRole("textbox", { name: "Other City Male", exact: true }).fill("5");
-    await expect(page.getByLabel("This City Total", { exact: true })).toHaveText("612");
-    await expect(page.getByLabel("This City Male", { exact: true })).toHaveText("295");
-    await expect(page.locator(".report-origin-table tfoot td").last()).toHaveText("617");
-    await page.getByRole("button", { name: "Review Report Form", exact: true }).click();
-    await expect(page.locator(".var1-official-table tbody tr")).toHaveCount(31);
-    await page.getByRole("button", { name: "Close preview", exact: true }).click();
-    const reviewBeforeSubmission = (await page.getByRole("button", { name: "Review Report Form", exact: true }).boundingBox())!;
-    await page.getByRole("button", { name: "Submit Report", exact: true }).click();
-    await page.getByRole("button", { name: "Yes, Submit", exact: true }).click();
-    await expect.poll(() => submissions.length).toBe(1);
-    await expect.poll(() => uploads.some((item) => item.reportId === submissions[0].report_id)).toBe(true);
-    await expect(page.locator(".tanaw-toast--success").getByRole("status").filter({ hasText: "Report submitted successfully" })).toContainText(`Reference ${submissions[0].report_id}.`);
-    expect(submissions[0].payload).toMatchObject({
-      demo: { thisProvMale: "300", thisProvFemale: "317", thisProvUnspecified: "0" },
-      var1: { thisCityMale: "295", thisCityFemale: "317", thisCityUnspecified: "0" },
-      origins: { "2026-10-01": { otherCity: { male: 5, female: 0 } } },
-    });
-    await expect(page.getByRole("textbox", { name: "Other City Male", exact: true })).toHaveValue("5");
-    await expect(page.getByRole("textbox", { name: "Other City Male", exact: true })).toBeDisabled();
-    const submittedInformation = page.locator(".report-workflow-status");
-    await expect(submittedInformation).toContainText(String(submissions[0].report_id));
-    const reviewAfterSubmission = (await page.getByRole("button", { name: "Review Report Form", exact: true }).boundingBox())!;
-    expect(reviewAfterSubmission).toEqual(reviewBeforeSubmission);
-    expect((await submittedInformation.boundingBox())!.y).toBeGreaterThanOrEqual(reviewAfterSubmission.y + reviewAfterSubmission.height + 14);
     expect(JSON.stringify(records.slice(0, 3))).toBe(originalRecords);
   } finally {
     if (application) await application.close();

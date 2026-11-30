@@ -1,7 +1,7 @@
 import json
 from datetime import timedelta
 from pathlib import Path
-from uuid import uuid4
+from typing import Any
 
 import numpy as np
 import pytest
@@ -71,43 +71,34 @@ def test_stale_snapshot_or_forged_metrics_are_rejected(tmp_path: Path) -> None:
         repo.submit(**operation)
 
 
-def test_resubmission_explicitly_refreshes_counts_and_keeps_previous_snapshot(
-    tmp_path: Path,
-) -> None:
+def test_a_submitted_month_cannot_be_submitted_again(tmp_path: Path) -> None:
     service = EstablishmentRegistry(str(tmp_path), "park")
     observed(service)
     repo = EstablishmentReportRepository(service.database)
     operation = request(repo)
     first = repo.submit(**operation)
     observed(service, "additional", vector=np.array([0, 1, 0], dtype=np.float32))
-    revision = request(repo, 2)
-    revision["payload"]["status"] = "Resubmitted"
-    second = repo.submit(**revision)
-    assert first["unique_count"] == 1 and second["unique_count"] == 2
+    second = request(repo, 2)
+    # Neither the same report nor a report under a new reference can replace it.
+    for attempt in (second, {**second, "report_id": "REP-OTHER"}):
+        with pytest.raises(ValueError, match="one report per reporting month"):
+            repo.submit(**attempt)
     assert repo.submit(**operation) == first
-    assert LocalDataStore(str(tmp_path), "park").list_report_submissions()[0]["unique_count"] == 2
+    saved = LocalDataStore(str(tmp_path), "park").list_report_submissions()
+    assert [(item["report_id"], item["unique_count"]) for item in saved] == [("REP-ONE", 1)]
+    assert saved[0]["payload"]["status"] == "Submitted"
     with service.database.connection() as db:
-        assert db.execute("select count(*) from report_submission_snapshots").fetchone()[0] == 2
+        assert db.execute("select count(*) from report_submission_snapshots").fetchone()[0] == 1
 
 
-def test_demographic_revision_can_reuse_original_snapshot_after_source_retention(
-    tmp_path: Path,
-) -> None:
+def test_a_saved_report_reference_cannot_be_reused_for_another_month(tmp_path: Path) -> None:
     service = EstablishmentRegistry(str(tmp_path), "park")
     observed(service)
     repo = EstablishmentReportRepository(service.database)
-    first = request(repo)
-    repo.submit(**first)
-    service.cleanup(SUBMITTED + timedelta(days=200))
-    revised = {
-        **first,
-        "request_id": str(uuid4()),
-        "payload": {**first["payload"], "status": "Resubmitted"},
-        "now": SUBMITTED + timedelta(days=200),
-    }
-    result = repo.submit(**revised)
-    assert result["unique_count"] == 1
-    assert result["counting"]["snapshot_version"] == first["expected_snapshot_version"]
+    repo.submit(**request(repo))
+    later = SUBMITTED + timedelta(days=31)
+    with pytest.raises(ValueError, match="REP-ONE has already been submitted"):
+        repo.submit(**{**request(repo, 0), "period": "November 2026", "now": later})
 
 
 def test_only_selected_calendar_months_raw_evidence_is_consumed(tmp_path: Path) -> None:
@@ -259,3 +250,68 @@ def test_non_identifying_source_provenance_survives_detail_retention(tmp_path: P
     assert evidence["identity_confidence"] == {"high": 1}
     assert sum(evidence["matching_decisions"].values()) == 1
     assert "visitor_id" not in json.dumps(snapshot)
+
+
+def _store(tmp_path: Path) -> LocalDataStore:
+    return LocalDataStore(str(tmp_path), "park")
+
+
+def _saved(tmp_path: Path) -> dict[str, dict[str, Any]]:
+    return {item["report_id"]: item for item in _store(tmp_path).list_report_submissions()}
+
+
+def test_a_refused_upload_keeps_its_reason_and_reopens_to_be_fixed(tmp_path: Path) -> None:
+    service = EstablishmentRegistry(str(tmp_path), "park")
+    observed(service)
+    raw = OccupancyEventRepository(service.database)
+    raw.append({"event_id": "selected", "direction": "entry", "camera_id": 1}, OBSERVED.isoformat())
+    repo = EstablishmentReportRepository(service.database)
+    first = repo.submit(**request(repo))
+    assert "version" not in first
+    store = _store(tmp_path)
+    # A report TANAW has not refused cannot be reopened: one report per month, never replaced.
+    with pytest.raises(ValueError, match="did not accept"):
+        store.reopen_report_submission("REP-ONE")
+    assert store.mark_report_upload_rejected(
+        "REP-ONE", first["submission_id"], "  Totals do not match.  "
+    )
+    assert _saved(tmp_path)["REP-ONE"]["rejection_reason"] == "Totals do not match."
+    # A later refusal without a reason keeps the one TANAW gave.
+    store.mark_report_upload_rejected("REP-ONE", first["submission_id"])
+    assert _saved(tmp_path)["REP-ONE"]["rejection_reason"] == "Totals do not match."
+
+    reopened = store.reopen_report_submission("REP-ONE")
+    assert reopened["reopened_at"] is not None
+    assert reopened["sync_status"] == "upload_rejected"
+    assert "reopen_reason" not in reopened
+    # Reopening again changes nothing.
+    assert store.reopen_report_submission("REP-ONE")["reopened_at"] == reopened["reopened_at"]
+
+    fixed = repo.submit(**request(repo, report_id="REP-FIX"))
+    saved = _saved(tmp_path)
+    assert saved["REP-FIX"]["sync_status"] == "pending_cloud_sync"
+    assert saved["REP-FIX"]["reopened_at"] is None
+    assert saved["REP-ONE"]["sync_status"] == "upload_rejected"
+    assert "version" not in fixed
+    # The month's raw evidence belongs to the report being sent now.
+    with service.database.connection() as db:
+        owner = db.execute(
+            "select submitted_report_id from count_events where event_id='selected'"
+        ).fetchone()[0]
+    assert owner == "REP-FIX"
+    # The fixed report holds the month again.
+    with pytest.raises(ValueError, match="one report per reporting month"):
+        repo.submit(**request(repo, report_id="REP-THREE"))
+
+
+def test_a_report_tanaw_accepted_cannot_be_reopened(tmp_path: Path) -> None:
+    service = EstablishmentRegistry(str(tmp_path), "park")
+    observed(service)
+    repo = EstablishmentReportRepository(service.database)
+    first = repo.submit(**request(repo))
+    store = _store(tmp_path)
+    assert store.mark_report_synced("REP-ONE", first["submission_id"])
+    with pytest.raises(ValueError, match="did not accept"):
+        store.reopen_report_submission("REP-ONE")
+    with pytest.raises(LookupError):
+        store.reopen_report_submission("REP-MISSING")

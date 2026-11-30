@@ -78,6 +78,10 @@ def test_recorded_cache_replay_uses_source_time_and_completes_one_visit(tmp_path
     )
     result = replay(cache, zone)
     assert result["frame_count"] == 8
+    snapshots = result["presence_samples"]
+    assert [sample["t_seconds"] for sample in snapshots] == list(range(8))
+    assert {sample["zone_id"] for sample in snapshots} == {"main"}
+    assert [sample["count"] for sample in snapshots] == [0, 0, 1, 1, 1, 1, 0, 0]
     completed = [v for v in result["visits"] if v["status"] == "completed"]
     assert len(completed) == 1
     assert completed[0]["estimated_dwell_ms"] == 4000

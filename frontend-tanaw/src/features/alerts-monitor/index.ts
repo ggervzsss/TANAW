@@ -1,1 +1,1 @@
-export { AdminOperationsCenterPage, ITAlertsPage, ITWorkCenterPage } from "./pages";
+export { AdminRequestsPage } from "./pages";

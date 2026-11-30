@@ -10,6 +10,9 @@ from collections import Counter
 from typing import Any
 
 RESTORED_BASELINE_KEY = "restored_baseline"
+DOORWAY_CHECKPOINT_KEY = "doorway_checkpoint"
+DOORWAY_CORRECTION_ROWID_KEY = "doorway_checkpoint_correction_rowid"
+DEDUP_RESTARTED_KEY = "dedup_restarted_after_restore"
 
 _ADDITIVE_KEYS = (
     "unique_count",
@@ -29,6 +32,8 @@ def merge_restored_day(computed: dict[str, Any], baseline: dict[str, Any]) -> di
     if not _has_activity(computed):
         return {**computed, **baseline, RESTORED_BASELINE_KEY: baseline}
     merged = dict(computed)
+    if baseline.get(DEDUP_RESTARTED_KEY) is True:
+        merged[DEDUP_RESTARTED_KEY] = True
     for key in _ADDITIVE_KEYS:
         merged[key] = _int(computed.get(key)) + _int(baseline.get(key))
     for key in ("entries", "exits"):
@@ -135,6 +140,8 @@ def _merge_sources(
         target = sources.get(camera_id)
         if target is None:
             sources[camera_id] = dict(source)
+            if "open_space" in source.get("analysis_modes", []):
+                sources[camera_id]["open_space_unique_count"] = open_space_unique_count(source)
             continue
         target["analysis_modes"] = sorted(
             set(target.get("analysis_modes", [])) | set(source.get("analysis_modes", []))
@@ -143,11 +150,22 @@ def _merge_sources(
             target[key] = _optional_sum(target.get(key), source.get(key))
         for key in ("unique_count", "qualified_observations"):
             target[key] = _int(target.get(key)) + _int(source.get(key))
+        if "open_space" in target["analysis_modes"]:
+            target["open_space_unique_count"] = _int(
+                target.get("open_space_unique_count")
+            ) + open_space_unique_count(source)
         for key in ("configuration_revisions", "embedding_spaces"):
             target[key] = sorted(set(target.get(key, [])) | set(source.get(key, [])))
         for key in ("identity_confidence", "matching_decisions"):
             target[key] = dict(Counter(target.get(key, {})) + Counter(source.get(key, {})))
     return [sources[key] for key in sorted(sources)]
+
+
+def open_space_unique_count(source: dict[str, Any]) -> int:
+    if "open_space_unique_count" in source:
+        return _int(source["open_space_unique_count"])
+    # Older copies only recorded a combined count. It is area-specific for an area-only source.
+    return _int(source.get("unique_count")) if source.get("analysis_modes") == ["open_space"] else 0
 
 
 def _combined_state(first: Any, second: Any) -> Any:

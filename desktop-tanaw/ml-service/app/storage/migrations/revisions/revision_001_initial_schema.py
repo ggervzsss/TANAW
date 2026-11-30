@@ -68,7 +68,7 @@ SCHEMA_STATEMENTS = (
     create table report_submissions (
         report_id text primary key,
         submission_id text not null unique,
-        period text not null unique,
+        period text not null,
         submitted_at text not null,
         entries integer,
         exits integer,
@@ -78,8 +78,16 @@ SCHEMA_STATEMENTS = (
         payload_json text not null,
         sync_status text not null default 'pending_cloud_sync',
         synced_at text,
-        raw_purged_at text
+        raw_purged_at text,
+        rejection_reason text,
+        reopened_at text
     )
+    """,
+    # A month holds one live report. A report TANAW refused, once reopened to be fixed and sent
+    # again, stays saved as history and no longer holds the month.
+    """
+    create unique index idx_report_submissions_live_period
+        on report_submissions(period) where reopened_at is null
     """,
     """create table report_submission_snapshots (
         submission_id text primary key,
@@ -139,9 +147,12 @@ SCHEMA_STATEMENTS = (
         singleton_id integer primary key check (singleton_id = 1),
         reconciled integer not null default 0 check (reconciled in (0, 1)),
         server_revision integer check (server_revision is null or server_revision >= 1),
-        updated_at text not null
+        ledger_id text not null default (lower(hex(randomblob(16)))),
+        pending_upload_json text,
+        updated_at text
     )
     """,
+    "insert into server_backup_state (singleton_id) values (1)",
     """
     create table report_camera_totals (
         report_id text not null,

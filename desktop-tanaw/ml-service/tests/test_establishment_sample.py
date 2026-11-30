@@ -248,12 +248,32 @@ def test_sample_api_prepares_counts_that_can_be_submitted(tmp_path: Path) -> Non
         assert submitted.json()["unique_count"] == 90
 
         submission_id = submitted.json()["submission_id"]
-        refused = client.post(f"/reports/local/REP-OCT/submissions/{submission_id}/upload-rejected")
+        refused = client.post(
+            f"/reports/local/REP-OCT/submissions/{submission_id}/upload-rejected",
+            params={"enterprise_id": "park"},
+        )
         assert refused.json() == {"updated": 1}
         listed = client.get("/reports/local").json()
         assert [(item["report_id"], item["sync_status"]) for item in listed] == [
             ("REP-OCT", "upload_rejected")
         ]
+        assert "version" not in listed[0]
+        assert listed[0]["rejection_reason"] is None
+        # TANAW's reason for refusing is kept with the report.
+        client.post(
+            f"/reports/local/REP-OCT/submissions/{submission_id}/upload-rejected",
+            params={"enterprise_id": "park"},
+            json={"reason": "The totals do not match."},
+        )
+        assert client.get("/reports/local").json()[0]["rejection_reason"] == (
+            "The totals do not match."
+        )
+        # Fixing it reopens the month; an unknown report cannot be reopened.
+        assert client.post("/reports/local/REP-NONE/reopen").status_code == 404
+        reopened = client.post("/reports/local/REP-OCT/reopen")
+        assert reopened.status_code == 200, reopened.text
+        assert reopened.json()["reopened_at"]
+        assert "reopen_reason" not in reopened.json()
     finally:
         pipelines.close()
 

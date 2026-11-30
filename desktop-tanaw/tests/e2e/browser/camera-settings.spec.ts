@@ -1,6 +1,7 @@
 // Camera Settings: tabs, drafts, area editing, Add Camera, counting methods, and unsaved changes.
 import { expect, test } from "@playwright/test";
 import { openSettings, polygon, settings, setup } from "./support/cameraSetup";
+import { expectRem, rootFontSize } from "../support/type-scale";
 
 test.describe.configure({ timeout: 60_000 });
 
@@ -70,8 +71,16 @@ test("all settings tabs keep drafts, test real bridge requests and save only the
   await page.getByRole("tab", { name: "Connection", exact: true }).click();
   await page.getByLabel("Camera Username", { exact: true }).fill("draft-user");
   await page.getByLabel("Camera Password", { exact: true }).fill("draft-secret");
+  // While the connection is tested, its fields hold their values.
+  let releaseSettingsTest = () => {};
+  state.holdTest(new Promise<void>((resolve) => (releaseSettingsTest = resolve)));
   await page.getByRole("button", { name: "Test Camera Connection", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Testing connection…", exact: true })).toBeDisabled();
+  for (const label of ["Camera IP Address", "Camera Username", "Camera Password"]) await expect(page.getByLabel(label, { exact: true })).not.toBeEditable();
+  state.holdTest(null);
+  releaseSettingsTest();
   await expect(page.getByText("Camera connection verified with these settings.", { exact: false })).toBeVisible();
+  await expect(page.getByLabel("Camera Username", { exact: true })).toBeEditable();
   expect(state.requests.find((value) => value.path === "/camera/test")!.body).toMatchObject({ camera_id: 1, username: "draft-user", password: "draft-secret" });
   expect(state.profiles()[0].name).toBe("Tapo Camera");
   await page.getByRole("tab", { name: "Display", exact: true }).click();
@@ -90,7 +99,7 @@ test("all settings tabs keep drafts, test real bridge requests and save only the
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page
     .getByRole("region", { name: "My Cameras" })
-    .getByRole("button", { name: /Dahua Camera/ })
+    .getByRole("button", { name: /^Dahua Camera/ })
     .click();
   await openSettings(page);
   await page.getByRole("tab", { name: "Display", exact: true }).click();
@@ -214,7 +223,14 @@ test("Add Camera keeps the reference form and verifies connection before persist
   await expect(connection.getByText("Camera storage unavailable")).toBeVisible();
   expect(state.profiles()).toHaveLength(2);
   state.setFailWrite(false);
+  // While the camera is tested and added, the connection fields cannot change.
+  let releaseAddTest = () => {};
+  state.holdTest(new Promise<void>((resolve) => (releaseAddTest = resolve)));
   await connection.getByRole("button", { name: "Test & Add Camera" }).click();
+  await expect(connection.getByRole("button", { name: "Testing Camera…" })).toBeDisabled();
+  for (const label of ["Camera IP Address", "Camera Username", "Camera Password"]) await expect(connection.getByLabel(label, { exact: false })).not.toBeEditable();
+  state.holdTest(null);
+  releaseAddTest();
   await expect(connection).toHaveCount(0);
   await expect.poll(() => state.profiles().length).toBe(3);
   expect(state.profiles()[2]).toMatchObject({ name: "Gate Camera", zone: "", analysisMode: "open_space" });
@@ -232,12 +248,16 @@ test("Add Camera text and actions fit in a compact window in both themes", async
   const hint = modal.getByText("Example: Main Gate, Lobby, or Park");
   for (const dark of [false, true]) {
     await page.locator("html").evaluate((element, dark) => element.classList.toggle("dark", dark), dark);
-    await expect(label).toHaveCSS("font-size", "15px");
-    await expect(input).toHaveCSS("font-size", "16px");
-    await expect(mode).toHaveCSS("font-size", "16px");
-    await expect(hint).toHaveCSS("font-size", "14px");
+    // Type is in rem of the fluid root, which settles at its 15px floor in this compact window.
+    expect(await rootFontSize(page)).toBeCloseTo(15, 3);
+    await expectRem(label, 0.9375);
+    await expectRem(input, 1);
+    await expectRem(mode, 1);
+    await expectRem(hint, 0.875);
+    // DESIGN.md keeps 13px as the smallest text.
+    expect(await hint.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(13);
     await mode.click();
-    await expect(page.getByRole("option", { name: "Open Space", exact: true })).toHaveCSS("font-size", "16px");
+    await expectRem(page.getByRole("option", { name: "Open Space", exact: true }), 1);
     await mode.press("Escape");
     await expect(modal.getByRole("button", { name: "Cancel" })).toBeInViewport({ ratio: 1 });
     await expect(modal.getByRole("button", { name: "Add Camera" })).toBeInViewport({ ratio: 1 });
@@ -245,7 +265,7 @@ test("Add Camera text and actions fit in a compact window in both themes", async
   await input.fill("Gate Camera");
   await modal.getByRole("button", { name: "Add Camera" }).click();
   const connection = page.getByRole("dialog", { name: "Camera Connection" });
-  await expect(connection.getByLabel("Camera IP Address")).toHaveCSS("font-size", "16px");
+  await expectRem(connection.getByLabel("Camera IP Address"), 1);
   await expect(connection.getByRole("button", { name: "Test & Add Camera" })).toBeInViewport({ ratio: 1 });
 });
 

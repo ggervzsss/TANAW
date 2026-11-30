@@ -1,7 +1,6 @@
 import {
   ArrowLeft,
   Check,
-  ChevronRight,
   CircleAlert,
   CodeXml,
   LifeBuoy,
@@ -10,7 +9,6 @@ import {
   Monitor,
   Moon,
   Pencil,
-  Settings,
   Shield,
   SlidersHorizontal,
   Sun,
@@ -24,7 +22,10 @@ import {
   type ChangeEvent,
   type ReactNode,
 } from "react";
+import { LayoutGroup, motion } from "motion/react";
 import { Button } from "../components/Button";
+import { Skeleton } from "../components/Spinner";
+import { usePageEnter } from "../lib/page-enter";
 import type { AccountIdentity } from "./TopbarAccount";
 import "./GeneralSettings.css";
 
@@ -32,7 +33,7 @@ const settingsSections = {
   profile: { label: "Profile Information", icon: User },
   security: { label: "Password & Security", icon: Shield },
   appearance: { label: "Appearance", icon: Monitor },
-  support: { label: "Support Tickets", icon: LifeBuoy },
+  support: { label: "Requests", icon: LifeBuoy },
   developer: { label: "Developer Settings", icon: CodeXml },
   system: { label: "System Settings", icon: SlidersHorizontal },
 };
@@ -49,6 +50,9 @@ type GeneralSettingsProps = {
   children: ReactNode;
 };
 
+/** One spring for every selection highlight in Settings, so they all glide the same way. */
+const railSpring = { type: "spring", stiffness: 520, damping: 44, mass: 0.9 } as const;
+
 export function GeneralSettings({
   sections,
   active,
@@ -61,6 +65,7 @@ export function GeneralSettings({
   const sectionTitle = useId();
   const workspace = useRef<HTMLElement>(null);
   const content = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   // Block bodies: scroll methods return a Promise in current Chromium, and React treats an
   // effect's return value as its clean-up, so returning one crashes on unmount.
   useEffect(() => {
@@ -69,7 +74,8 @@ export function GeneralSettings({
   useEffect(() => {
     content.current?.scrollTo({ top: 0 });
   }, [active]);
-  const CategoryIcon = settingsSections[active].icon;
+  // The section heading stays put while the section below it fades up into place.
+  usePageEnter(body, active, { rise: 6 });
 
   return (
     <section
@@ -87,40 +93,42 @@ export function GeneralSettings({
           <ArrowLeft size={16} aria-hidden="true" />
           Back<span className="sr-only"> from General Settings</span>
         </button>
-        <div className="tanaw-settings-title">
-          <span className="tanaw-settings-emblem">
-            <Settings size={21} aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <h1
-              id={pageTitle}
-              className="font-display text-3xl leading-tight font-bold"
-            >
-              General Settings
-            </h1>
-            <p>Manage your account, security, and preferences.</p>
-          </div>
-        </div>
+        <h1 id={pageTitle} className="tanaw-settings-heading">
+          General Settings
+        </h1>
+        <p className="tanaw-settings-lede">
+          Manage your account, security, and preferences.
+        </p>
       </header>
 
       <div className="tanaw-settings-grid">
         <nav aria-label="Settings sections" className="tanaw-settings-rail">
-          {sections.map((section) => {
-            const { label, icon: Icon } = settingsSections[section];
-            return (
-              <button
-                key={section}
-                type="button"
-                aria-current={active === section ? "page" : undefined}
-                onClick={() => onSelect(section)}
-                className="tanaw-settings-link"
-              >
-                <Icon size={17} aria-hidden="true" />
-                <span>{label}</span>
-                <ChevronRight size={14} aria-hidden="true" />
-              </button>
-            );
-          })}
+          <LayoutGroup id="settings-rail">
+            {sections.map((section) => {
+              const { label, icon: Icon } = settingsSections[section];
+              const current = active === section;
+              return (
+                <button
+                  key={section}
+                  type="button"
+                  aria-current={current ? "page" : undefined}
+                  onClick={() => onSelect(section)}
+                  className="tanaw-settings-link"
+                >
+                  {current && (
+                    <motion.span
+                      layoutId="settings-rail-highlight"
+                      className="tanaw-settings-link-highlight"
+                      transition={railSpring}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <Icon size={17} aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </LayoutGroup>
         </nav>
 
         <section
@@ -130,20 +138,12 @@ export function GeneralSettings({
           data-form-scroll-container
         >
           <header className="tanaw-settings-panel-header">
-            <span className="tanaw-settings-category-icon">
-              <CategoryIcon size={19} aria-hidden="true" />
-            </span>
-            <div>
-              <h2
-                id={sectionTitle}
-                className="font-display text-xl leading-tight font-bold"
-              >
-                {settingsSections[active].label}
-              </h2>
-              <p>{description}</p>
-            </div>
+            <h2 id={sectionTitle}>{settingsSections[active].label}</h2>
+            <p>{description}</p>
           </header>
-          {children}
+          <div ref={body} className="tanaw-settings-panel-body">
+            {children}
+          </div>
         </section>
       </div>
     </section>
@@ -154,24 +154,59 @@ export function SettingsGroup({
   title,
   description,
   icon,
+  actions,
   children,
 }: {
   title: string;
   description?: string;
   icon?: ReactNode;
+  /** Status and actions that belong to the whole group, such as a save state or Reset. */
+  actions?: ReactNode;
   children: ReactNode;
 }) {
+  const heading = (
+    <>
+      <h3>
+        {icon}
+        {title}
+      </h3>
+      {description && <p>{description}</p>}
+    </>
+  );
   return (
     <section className="tanaw-settings-group">
-      <header>
-        <h3 className="flex items-center gap-2 text-sm font-bold">
-          {icon}
-          {title}
-        </h3>
-        {description && <p>{description}</p>}
-      </header>
+      {actions ? (
+        <header className="tanaw-settings-group-header">
+          <div className="min-w-0">{heading}</div>
+          <div className="tanaw-settings-group-actions">{actions}</div>
+        </header>
+      ) : (
+        <header>{heading}</header>
+      )}
       {children}
     </section>
+  );
+}
+
+/** Placeholder rows in the shape of a settings list while its data loads. */
+export function SettingsRowsSkeleton({
+  rows = 2,
+  label,
+}: {
+  rows?: number;
+  label: string;
+}) {
+  return (
+    <div role="status" className="tanaw-settings-rows-skeleton">
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: rows }, (_, row) => (
+        <div key={row}>
+          <Skeleton className="h-4 w-4 shrink-0" shape="circle" />
+          <Skeleton className="h-3.5" style={{ width: `${46 - row * 12}%` }} />
+          <Skeleton className="ml-auto h-3.5 w-14" />
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -276,24 +311,31 @@ export function SettingsImageUpload({
   );
 }
 
+/**
+ * The save bar of a settings form. It appears only while the form has unsaved changes (or is
+ * saving them), sticks to the bottom of the settings panel, and offers Discard and the form's
+ * one save action. A form with nothing to save shows no Cancel or Save buttons at all.
+ */
 export function SettingsActions({
   busy,
   saveDisabled,
   dirty,
-  onCancel,
-  detail,
+  onDiscard,
   children,
 }: {
   busy: boolean;
   saveDisabled?: boolean;
-  dirty?: boolean;
-  onCancel: () => void;
-  detail?: string;
+  dirty: boolean;
+  onDiscard: () => void;
   children: ReactNode;
 }) {
+  const open = dirty || busy;
+  // The status paragraph stays mounted while the form is clean (empty and visually hidden), so
+  // screen readers announce "Unsaved changes" when the bar appears: a live region inserted with
+  // its text already inside is often not announced.
   return (
-    <div className="tanaw-settings-actions">
-      <p role="status" className="tanaw-settings-action-status">
+    <div className={open ? "tanaw-settings-actions tanaw-enter" : "contents"}>
+      <p role="status" className={open ? "tanaw-settings-action-status" : "sr-only"}>
         {busy ? (
           <>
             <LoaderCircle
@@ -307,18 +349,18 @@ export function SettingsActions({
           <>
             <CircleAlert size={16} aria-hidden="true" /> Unsaved changes
           </>
-        ) : (
-          detail
-        )}
+        ) : null}
       </p>
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="secondary" disabled={busy} onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={busy || saveDisabled}>
-          {children}
-        </Button>
-      </div>
+      {open && (
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button variant="secondary" disabled={busy} onClick={onDiscard}>
+            Discard
+          </Button>
+          <Button type="submit" disabled={busy || saveDisabled}>
+            {children}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -344,33 +386,47 @@ export function ThemeSelector({
     >
       <fieldset className="tanaw-theme-grid">
         <legend className="sr-only">Theme</legend>
-        {themeOptions.map(({ value: option, label, icon: Icon }) => (
-          <label
-            className="tanaw-theme-option"
-            key={option}
-            data-theme-option={option}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={option}
-              checked={value === option}
-              onChange={() => onChange(option)}
-            />
-            <span className="tanaw-theme-preview" aria-hidden="true">
-              <span />
-              <span />
-              <span />
-            </span>
-            <span className="tanaw-theme-label">
-              <Icon size={16} aria-hidden="true" />
-              {label}
-              {value === option && (
-                <Check size={16} className="ml-auto" aria-hidden="true" />
-              )}
-            </span>
-          </label>
-        ))}
+        <LayoutGroup id="settings-theme">
+          {themeOptions.map(({ value: option, label, icon: Icon }) => {
+            const selected = value === option;
+            return (
+              <label
+                className="tanaw-theme-option"
+                key={option}
+                data-theme-option={option}
+              >
+                <input
+                  type="radio"
+                  name={name}
+                  value={option}
+                  checked={selected}
+                  onChange={() => onChange(option)}
+                />
+                <span className="tanaw-theme-frame" aria-hidden="true">
+                  {selected && (
+                    <motion.span
+                      layoutId="settings-theme-ring"
+                      className="tanaw-theme-ring"
+                      transition={railSpring}
+                    />
+                  )}
+                  <span className="tanaw-theme-preview">
+                    <span />
+                    <span />
+                    <span />
+                  </span>
+                </span>
+                <span className="tanaw-theme-label">
+                  <Icon size={15} aria-hidden="true" />
+                  {label}
+                  {selected && (
+                    <Check size={15} className="ml-auto" aria-hidden="true" />
+                  )}
+                </span>
+              </label>
+            );
+          })}
+        </LayoutGroup>
       </fieldset>
     </SettingsGroup>
   );

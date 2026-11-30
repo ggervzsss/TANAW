@@ -3,6 +3,7 @@ import type { Camera } from "../../../types/enterprise";
 import type { CameraFormValues } from "../types/camera";
 import { getValidationWarnings } from "../utils/camera-validation";
 import { validateCameraForm, type CameraFormErrors } from "../utils/camera-form-validation";
+import { cameraConnectionFailureErrors } from "../utils/camera-connection-errors";
 import { isCameraPreviewReady } from "../utils/camera-live-state";
 import { CAMERA_IP_CONFLICT_MESSAGE, canonicalizeCameraIp, findCameraIpConflict } from "../utils/camera-ip-uniqueness";
 import { cameraConfigurationLimitMessage, DEFAULT_ENTERPRISE_CAMERA_LIMIT, hasReachedCameraConfigurationLimit } from "../utils/camera-capacity";
@@ -26,6 +27,7 @@ import { notifyError, notifyInfo, notifySuccess, notifyWarning } from "../../toa
 import { useCameraRuntimeController } from "./useCameraRuntimeController";
 import { createBackoffPoller } from "../../../utils/backoff-poller";
 import { useBackupRestoreGeneration } from "../../sync/hooks/useBackupRestoreGeneration";
+import { reportDesktopEvent } from "../../sync/services/connection-gap";
 
 type CameraManagementOptions = {
   cameras: Camera[];
@@ -262,6 +264,7 @@ export function useCameraManagement({ cameras, setCameras, storageKey }: CameraM
       lastPersistedCameraFingerprintRef.current = getCameraStorageFingerprint(savedCameras);
       setCameras((current) => current.map((camera) => (camera.id === cameraId ? savedCamera : camera)));
       setCameraError(savedCamera.id, null);
+      void reportDesktopEvent(countingConfigChanged && !hasOtherProfileChanges ? "counting_area_changed" : "camera_changed", { cameraName: savedCamera.name });
     } catch (error) {
       setCameraAction(cameraId);
       const message = shouldUpdateCounting ? getTripwireSaveErrorMessage(error) : toErrorMessage(error);
@@ -361,17 +364,21 @@ export function useCameraManagement({ cameras, setCameras, storageKey }: CameraM
     }
 
     let chosenStream = newCameraNode.rtsp;
+    let connectionErrors: CameraFormErrors | null = null;
     try {
       const result = await testCameraConnection(mlBaseUrl, newCameraNode, storageKey);
-      if (!result.ok) throw new Error(result.message);
-      chosenStream = result.stream_url || chosenStream;
+      if (result.ok) chosenStream = result.stream_url || chosenStream;
+      else connectionErrors = cameraConnectionFailureErrors(result, newCameraNode.cameraBrand);
     } catch (error) {
+      connectionErrors = { connection: toErrorMessage(error) };
+    }
+    if (connectionErrors) {
       try {
         await deleteCameraCredential(storageKey, newCameraNode.id);
       } catch {
         // The connection error remains the actionable failure for the user.
       }
-      setCameraFormErrors({ rtsp: toErrorMessage(error) });
+      setCameraFormErrors(connectionErrors);
       setIsValidating(false);
       return;
     }
@@ -383,7 +390,7 @@ export function useCameraManagement({ cameras, setCameras, storageKey }: CameraM
       lastPersistedCameraFingerprintRef.current = getCameraStorageFingerprint(savedCameras);
     } catch (error) {
       await deleteCameraCredential(storageKey, newCameraNode.id).catch(() => undefined);
-      setCameraFormErrors({ rtsp: toErrorMessage(error) });
+      setCameraFormErrors({ connection: toErrorMessage(error) });
       setIsValidating(false);
       return;
     }
@@ -396,6 +403,7 @@ export function useCameraManagement({ cameras, setCameras, storageKey }: CameraM
     setIsValidating(false);
     setShowAddModal(false);
     notifySuccess("Camera added and connection verified.");
+    void reportDesktopEvent("camera_added", { cameraName: verifiedCameraNode.name });
   };
 
   const confirmDeleteCamera = async () => {
@@ -414,10 +422,12 @@ export function useCameraManagement({ cameras, setCameras, storageKey }: CameraM
         return next;
       });
       removeCameraRuntimeState(cameraId);
-      setActiveCamId(updated[0]?.id ?? null);
+      // Deleting another camera from its row keeps the one being watched; deleting the watched one moves to the first left.
+      setActiveCamId((current) => (current !== cameraId && updated.some((camera) => camera.id === current) ? current : (updated[0]?.id ?? null)));
       setIsEditMode(false);
       setCameraPendingDelete(null);
       notifySuccess("Camera removed.");
+      void reportDesktopEvent("camera_removed", { cameraName: cameraPendingDelete.name });
     } catch (error) {
       setCameraError(cameraId, toErrorMessage(error));
       notifyError("Camera could not be removed. Check Camera Setup and try again.");
@@ -444,6 +454,8 @@ export function useCameraManagement({ cameras, setCameras, storageKey }: CameraM
     configuredCameraLimit,
     confirmDeleteCamera,
     counts,
+    /** The saved cameras are still being read from the local service for the first time. */
+    camerasLoading: !hydratedFromStorage && !serviceError,
     runtimeReady: Boolean(activeState),
     area: activeState?.area ?? null,
     credentialMetadata,

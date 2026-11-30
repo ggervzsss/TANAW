@@ -1,5 +1,6 @@
 export type SystemLogPeriod = string;
 import type { EstablishmentSummary } from "../features/camera/services/establishment.types";
+import type { ApiSchemas } from "../contracts/api";
 
 export type Metrics = {
   entries: number | null;
@@ -59,7 +60,18 @@ export type ReportRecord = {
   notes?: string;
   auditTrail?: AuditEntry[];
   remarks?: string | null;
+  /** TANAW's code for the report, shown to people, once known. Else `id`. */
+  reference?: string;
+  /** Staff's review state in TANAW, once known. */
+  reviewStatus?: ReportReviewStatus;
+  /** TANAW's reason for refusing the upload, kept on this computer. */
+  rejectionReason?: string | null;
+  /** When this refused report was reopened to be fixed; the month then waits for the fixed report. */
+  reopenedAt?: string | null;
 };
+
+/** Staff's review state of a sent report, as TANAW names it. */
+export type ReportReviewStatus = ApiSchemas["IntakeReportSummary"]["status"];
 
 export type ProcessingProfile = "auto" | "compatibility" | "balanced" | "high_accuracy" | "emergency";
 export type ReIdMode = "auto" | "off" | "fast" | "quality";
@@ -126,6 +138,16 @@ export type Camera = CameraConnectionAndProcessing & ({ analysisMode?: "entrance
 export type ThemePreference = "light" | "dark" | "system";
 export type EnterpriseView = "dashboard" | "cameras" | "reports" | "profile" | "security" | "notifications" | "tickets" | "settings" | "help";
 
+/**
+ * Where a notification opens: a page and, when the notification is about one thing, that thing
+ * (a reporting month, a report, a camera, a request). See `notificationTarget`.
+ */
+export type NotificationTarget =
+  | { view: "reports"; params: { tab: "create"; period?: string } | { tab: "history"; reportId?: string } }
+  | { view: "cameras"; params: { cameraId?: number } }
+  | { view: "tickets"; params: { requestId?: string } }
+  | { view: "dashboard" | "profile" | "security" | "notifications"; params: Record<string, never> };
+
 export type EnterpriseNotification = {
   id: number;
   backendId?: string;
@@ -134,5 +156,5 @@ export type EnterpriseNotification = {
   time: string;
   sortTime?: number;
   read: boolean;
-  target: EnterpriseView;
+  target: NotificationTarget;
 };

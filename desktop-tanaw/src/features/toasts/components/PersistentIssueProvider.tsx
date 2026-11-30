@@ -47,7 +47,7 @@ export function PersistentIssueViewport({ issues }: { issues: PersistentIssue[] 
 
   return (
     <div
-      className="tanaw-connection-notice pointer-events-none fixed right-4 bottom-4 z-3000 flex max-h-[calc(100vh-var(--tanaw-topbar-height)-2rem)] w-[min(360px,calc(100vw-2rem))] flex-col gap-2 overflow-y-auto"
+      className="tanaw-connection-notice pointer-events-none fixed right-4 bottom-4 z-1050 flex max-h-[calc(100vh-var(--tanaw-topbar-height)-2rem)] w-[min(22rem,calc(100vw-2rem))] flex-col gap-2 overflow-y-auto"
       aria-label="Current system issues"
     >
       {issues.map((issue) => (
@@ -65,10 +65,10 @@ export function PersistentIssueNotice({ issue }: { issue: PersistentIssue }) {
     <div
       role={isError ? "alert" : "status"}
       aria-live={isError ? "assertive" : "polite"}
-      className={`animate-in slide-in-from-right-5 fade-in flex items-start gap-3 rounded-xl border border-l-4 bg-white/97 px-3.5 py-3 shadow-[0_16px_40px_rgba(15,23,42,0.22)] backdrop-blur dark:bg-slate-900/97 ${
+      className={`animate-in slide-in-from-right-5 fade-in flex items-start gap-3 rounded-xl border bg-white/97 px-3.5 py-3 shadow-[0_16px_40px_rgba(15,23,42,0.22)] backdrop-blur dark:bg-slate-900/97 ${
         isError
-          ? "border-red-200 border-l-red-600 text-red-950 dark:border-red-400/25 dark:border-l-red-400 dark:text-red-100"
-          : "border-amber-200 border-l-amber-500 text-amber-950 dark:border-amber-300/25 dark:border-l-amber-300 dark:text-amber-100"
+          ? "border-red-200 text-red-950 dark:border-red-400/25 dark:text-red-100"
+          : "border-amber-200 text-amber-950 dark:border-amber-300/25 dark:text-amber-100"
       }`}
     >
       <Icon
@@ -77,8 +77,8 @@ export function PersistentIssueNotice({ issue }: { issue: PersistentIssue }) {
         aria-hidden="true"
       />
       <div className="min-w-0">
-        <p className="text-[11px] leading-tight font-black tracking-wide uppercase">{issue.title}</p>
-        <p className="mt-1 text-xs leading-relaxed font-semibold opacity-85">{issue.message}</p>
+        <p className="text-sm leading-tight font-bold">{issue.title}</p>
+        <p className="mt-1 text-[0.8125rem] leading-relaxed font-medium opacity-90">{issue.message}</p>
       </div>
     </div>
   );

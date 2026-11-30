@@ -3,6 +3,7 @@ from pathlib import Path
 from threading import Event
 
 import numpy as np
+from support.cameras import doorway_crossing
 
 from app.camera.camera_manager import CameraProcessingManager
 from app.camera.models import ProcessingSession
@@ -43,7 +44,7 @@ def test_doorway_and_area_camera_paths_link_to_one_establishment_visitor(tmp_pat
             1.0,
             "motion",
         )
-        door._persist_count_event(session, track, "entry", event_id="crossing")
+        door._persist_count_event(session, track, "entry", crossing=doorway_crossing())
 
         config = CameraStartRequest(
             camera_id=2,

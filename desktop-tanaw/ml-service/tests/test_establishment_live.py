@@ -87,6 +87,16 @@ def test_live_occupancy_adds_the_door_balance_and_zone_presence(registry):
     ]
 
 
+def test_zone_presence_hold_counts_live_and_leaves_history_observed(registry):
+    pipelines, setup = registry
+    area = zone_state(1, 2)
+    area["area"]["observed_track_ids"] = [1]
+    cameras(setup, (1, "open_space", area))
+
+    assert pipelines.establishment_live(NOW)["occupancy"] == 2
+    assert pipelines._establishment_live_locked(NOW, observed_only=True)["occupancy"] == 1
+
+
 def test_offline_camera_is_left_out_and_reported(registry):
     pipelines, setup = registry
     enter(pipelines._establishment_registry, 4)

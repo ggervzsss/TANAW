@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Download, FileText, Maximize, Printer, Ratio, X, ZoomIn, ZoomOut } from "lucide-react";
 import { ModalPortal } from "../../../components/ModalPortal";
@@ -7,7 +7,6 @@ import { downloadDotReportPdf, type DotReportPdf } from "../utils/pdf";
 import { formatReportingPeriodLabel } from "../utils/reporting-period";
 import { VAR1_COLUMN_WEIGHTS, VAR1_NOTE, VAR1_RESIDENCES, VAR1_SEX_COLUMNS, var1DailyCells, var1DataNotes, var1Days, var1MonthlyCells } from "../model/var1";
 import { useReportPreviewZoom, REPORT_PAPER_WIDTH } from "../hooks/useReportPreviewZoom";
-import { CountingDetails } from "./CountingDetails";
 
 type Props = {
   demo: DemoBreakdown;
@@ -20,10 +19,16 @@ type Props = {
   period: SystemLogPeriod;
   reportId?: string;
   validationMessage?: string | null;
+  /**
+   * Replaces Print and Download PDF at the foot of the preview. A month not submitted yet
+   * (Pending or Missing) shows only Submit Form here; Print and Download PDF appear once the
+   * report is Submitted or Consolidated.
+   */
+  actions?: ReactNode;
 };
 const PAPER_WIDTH = REPORT_PAPER_WIDTH;
 
-export function DotFormModal({ onClose, enterpriseName, period, metrics, demo, origins, notes, attractionType, reportId = "TANAW-DRAFT", validationMessage = null }: Props) {
+export function DotFormModal({ onClose, enterpriseName, period, metrics, demo, origins, notes, attractionType, reportId = "TANAW-DRAFT", validationMessage = null, actions }: Props) {
   const reduceMotion = useReducedMotion();
   const dialog = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -95,8 +100,8 @@ export function DotFormModal({ onClose, enterpriseName, period, metrics, demo, o
           style={{ pointerEvents: closing ? "none" : undefined }}
         >
           <header className="var1-viewer-header">
-            <FileText className="var1-viewer-icon" fill="currentColor" stroke="white" aria-hidden="true" />
-            <div>
+            <FileText className="var1-viewer-icon" aria-hidden="true" />
+            <div className="var1-viewer-title">
               <h2 id="var1-review-title">Review Report Form</h2>
               <p>Check the report before download / submitting the official PDF</p>
             </div>
@@ -115,40 +120,39 @@ export function DotFormModal({ onClose, enterpriseName, period, metrics, demo, o
                 <Var1ReportDocument report={report} />
               </div>
             </div>
-            <details className="var1-supporting-details">
-              <summary>Report details and camera evidence</summary>
-              <CountingDetails metrics={metrics} />
-              {notes && <p>{notes}</p>}
-            </details>
           </div>
           <footer className="var1-viewer-footer">
             <div className="var1-zoom-controls">
-              <button type="button" className="reports-button" onClick={() => changeZoom(-0.1)} disabled={zoom <= minZoom + 0.001}>
+              <button type="button" className="reports-button" title="Zoom Out" onClick={() => changeZoom(-0.1)} disabled={zoom <= minZoom + 0.001}>
                 <ZoomOut aria-hidden="true" />
-                Zoom Out
+                <span className="var1-zoom-label">Zoom Out</span>
               </button>
-              <button type="button" className="reports-button" onClick={() => changeZoom(0.1)} disabled={zoom >= maxZoom - 0.001}>
+              <button type="button" className="reports-button" title="Zoom In" onClick={() => changeZoom(0.1)} disabled={zoom >= maxZoom - 0.001}>
                 <ZoomIn aria-hidden="true" />
-                Zoom In
+                <span className="var1-zoom-label">Zoom In</span>
               </button>
-              <button type="button" className="reports-button" onClick={fitToPage}>
+              <button type="button" className="reports-button" title="Fit to Page" onClick={fitToPage}>
                 <Maximize aria-hidden="true" />
-                Fit to Page
+                <span className="var1-zoom-label">Fit to Page</span>
               </button>
-              <button type="button" className="reports-button" onClick={actualSize}>
+              <button type="button" className="reports-button" title="Actual Size (100%)" onClick={actualSize}>
                 <Ratio aria-hidden="true" />
-                Actual Size (100%)
+                <span className="var1-zoom-label">Actual Size (100%)</span>
               </button>
             </div>
             <div className="var1-export-controls">
-              <button type="button" className="reports-button" disabled={Boolean(validationMessage)} onClick={() => window.print()}>
-                <Printer aria-hidden="true" />
-                Print
-              </button>
-              <button type="button" className="reports-button reports-primary" disabled={Boolean(validationMessage)} onClick={() => downloadDotReportPdf(report)}>
-                <Download aria-hidden="true" />
-                Download PDF
-              </button>
+              {actions ?? (
+                <>
+                  <button type="button" className="reports-button" disabled={Boolean(validationMessage)} onClick={() => window.print()}>
+                    <Printer aria-hidden="true" />
+                    Print
+                  </button>
+                  <button type="button" className="reports-button reports-primary" disabled={Boolean(validationMessage)} onClick={() => downloadDotReportPdf(report)}>
+                    <Download aria-hidden="true" />
+                    Download PDF
+                  </button>
+                </>
+              )}
             </div>
           </footer>
         </motion.div>

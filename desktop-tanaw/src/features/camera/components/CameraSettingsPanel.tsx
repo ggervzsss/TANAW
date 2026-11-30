@@ -1,23 +1,29 @@
 import { useEffect, useRef, useState, type ReactNode, type Dispatch, type SetStateAction } from "react";
 import { CircleDot, Wifi, ScanLine, List, Wrench, Video, X, Pencil, Info } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { DesignSwitch } from "../../../components/DesignSwitch";
+import { SkeletonText, cn, useSkeletonReveal } from "../../../ui-kit";
+import { useCameraMorph } from "../hooks/useCameraMorph";
 import { SelectDropdown } from "../../../components/SelectDropdown";
 import { CAMERA_BRANDS, updateCameraConnection, validateCameraConnection } from "../utils/camera-connection";
 import { CAMERA_MODE_LABEL, CAMERA_MODE_OPTIONS, CAMERA_PLACEMENT_NOTE, cameraModeDescription, cameraModeName } from "../utils/camera-mode";
 import { DEFAULT_ROI, FIXED_DETECTION_SETTINGS, getDefaultTripwires } from "../model/camera-management";
 import { cameraDisplayKey, readCameraDisplay } from "../model/camera-display";
 import { validateOpenSpace } from "../utils/open-space";
-import { centeredZone, deleteZonePoint, withZonePolygon } from "../utils/open-space-editor";
+import { centeredZone, deleteZonePoint, insertZonePointAfter, withZonePolygon } from "../utils/open-space-editor";
 import { CameraConnectionFields } from "./CameraConnectionFields";
 import { CameraMonitoringPanel } from "./CameraMonitoringPanel";
 import { CameraVideoPreview, type CameraPreviewState } from "./CameraVideoPreview";
 import { OpenSpaceZoneControls } from "./OpenSpaceZoneControls";
+import type { ZonePointFocusRequest } from "./OpenSpaceOverlay";
 import { PasswordVisibilityInput } from "./PasswordVisibilityInput";
 import { CameraDialog } from "./CameraDialog";
 import { getMlCameraStates, getMlHealth, getMlServiceStatus, testCameraConnection } from "../services/ml-service";
 import type { CameraPreviewPanelProps } from "./CameraPreviewPanel";
 import type { Camera, OpenSpaceSettings } from "../../../types/enterprise";
 import { notifyError, notifyWarning } from "../../toasts/services/toast-service";
+import type { CameraFormErrors } from "../utils/camera-form-validation";
+import { cameraConnectionFailureErrors, cameraErrorFocusTarget, clearEditedFieldErrors } from "../utils/camera-connection-errors";
 
 const tabs = [
   { id: "information", label: "Information", icon: CircleDot },
@@ -32,8 +38,14 @@ type Props = CameraPreviewPanelProps & { activeCam: Camera; editForm: Camera; in
 export function CameraSettingsPanel(props: Props) {
   const { activeCam, editForm, onEditFormChange, onCancelEdit, onSave, counts, area, health, detections, streamUrl, hasStoredPassword, storageKey = "tanaw-camera" } = props;
   const [tab, setTab] = useState<Tab>("information");
+  const reduceMotion = useReducedMotion() ?? false;
+  const identityIconRef = useRef<HTMLSpanElement>(null);
+  const identityTitleRef = useRef<HTMLHeadingElement>(null);
+  useCameraMorph(identityIconRef, `camera-icon-${activeCam.id}`);
+  useCameraMorph(identityTitleRef, `camera-title-${activeCam.id}`);
   const [editorForm, setEditorForm] = useState<Camera | null>(null);
   const [selectedZonePoint, setSelectedZonePoint] = useState<number | null>(null);
+  const [zonePointFocus, setZonePointFocus] = useState<ZonePointFocusRequest | null>(null);
   const [previewState, setPreviewState] = useState<CameraPreviewState>(props.initialPreviewState ?? "connecting");
   const editorHistory = useRef<Camera[]>([]);
   const editorInitial = useRef<Camera | null>(null);
@@ -58,8 +70,16 @@ export function CameraSettingsPanel(props: Props) {
   const [testing, setTesting] = useState(false);
   const [diagnosing, setDiagnosing] = useState(false);
   const [diagnosticResult, setDiagnosticResult] = useState<string[] | null>(null);
+  // The diagnostics result fades in where its placeholder lines stood, when they were seen.
+  const diagnosticsReveal = useSkeletonReveal(diagnosing && !diagnosticResult);
   const [feedback, setFeedback] = useState<{ error: boolean; message: string } | null>(null);
   const [validation, setValidation] = useState<string | null>(null);
+  // A failed connection test that belongs to one field: the IP or stream address, or the login.
+  const [connectionErrors, setConnectionErrors] = useState<CameraFormErrors>({});
+  const changeConnection = (next: Camera) => {
+    setConnectionErrors((errors) => clearEditedFieldErrors(errors, editForm, next));
+    onEditFormChange(next);
+  };
   const busy = props.isSaving || saving || reconnecting || testing || diagnosing || props.isStopping;
   const dirty = JSON.stringify(editForm) !== initial.current || JSON.stringify(display) !== JSON.stringify(initialDisplay.current) || countingEnabled !== initialCounting.current;
   const cameraLabel = `CAM-${String(activeCam.id).padStart(3, "0")}`;
@@ -80,8 +100,9 @@ export function CameraSettingsPanel(props: Props) {
                   ? "Connected"
                   : activeCam.status;
   const isLive = videoStatus === "Live";
-  const ready = counts.running && previewState === "live" && (detections.frame_width ?? 0) > 0 && (detections.frame_height ?? 0) > 0;
+  const ready = previewState === "live";
   const zoneError = editorForm?.analysisMode === "open_space" ? (editorForm.openSpace ? validateOpenSpace(editorForm.openSpace) : "Draw a monitored area first.") : null;
+  const zoneAfterInsertion = editorForm?.openSpace && selectedZonePoint !== null ? insertZonePointAfter(editorForm.openSpace, selectedZonePoint) : null;
   const zoneAfterDeletion = editorForm?.openSpace && selectedZonePoint !== null ? deleteZonePoint(editorForm.openSpace, selectedZonePoint) : null;
   const cancelSettings = () => {
     if (!busy) {
@@ -95,6 +116,21 @@ export function CameraSettingsPanel(props: Props) {
   dirtyRef.current = dirty;
   const closeRef = useRef(cancelSettings);
   closeRef.current = cancelSettings;
+  const sectionRef = useRef<HTMLElement>(null);
+  // Opened over the camera page: focus moves into Settings, and a click on the blurred page around
+  // it closes Settings the way Cancel does (asking first when there are unsaved changes).
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return undefined;
+    section.focus({ preventScroll: true });
+    const layer = section.parentElement;
+    if (!layer?.classList.contains("camera-settings-layer")) return undefined;
+    const outside = (event: PointerEvent) => {
+      if (event.target === layer) closeRef.current();
+    };
+    layer.addEventListener("pointerdown", outside);
+    return () => layer.removeEventListener("pointerdown", outside);
+  }, []);
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector('[role="dialog"], [role="listbox"]')) {
@@ -104,7 +140,7 @@ export function CameraSettingsPanel(props: Props) {
     };
     const navigate = (event: MouseEvent) => {
       const target = (event.target as HTMLElement).closest<HTMLElement>(
-        '[data-topbar-navigation], [data-account-navigation], nav[aria-label="Enterprise mobile navigation"] button, a[href]',
+        '[data-topbar-navigation], [data-account-navigation], [data-notification-navigation], nav[aria-label="Enterprise mobile navigation"] button, a[href]',
       );
       if (!target || !dirtyRef.current || bypassNavigation.current || target.getAttribute("data-topbar-navigation") === "cameras") return;
       event.preventDefault();
@@ -137,27 +173,35 @@ export function CameraSettingsPanel(props: Props) {
     editorInitial.current = structuredClone(draft);
     editorHistory.current = [];
     setSelectedZonePoint(null);
+    setZonePointFocus(null);
     setEditorForm(draft);
   };
   const checkpoint = () => {
     if (editorForm) editorHistory.current.push(structuredClone(editorForm));
   };
   const updateEditor: Dispatch<SetStateAction<Camera | null>> = (next) => setEditorForm((current) => (typeof next === "function" ? next(current) : next));
-  const changeZone = (openSpace: OpenSpaceSettings) => {
+  const changeZone = (openSpace: OpenSpaceSettings, pointToFocus: number | null = null) => {
     if (editorForm?.analysisMode !== "open_space") return;
     if (JSON.stringify(openSpace) === JSON.stringify(editorForm.openSpace)) return;
     checkpoint();
     setEditorForm({ ...editorForm, openSpace });
-    setSelectedZonePoint(null);
+    setSelectedZonePoint(pointToFocus);
+    setZonePointFocus(pointToFocus === null ? null : { index: pointToFocus, onFocused: () => setZonePointFocus(null) });
   };
   const removeZonePoint = () => {
-    if (zoneAfterDeletion) changeZone(zoneAfterDeletion);
+    if (zoneAfterDeletion && selectedZonePoint !== null) {
+      changeZone(zoneAfterDeletion, Math.min(selectedZonePoint, zoneAfterDeletion.polygon.length - 1));
+    }
+  };
+  const addZonePoint = () => {
+    if (ready && zoneAfterInsertion && selectedZonePoint !== null) changeZone(zoneAfterInsertion, selectedZonePoint + 1);
   };
   const undoEditor = () => {
     let previous = editorHistory.current.pop();
     while (previous && JSON.stringify(previous) === JSON.stringify(editorForm)) previous = editorHistory.current.pop();
     if (previous) {
       setSelectedZonePoint(null);
+      setZonePointFocus(null);
       setEditorForm(previous);
     }
   };
@@ -188,12 +232,22 @@ export function CameraSettingsPanel(props: Props) {
     }
     setTesting(true);
     setFeedback(null);
+    setConnectionErrors({});
     try {
       const status = await getMlServiceStatus();
       const result = await testCameraConnection(status.baseUrl, editForm, storageKey, { draft: true });
       // Keep the stream address that answered; it is saved with the other changes.
       if (result.ok && result.stream_url && result.stream_url !== editForm.rtsp) onEditFormChange({ ...editForm, rtsp: result.stream_url });
-      setFeedback({ error: !result.ok, message: result.ok ? "Camera connection verified with these settings. Changes have not been saved." : result.message });
+      const errors = result.ok ? {} : cameraConnectionFailureErrors(result, editForm.cameraBrand);
+      if (errors.connection || result.ok) {
+        setFeedback({ error: !result.ok, message: result.ok ? "Camera connection verified with these settings. Changes have not been saved." : (errors.connection ?? result.message) });
+      } else {
+        setConnectionErrors(errors);
+        const target = cameraErrorFocusTarget(errors);
+        requestAnimationFrame(() =>
+          document.querySelector<HTMLElement>(target === "password" ? "#settings-camera-password" : '#camera-panel-connection input[aria-invalid="true"]')?.focus(),
+        );
+      }
     } catch (issue) {
       setFeedback({ error: true, message: messageOf(issue) });
     } finally {
@@ -263,26 +317,27 @@ export function CameraSettingsPanel(props: Props) {
     }
   };
   return (
-    <section className="camera-settings design-card" aria-label="Camera Settings">
+    <section ref={sectionRef} tabIndex={-1} className="camera-settings design-card" aria-label="Camera Settings">
       <header className="camera-settings-heading">
         <div>
-          <span>SELECTED CAMERA ONLY</span>
           <h1>Camera Settings</h1>
           <p>Update how this camera is configured.</p>
         </div>
         <button type="button" className="design-icon-button" aria-label="Close Camera Settings" disabled={busy} onClick={cancelSettings}>
-          <X size={32} />
+          <X size={22} aria-hidden="true" />
         </button>
       </header>
       <div className="camera-settings-identity">
-        <Video size={36} />
+        <span ref={identityIconRef} className="camera-settings-identity-icon" aria-hidden="true">
+          <Video size={20} />
+        </span>
         <div>
-          <h2>{activeCam.name}</h2>
+          <h2 ref={identityTitleRef}>{activeCam.name}</h2>
           <p>
             {cameraLabel} · {activeCam.zone || "No location assigned"}
           </p>
         </div>
-        <span className={`camera-status ${isLive ? "is-live" : ""}`} role="status">
+        <span className={`camera-status ${isLive ? "is-live" : ""}`} data-tone={statusTone(videoStatus)} role="status">
           {videoStatus}
         </span>
       </div>
@@ -300,6 +355,7 @@ export function CameraSettingsPanel(props: Props) {
               onClick={() => {
                 setTab(id);
                 setFeedback(null);
+                setConnectionErrors({});
               }}
               onKeyDown={(event) => {
                 const next =
@@ -319,7 +375,15 @@ export function CameraSettingsPanel(props: Props) {
                 }
               }}
             >
-              <Icon />
+              {tab === id && (
+                <motion.span
+                  className="camera-settings-tab-indicator"
+                  aria-hidden="true"
+                  layoutId={`camera-settings-tab-indicator-${activeCam.id}`}
+                  transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 42, mass: 0.9 }}
+                />
+              )}
+              <Icon size={18} aria-hidden="true" />
               <span>{label}</span>
             </button>
           ))}
@@ -396,19 +460,29 @@ export function CameraSettingsPanel(props: Props) {
                   {videoStatus}
                 </span>
               </p>
-              <CameraConnectionFields value={editForm} hostError={props.cameraIpError} onChange={(connection) => onEditFormChange({ ...editForm, ...connection })} />
+              <CameraConnectionFields
+                value={editForm}
+                hostError={props.cameraIpError ?? connectionErrors.cameraHost}
+                streamError={connectionErrors.rtsp}
+                readOnly={busy}
+                onChange={(connection) => changeConnection({ ...editForm, ...connection })}
+              />
               <Field label="Camera Username" htmlFor="settings-username">
                 <input
                   id="settings-username"
                   autoComplete="username"
                   value={editForm.username ?? ""}
+                  readOnly={busy}
                   placeholder="Enter camera username"
-                  onChange={(event) => onEditFormChange({ ...editForm, username: event.target.value })}
+                  aria-invalid={Boolean(connectionErrors.credentials)}
+                  aria-describedby={connectionErrors.credentials ? "settings-camera-password-error" : undefined}
+                  onChange={(event) => changeConnection({ ...editForm, username: event.target.value })}
                 />
               </Field>
-              <Field label="Camera Password" htmlFor="settings-camera-password">
-                <PasswordVisibilityInput id="settings-camera-password" variant="modal" autoComplete="new-password"
-                  value={editForm.password ?? ""} placeholder="Enter new password (optional)" onChange={(password) => onEditFormChange({ ...editForm, password })} />
+              <Field label="Camera Password" htmlFor="settings-camera-password" error={connectionErrors.credentials}>
+                <PasswordVisibilityInput id="settings-camera-password" variant="modal" autoComplete="new-password" readOnly={busy}
+                  hasError={Boolean(connectionErrors.credentials)} ariaDescribedBy={connectionErrors.credentials ? "settings-camera-password-error" : undefined}
+                  value={editForm.password ?? ""} placeholder="Enter new password (optional)" onChange={(password) => changeConnection({ ...editForm, password })} />
                 {hasStoredPassword && <small>Password configured. Leave blank to keep it unchanged.</small>}
               </Field>
               <button className="design-button full-width" type="button" disabled={busy || props.isTesting} onClick={() => void testConnection()}>
@@ -442,7 +516,7 @@ export function CameraSettingsPanel(props: Props) {
               <p className="design-note">{CAMERA_PLACEMENT_NOTE}</p>
               <SectionHeading title="Monitored Area" description="Choose where this camera should count people." />
               <button className="design-button full-width" type="button" onClick={openEditor}>
-                <Pencil size={20} /> Edit Counting Area
+                <Pencil size={17} aria-hidden="true" /> Edit Counting Area
               </button>
               <p className="design-note">Test your area after changing it. Changes apply to this camera when you save.</p>
             </>
@@ -453,7 +527,7 @@ export function CameraSettingsPanel(props: Props) {
               <DesignSwitch label="Show Detected People" description="Display boxes around detected people." checked={display.people} onChange={(people) => setDisplay({ ...display, people })} />
               <DesignSwitch label="Show Counting Area" description="Display the boundary of the monitored area." checked={display.area} onChange={(area) => setDisplay({ ...display, area })} />
               <p className="settings-display-note">
-                <Info size={20} />
+                <Info size={18} aria-hidden="true" />
                 These display preferences apply to {activeCam.name} only.
               </p>
             </>
@@ -484,8 +558,13 @@ export function CameraSettingsPanel(props: Props) {
                   {diagnosing ? "Running Diagnostics…" : "Run Diagnostics"}
                 </button>
               </div>
+              {diagnosing && !diagnosticResult && (
+                <div className="camera-diagnostics camera-diagnostics--loading" aria-hidden="true">
+                  <SkeletonText lines={5} />
+                </div>
+              )}
               {diagnosticResult && (
-                <ul className="camera-diagnostics" aria-label="Camera diagnostics">
+                <ul className={cn("camera-diagnostics", diagnosticsReveal)} aria-label="Camera diagnostics">
                   {diagnosticResult.map((line) => (
                     <li key={line}>{line}</li>
                   ))}
@@ -573,6 +652,8 @@ export function CameraSettingsPanel(props: Props) {
               onEditCheckpoint={checkpoint}
               selectedZonePoint={selectedZonePoint}
               onSelectZonePoint={setSelectedZonePoint}
+              onAddZonePoint={addZonePoint}
+              zonePointFocus={zonePointFocus}
               onPreviewStateChange={setPreviewState}
               streamUrl={streamUrl}
               displayPreferences={display}
@@ -584,11 +665,13 @@ export function CameraSettingsPanel(props: Props) {
               pointCount={editorForm.openSpace?.polygon.length ?? 0}
               previewReady={ready}
               selectedPoint={selectedZonePoint}
+              canAdd={Boolean(zoneAfterInsertion)}
               canDelete={Boolean(zoneAfterDeletion)}
               error={zoneError}
+              onAdd={addZonePoint}
               onDelete={removeZonePoint}
               onClear={() => changeZone(withZonePolygon(editorForm.openSpace, []))}
-              onReset={() => changeZone(centeredZone(editorForm.openSpace))}
+              onReset={(focusFirstPoint) => changeZone(centeredZone(editorForm.openSpace), focusFirstPoint ? 0 : null)}
             />
           )}
           {!counts.running && (
@@ -685,7 +768,7 @@ function SectionHeading({ title, description }: { title: string; description: st
     </header>
   );
 }
-function Field({ label, required, children, htmlFor }: { label: string; required?: boolean; children: ReactNode; htmlFor?: string }) {
+function Field({ label, required, children, htmlFor, error }: { label: string; required?: boolean; children: ReactNode; htmlFor?: string; error?: string }) {
   return (
     <div className="settings-field">
       <label htmlFor={htmlFor}>
@@ -693,8 +776,21 @@ function Field({ label, required, children, htmlFor }: { label: string; required
         {required && <em aria-hidden="true"> *</em>}
       </label>
       {children}
+      {error && (
+        <p id={htmlFor ? `${htmlFor}-error` : undefined} className="camera-field-error" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
+}
+/** The status pill's colour: green when live, amber while it works on it, red when it failed. */
+function statusTone(status: string) {
+  const value = status.toLowerCase();
+  if (value === "live" || value === "connected" || value === "online") return "live";
+  if (["starting", "connecting", "reconnecting", "checking...", "degraded"].includes(value)) return "working";
+  if (["failed", "error", "offline", "disconnected"].includes(value)) return "failed";
+  return "idle";
 }
 function messageOf(issue: unknown) {
   return issue instanceof Error ? issue.message : "The camera service is unavailable. Try again.";

@@ -2,6 +2,7 @@ import { Fragment, useId } from "react";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
+import { Skeleton } from "../components/Spinner";
 import { cn } from "../lib/cn";
 import { fadeInDown } from "../lib/motion";
 
@@ -99,9 +100,9 @@ const toneClasses: Record<
 };
 
 /**
- * The signature metric strip: one white card holding several figures side by side, separated by
- * fading dividers, with the forest, gold and leaf accent thread across the top. Each figure has an
- * uppercase label, a 40px tabular count and a one-line detail.
+ * The metric strip: several figures side by side on the page surface, separated by fading
+ * dividers, between a hairline above and below. No card: each figure has a sentence-case
+ * label, a 40px tabular count and a one-line detail, and tints softly on hover.
  */
 export function MetricStrip({ metrics, ariaLabel = "Summary metrics", controlSegment, layout = "scroll", className = "" }: MetricStripProps) {
   const grid = layout === "grid";
@@ -110,17 +111,17 @@ export function MetricStrip({ metrics, ariaLabel = "Summary metrics", controlSeg
   return (
     <motion.section
       aria-label={ariaLabel}
-      className={cn("tanaw-unified-metrics relative overflow-hidden rounded-tanaw-lg border border-(--tanaw-border-soft) bg-(--tanaw-surface) shadow-tanaw-resting transition-[background-color,border-color,box-shadow] duration-200", className)}
+      className={cn("tanaw-unified-metrics relative overflow-hidden border-b border-(--tanaw-border-soft) transition-[border-color] duration-200", className)}
       variants={fadeInDown}
       data-unified-metrics-header
     >
-      <div className="tanaw-unified-metrics__accent absolute inset-x-0 top-0 z-20 h-1.25" aria-hidden="true" data-metrics-accent />
+      <div className="tanaw-unified-metrics__accent absolute inset-x-0 top-0 z-20 h-px" aria-hidden="true" data-metrics-accent />
       <div
-        className="tanaw-unified-metrics__scroller overflow-x-auto pt-1.25 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-(--tanaw-focus-ring)"
+        className="tanaw-unified-metrics__scroller overflow-x-auto py-2 max-sm:py-0 focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-(--tanaw-focus-ring)"
         tabIndex={0}
         aria-label={`${ariaLabel}; scroll horizontally for additional metrics when needed`}
       >
-        <ul className={grid ? "grid min-w-0 grid-cols-1 items-stretch sm:grid-cols-2 xl:grid-cols-4" : "flex min-w-max items-stretch"} role="list">
+        <ul className={grid ? "grid min-w-0 grid-cols-2 items-stretch max-[22.5rem]:grid-cols-1 xl:grid-cols-4" : "tanaw-metric-row flex min-w-max items-stretch"} role="list">
           {metrics.map((metric, index) => (
             <Fragment key={metric.id}>
               {index > 0 && grid === false && <MetricDivider />}
@@ -130,12 +131,12 @@ export function MetricStrip({ metrics, ariaLabel = "Summary metrics", controlSeg
           {controlSegment && (
             <>
               {metrics.length > 0 && <MetricDivider />}
-              <li className="flex min-w-60 flex-1 basis-60">
+              <li className="tanaw-metric-control flex min-w-60 flex-1 basis-60">
                 <div className="tanaw-unified-metrics__segment group relative flex min-h-40 w-full flex-col justify-between overflow-hidden px-6 py-6 sm:px-7 sm:py-7">
                   <span className="tanaw-unified-metrics__hover pointer-events-none absolute inset-0" aria-hidden="true" />
                   <div className="relative z-10">
-                    <p className="text-[11px] leading-4 font-bold tracking-label text-(--tanaw-label) uppercase sm:text-xs">{controlSegment.title}</p>
-                    {controlSegment.description && <div className="mt-3 text-[13px] leading-relaxed font-medium text-(--tanaw-text-muted)">{controlSegment.description}</div>}
+                    <p className="text-(length:--tanaw-fs-meta) leading-5 font-semibold text-(--tanaw-text-secondary)">{controlSegment.title}</p>
+                    {controlSegment.description && <div className="mt-3 text-(length:--tanaw-fs-meta) leading-relaxed font-medium text-(--tanaw-text-muted)">{controlSegment.description}</div>}
                   </div>
                   <div className="relative z-10 mt-5">{controlSegment.content}</div>
                 </div>
@@ -151,7 +152,7 @@ export function MetricStrip({ metrics, ariaLabel = "Summary metrics", controlSeg
 function MetricDivider() {
   return (
     <li
-      className="my-5 w-px shrink-0 self-stretch bg-linear-to-b from-transparent via-(--tanaw-border) to-transparent opacity-80"
+      className="my-5 w-px shrink-0 self-stretch max-sm:hidden bg-linear-to-b from-transparent via-(--tanaw-border) to-transparent opacity-80"
       aria-hidden="true"
       role="presentation"
       data-metric-divider
@@ -170,18 +171,18 @@ function MetricSegment({ metric, labelId, grid }: { metric: Metric; labelId: str
       <div className="relative z-10 flex w-full items-start justify-between gap-5">
         <div className="min-w-0 flex-1">
           <div className="flex min-h-5 items-start gap-2.5">
-            <p id={labelId} className="min-w-0 text-[11px] leading-4 font-bold tracking-label text-(--tanaw-label) uppercase sm:text-xs">
+            <p id={labelId} className="min-w-0 text-(length:--tanaw-fs-meta) leading-5 font-semibold text-(--tanaw-text-secondary)">
               {metric.title}
             </p>
             {metric.badge && <span className="shrink-0">{metric.badge}</span>}
           </div>
           {metric.isLoading ? (
-            <div className="mt-4" role="status" aria-label={`Loading ${metric.title}`}>
-              <span className="block h-10 w-24 animate-pulse rounded-tanaw-sm bg-(--tanaw-surface-strong) motion-reduce:animate-none" />
+            <div className="mt-3" role="status" aria-label={`Loading ${metric.title}`}>
+              <Skeleton className="h-10 w-24" />
             </div>
           ) : (
             <p
-              className={`tanaw-unified-metrics__value mt-3 max-w-full text-4xl leading-none font-semibold tracking-tight text-(--tanaw-text) tabular-nums sm:text-[2.5rem] ${metric.emphasizeValue ? tone.value : ""}`}
+              className={`tanaw-unified-metrics__value mt-3 max-w-full text-4xl leading-none max-sm:text-[1.75rem] font-semibold tracking-tight text-(--tanaw-text) tabular-nums sm:text-[2.5rem] ${metric.emphasizeValue ? tone.value : ""}`}
               aria-labelledby={labelId}
               title={metric.valueTitle}
             >
@@ -189,7 +190,7 @@ function MetricSegment({ metric, labelId, grid }: { metric: Metric; labelId: str
             </p>
           )}
           {metric.description && (
-            <div className={`mt-3 flex items-start gap-2.5 text-[13px] leading-relaxed font-medium ${tone.description}`}>
+            <div className={`mt-3 flex items-start gap-2.5 text-(length:--tanaw-fs-meta) leading-relaxed font-medium ${tone.description}`}>
               {metric.showStatusDot !== false && (
                 <span className={`mt-[0.42em] h-2 w-2 shrink-0 rounded-full ${tone.dot} ${metric.showPulse ? "animate-pulse motion-reduce:animate-none" : ""}`} aria-hidden="true" />
               )}
@@ -203,12 +204,12 @@ function MetricSegment({ metric, labelId, grid }: { metric: Metric; labelId: str
   );
   const segmentClassName = cn(
     "tanaw-unified-metrics__segment group relative flex min-h-40 w-full flex-1 overflow-hidden text-left",
-    grid ? "min-w-0 px-5 py-7" : "min-w-52 basis-52 px-6 py-6 sm:min-w-56 sm:basis-56 sm:px-7 sm:py-7",
+    grid ? "min-w-0 px-5 py-7 max-sm:min-h-0 max-sm:px-4 max-sm:py-5" : "min-w-52 basis-52 px-6 py-6 max-sm:min-h-0 max-sm:min-w-0 max-sm:basis-auto max-sm:px-4 max-sm:py-5 sm:min-w-56 sm:basis-56 sm:px-7 sm:py-7",
     interactiveClassName,
   );
 
   return (
-    <li className={grid ? "flex min-w-0 border-r border-b border-(--tanaw-border-soft)" : "flex min-w-52 flex-1 basis-52 sm:min-w-56 sm:basis-56"} data-metric-segment={metric.id} data-testid={metric.testId}>
+    <li className={grid ? "flex min-w-0 border-r border-b border-(--tanaw-border-soft)" : "tanaw-metric-cell flex min-w-52 flex-1 basis-52 sm:min-w-56 sm:basis-56"} data-metric-segment={metric.id} data-testid={metric.testId}>
       {metric.href ? (
         <a href={metric.href} className={segmentClassName} aria-label={metric.ariaLabel}>
           {content}

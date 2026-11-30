@@ -2,15 +2,21 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { getAccountPreferences, updateAccountPreferences } from "../services/accountService";
 import { getSystemSettings } from "../services/systemSettingsService";
-import { resolveSystemTimeFormat } from "../utils/dateTime";
+import { resolveSystemDateFormat, resolveSystemTimeFormat } from "../utils/dateTime";
+import { resolveCameraAlertRecipients, resolveIdleSignOutMinutes, resolveReportDueDay } from "../utils/systemSettings";
+import { setReportDueDay } from "../utils/reportDueDay";
 import {
   defaultDisplayPreferences,
+  normalizeDisplayPreferences,
+  sameDisplayPreferences,
   systemSettingsQueryKey,
   SystemDisplayPreferencesContext,
-  textSizeRootValue,
+  textSizeScale,
   type DisplayPreferences,
   type PreferenceSaveStatus,
 } from "./systemDisplayPreferences";
+
+const EMPTY_VALUES = {};
 
 export function SystemDisplayPreferencesProvider({ authenticated, accountId, children }: { authenticated: boolean; accountId?: string; children: ReactNode }) {
   const settingsQuery = useQuery({
@@ -28,6 +34,13 @@ export function SystemDisplayPreferencesProvider({ authenticated, accountId, chi
   const activeAccountIdRef = useRef(accountId);
   const interactionVersionRef = useRef(0);
   const timeFormat = resolveSystemTimeFormat(settingsQuery.data?.values["display.timeFormat"]);
+  const dateFormat = resolveSystemDateFormat(settingsQuery.data?.values["display.dateFormat"]);
+  const settingsValues = settingsQuery.data?.values ?? EMPTY_VALUES;
+  const reportDueDay = resolveReportDueDay(settingsValues);
+  const idleSignOutMinutes = resolveIdleSignOutMinutes(settingsValues);
+  const cameraAlertRecipients = resolveCameraAlertRecipients(settingsValues);
+  // Report statuses are worked out in plain functions far from React; they read the due day here.
+  setReportDueDay(reportDueDay);
   const activeLocalState = localState?.accountId === accountId ? localState : null;
   const displayPreferences = activeLocalState?.preferences ?? defaultDisplayPreferences;
   const saveStatus = activeLocalState?.status ?? "idle";
@@ -44,10 +57,10 @@ export function SystemDisplayPreferencesProvider({ authenticated, accountId, chi
     void getAccountPreferences()
       .then((preferences) => {
         if (disposed || activeAccountIdRef.current !== accountId || interactionVersionRef.current !== interactionVersion) return;
-        const display = { textSize: preferences.textSize, interfaceScale: preferences.interfaceScale };
+        const display = normalizeDisplayPreferences(preferences);
         confirmedRef.current = display;
         desiredRef.current = display;
-        setLocalState({ accountId, preferences: display, status: "saved" });
+        setLocalState({ accountId, preferences: display, status: "idle" });
       })
       .catch(() => {
         if (!disposed && activeAccountIdRef.current === accountId && interactionVersionRef.current === interactionVersion) {
@@ -62,8 +75,7 @@ export function SystemDisplayPreferencesProvider({ authenticated, accountId, chi
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.textSize = displayPreferences.textSize;
-    root.dataset.interfaceScale = displayPreferences.interfaceScale;
-    root.style.setProperty("--tanaw-root-font-size", textSizeRootValue(displayPreferences.textSize));
+    root.style.setProperty("--tanaw-text-scale", String(textSizeScale(displayPreferences.textSize)));
   }, [displayPreferences]);
 
   const persist = useCallback((snapshot: DisplayPreferences, targetAccountId?: string) => {
@@ -73,7 +85,7 @@ export function SystemDisplayPreferencesProvider({ authenticated, accountId, chi
       try {
         const saved = await updateAccountPreferences(snapshot);
         if (activeAccountIdRef.current !== targetAccountId) return;
-        const confirmed = { textSize: saved.textSize, interfaceScale: saved.interfaceScale };
+        const confirmed = normalizeDisplayPreferences(saved);
         confirmedRef.current = confirmed;
         failedDesiredRef.current = null;
         if (sameDisplayPreferences(desiredRef.current, snapshot)) {
@@ -116,13 +128,9 @@ export function SystemDisplayPreferencesProvider({ authenticated, accountId, chi
 
   return (
     <SystemDisplayPreferencesContext.Provider
-      value={{ timeFormat, displayPreferences, saveStatus, updateDisplayPreferences, resetDisplayPreferences, retryDisplayPreferencesSave }}
+      value={{ timeFormat, dateFormat, reportDueDay, idleSignOutMinutes, cameraAlertRecipients, settingsValues, displayPreferences, saveStatus, updateDisplayPreferences, resetDisplayPreferences, retryDisplayPreferencesSave }}
     >
       {children}
     </SystemDisplayPreferencesContext.Provider>
   );
-}
-
-function sameDisplayPreferences(left: DisplayPreferences, right: DisplayPreferences) {
-  return left.textSize === right.textSize && left.interfaceScale === right.interfaceScale;
 }

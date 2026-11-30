@@ -1,2 +1,1 @@
-export { AdminActivityHistoryPage } from "./AdminActivityHistoryPage";
-export { ITSystemLogsPage } from "./ITSystemLogsPage";
+export { ActivityPage as AdminRecentActivityPage } from "./ActivityPage";

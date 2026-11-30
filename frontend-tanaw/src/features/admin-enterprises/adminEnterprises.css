@@ -1,0 +1,412 @@
+/*
+ * Registered Enterprises and Enterprise Details: open sections and hairline rows, no cards. Colours
+ * come from the app tokens in src/styles/tokens.css, so light and dark follow the theme.
+ */
+
+.admin-enterprises {
+  --ae-ease: var(--ease-tanaw-out);
+  --ae-chip: var(--tanaw-selected-bg);
+  --ae-bar: var(--tanaw-chart-entry);
+  --ae-peak: var(--tanaw-chart-entry);
+  --ae-peak-text: var(--tanaw-page);
+}
+
+/* Section headings: Inter 650, with a 14px caption under them. */
+.admin-enterprises .ae-heading {
+  color: var(--tanaw-text);
+  font-family: var(--font-sans);
+  font-size: var(--tanaw-fs-heading, 1.25rem);
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+/* A section fades up a few pixels when what it shows changes. */
+.admin-enterprises .ae-fade {
+  animation: ae-fade-up 240ms var(--ae-ease) both;
+}
+
+@keyframes ae-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/*
+ * Table rows: quiet, split by hairlines, with a soft 12px tint on hover. The table keeps separate
+ * borders so the cells can round; the hovered row drops its own hairline so the tint reads as one
+ * rounded row.
+ */
+.admin-enterprises .ae-table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.admin-enterprises .ae-table :is(thead th, tbody tr > *) {
+  border-bottom: 1px solid var(--tanaw-border-soft);
+}
+
+.admin-enterprises .ae-table tbody tr > * {
+  transition:
+    background-color 160ms var(--ae-ease),
+    border-color 160ms var(--ae-ease);
+}
+
+.admin-enterprises .ae-table tbody tr.tanaw-row-link:hover {
+  background-color: transparent;
+}
+
+/*
+ * The hairlines stay straight: only the hovered row rounds its ends, once its own hairline and the
+ * one above it have stepped aside, so no row ever reads as the bottom edge of a card.
+ */
+.admin-enterprises .ae-table tbody tr.tanaw-row-link:hover > *,
+.admin-enterprises .ae-table tbody tr.tanaw-row-link:focus-within > * {
+  border-bottom-color: transparent;
+  background-color: var(--tanaw-control-hover);
+}
+
+.admin-enterprises .ae-table tbody tr.tanaw-row-link:has(+ tr.tanaw-row-link:hover) > * {
+  border-bottom-color: transparent;
+}
+
+.admin-enterprises .ae-table tbody tr.tanaw-row-link:is(:hover, :focus-within) > :first-child {
+  border-radius: 12px 0 0 12px;
+}
+
+.admin-enterprises .ae-table tbody tr.tanaw-row-link:is(:hover, :focus-within) > :last-child {
+  border-radius: 0 12px 12px 0;
+}
+
+.admin-enterprises .ae-table tbody tr.tanaw-row-link:active > * {
+  background-color: var(--tanaw-selected-bg);
+}
+
+.admin-enterprises .ae-table tbody tr [data-row-primary] {
+  transition: color 160ms var(--ae-ease);
+}
+
+.admin-enterprises .ae-table tbody tr.tanaw-row-link:hover [data-row-primary] {
+  color: var(--tanaw-accent-ink);
+}
+
+.admin-enterprises .ae-table tbody tr .tanaw-row-chevron {
+  color: var(--tanaw-text-muted);
+  transition:
+    color 160ms var(--ae-ease),
+    transform 200ms var(--ae-ease);
+}
+
+@media (hover: hover) {
+  .admin-enterprises .ae-table tbody tr:hover .tanaw-row-chevron {
+    color: var(--tanaw-accent-ink);
+    transform: translateX(3px);
+  }
+}
+
+/*
+ * Phones and tablets (below 60rem, where the columns no longer fit): each enterprise becomes one stacked row, whole-row tappable, with no sideways scroll. The
+ * name and address lead, the camera status (what needs attention) follows, then barangay, code and
+ * category as label and value lines. Only the sortable Enterprise header stays above the list.
+ * Cells: 1 name, 2 barangay, 3 attraction code, 4 category, 5 cameras, 6 chevron.
+ */
+@media (width < 60rem) {
+  .admin-enterprises .ae-table--stack,
+  .admin-enterprises .ae-table--stack :is(thead, tbody) {
+    display: block;
+  }
+
+  .admin-enterprises .ae-table--stack thead tr {
+    display: flex;
+  }
+
+  .admin-enterprises .ae-table--stack thead th:not(:first-child) {
+    display: none;
+  }
+
+  .admin-enterprises .ae-table--stack thead th:first-child {
+    width: 100%;
+    padding: 8px 4px;
+  }
+
+  .admin-enterprises .ae-table--stack .ae-sort {
+    min-height: 32px;
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 20px;
+    align-items: start;
+    column-gap: 12px;
+    padding: 14px 4px;
+    border-bottom: 1px solid var(--tanaw-border-soft);
+    border-radius: 0;
+    transition:
+      background-color 160ms var(--ae-ease),
+      border-color 160ms var(--ae-ease),
+      border-radius 160ms var(--ae-ease);
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr > *,
+  .admin-enterprises .ae-table--stack tbody tr.tanaw-row-link:is(:hover, :focus-within, :active) > * {
+    display: block;
+    grid-column: 1;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  /* A pressed or focused row reads as one rounded tint; its hairline steps aside. */
+  .admin-enterprises .ae-table--stack tbody tr.tanaw-row-link:is(:focus-within, :active) {
+    border-bottom-color: transparent;
+    border-radius: 12px;
+    background: var(--tanaw-control-hover);
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr.tanaw-row-link:active {
+    background: var(--tanaw-selected-bg);
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr > :first-child {
+    grid-row: 1;
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr > :nth-child(5) {
+    grid-row: 2;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 12px;
+    margin-top: 8px;
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr > :nth-child(5) > * {
+    margin-top: 0;
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr > :nth-child(2) {
+    grid-row: 3;
+    margin-top: 10px;
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr > :nth-child(3) {
+    grid-row: 4;
+    margin-top: 4px;
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr > :nth-child(4) {
+    grid-row: 5;
+    margin-top: 4px;
+  }
+
+  /* Label and value lines: a muted 14px label in a fixed column, the value beside it. */
+  .admin-enterprises .ae-table--stack tbody td[data-label] {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    column-gap: 12px;
+  }
+
+  .admin-enterprises .ae-table--stack tbody td[data-label]::before {
+    content: attr(data-label);
+    grid-row: 1 / span 2;
+    color: var(--tanaw-text-muted);
+    font-size: var(--tanaw-fs-meta, 0.875rem);
+    line-height: 1.5rem;
+  }
+
+  .admin-enterprises .ae-table--stack tbody td[data-label] > * {
+    grid-column: 2;
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr > :last-child {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    width: auto;
+  }
+
+  /* Loading rows keep the stacked shape: the name lines and the camera lines. */
+  .admin-enterprises .ae-table--stack tbody tr:not(.tanaw-row-link) > :is(:nth-child(2), :nth-child(3), :nth-child(4)) {
+    display: none;
+  }
+}
+
+/*
+ * Laptops (60rem to 80rem): the attraction code joins its category ("411 · Parks") and its own
+ * column steps aside, so the other columns keep room for the larger type without a sideways scroll.
+ */
+.admin-enterprises .ae-code-inline {
+  display: none;
+}
+
+@media (60rem <= width < 80rem) {
+  .admin-enterprises .ae-table--stack [data-cell="code"] {
+    display: none;
+  }
+
+  .admin-enterprises .ae-table--stack .ae-code-inline {
+    display: inline;
+  }
+
+  /* The code's share goes to the name and the camera status, which wrap the most. */
+  .admin-enterprises .ae-table--stack thead th:first-child {
+    width: 30%;
+  }
+
+  .admin-enterprises .ae-table--stack thead th:nth-child(5) {
+    width: 23%;
+  }
+}
+
+/* The sortable column header: the arrow lifts toward the direction it will sort next. */
+.admin-enterprises .ae-sort {
+  transition: color 160ms var(--ae-ease);
+}
+
+.admin-enterprises .ae-sort svg {
+  transition: translate 200ms var(--ae-ease);
+}
+
+@media (hover: hover) {
+  .admin-enterprises .ae-sort:hover svg {
+    translate: 0 -1px;
+  }
+}
+
+/* Filter chips and inline actions: a tint that deepens on hover and settles when pressed. */
+.admin-enterprises .ae-chip {
+  transition:
+    background-color 200ms var(--ae-ease),
+    scale 120ms var(--ae-ease);
+}
+
+.admin-enterprises .ae-chip:hover {
+  background: color-mix(in srgb, var(--tanaw-accent-ink) 16%, var(--ae-chip));
+}
+
+.admin-enterprises .ae-chip:active {
+  scale: 0.96;
+}
+
+.admin-enterprises .ae-chip svg {
+  transition: rotate 200ms var(--ae-ease);
+}
+
+@media (hover: hover) {
+  .admin-enterprises .ae-chip:hover svg {
+    rotate: 90deg;
+  }
+}
+
+.admin-enterprises .ae-text-action {
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 200ms var(--ae-ease);
+}
+
+.admin-enterprises .ae-text-action:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Monitored Locations: the "Message IT" link's arrow steps toward where it leads. */
+.admin-enterprises .ae-link-arrow svg {
+  transition: translate 200ms var(--ae-ease);
+}
+
+@media (hover: hover) {
+  .admin-enterprises .ae-link-arrow:hover svg {
+    translate: 3px 0;
+  }
+}
+
+/*
+ * Opening Hours and Temporary Closures: read-only rows split by hairlines. A row reaches 12px past
+ * the text on each side so its tint has room, tints on hover, and today's row keeps the green
+ * selected tint. Only a tinted row rounds its corners (12px), once its own hairline and the one
+ * above it have stepped aside, so the hairlines stay straight. Vertical padding stays with each
+ * list's markup.
+ */
+.admin-enterprises .ae-rows > * {
+  margin-inline: -12px;
+  padding-inline: 12px;
+  border-bottom: 1px solid var(--tanaw-border-soft);
+  transition:
+    background-color 160ms var(--ae-ease),
+    border-color 160ms var(--ae-ease);
+}
+
+.admin-enterprises .ae-rows:not(.ae-rows-static) > :hover {
+  border-bottom-color: transparent;
+  border-radius: 12px;
+  background-color: var(--tanaw-control-hover);
+}
+
+.admin-enterprises .ae-rows > [data-today],
+.admin-enterprises .ae-rows:not(.ae-rows-static) > [data-today]:hover {
+  border-bottom-color: transparent;
+  border-radius: 12px;
+  background-color: var(--tanaw-selected-bg);
+}
+
+.admin-enterprises .ae-rows:not(.ae-rows-static) > :has(+ :hover),
+.admin-enterprises .ae-rows > :has(+ [data-today]) {
+  border-bottom-color: transparent;
+}
+
+/* The trend readout: the pointed period's figure as keyed text above the chart, never in a box. */
+.admin-enterprises .ae-readout {
+  display: flex;
+  min-height: 1.3125rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-meta, 0.875rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-enterprises .ae-readout strong {
+  color: var(--tanaw-text);
+  font-weight: 650;
+}
+
+/* Axis labels follow the type scale: 13px, growing with the root size on large screens. */
+.admin-enterprises .ae-trend-chart .recharts-cartesian-axis-tick-value {
+  font-size: var(--tanaw-fs-caption, 0.8125rem);
+}
+
+.admin-enterprises .ae-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 3px;
+  background: var(--ae-peak);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-enterprises .ae-fade {
+    animation: none;
+  }
+
+  .admin-enterprises .ae-table tbody tr > *,
+  .admin-enterprises .ae-rows > *,
+  .admin-enterprises .ae-table tbody tr [data-row-primary],
+  .admin-enterprises .ae-table tbody tr .tanaw-row-chevron,
+  .admin-enterprises :is(.ae-sort, .ae-sort svg, .ae-chip, .ae-chip svg, .ae-text-action, .ae-link-arrow svg) {
+    transition: none;
+  }
+
+  .admin-enterprises .ae-table tbody tr:hover .tanaw-row-chevron {
+    transform: none;
+  }
+
+  .admin-enterprises :is(.ae-sort:hover svg, .ae-chip:active, .ae-chip:hover svg, .ae-link-arrow:hover svg) {
+    translate: none;
+    scale: none;
+    rotate: none;
+  }
+}

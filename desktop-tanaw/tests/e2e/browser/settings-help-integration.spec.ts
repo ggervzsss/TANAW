@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { mlResponse, mockMlRequest } from "./support/preload";
+import { fluidRootSize, rootFontSize } from "../support/type-scale";
 
 const user = {
   id: "enterprise-integration",
@@ -30,7 +31,7 @@ async function mockEnterprise(page: Page) {
     return route.fulfill({ json: { ...user, displayImageDataUrl: null } });
   });
   await page.route("**/auth/preferences", (route) =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ theme: "dark", textSize: "extra-large", interfaceScale: "comfortable" }) }),
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ theme: "dark", textSize: "extra-large" }) }),
   );
   await page.route("**/auth/system-settings", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ values: {} }) }));
   await page.route("**/operational/notifications", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
@@ -41,7 +42,10 @@ test("integrates Enterprise display and Help Center navigation at practical wind
   await page.setViewportSize({ width: 800, height: 600 });
   await mockEnterprise(page);
   await page.goto("/#/enterprise/dashboard");
-  await expect(page.locator("html")).toHaveCSS("font-size", "20px");
+  // The account's Extra Large choice scales this window's fluid root size by 1.25.
+  await expect(page.locator("html")).toHaveAttribute("data-text-size", "extra-large");
+  const fluidRoot = await fluidRootSize(page);
+  await expect.poll(() => rootFontSize(page)).toBeCloseTo(fluidRoot * 1.25, 3);
   await expect(page.getByRole("button", { name: /Switch to .* mode/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Notifications", exact: true }).click();
   await expect(page.getByRole("button", { name: "View all notifications" })).toBeVisible();
@@ -53,7 +57,7 @@ test("integrates Enterprise display and Help Center navigation at practical wind
   await menu.getByRole("button", { name: "General Settings" }).click();
   await expect(page).toHaveURL(/#\/enterprise\/settings$/);
   await expect(page.getByRole("heading", { name: "Profile Information" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Support Tickets" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Requests", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Developer Settings" })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/#\/enterprise\/dashboard$/);
@@ -72,12 +76,25 @@ test("integrates Enterprise display and Help Center navigation at practical wind
   const emailEditor = page.getByRole("dialog", { name: "Change Business Email" });
   await expect(emailEditor).toBeVisible();
   await emailEditor.getByRole("button", { name: "Close profile edit modal" }).click();
-  const save = page.getByRole("button", { name: "Save Changes", exact: true });
-  await expect(save).toBeDisabled();
+  // One edit model per form: with nothing to save there is no save bar, and no second save button.
+  const save = page.getByRole("button", { name: "Save changes", exact: true });
+  const discardDraft = page.getByRole("button", { name: "Discard", exact: true });
+  await expect(save).toHaveCount(0);
+  await expect(discardDraft).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save opening hours" })).toHaveCount(0);
+  // Changing the opening hours shows the save bar, which stays on screen while the panel scrolls.
+  const monday = panel.getByLabel("Monday hours", { exact: true });
+  await monday.selectOption("closed");
+  await expect(page.getByRole("status").filter({ hasText: "Unsaved changes" })).toBeVisible();
   await expect(save).toBeInViewport();
-  await panel.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+  const lastSection = panel.getByText("Temporary closures", { exact: true });
+  await lastSection.scrollIntoViewIfNeeded();
+  await expect(lastSection).toBeInViewport();
   await expect(save).toBeInViewport();
-  await expect(panel.getByText("Enterprise ID", { exact: true })).toBeInViewport();
+  // Discard puts the hours back and hides the bar.
+  await discardDraft.click();
+  await expect(monday).toHaveValue("hours");
+  await expect(save).toHaveCount(0);
   await page.setViewportSize({ width: 800, height: 600 });
   await page.getByLabel("Upload establishment logo", { exact: true }).setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not an image") });
   await expect(page.getByText("Upload a PNG, JPG, or WebP image.")).toBeVisible();
@@ -91,9 +108,10 @@ test("integrates Enterprise display and Help Center navigation at practical wind
   await discard.getByRole("button", { name: "Discard changes" }).click();
   await expect(page).toHaveURL(/#\/enterprise\/settings\/appearance$/);
   await page.getByRole("button", { name: "Edit profile" }).click();
-  await expect(save).toBeDisabled();
+  await expect(save).toHaveCount(0);
   await page.getByRole("button", { name: "Remove logo" }).click();
   await save.click();
+  await expect(save).toHaveCount(0);
   await expect(page.getByText("Profile logo saved.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Edit profile.*IE/ })).toBeVisible();
   await page.getByRole("button", { name: "Appearance" }).click();

@@ -1,4 +1,4 @@
-import { BarChart3, Building2, ChartNoAxesCombined, ClipboardList, FileCheck2, FileText, Layers, LayoutDashboard, MapPinned, Settings, Users, Wrench } from "lucide-react";
+import { Building2, FileCheck2, FileText, Inbox, Layers, LayoutDashboard, Settings, Users } from "lucide-react";
 import type { ComponentType } from "react";
 import { routes } from "@/app/routers/routes";
 import type { UserRole } from "@/shared/types/role.types";
@@ -8,92 +8,54 @@ export type NavigationItem = {
   label: string;
   path: string;
   icon: ComponentType<{ size?: number; className?: string }>;
+  /** Other pages that belong to this item, so it stays highlighted on them. */
+  alsoActiveOn?: readonly string[];
 };
+
+/** A count shown beside a navigation label, such as the requests nobody has picked up yet. */
+export type NavigationBadge = { count: number; label: string };
 
 export const roleNavigation: Record<UserRole, NavigationItem[]> = {
   admin: [
     {
-      id: "mapview",
-      label: "Map View",
-      path: routes.admin.mapview,
-      icon: MapPinned,
+      id: "dashboard",
+      label: "Dashboard",
+      path: routes.admin.dashboard,
+      icon: LayoutDashboard,
+      alsoActiveOn: [routes.admin.activity, routes.admin.requests],
     },
     {
-      id: "activity-history",
-      label: "Activity History",
-      path: routes.admin.activityHistory,
+      id: "enterprises",
+      label: "Enterprise",
+      path: routes.admin.enterprises,
+      icon: Building2,
+    },
+    {
+      id: "reports",
+      label: "Reports",
+      path: routes.admin.reports,
       icon: FileText,
-    },
-    {
-      id: "operations",
-      label: "Alerts & Requests",
-      path: routes.admin.operations,
-      icon: ClipboardList,
-    },
-    {
-      id: "visitor-insights",
-      label: "Visitor Insights",
-      path: routes.admin.visitorInsights,
-      icon: ChartNoAxesCombined,
     },
   ],
   staff: [
     {
-      id: "analytics",
-      label: "Dashboard",
-      path: routes.staff.analytics,
-      icon: BarChart3,
-    },
-    {
-      id: "batch-reports",
-      label: "Batch Reports",
-      path: routes.staff.batchReports,
+      id: "reports",
+      label: "Reports",
+      path: routes.staff.reports,
       icon: Layers,
     },
     {
-      id: "generated-reports",
-      label: "Generated Reports",
-      path: routes.staff.generatedReports,
+      id: "consolidated-reports",
+      label: "Consolidated Reports",
+      path: routes.staff.consolidatedReports,
       icon: FileCheck2,
     },
   ],
   it: [
-    {
-      id: "dashboard",
-      label: "Overview",
-      path: routes.it.dashboard,
-      icon: LayoutDashboard,
-    },
-    {
-      id: "work-center",
-      label: "Work Center",
-      path: routes.it.workCenter,
-      icon: Wrench,
-    },
-    {
-      id: "lgu-accounts",
-      label: "LGU Personnel",
-      path: routes.it.lguAccounts,
-      icon: Users,
-    },
-    {
-      id: "enterprise-accounts",
-      label: "Enterprises",
-      path: routes.it.enterpriseAccounts,
-      icon: Building2,
-    },
-    {
-      id: "system-logs",
-      label: "System Activity",
-      path: routes.it.systemLogs,
-      icon: FileText,
-    },
-    {
-      id: "system-settings",
-      label: "System Settings",
-      path: routes.it.systemSettings,
-      icon: Settings,
-    },
+    { id: "requests", label: "Requests", path: routes.it.requests, icon: Inbox },
+    { id: "enterprises", label: "Enterprises", path: routes.it.enterprises, icon: Building2 },
+    { id: "personnel", label: "LGU Personnel", path: routes.it.personnel, icon: Users },
+    { id: "system", label: "System", path: routes.it.system, icon: Settings },
   ],
   enterprise: [],
 };

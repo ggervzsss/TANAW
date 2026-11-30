@@ -5,6 +5,27 @@ import { openSettings, settings, setup } from "./support/cameraSetup";
 
 test.describe.configure({ timeout: 60_000 });
 
+test("shows only detection details on camera tracks in both themes", async ({ page }) => {
+  await setup(page);
+  const trackLabel = page.getByTestId("track-developer-label");
+  await expect(trackLabel).toHaveCount(0);
+
+  for (const theme of ["light", "dark"] as const) {
+    await switchTheme(page, theme);
+    await page.goto("/#/enterprise/developer-settings");
+    await expect(page.getByRole("heading", { name: "Camera preview" })).toBeVisible();
+    await expect(page.getByRole("switch", { name: "Male/female estimate" })).toHaveCount(0);
+    const detectionDetails = page.getByRole("switch", { name: "Detection details" });
+    await expect(detectionDetails).toBeVisible();
+    await expect(detectionDetails).toBeChecked({ checked: theme === "dark" });
+    if (theme === "light") await detectionDetails.click();
+
+    await page.goto("/#/enterprise/cameras");
+    await expect(trackLabel).toBeVisible();
+    await expect(trackLabel).toHaveText("#5 · In monitored area · 95%");
+  }
+});
+
 test("camera startup and reconnect do not attach a stream until the service reports real video", async ({ page }, info) => {
   const state = await setup(page);
   const overlay = page.locator(".camera-preview-state");
@@ -119,25 +140,23 @@ test("uses the preview toolbar and keeps the selected stream aligned while resiz
   await assertToolbarEdge();
   await assertWidePanelLayout();
   await page.screenshot({ path: info.outputPath("monitor-expanded.png") });
-  const width = (await preview.boundingBox())!.width;
-  const collapse = page.getByRole("button", { name: "Collapse configured cameras" });
-  await collapse.hover();
-  await expect(page.getByRole("tooltip")).toHaveText("Collapse configured cameras");
-  await collapse.click();
-  await expect(page.getByRole("img", { name: "2 configured cameras" })).toBeVisible();
-  await expect.poll(async () => (await preview.boundingBox())!.width).toBeGreaterThan(width + 100);
   const sidebar = page.getByRole("region", { name: "My Cameras" });
-  await expect(sidebar.getByRole("button", { name: /Dahua Camera/, pressed: false })).toBeVisible();
-  await expect.poll(async () => (await sidebar.boundingBox())!.height).toBeLessThan(290);
+  // My Cameras has no count or collapse toggle; each row carries its own delete button.
+  await expect(sidebar.getByRole("button", { name: /configured cameras/ })).toHaveCount(0);
+  await expect(sidebar.getByRole("img", { name: /configured camera/ })).toHaveCount(0);
+  await expect(selected.getByRole("button", { name: /^Delete/ })).toHaveCount(0);
+  await expect(sidebar.getByRole("button", { name: "Delete Tapo Camera", exact: true })).toBeVisible();
+  await expect(sidebar.getByRole("button", { name: /^Dahua Camera/, pressed: false })).toBeVisible();
+  await expect(metrics.locator(".camera-metrics-footer")).toContainText("Performance:");
+  await expect(page.locator(".camera-page-heading")).not.toContainText("Performance:");
   await expect(video).toHaveAttribute("data-test-original-frame", "true");
-  await assertAligned();
-  await assertToolbarEdge();
   await switchTheme(page, "dark");
   await expect(page.locator("html")).toHaveClass(/dark/);
   await expect(page.locator("html")).not.toHaveAttribute("data-theme-transition");
-  await page.screenshot({ path: info.outputPath("monitor-compact.png") });
-  await page.getByRole("button", { name: "Expand configured cameras" }).click();
-  await expect(page.getByRole("button", { name: /Tapo Camera/, pressed: true })).toBeVisible();
+  await assertAligned();
+  await assertToolbarEdge();
+  await page.screenshot({ path: info.outputPath("monitor-dark.png") });
+  await expect(page.getByRole("button", { name: /^Tapo Camera/, pressed: true })).toBeVisible();
 
   await toolbar.getByRole("button", { name: "Fullscreen", exact: true }).click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement?.classList.contains("camera-preview-surface"))).toBe(true);
@@ -161,7 +180,6 @@ test("uses the preview toolbar and keeps the selected stream aligned while resiz
   await expect(toolbar.getByRole("button", { name: "Refresh Preview", exact: true })).toHaveCount(0);
   await expect(metrics.getByText("Live observations unavailable")).toBeVisible();
   await expect(preview.getByRole("heading", { name: "Camera preview is paused" })).toBeVisible();
-  await sidebar.getByRole("button", { name: "Collapse configured cameras" }).click();
   await assertToolbarEdge();
   await assertWidePanelLayout();
   await page.screenshot({ path: info.outputPath("monitor-stopped.png") });
@@ -170,7 +188,6 @@ test("uses the preview toolbar and keeps the selected stream aligned while resiz
   expect(state.requests.map(({ path }) => path)).toEqual(["/camera/1/stop", "/camera/start"]);
   expect(state.profiles()[0]).toEqual(originalProfile);
 
-  await sidebar.getByRole("button", { name: "Expand configured cameras" }).click();
   await page.setViewportSize({ width: 800, height: 620 });
   await metrics.scrollIntoViewIfNeeded();
   await expect(metrics).toBeVisible();
@@ -178,10 +195,9 @@ test("uses the preview toolbar and keeps the selected stream aligned while resiz
   expect((await metrics.boundingBox())!.y).toBeGreaterThan((await preview.boundingBox())!.y);
   await assertAligned();
 
-  await sidebar.getByRole("button", { name: "Collapse configured cameras" }).click();
-  await sidebar.getByRole("button", { name: /Dahua Camera/ }).press("Enter");
+  await sidebar.getByRole("button", { name: /^Dahua Camera/ }).press("Enter");
   await expect(selected.getByRole("heading", { name: "Dahua Camera", exact: true })).toBeVisible();
-  await expect(sidebar.getByRole("button", { name: /Dahua Camera/, pressed: true })).toBeFocused();
+  await expect(sidebar.getByRole("button", { name: /^Dahua Camera/, pressed: true })).toBeFocused();
   state.setStatus("failed");
   await expect(preview.getByRole("heading", { name: "Camera needs attention" })).toBeVisible();
   await expect(preview.getByRole("alert")).toContainText("Camera unreachable");
@@ -196,6 +212,26 @@ test("uses the preview toolbar and keeps the selected stream aligned while resiz
   await openSettings(page);
   await settings(page).getByRole("tab", { name: "Connection" }).click();
   await expect(settings(page).getByRole("tab", { name: "Connection", selected: true })).toBeVisible();
+});
+
+test("Live Metrics explains a sustained low processing rate and clears it on recovery", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const state = await setup(page);
+  const metrics = page.getByRole("region", { name: "Live Metrics" });
+  const notice = metrics.getByRole("status").filter({ hasText: "People who pass quickly may be missed" });
+  await expect(notice).toHaveCount(0);
+
+  state.setLowRate(0.4);
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText("about once every 3 seconds");
+  await expect(notice).toContainText("lighter performance profile");
+  await notice.screenshot({ path: info.outputPath("low-processing-rate-light.png") });
+  await switchTheme(page, "dark");
+  await expect(notice).toBeVisible();
+  await notice.screenshot({ path: info.outputPath("low-processing-rate-dark.png") });
+
+  state.setLowRate(null);
+  await expect(notice).toHaveCount(0);
 });
 
 test("Live Metrics aims its lines at the pointer and pauses ambient motion when hidden", async ({ page }, info) => {

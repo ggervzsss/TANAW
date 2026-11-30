@@ -72,8 +72,12 @@ class TrackIdentityResolver:
         appearance_max_spatial_distance_fraction: float = 0.60,
         active_swap_confirmation_samples: int = 3,
         active_swap_confirmation_window_seconds: float = 5.0,
+        source_only: bool = False,
+        mutual_stitch_margin: float | None = None,
     ) -> None:
         self.motion_match_margin = motion_match_margin
+        self._source_only = source_only
+        self._mutual_stitch_margin = mutual_stitch_margin
         self.lost_track_ttl_seconds = lost_track_ttl_seconds
         self.max_spatial_distance_fraction = max_spatial_distance_fraction
         self.max_jump_distance_fraction = max_jump_distance_fraction
@@ -153,6 +157,9 @@ class TrackIdentityResolver:
         resolved: list[ResolvedTrack] = []
         pending: list[TrackResult] = []
 
+        if self._mutual_stitch_margin is not None:
+            tracks = sorted(tracks, key=lambda track: track.track_id)
+
         for track in tracks:
             if track.track_id <= 0:
                 continue
@@ -164,25 +171,47 @@ class TrackIdentityResolver:
                 pending.append(track)
                 continue
 
-            predicted = self._predicted_centroid(state, now)
-            jump_fraction = _distance(predicted, track.centroid) / diagonal
-            if jump_fraction > self.max_jump_distance_fraction:
-                self._source_to_stable.pop(track.track_id, None)
-                self._split_count += 1
-                pending.append(track)
-                continue
+            if not self._source_only:
+                predicted = self._predicted_centroid(state, now)
+                jump_fraction = _distance(predicted, track.centroid) / diagonal
+                if jump_fraction > self.max_jump_distance_fraction:
+                    self._source_to_stable.pop(track.track_id, None)
+                    self._split_count += 1
+                    pending.append(track)
+                    continue
 
             self._update_state(state, track, now, "tracked", 1.0, "source")
             matched_stable_ids.add(state.track_id)
             resolved.append(self._resolved(track, state))
 
-        for track in pending:
-            candidate, score = self._best_spatial_candidate(
-                track, now, diagonal, matched_stable_ids
+        mutual = {}
+        if self._mutual_stitch_margin is not None:
+            mutual = self._mutual_spatial_candidates(
+                pending,
+                now,
+                diagonal,
+                matched_stable_ids,
+                self._mutual_stitch_margin,
             )
+
+        for track in pending:
+            if self._mutual_stitch_margin is not None:
+                candidate, score = mutual.get(track.track_id, (None, None))
+            elif self._source_only:
+                candidate, score = None, None
+            else:
+                candidate, score = self._best_spatial_candidate(
+                    track, now, diagonal, matched_stable_ids
+                )
             if candidate is None:
                 candidate = self._new_stable_track(track, now)
             else:
+                if (
+                    self._mutual_stitch_margin is not None
+                    and self._source_to_stable.get(candidate.source_track_id) == candidate.track_id
+                ):
+                    # A retired source must compete again if it returns.
+                    self._source_to_stable.pop(candidate.source_track_id, None)
                 self._stitch_count += 1
                 self._update_state(candidate, track, now, "stitched", score, "motion")
 
@@ -304,9 +333,36 @@ class TrackIdentityResolver:
         with self._lock:
             return self._canonical(track_id) or track_id
 
+    def source_mapping_matches(self, track_id: int, source_track_id: int) -> bool:
+        """Check the exact generation and current source even if it missed this frame."""
+        with self._lock:
+            track = self._tracks.get(track_id)
+            return (
+                track is not None
+                and track.source_track_id == source_track_id
+                and self._source_to_stable.get(source_track_id) == track_id
+            )
+
     def canonical_track_ids(self, track_ids: Iterable[int]) -> frozenset[int]:
         with self._lock:
             return frozenset(self._canonical(track_id) or track_id for track_id in track_ids)
+
+    def retained_track_ids(self, now: float) -> set[int]:
+        with self._lock:
+            return {
+                track_id
+                for track_id, state in self._tracks.items()
+                if now - state.last_seen_at <= self._track_ttl_seconds
+            }
+
+    def retire_aliases(self, pending_track_ids: set[int]) -> None:
+        with self._lock:
+            if not self._aliases:
+                return
+            referenced = set(self._source_to_stable.values()) | pending_track_ids
+            self._aliases = {
+                alias: target for alias, target in self._aliases.items() if alias in referenced
+            }
 
     def _best_spatial_candidate(
         self,
@@ -318,6 +374,25 @@ class TrackIdentityResolver:
         best: StableTrack | None = None
         second_score = -1.0
         best_score = -1.0
+        for state, score in self._spatial_candidates(track, now, diagonal, matched_stable_ids):
+            if score > best_score:
+                second_score = best_score
+                best = state
+                best_score = score
+            elif score > second_score:
+                second_score = score
+
+        if best is not None and best_score - second_score < self.motion_match_margin:
+            return None, None
+        return best, best_score if best is not None else None
+
+    def _spatial_candidates(
+        self,
+        track: TrackResult,
+        now: float,
+        diagonal: float,
+        matched_stable_ids: set[int],
+    ) -> Iterable[tuple[StableTrack, float]]:
         for state in self._tracks.values():
             if state.track_id in matched_stable_ids:
                 continue
@@ -333,16 +408,41 @@ class TrackIdentityResolver:
             iou = _bbox_iou(_shifted_bbox(state, predicted), track.bbox)
             distance_score = 1.0 - distance_fraction / self.max_spatial_distance_fraction
             score = distance_score * 0.72 + iou * 0.28
-            if score > best_score:
-                second_score = best_score
-                best = state
-                best_score = score
-            elif score > second_score:
-                second_score = score
+            yield state, score
 
-        if best is not None and best_score - second_score < self.motion_match_margin:
-            return None, None
-        return best, best_score if best is not None else None
+    def _mutual_spatial_candidates(
+        self,
+        pending: list[TrackResult],
+        now: float,
+        diagonal: float,
+        matched_stable_ids: set[int],
+        margin: float,
+    ) -> dict[int, tuple[StableTrack, float]]:
+        by_detection: dict[int, list[tuple[StableTrack, float]]] = {}
+        by_predecessor: dict[int, list[tuple[int, float]]] = {}
+        for track in pending:
+            candidates = sorted(
+                self._spatial_candidates(track, now, diagonal, matched_stable_ids),
+                key=lambda item: item[1],
+                reverse=True,
+            )
+            if candidates:
+                by_detection[track.track_id] = candidates
+            for state, score in candidates:
+                by_predecessor.setdefault(state.track_id, []).append((track.track_id, score))
+
+        matches = {}
+        for source, candidates in by_detection.items():
+            state, score = candidates[0]
+            if len(candidates) > 1 and score - candidates[1][1] < margin:
+                continue
+            rivals = by_predecessor[state.track_id]
+            if any(
+                other != source and score - rival_score < margin for other, rival_score in rivals
+            ):
+                continue
+            matches[source] = state, score
+        return matches
 
     def _best_appearance_candidate(
         self,
@@ -434,7 +534,14 @@ class TrackIdentityResolver:
         target.velocity_y = previous.velocity_y
         target.last_seen_at = now
         target.active = True
+        for source, stable in self._source_to_stable.items():
+            if stable == previous_id:
+                self._source_to_stable[source] = target_id
         self._source_to_stable[source_track_id] = target_id
+        # Keep redirects one hop so retiring an intermediate ID leaves other redirects intact.
+        for alias, canonical in self._aliases.items():
+            if canonical == previous_id:
+                self._aliases[alias] = target_id
         self._aliases[previous_id] = target_id
         del self._tracks[previous_id]
 
@@ -509,12 +616,15 @@ class TrackIdentityResolver:
             state.centroid.y + state.velocity_y * elapsed,
         )
 
+    @property
+    def _track_ttl_seconds(self) -> float:
+        return max(self.lost_track_ttl_seconds * 2.0, self.appearance_track_ttl_seconds)
+
     def _expire_tracks(self, now: float) -> None:
         expired = [
             track_id
             for track_id, state in self._tracks.items()
-            if now - state.last_seen_at
-            > max(self.lost_track_ttl_seconds * 2.0, self.appearance_track_ttl_seconds)
+            if now - state.last_seen_at > self._track_ttl_seconds
         ]
         for track_id in expired:
             del self._tracks[track_id]
@@ -526,9 +636,7 @@ class TrackIdentityResolver:
     def _canonical(self, track_id: int | None) -> int | None:
         if track_id is None:
             return None
-        while track_id in self._aliases:
-            track_id = self._aliases[track_id]
-        return track_id
+        return self._aliases.get(track_id, track_id)
 
     def _resolved(self, track: TrackResult, state: StableTrack) -> ResolvedTrack:
         return ResolvedTrack(

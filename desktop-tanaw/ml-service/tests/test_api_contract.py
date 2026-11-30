@@ -1,9 +1,12 @@
 import unittest
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
 from app.camera.pipeline_manager import CameraPipelineRegistry
+from app.camera.stream_candidates import StreamSelection
+from app.config.camera_config import HealthResponse
 from app.config.service_settings import ServiceSettings
 from app.main import (
     API_CONTRACT_VERSION,
@@ -38,8 +41,12 @@ class ApiContractTest(unittest.TestCase):
         self.assertIn(("GET", "/cameras/runtime"), http_routes)
         self.assertIn(("POST", "/context/enterprise/reset-local-data"), http_routes)
         self.assertIn(("GET", "/backup/local"), http_routes)
-        self.assertIn(("POST", "/backup/local/restore"), http_routes)
-        self.assertIn(("POST", "/backup/local/revision"), http_routes)
+        self.assertIn(("POST", "/backup/local/ledger/restore"), http_routes)
+        self.assertIn(("POST", "/backup/local/ledger/revision"), http_routes)
+        self.assertIn(("POST", "/backup/local/ledger/pending"), http_routes)
+        # Contract 3 moved these operations to ledger-scoped paths.
+        self.assertNotIn(("POST", "/backup/local/restore"), http_routes)
+        self.assertNotIn(("POST", "/backup/local/revision"), http_routes)
         self.assertIn(("POST", "/camera/start"), http_routes)
         self.assertIn(("PATCH", "/camera/{camera_id}/counting-config"), http_routes)
         self.assertIn(("GET", "/camera/{camera_id}/stream"), http_routes)
@@ -60,7 +67,10 @@ class ApiContractTest(unittest.TestCase):
 
         self.assertEqual(health["service_version"], SERVICE_VERSION)
         self.assertEqual(health["api_contract_version"], API_CONTRACT_VERSION)
-        self.assertEqual(API_CONTRACT_VERSION, 2)
+        self.assertEqual(API_CONTRACT_VERSION, 7)
+        self.assertEqual(
+            HealthResponse.model_fields["api_contract_version"].default, API_CONTRACT_VERSION
+        )
         self.assertTrue(health["tripwire_hot_update"])
         self.assertTrue(health["live_stream_frames_only"])
         self.assertEqual(health["max_configured_cameras"], 6)
@@ -94,6 +104,33 @@ class ApiContractTest(unittest.TestCase):
             self.assertEqual(envelope["type"], "camera.states")
             self.assertEqual(envelope["data"]["active_camera_count"], 0)
             self.assertEqual(envelope["data"]["cameras"], [])
+
+    def test_failed_camera_test_reports_why_it_failed(self) -> None:
+        refused = StreamSelection(
+            False, "The camera refused this username or password.", reason="auth_failed"
+        )
+        with TemporaryDirectory() as directory:
+            registry = CameraPipelineRegistry(directory)
+            application = create_app(registry=registry, settings=ServiceSettings())
+            with (
+                patch.object(registry, "test_connection", return_value=refused),
+                TestClient(application) as client,
+            ):
+                response = client.post(
+                    "/camera/test",
+                    json={
+                        "camera_id": 1,
+                        "camera_brand": "tapo",
+                        "camera_host": "192.168.1.20",
+                        "stream_url": "rtsp://192.168.1.20/stream2",
+                        "username": "admin",
+                        "password": "wrong",
+                    },
+                )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["reason"], "auth_failed")
+        self.assertFalse(response.json()["ok"])
 
 
 if __name__ == "__main__":

@@ -3,6 +3,7 @@ export type MeasurementState = "available" | "partial" | "unavailable";
 
 export type DailyEstablishmentMetrics = {
   business_date: string;
+  dedup_restarted_after_restore?: boolean;
   unique_count: number;
   confirmed_unique_count: number;
   /** TANAW's male/female split of the unique visitors; null when estimation was unavailable. */

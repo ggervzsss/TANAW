@@ -220,8 +220,30 @@ No target is selected automatically. A seed must match one enterprise; if
 several match, use the numbered or full ID shown in the account details.
 An exact account ID, email, or enterprise name also works.
 
-The target account is preserved. The script creates supporting records and
-prepared counts that the desktop imports after that enterprise signs in.
+If no enterprise matches a plain name such as lolouweng, for example on a
+freshly reset database, the script creates an active, activated enterprise
+account for it and prints its sign-in details under `target.signIn`:
+
+| Sign in with | Example                           |
+| ------------ | --------------------------------- |
+| Username     | lolouweng@tanaw.test              |
+| or           | lolouweng_001@tanaw.sanpedro      |
+| Password     | Visitor sample access phrase 2026 |
+
+Set TANAW_MOCK_TARGET_PASSWORD for a different password and
+TANAW_MOCK_TARGET_NAME (or --target-name) for its enterprise name; the name
+defaults to the target written as words, such as Lolouweng. Numbered or full
+enterprise IDs, emails and account IDs are never created, and
+--no-create-target turns creation off.
+
+```shell
+TANAW_MOCK_TARGET_PASSWORD="Lolo Uweng desktop phrase 2026" ./scripts/mockdata-on lolouweng --target-name "Lolo Uweng Shrine"
+```
+
+The target account is preserved, including one the script created: mockdata-off
+removes the sample data but keeps that account, and later runs reuse it. The
+script creates supporting records and prepared counts that the desktop imports
+after that enterprise signs in.
 Supporting sample accounts use **Visitor sample access phrase 2026**:
 
 | Role         | Username                 |
@@ -241,9 +263,21 @@ Open a month, confirm each day's visitor origins in the date picker (red badges
 mark days still to do), and submit; repeat for the others.
 A day where a camera records keeps only the camera's counts.
 
-In the portal, sign in as the sample LGU Staff account. Review the submissions
-under **Batch Reports**, mark eligible records **Ready to Consolidate**, generate
-a final report, and inspect its sources under **Final Reports Audit**.
+The supporting data fills the portal screens with nine more enterprises around
+the city. Their monthly reports arrive after each month closes, between the 2nd
+and the 13th of the next month, so a few are late (reports are due on the
+10th). The month just closed has a mix: reports waiting for review, accepted
+reports, and one enterprise that has not sent its report. Earlier months are consolidated into finalized monthly
+reports. Each enterprise reports two or three named cameras; one has a camera
+that stopped reporting and one has lost its connection. Requests and Recent
+Activity include open and resolved requests from the last few days, sign-ins
+and account changes.
+
+In the portal, sign in as the sample LGU Staff account. Under **Reports**,
+review the month's reports, accept them, and generate the consolidated report;
+the new month then appears under **Consolidated Reports**. Sign in as the sample
+Admin account to see the same reports under **Reports**, the map and rankings on
+the **Dashboard**, and the enterprises under **Enterprise**.
 
 ## Load or remove data on the hosted demo
 

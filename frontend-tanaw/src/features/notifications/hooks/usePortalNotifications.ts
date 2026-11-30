@@ -31,7 +31,8 @@ const READ_STORAGE_LIMIT = 500;
 const EMPTY_BACKEND_NOTIFICATIONS: BackendNotification[] = [];
 
 const viewAllPathByRole: Record<UserRole, string | undefined> = {
-  admin: routes.admin.notifications,
+  // The Admin has no notification bell; the topbar alert icon replaces it.
+  admin: undefined,
   it: routes.it.notifications,
   staff: routes.staff.notifications,
   enterprise: undefined,
@@ -133,16 +134,12 @@ function toneFromNotificationSeverity(severity: BackendNotificationSeverity): Po
 
 function notificationSourceLabel(notification: BackendNotification, role: UserRole) {
   if (role === "it") {
-    if (notification.sourceType === "operational.alert") return "Technical Issue";
-    if (notification.sourceType === "support.ticket") return "Support Request";
+    if (notification.sourceType === "request") return "Request";
     if (notification.sourceType === "email.delivery") return "Email Problem";
-    if (notification.sourceType?.startsWith("enterprise.profile")) return "Account Request";
+    if (notification.sourceType === "enterprise.offline") return "Desktop App Offline";
+    if (notification.sourceType?.startsWith("enterprise.profile")) return "Account Change";
     return notification.type;
   }
-  if (role !== "admin") return notification.type;
-  if (notification.sourceType === "operational.alert") return "Current Situation";
-  if (notification.sourceType === "support.ticket") return "Escalated Support";
-  if (notification.sourceType?.startsWith("enterprise.profile")) return "Account Request";
   return notification.type;
 }
 
@@ -158,46 +155,28 @@ function notificationStatusLabel(severity: BackendNotificationSeverity, role: Us
 
 export function getBackendNotificationTargetPath(role: UserRole, notification: BackendNotification) {
   const text = `${notification.type} ${notification.sourceType ?? ""} ${notification.title}`.toLowerCase();
-  if (role === "admin") {
-    if (notification.sourceType === "operational.alert") {
-      return adminOperationsPath("situations", "alert", notification.sourceId);
-    }
-    if (text.includes("enterprise.profile") || text.includes("profile change request")) {
-      return adminOperationsPath("accounts");
-    }
-    if (text.includes("support") || text.includes("ticket")) {
-      return adminOperationsPath("support", "ticket", notification.sourceId);
-    }
-    return text.includes("security") || text.includes("profile") || text.includes("password") ? routes.admin.activityHistory : routes.admin.operations;
-  }
+  // The Admin has no bell any more; these links only matter for notifications already stored.
+  if (role === "admin") return notification.sourceType === "request" ? requestPath(routes.admin.requests, notification.sourceId) : routes.admin.dashboard;
   if (role === "it") {
-    if (notification.sourceType === "operational.alert") return itWorkCenterPath("issues", "alert", notification.sourceId);
-    if (notification.sourceType === "email.delivery") return itWorkCenterPath("email");
-    if (text.includes("enterprise.profile") || text.includes("profile change request")) {
-      return itWorkCenterPath("accounts", "account", notification.sourceId);
-    }
-    if (text.includes("support") || text.includes("ticket")) return itWorkCenterPath("support", "ticket", notification.sourceId);
-    return text.includes("security") || text.includes("password") || text.includes("startup") ? routes.it.systemLogs : itWorkCenterPath("issues");
+    if (notification.sourceType === "email.delivery") return `${routes.it.system}?tab=email`;
+    if (notification.sourceType === "request" || text.includes("enterprise.profile") || text.includes("profile change request")) return requestPath(routes.it.requests, notification.sourceType === "request" ? notification.sourceId : null);
+    if (notification.sourceType === "enterprise.offline") return routes.it.enterprises;
+    return text.includes("security") || text.includes("password") || text.includes("startup") ? `${routes.it.system}?tab=activity` : routes.it.requests;
   }
   if (role === "staff") {
-    if (text.includes("report") || text.includes("batch")) return routes.staff.batchReports;
+    if (text.includes("consolidated") || text.includes("final report")) return routes.staff.consolidatedReports;
+    if (text.includes("report") || text.includes("batch")) return routes.staff.reports;
     if (text.includes("security") || text.includes("password")) return routes.staff.security;
     return routes.staff.notifications;
   }
   return undefined;
 }
 
-function adminOperationsPath(view: "situations" | "support" | "accounts", itemKey?: "alert" | "ticket", itemId?: string | null) {
-  const params = new URLSearchParams({ view });
-  if (itemKey && itemId) params.set(itemKey, itemId);
-  return `${routes.admin.operations}?${params.toString()}`;
+/** Requests deep link: `?request=<id>` selects that request. */
+function requestPath(base: string, requestId?: string | null) {
+  return requestId ? `${base}?${new URLSearchParams({ request: requestId }).toString()}` : base;
 }
 
-function itWorkCenterPath(view: "issues" | "support" | "accounts" | "email", itemKey?: "alert" | "ticket" | "account", itemId?: string | null) {
-  const params = new URLSearchParams({ view });
-  if (itemKey && itemId) params.set(itemKey, itemId);
-  return `${routes.it.workCenter}?${params.toString()}`;
-}
 
 function toSortTime(value: string) {
   const timestamp = Date.parse(value);

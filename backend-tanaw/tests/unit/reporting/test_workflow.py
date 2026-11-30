@@ -6,7 +6,11 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from app.features.reporting.errors import InvalidReportWorkflowError
+from app.features.reporting.errors import (
+    DuplicateReportPeriodError,
+    InvalidReportWorkflowError,
+    ReportAlreadyConsolidatedError,
+)
 from app.features.reporting.intake import report_demographics_from_payload
 from app.features.reporting.models import EnterpriseReportSubmission
 from app.features.reporting.periods import (
@@ -14,11 +18,12 @@ from app.features.reporting.periods import (
     reporting_period_submission_error,
 )
 from app.features.reporting.policies import (
+    final_report_consolidation_status,
+    final_report_expected_enterprises,
     resolve_final_report_status_transition,
-    validate_final_report_revision_return,
     validate_final_report_sources,
+    validate_final_report_target,
     validate_new_report_submission,
-    validate_report_resubmission,
     validate_report_review_transition,
 )
 from app.features.reporting.schemas import (
@@ -28,9 +33,8 @@ from app.features.reporting.schemas import (
 from tests.support.counting import counting_snapshot
 
 
-def test_pending_report_can_be_accepted_or_returned() -> None:
+def test_pending_report_can_be_accepted() -> None:
     validate_report_review_transition("Pending Review", "Ready to Consolidate")
-    validate_report_review_transition("Pending Review", "Returned")
 
 
 def test_departures_of_previous_period_visitors_are_preserved() -> None:
@@ -57,10 +61,10 @@ def test_departures_of_previous_period_visitors_are_preserved() -> None:
     assert report.exits == 5
 
 
-@pytest.mark.parametrize("current_status", ["Ready to Consolidate", "Returned", "Consolidated"])
+@pytest.mark.parametrize("current_status", ["Ready to Consolidate", "Consolidated"])
 def test_non_pending_report_cannot_be_changed_by_review_action(current_status: str) -> None:
     with pytest.raises(InvalidReportWorkflowError):
-        validate_report_review_transition(current_status, "Returned")
+        validate_report_review_transition(current_status, "Ready to Consolidate")
 
 
 def test_consolidated_status_is_not_a_direct_review_action() -> None:
@@ -68,21 +72,79 @@ def test_consolidated_status_is_not_a_direct_review_action() -> None:
         validate_report_review_transition("Pending Review", "Consolidated")
 
 
-def test_enterprise_submission_changes_require_the_return_resubmission_workflow() -> None:
-    validate_new_report_submission("Submitted")
-    validate_report_resubmission("Returned", "Resubmitted")
+def test_enterprise_sends_one_report_per_reporting_month() -> None:
+    validate_new_report_submission("June 2026", period_has_report=False)
 
-    with pytest.raises(InvalidReportWorkflowError):
-        validate_new_report_submission("Resubmitted")
-    with pytest.raises(InvalidReportWorkflowError):
-        validate_report_resubmission("Pending Review", "Resubmitted")
-    with pytest.raises(InvalidReportWorkflowError):
-        validate_report_resubmission("Returned", "Submitted")
+    with pytest.raises(
+        DuplicateReportPeriodError,
+        match="A report for June 2026 has already been submitted.*one report per reporting month",
+    ):
+        validate_new_report_submission("June 2026", period_has_report=True)
 
 
 def test_final_report_source_ids_must_be_unique() -> None:
     with pytest.raises(ValidationError, match="Report IDs must be unique"):
         FinalReportCreate(reportIds=["report-1", "report-1"], preparedBy="Staff User")
+
+
+def test_final_report_create_needs_reports_or_the_month() -> None:
+    with pytest.raises(
+        ValidationError, match="at least one accepted report or the reporting month"
+    ):
+        FinalReportCreate(reportIds=[], preparedBy="Staff User")
+
+    assert FinalReportCreate(preparedBy="Staff User", period="October 2026").reportIds == []
+
+
+def test_consolidation_is_a_draft_while_an_enterprise_has_not_reported() -> None:
+    expected = final_report_expected_enterprises({"a", "b", "c"}, {"a", "b"})
+    assert expected == {"a", "b", "c"}
+    assert (
+        final_report_consolidation_status(
+            expected_enterprise_ids=expected,
+            period_reports=[("a", "Consolidated"), ("b", "Consolidated")],
+        )
+        == "Draft"
+    )
+
+
+def test_consolidation_is_a_draft_while_a_sent_report_is_left_out() -> None:
+    expected = final_report_expected_enterprises({"a", "b"}, {"a", "b"})
+    for left_out in ("Pending Review", "Ready to Consolidate"):
+        assert (
+            final_report_consolidation_status(
+                expected_enterprise_ids=expected,
+                period_reports=[("a", "Consolidated"), ("b", left_out)],
+            )
+            == "Draft"
+        )
+
+
+def test_consolidation_is_finalized_once_every_expected_report_is_included() -> None:
+    # A deactivated enterprise that reported still counts, and its report is included.
+    expected = final_report_expected_enterprises({"a", "b"}, {"a", "b", "retired"})
+    assert (
+        final_report_consolidation_status(
+            expected_enterprise_ids=expected,
+            period_reports=[
+                ("a", "Consolidated"),
+                ("b", "Consolidated"),
+                ("retired", "Consolidated"),
+            ],
+        )
+        == "Finalized"
+    )
+    assert (
+        final_report_consolidation_status(expected_enterprise_ids=set(), period_reports=[])
+        == "Draft"
+    )
+
+
+def test_a_month_has_one_open_consolidated_report() -> None:
+    validate_final_report_target("October 2026", None)
+    validate_final_report_target("October 2026", "Draft")
+    with pytest.raises(ReportAlreadyConsolidatedError, match="already final"):
+        validate_final_report_target("October 2026", "Finalized")
 
 
 def test_final_report_sources_must_be_ready_and_same_period() -> None:
@@ -110,30 +172,40 @@ def test_reporting_period_has_canonical_key() -> None:
     assert reporting_period_key("Jun 1 - Jun 30, 2026") is None
 
 
-def test_final_report_revision_return_requires_draft_and_owned_sources() -> None:
-    validate_final_report_revision_return("Draft", {"source-1", "source-2"}, {"source-1"})
-
-    with pytest.raises(InvalidReportWorkflowError):
-        validate_final_report_revision_return("Finalized", {"source-1"}, {"source-1"})
-
-    with pytest.raises(InvalidReportWorkflowError):
-        validate_final_report_revision_return("Draft", {"source-1"}, {"source-2"})
-
-
-def test_returned_final_report_can_be_archived_and_restored() -> None:
+@pytest.mark.parametrize("current_status", ["Draft", "Finalized"])
+def test_final_report_can_be_archived_and_restored(current_status: str) -> None:
     assert resolve_final_report_status_transition(
-        current_status="Returned for Revision",
+        current_status=current_status,
         current_archived_from_status=None,
         requested_status="Archived",
-    ) == ("Archived", "Returned for Revision")
+    ) == ("Archived", current_status)
     assert resolve_final_report_status_transition(
         current_status="Archived",
-        current_archived_from_status="Returned for Revision",
-        requested_status="Returned for Revision",
-    ) == ("Returned for Revision", None)
+        current_archived_from_status=current_status,
+        requested_status="Draft",
+    ) == (current_status, None)
 
 
-def test_desktop_resubmission_uses_the_frozen_snapshot_for_demographic_validation() -> None:
+@pytest.mark.parametrize(
+    ("current_status", "requested_status"), [("Draft", "Finalized"), ("Finalized", "Draft")]
+)
+def test_draft_and_final_status_cannot_be_set_by_hand(
+    current_status: str, requested_status: str
+) -> None:
+    with pytest.raises(InvalidReportWorkflowError, match="generating it again from Reports"):
+        resolve_final_report_status_transition(
+            current_status=current_status,
+            current_archived_from_status=None,
+            requested_status=requested_status,
+        )
+    assert resolve_final_report_status_transition(
+        current_status=current_status,
+        current_archived_from_status=None,
+        requested_status=current_status,
+    ) == (current_status, None)
+
+
+def test_desktop_submission_uses_the_frozen_snapshot_for_demographic_validation() -> None:
     payload = DesktopReportSubmissionIngest(
         submissionId=uuid4(),
         reportId="REP-963735",
@@ -159,7 +231,7 @@ def test_desktop_resubmission_uses_the_frozen_snapshot_for_demographic_validatio
                 "peak": 58,
                 "unique": 525,
             },
-            "status": "Resubmitted",
+            "status": "Submitted",
         },
     )
 

@@ -37,6 +37,7 @@ class LocalDataMigrationsTest(unittest.TestCase):
                     "establishment_observations",
                     "establishment_daily_summaries",
                     "establishment_occupancy_intervals",
+                    "establishment_dirty_days",
                     "camera_profiles",
                     "camera_monitoring_states",
                     "enterprise_occupancy_state",

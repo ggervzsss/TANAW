@@ -2,6 +2,8 @@
 
 import threading
 import time
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +11,7 @@ import numpy as np
 
 from app.camera.camera_manager import CameraProcessingManager, ProcessingSession
 from app.camera.contracts import CameraCounts, CameraSessionState
+from app.camera.models import DoorwayCrossing
 from app.config.camera_config import (
     CameraCountingConfigUpdate,
     CameraStartRequest,
@@ -80,7 +83,7 @@ class FakePipeline(CameraProcessingManager):
         self.start_calls += 1
         self.running_value = True
 
-    def stop(self) -> None:
+    def stop(self, *, persist_if: Callable[[], bool] | None = None) -> None:
         self.stop_calls += 1
         self.running_value = False
 
@@ -181,12 +184,25 @@ def track_result(
     )
 
 
+def doorway_crossing(
+    event_id: str = "crossing",
+    *,
+    observed_wall: datetime | None = None,
+    track_key: str = "door-run:physical:1",
+) -> DoorwayCrossing:
+    return DoorwayCrossing(
+        event_id, track_key, time.monotonic(), observed_wall or datetime.now(UTC)
+    )
+
+
 class FakeTracker:
     def __init__(self, responses: list[list[TrackResult]]) -> None:
         self._responses = responses
         self.seen_confidences: list[float] = []
 
-    def track_people(self, frame: np.ndarray, confidence: float) -> list[TrackResult]:
+    def track_people(
+        self, frame: np.ndarray, confidence: float, *, captured_at: float | None = None
+    ) -> list[TrackResult]:
         self.seen_confidences.append(confidence)
         return self._responses.pop(0)
 

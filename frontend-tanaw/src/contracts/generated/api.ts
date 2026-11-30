@@ -52,7 +52,25 @@ export interface paths {
         patch: operations["update_enterprise_account_accounts_enterprises__account_id__patch"];
         trace?: never;
     };
-    "/accounts/enterprises/{account_id}/profile-change-requests/{request_type}": {
+    "/accounts/enterprises/{account_id}/closures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Enterprise Closures */
+        get: operations["list_enterprise_closures_accounts_enterprises__account_id__closures_get"];
+        put?: never;
+        /** Add Enterprise Closure */
+        post: operations["add_enterprise_closure_accounts_enterprises__account_id__closures_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/enterprises/{account_id}/closures/{closure_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -62,11 +80,28 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /** Remove Enterprise Closure */
+        delete: operations["remove_enterprise_closure_accounts_enterprises__account_id__closures__closure_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/enterprises/{account_or_enterprise_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Enterprise Account */
+        get: operations["get_enterprise_account_accounts_enterprises__account_or_enterprise_id__get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /** Resolve Enterprise Profile Change Request */
-        patch: operations["resolve_enterprise_profile_change_request_accounts_enterprises__account_id__profile_change_requests__request_type__patch"];
+        patch?: never;
         trace?: never;
     };
     "/accounts/lgu": {
@@ -138,6 +173,26 @@ export interface paths {
         patch: operations["resolve_verified_account_email_change_request_accounts__account_id__email_change_request_patch"];
         trace?: never;
     };
+    "/accounts/{account_id}/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send Account Password Reset
+         * @description Send the self-service password reset code to an account on its owner's behalf.
+         */
+        post: operations["send_account_password_reset_accounts__account_id__password_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/{account_id}/status": {
         parameters: {
             query?: never;
@@ -164,6 +219,23 @@ export interface paths {
         };
         /** List Activity Logs */
         get: operations["list_activity_logs_activity_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/activity-logs/cleanup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Cleanup Status */
+        get: operations["get_cleanup_status_activity_logs_cleanup_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -325,6 +397,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/login/two-factor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Login Two Factor
+         * @description The second sign-in step: a code from the authenticator app, or a one-time recovery code.
+         */
+        post: operations["login_two_factor_auth_login_two_factor_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -430,6 +522,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/profile/closures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Own Closures */
+        get: operations["list_own_closures_auth_profile_closures_get"];
+        put?: never;
+        /** Add Own Closure */
+        post: operations["add_own_closure_auth_profile_closures_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/profile/closures/{closure_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Own Closure */
+        delete: operations["remove_own_closure_auth_profile_closures__closure_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/profile/contact-number-change": {
         parameters: {
             query?: never;
@@ -464,6 +591,23 @@ export interface paths {
         patch: operations["update_profile_display_image_auth_profile_display_image_patch"];
         trace?: never;
     };
+    "/auth/profile/enterprise-name-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Enterprise Name Change */
+        post: operations["request_enterprise_name_change_auth_profile_enterprise_name_change_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/profile/lead-admin": {
         parameters: {
             query?: never;
@@ -479,6 +623,23 @@ export interface paths {
         head?: never;
         /** Update Lead Admin Name */
         patch: operations["update_lead_admin_name_auth_profile_lead_admin_patch"];
+        trace?: never;
+    };
+    "/auth/profile/opening-hours": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Own Opening Hours */
+        patch: operations["update_own_opening_hours_auth_profile_opening_hours_patch"];
         trace?: never;
     };
     "/auth/session": {
@@ -498,6 +659,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/sessions/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Current Session
+         * @description When this device signed in. Sessions from before the sign-in time was kept fall back to
+         *     the account's latest sign-in.
+         */
+        get: operations["current_session_auth_sessions_current_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sessions/revoke-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke Other Sessions
+         * @description Sign out every other device: all earlier tokens stop working, and this device gets a
+         *     fresh one so it stays signed in.
+         */
+        post: operations["revoke_other_sessions_auth_sessions_revoke_others_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/support-request": {
         parameters: {
             query?: never;
@@ -507,8 +710,31 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create Support Request */
+        /**
+         * Create Support Request
+         * @description The sign-in page's Contact support form: a Sign-in help request for IT.
+         */
         post: operations["create_support_request_auth_support_request_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/system-notice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get System Notice
+         * @description The maintenance notice, if one is on: the sign-in screens show it before anyone signs in.
+         */
+        get: operations["get_system_notice_auth_system_notice_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -531,6 +757,67 @@ export interface paths {
         head?: never;
         /** Update System Settings */
         patch: operations["update_system_settings_auth_system_settings_patch"];
+        trace?: never;
+    };
+    "/auth/two-factor/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Setup
+         * @description Turn it on with a code from the app; the recovery codes are returned this once.
+         */
+        post: operations["confirm_setup_auth_two_factor_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/two-factor/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Disable
+         * @description Turn it off after the current password is confirmed. A wrong password is a 400, not a
+         *     401, so the web portal does not read it as an expired session.
+         */
+        post: operations["disable_auth_two_factor_disable_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/two-factor/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Setup
+         * @description A new key for the authenticator app. Nothing changes at sign-in until it is confirmed.
+         */
+        post: operations["start_setup_auth_two_factor_setup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/dev/deliveries": {
@@ -677,7 +964,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Alerts */
+        /**
+         * List Alerts
+         * @description Every alert happening now: busier than usual, and cameras not counting.
+         */
         get: operations["list_alerts_operational_alerts_get"];
         put?: never;
         post?: never;
@@ -685,23 +975,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/operational/alerts/{alert_code}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update Alert Status */
-        patch: operations["update_alert_status_operational_alerts__alert_code__status_patch"];
         trace?: never;
     };
     "/operational/desktop/backup": {
@@ -722,7 +995,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/operational/desktop/report-submissions": {
+    "/operational/desktop/connection-gap": {
         parameters: {
             query?: never;
             header?: never;
@@ -730,6 +1003,48 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        put?: never;
+        /**
+         * Report Connection Gap
+         * @description The desktop app reports, once it reconnects, how long it could not reach TANAW.
+         */
+        post: operations["report_connection_gap_operational_desktop_connection_gap_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operational/desktop/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report Desktop Event */
+        post: operations["report_desktop_event_operational_desktop_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operational/desktop/report-submissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Desktop Report Submissions
+         * @description The calling enterprise's own reports, newest first: whether each waits for staff review,
+         *     was accepted, or is in a consolidated report.
+         */
+        get: operations["list_desktop_report_submissions_operational_desktop_report_submissions_get"];
         put?: never;
         /** Ingest Desktop Report Submission */
         post: operations["ingest_desktop_report_submission_operational_desktop_report_submissions_post"];
@@ -767,6 +1082,63 @@ export interface paths {
         put?: never;
         /** Ingest Desktop Telemetry */
         post: operations["ingest_desktop_telemetry_operational_desktop_telemetry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operational/enterprise-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Enterprise Health Summaries
+         * @description Every enterprise account's desktop app and cameras, invited and deactivated included.
+         */
+        get: operations["list_enterprise_health_summaries_operational_enterprise_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operational/enterprise-health/{enterprise_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Enterprise Health Summary */
+        get: operations["get_enterprise_health_summary_operational_enterprise_health__enterprise_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operational/enterprise-health/{enterprise_id}/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Enterprise Health Strip
+         * @description Each camera's day so far, hour by hour, from today's check-ins and the opening hours.
+         */
+        get: operations["get_enterprise_health_strip_operational_enterprise_health__enterprise_id__today_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -876,23 +1248,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/operational/reports/final/{report_id}/return-revision": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Return Final Report Revision */
-        post: operations["return_final_report_revision_operational_reports_final__report_id__return_revision_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/operational/reports/final/{report_id}/status": {
         parameters: {
             query?: never;
@@ -944,6 +1299,177 @@ export interface paths {
         patch: operations["update_intake_report_status_operational_reports_intake__report_id__status_patch"];
         trace?: never;
     };
+    "/operational/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Request Summaries */
+        get: operations["list_request_summaries_operational_requests_get"];
+        put?: never;
+        /** Send Request */
+        post: operations["send_request_operational_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operational/requests/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read Requests */
+        post: operations["read_requests_operational_requests_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operational/requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Request */
+        get: operations["get_request_operational_requests__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operational/requests/{request_id}/attachments/{attachment_index}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Request Attachment */
+        get: operations["get_request_attachment_operational_requests__request_id__attachments__attachment_index__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operational/requests/{request_id}/group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Move Request */
+        patch: operations["move_request_operational_requests__request_id__group_patch"];
+        trace?: never;
+    };
+    "/operational/requests/{request_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reply To Request */
+        post: operations["reply_to_request_operational_requests__request_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operational/requests/{request_id}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Note For It */
+        post: operations["add_note_for_it_operational_requests__request_id__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operational/requests/{request_id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reopen */
+        post: operations["reopen_operational_requests__request_id__reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operational/requests/{request_id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start On Request */
+        post: operations["start_on_request_operational_requests__request_id__start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operational/requests/{request_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change Request Status */
+        patch: operations["change_request_status_operational_requests__request_id__status_patch"];
+        trace?: never;
+    };
     "/operational/telemetry/summary": {
         parameters: {
             query?: never;
@@ -961,92 +1487,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/operational/tickets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List Tickets */
-        get: operations["list_tickets_operational_tickets_get"];
-        put?: never;
-        /** Create Enterprise Support Ticket */
-        post: operations["create_enterprise_support_ticket_operational_tickets_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operational/tickets/{ticket_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Ticket Detail */
-        get: operations["get_ticket_detail_operational_tickets__ticket_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operational/tickets/{ticket_id}/attachments/{attachment_index}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Ticket Attachment */
-        get: operations["get_ticket_attachment_operational_tickets__ticket_id__attachments__attachment_index__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operational/tickets/{ticket_id}/messages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Create Ticket Message */
-        post: operations["create_ticket_message_operational_tickets__ticket_id__messages_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/operational/tickets/{ticket_id}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update Ticket Status */
-        patch: operations["update_ticket_status_operational_tickets__ticket_id__status_patch"];
-        trace?: never;
-    };
     "/operational/visitor-insights": {
         parameters: {
             query?: never;
@@ -1056,6 +1496,26 @@ export interface paths {
         };
         /** Get Admin Visitor Insights */
         get: operations["get_admin_visitor_insights_operational_visitor_insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operational/visitor-insights/ranking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Admin Visitor Ranking
+         * @description Visitors per enterprise for a date range, from monthly reports and camera counts.
+         */
+        get: operations["get_admin_visitor_ranking_operational_visitor_insights_ranking_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1163,6 +1623,24 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** AccountChangeSummary */
+        AccountChangeSummary: {
+            /** Canapprove */
+            canApprove: boolean;
+            /** Currentvalue */
+            currentValue?: string | null;
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "businessEmail" | "contactNumber" | "enterpriseName";
+            /** Label */
+            label: string;
+            /** Requestedvalue */
+            requestedValue: string;
+            /** Verification */
+            verification?: ("pending_verification" | "verified" | "expired") | null;
+        };
         /** AccountEmailChangeRequestResolution */
         AccountEmailChangeRequestResolution: {
             /**
@@ -1213,14 +1691,31 @@ export interface components {
              */
             status: "verified";
         };
+        /**
+         * AccountInvitation
+         * @description The newest activation link sent to an account that has not been activated yet.
+         */
+        AccountInvitation: {
+            /** Expired */
+            expired: boolean;
+            /**
+             * Expiresat
+             * Format: date-time
+             */
+            expiresAt: string;
+            /**
+             * Sentat
+             * Format: date-time
+             */
+            sentAt: string;
+        };
+        /** AccountPasswordResetSent */
+        AccountPasswordResetSent: {
+            /** Sentto */
+            sentTo: string;
+        };
         /** AccountPreferences */
         AccountPreferences: {
-            /**
-             * Interfacescale
-             * @default default
-             * @enum {string}
-             */
-            interfaceScale: "compact" | "default" | "comfortable";
             /**
              * Textsize
              * @default default
@@ -1248,6 +1743,10 @@ export interface components {
             requestId?: string | null;
             /** Requestedat */
             requestedAt?: string | null;
+            /** Requestedbyaccountid */
+            requestedByAccountId?: string | null;
+            /** Requestedbyname */
+            requestedByName?: string | null;
             /** Requestedvalue */
             requestedValue: string;
             /**
@@ -1259,7 +1758,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "businessEmail" | "contactNumber";
+            type: "businessEmail" | "contactNumber" | "enterpriseName";
         };
         /** AccountStatusUpdate */
         AccountStatusUpdate: {
@@ -1287,6 +1786,10 @@ export interface components {
              * Format: date-time
              */
             createdAt: string;
+            /** Deactivatedat */
+            deactivatedAt?: string | null;
+            /** Deactivatedbyname */
+            deactivatedByName?: string | null;
             /** Displayname */
             displayName: string;
             /** Email */
@@ -1301,6 +1804,7 @@ export interface components {
             gatewayStatus: string | null;
             /** Id */
             id: string;
+            invitation?: components["schemas"]["AccountInvitation"] | null;
             /** Isactivated */
             isActivated: boolean;
             /**
@@ -1320,6 +1824,7 @@ export interface components {
             longitude: number | null;
             /** Managername */
             managerName: string | null;
+            openingHours?: components["schemas"]["OpeningHours"] | null;
             /** Phone */
             phone: string | null;
             /** Profilechangerequests */
@@ -1330,6 +1835,18 @@ export interface components {
             status: string;
             /** Title */
             title: string;
+        };
+        /**
+         * ActivityLogCleanupStatus
+         * @description When old activity was last removed, by IT or by the scheduled cleanup.
+         */
+        ActivityLogCleanupStatus: {
+            /** Deletedcount */
+            deletedCount?: number | null;
+            /** Lastrunat */
+            lastRunAt?: string | null;
+            /** Retentiondays */
+            retentionDays: number;
         };
         /** ActivityLogPurgeResponse */
         ActivityLogPurgeResponse: {
@@ -1350,18 +1867,18 @@ export interface components {
              */
             actorRole: "Admin" | "IT Personnel" | "LGU Staff" | "Enterprise Account" | "System";
             /**
-             * Category
+             * Group
              * @enum {string}
              */
-            category: "IT Activity" | "Staff Submission" | "Staff Operation" | "Admin Operation" | "Enterprise Activity" | "System";
+            group: "Login & Security" | "Accounts" | "Enterprises" | "Reports" | "Requests" | "Monitoring" | "Settings & Maintenance";
             /** Id */
             id: string;
+            /** Itdetail */
+            itDetail?: string | null;
             /** Metadata */
             metadata?: {
                 [key: string]: string | number | boolean | null;
             } | null;
-            /** Resolutionstatus */
-            resolutionStatus?: ("Unresolved" | "Resolved") | null;
             /**
              * Severity
              * @enum {string}
@@ -1373,11 +1890,24 @@ export interface components {
             summary: string;
             /** Target */
             target: string;
+            technical?: components["schemas"]["ActivityLogTechnical"] | null;
             /**
              * Timestamp
              * Format: date-time
              */
             timestamp: string;
+        };
+        /**
+         * ActivityLogTechnical
+         * @description Where an activity came from, recorded during the HTTP request. For IT only.
+         */
+        ActivityLogTechnical: {
+            /** Ipaddress */
+            ipAddress?: string | null;
+            /** Sessionid */
+            sessionId?: string | null;
+            /** Useragent */
+            userAgent?: string | null;
         };
         /** AttractionClassification */
         AttractionClassification: {
@@ -1424,16 +1954,25 @@ export interface components {
             firstName?: string | null;
             /** Id */
             id: string;
+            /** Isactivated */
+            isActivated?: boolean | null;
             /** Lastname */
             lastName?: string | null;
+            /** Lastsigninat */
+            lastSignInAt?: string | null;
             /** Managername */
             managerName?: string | null;
+            openingHours?: components["schemas"]["OpeningHours"] | null;
             /** Phone */
             phone?: string | null;
             /** Role */
             role: string;
+            /** Status */
+            status?: string | null;
             /** Title */
             title: string;
+            /** Twofactorenabled */
+            twoFactorEnabled?: boolean | null;
         };
         /** BuildingCapacityUpdate */
         BuildingCapacityUpdate: {
@@ -1448,10 +1987,111 @@ export interface components {
              */
             email: string;
         };
+        /** CameraDayStrip */
+        CameraDayStrip: {
+            /** Brand */
+            brand?: string | null;
+            /** Dropcount */
+            dropCount: number;
+            /** Id */
+            id: string;
+            /** Mode */
+            mode?: ("entrance_exit" | "open_space") | null;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string;
+            /** Slots */
+            slots: components["schemas"]["CameraHourSlot"][];
+        };
+        /** CameraHealth */
+        CameraHealth: {
+            /** Brand */
+            brand?: string | null;
+            /** Id */
+            id: string;
+            /** Mode */
+            mode?: ("entrance_exit" | "open_space") | null;
+            /** Name */
+            name: string;
+            /** Note */
+            note?: string | null;
+            /** Since */
+            since?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "counting" | "not_counting" | "starting" | "stopped";
+        };
+        /** CameraHourSlot */
+        CameraHourSlot: {
+            /** Hour */
+            hour: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "counting" | "gaps" | "down" | "closed" | "future";
+        };
+        /** ClosureCreate */
+        ClosureCreate: {
+            /**
+             * Enddate
+             * Format: date
+             */
+            endDate: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Startdate
+             * Format: date
+             */
+            startDate: string;
+        };
+        /** ClosureSummary */
+        ClosureSummary: {
+            /** Createdby */
+            createdBy: string;
+            /**
+             * Enddate
+             * Format: date
+             */
+            endDate: string;
+            /** Id */
+            id: string;
+            /** Reason */
+            reason?: string | null;
+            /**
+             * Startdate
+             * Format: date
+             */
+            startDate: string;
+        };
         /** ContactNumberChangeRequest */
         ContactNumberChangeRequest: {
             /** Phone */
             phone: string;
+        };
+        /** CurrentSessionResponse */
+        CurrentSessionResponse: {
+            /** Signedinat */
+            signedInAt?: string | null;
+        };
+        /** DayHours */
+        DayHours: {
+            /**
+             * Day
+             * @enum {string}
+             */
+            day: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "closed" | "open24h" | "hours";
+            /** Periods */
+            periods?: components["schemas"]["OpeningPeriod"][];
         };
         /** DeliverySummary */
         DeliverySummary: {
@@ -1473,6 +2113,16 @@ export interface components {
             /** Subject */
             subject: string;
         };
+        /**
+         * DesktopAppSummary
+         * @description Which desktop app build sent the check-in, and on which computer.
+         */
+        DesktopAppSummary: {
+            /** Computername */
+            computerName?: string | null;
+            /** Version */
+            version: string;
+        };
         /** DesktopBackup */
         DesktopBackup: {
             /** Baserevision */
@@ -1488,6 +2138,7 @@ export interface components {
             days?: components["schemas"]["DesktopBackupDay"][];
             /** Deviceid */
             deviceId?: string | null;
+            doorwayCheckpoint?: components["schemas"]["DesktopBackupDoorwayCheckpoint"] | null;
             /** Drafts */
             drafts?: components["schemas"]["DesktopBackupDraft"][];
             /** Enterpriseid */
@@ -1501,9 +2152,9 @@ export interface components {
             revision: number;
             /**
              * Schemaversion
-             * @constant
+             * @enum {integer}
              */
-            schemaVersion: 1;
+            schemaVersion: 1 | 2;
             /** Submissions */
             submissions?: components["schemas"]["DesktopBackupSubmission"][];
         };
@@ -1599,6 +2250,29 @@ export interface components {
             metrics: {
                 [key: string]: unknown;
             };
+        };
+        /**
+         * DesktopBackupDoorwayCheckpoint
+         * @description Shared Entry / Exit balance and inclusive event-time cutoff for a Manila business day.
+         */
+        DesktopBackupDoorwayCheckpoint: {
+            /** Balance */
+            balance: number;
+            /**
+             * Businessdate
+             * Format: date
+             */
+            businessDate: string;
+            /**
+             * Throughat
+             * Format: date-time
+             */
+            throughAt: string;
+            /**
+             * Version
+             * @constant
+             */
+            version: 1;
         };
         /** DesktopBackupDraft */
         DesktopBackupDraft: {
@@ -1734,10 +2408,7 @@ export interface components {
             entry: components["schemas"]["DesktopBackupTripwire"];
             exit: components["schemas"]["DesktopBackupTripwire"];
         };
-        /**
-         * DesktopBackupUpload
-         * @description Unsubmitted report data and camera settings, without passwords or raw tracking data.
-         */
+        /** DesktopBackupUpload */
         DesktopBackupUpload: {
             /** Baserevision */
             baseRevision: number | null;
@@ -1752,24 +2423,29 @@ export interface components {
             days?: components["schemas"]["DesktopBackupDay"][];
             /** Deviceid */
             deviceId?: string | null;
+            doorwayCheckpoint?: components["schemas"]["DesktopBackupDoorwayCheckpoint"] | null;
             /** Drafts */
             drafts?: components["schemas"]["DesktopBackupDraft"][];
             /**
              * Schemaversion
              * @constant
              */
-            schemaVersion: 1;
+            schemaVersion: 2;
             /** Submissions */
             submissions?: components["schemas"]["DesktopBackupSubmission"][];
         };
         /** DesktopCameraMonitoringItem */
         DesktopCameraMonitoringItem: {
+            /** Brand */
+            brand?: string | null;
             /** Cameraid */
             cameraId: number;
             /** Cameraname */
             cameraName: string;
             /** Error */
             error?: string | null;
+            /** Mode */
+            mode?: ("entrance_exit" | "open_space") | null;
             /**
              * Running
              * @default false
@@ -1821,6 +2497,39 @@ export interface components {
              * @default 0
              */
             stoppedCameraCount: number;
+        };
+        /**
+         * DesktopConnectionGap
+         * @description A period the desktop app could not reach TANAW, reported once it reconnects.
+         */
+        DesktopConnectionGap: {
+            /** Apprunning */
+            appRunning: boolean;
+            /**
+             * Endedat
+             * Format: date-time
+             */
+            endedAt: string;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+        };
+        /**
+         * DesktopEvent
+         * @description Something the enterprise changed in the desktop app, recorded in Activity.
+         */
+        DesktopEvent: {
+            /** Cameraname */
+            cameraName?: string | null;
+            /** Detail */
+            detail?: string | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "camera_added" | "camera_removed" | "camera_changed" | "counting_area_changed" | "local_data_reset";
         };
         /** DesktopHealthSummary */
         DesktopHealthSummary: {
@@ -1966,6 +2675,7 @@ export interface components {
         };
         /** DesktopTelemetryIngest */
         DesktopTelemetryIngest: {
+            app?: components["schemas"]["DesktopAppSummary"] | null;
             /** Capturedat */
             capturedAt?: string | null;
             /** Deviceid */
@@ -1983,6 +2693,8 @@ export interface components {
         EmailDeliverySummary: {
             /** Acceptedat */
             acceptedAt: string | null;
+            /** Accountid */
+            accountId?: string | null;
             /** Attemptcount */
             attemptCount: number;
             /** Canretry */
@@ -2014,6 +2726,10 @@ export interface components {
             purpose: string;
             /** Recipient */
             recipient: string;
+            /** Recipientname */
+            recipientName?: string | null;
+            /** Recipientrole */
+            recipientRole?: string | null;
             /** Status */
             status: string;
         };
@@ -2052,6 +2768,7 @@ export interface components {
             longitude: number;
             /** Managername */
             managerName: string;
+            openingHours?: components["schemas"]["OpeningHours"];
         };
         /** EnterpriseAccountUpdate */
         EnterpriseAccountUpdate: {
@@ -2086,6 +2803,84 @@ export interface components {
             longitude?: number | null;
             /** Managername */
             managerName: string;
+            openingHours?: components["schemas"]["OpeningHours"] | null;
+        };
+        /** EnterpriseAppHealth */
+        EnterpriseAppHealth: {
+            /** Computername */
+            computerName?: string | null;
+            /** Lastdataat */
+            lastDataAt?: string | null;
+            /** Latestversion */
+            latestVersion?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "online" | "delayed" | "offline" | "not_set_up";
+            /** Version */
+            version?: string | null;
+        };
+        /** EnterpriseCameraHealth */
+        EnterpriseCameraHealth: {
+            /** Counting */
+            counting: number;
+            /** List */
+            list?: components["schemas"]["CameraHealth"][];
+            /** Total */
+            total: number;
+        };
+        /**
+         * EnterpriseHealthSummary
+         * @description How one enterprise's desktop app and cameras are doing, for IT.
+         */
+        EnterpriseHealthSummary: {
+            /** Accountid */
+            accountId: string;
+            /**
+             * Accountstate
+             * @enum {string}
+             */
+            accountState: "active" | "invited" | "expired" | "deactivated";
+            app: components["schemas"]["EnterpriseAppHealth"];
+            /** Barangay */
+            barangay?: string | null;
+            cameras: components["schemas"]["EnterpriseCameraHealth"];
+            /** Category */
+            category: string;
+            /** Closedreason */
+            closedReason?: string | null;
+            /** Enterpriseid */
+            enterpriseId: string;
+            /** Name */
+            name: string;
+            /** Opennow */
+            openNow?: boolean | null;
+        };
+        /**
+         * EnterpriseHealthToday
+         * @description Each camera's day so far, one slot per hour of the opening window (Philippine time).
+         */
+        EnterpriseHealthToday: {
+            /** Cameras */
+            cameras: components["schemas"]["CameraDayStrip"][];
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Hours */
+            hours: number[];
+            /**
+             * Openfrom
+             * @description HH:MM, or null when closed all day.
+             */
+            openFrom?: string | null;
+            /**
+             * Opento
+             * @description HH:MM, or null when closed all day.
+             */
+            openTo?: string | null;
         };
         /** EnterpriseLocationSuggestion */
         EnterpriseLocationSuggestion: {
@@ -2104,51 +2899,47 @@ export interface components {
             /** Placeid */
             placeId: string;
         };
+        /** EnterpriseNameChangeRequest */
+        EnterpriseNameChangeRequest: {
+            /** Enterprisename */
+            enterpriseName: string;
+        };
         /** EnterpriseNotificationCreate */
         EnterpriseNotificationCreate: {
             /** Enterpriseid */
             enterpriseId: string;
             /** Message */
             message: string;
-            /**
-             * Severity
-             * @default Warning
-             * @enum {string}
-             */
-            severity: "Info" | "Warning" | "Critical" | "Success";
+            /** Severity */
+            severity?: ("Info" | "Warning" | "Critical" | "Success") | null;
             /** Sourceid */
             sourceId?: string | null;
             /** Sourcetype */
             sourceType?: string | null;
             /** Title */
             title: string;
-            /**
-             * Type
-             * @default Staff Follow-up
-             */
-            type: string;
+            /** Type */
+            type?: string | null;
         };
-        /** EnterpriseProfileChangeRequestResolution */
-        EnterpriseProfileChangeRequestResolution: {
-            /**
-             * Action
-             * @enum {string}
-             */
-            action: "approve" | "decline";
-        };
-        /** FinalReportCreate */
+        /**
+         * FinalReportCreate
+         * @description Consolidates a month's accepted reports. With no consolidated report for the month yet, this
+         *     creates one; with a Draft, it adds the given reports to it. The result is Finalized when every
+         *     expected enterprise's report is included, and a Draft otherwise.
+         */
         FinalReportCreate: {
+            /**
+             * Period
+             * @description The reporting month, for example October 2026. Required when reportIds is empty, to finalize a month's draft that has nothing new to add.
+             */
+            period?: string | null;
             /** Preparedby */
             preparedBy: string;
-            /** Reportids */
-            reportIds: string[];
-        };
-        /** FinalReportRevisionReturn */
-        FinalReportRevisionReturn: {
-            /** Remarks */
-            remarks: string;
-            /** Sourcereportids */
-            sourceReportIds: string[];
+            /**
+             * Reportids
+             * @description Accepted (Ready to Consolidate) reports to include; may be empty with period.
+             */
+            reportIds?: string[];
         };
         /** FinalReportSourceSummary */
         FinalReportSourceSummary: {
@@ -2180,14 +2971,28 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "Draft" | "Finalized" | "Archived" | "Returned for Revision";
+            status: "Draft" | "Finalized" | "Archived";
         };
         /** FinalReportSummary */
         FinalReportSummary: {
             /** Archivedfromstatus */
-            archivedFromStatus?: ("Draft" | "Finalized" | "Returned for Revision") | null;
-            /** Enterprisecount */
+            archivedFromStatus?: ("Draft" | "Finalized") | null;
+            /**
+             * Enterprisecount
+             * @description Enterprises whose reports are included.
+             */
             enterpriseCount: number;
+            /**
+             * Enterprisetotal
+             * @description Enterprises expected to report for the month when the report was last generated: the active enterprises plus any other enterprise that sent a report for the month.
+             */
+            enterpriseTotal: number;
+            /**
+             * Generatedat
+             * Format: date-time
+             * @description When the report was first generated.
+             */
+            generatedAt: string;
             /** Generatedon */
             generatedOn: string;
             /** Id */
@@ -2202,9 +3007,10 @@ export interface components {
             sources: components["schemas"]["FinalReportSourceSummary"][];
             /**
              * Status
+             * @description Draft while some enterprises have not sent their report or some sent reports await review; Finalized once every expected enterprise's report is included.
              * @enum {string}
              */
-            status: "Draft" | "Finalized" | "Archived" | "Returned for Revision";
+            status: "Draft" | "Finalized" | "Archived";
             /** Title */
             title: string;
             /** Totalentry */
@@ -2213,6 +3019,12 @@ export interface components {
             totalExit: number | null;
             /** Totalunique */
             totalUnique: number;
+            /**
+             * Updatedat
+             * Format: date-time
+             * @description When the report last changed: reports added to a draft, finalized or archived.
+             */
+            updatedAt: string;
         };
         /** ForgotPasswordRequest */
         ForgotPasswordRequest: {
@@ -2297,7 +3109,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "Pending Review" | "Ready to Consolidate" | "Returned" | "Consolidated";
+            status: "Pending Review" | "Ready to Consolidate" | "Consolidated";
             /** Submitted */
             submitted: string;
             /**
@@ -2373,6 +3185,83 @@ export interface components {
             token: string;
             user: components["schemas"]["AuthUser"];
         };
+        /**
+         * MaintenanceNoticePayload
+         * @description The maintenance notice shown now, readable before sign-in; null fields when there is none.
+         */
+        MaintenanceNoticePayload: {
+            /** Endsat */
+            endsAt?: string | null;
+            /** Message */
+            message?: string | null;
+            /** Startsat */
+            startsAt?: string | null;
+        };
+        /** MapEnterpriseAlert */
+        MapEnterpriseAlert: {
+            /** Camera */
+            camera?: string | null;
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
+            /** Summary */
+            summary: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "Busier Than Usual" | "Camera Not Counting";
+        };
+        /** MapEnterpriseSummary */
+        MapEnterpriseSummary: {
+            /** Alerts */
+            alerts?: components["schemas"]["MapEnterpriseAlert"][];
+            /** Barangay */
+            barangay: string;
+            /** Cameramonitoring */
+            cameraMonitoring?: {
+                [key: string]: unknown;
+            } | null;
+            /** Category */
+            category: string;
+            /** Closedreason */
+            closedReason?: string | null;
+            /** Contact */
+            contact: string;
+            /** Estimateduniquecount */
+            estimatedUniqueCount?: number | null;
+            /** Fulladdress */
+            fullAddress: string;
+            /** Gatewaystatus */
+            gatewayStatus: string;
+            /** Id */
+            id: string;
+            /** Lastsync */
+            lastSync?: string | null;
+            /** Lat */
+            lat?: number | null;
+            /** Lng */
+            lng?: number | null;
+            /** Monitoringstatus */
+            monitoringStatus: string;
+            /** Name */
+            name: string;
+            /** Occupancystatus */
+            occupancyStatus: string;
+            /** Offlinesince */
+            offlineSince?: string | null;
+            /** Opennow */
+            openNow: boolean;
+            /**
+             * Pinstate
+             * @enum {string}
+             */
+            pinState: "normal" | "busy" | "camera" | "offline" | "closed";
+            /** Totalliveoccupancy */
+            totalLiveOccupancy?: number | null;
+        };
         /** NotificationReadUpdate */
         NotificationReadUpdate: {
             /**
@@ -2381,58 +3270,57 @@ export interface components {
              */
             read: boolean;
         };
-        /** OperationalAlertStatusUpdate */
-        OperationalAlertStatusUpdate: {
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "New" | "In Review" | "Resolved";
+        /** OpeningHours */
+        OpeningHours: {
+            /** Days */
+            days: components["schemas"]["DayHours"][];
         };
-        /** OperationalAlertSummary */
+        /** OpeningPeriod */
+        OpeningPeriod: {
+            /** Close */
+            close: string;
+            /** Open */
+            open: string;
+        };
+        /**
+         * OperationalAlertSummary
+         * @description A live alert, as the topbar alert icon, the map and the Alerts section show it.
+         */
         OperationalAlertSummary: {
-            /** Enterprise */
-            enterprise?: string | null;
+            /** Camera */
+            camera?: string | null;
+            /** Detail */
+            detail?: string | null;
+            /** Endedat */
+            endedAt?: string | null;
+            /** Enterpriseid */
+            enterpriseId?: string | null;
+            /** Enterprisename */
+            enterpriseName?: string | null;
             /** Id */
             id: string;
-            /**
-             * Owner
-             * @enum {string}
-             */
-            owner: "IT" | "Admin" | "System";
-            /** Requester */
-            requester: string;
-            /** Requiredaction */
-            requiredAction: string;
-            /**
-             * Resolutionmode
-             * @enum {string}
-             */
-            resolutionMode: "On-site Visit Required" | "In-system Action" | "Staff Follow-up" | "Remote Review" | "Admin Monitoring";
             /**
              * Severity
              * @enum {string}
              */
-            severity: "Info" | "Warning" | "Critical";
+            severity: "Warning" | "Critical";
+            /**
+             * Startedat
+             * Format: date-time
+             */
+            startedAt: string;
             /**
              * Status
              * @enum {string}
              */
-            status: "New" | "In Review" | "Resolved";
+            status: "Pending" | "Active" | "Ended";
             /** Summary */
             summary: string;
-            /** Time */
-            time: string;
             /**
              * Type
              * @enum {string}
              */
-            type: "Maintenance Request" | "Password Reset Request" | "Submission Delay" | "Foot Traffic Alert" | "Occupancy Spike" | "Failed Login Threshold";
-            /**
-             * Urgency
-             * @enum {string}
-             */
-            urgency: "Normal" | "Important" | "Urgent";
+            type: "Busier Than Usual" | "Camera Not Counting";
         };
         /** OperationalSummary */
         OperationalSummary: {
@@ -2534,7 +3422,260 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "Pending Review" | "Ready to Consolidate" | "Returned" | "Consolidated";
+            status: "Pending Review" | "Ready to Consolidate" | "Consolidated";
+        };
+        /** RequestAttachmentCreate */
+        RequestAttachmentCreate: {
+            /** Dataurl */
+            dataUrl: string;
+            /** Filename */
+            fileName: string;
+            /**
+             * Mediatype
+             * @enum {string}
+             */
+            mediaType: "image/png" | "image/jpeg" | "image/webp";
+            /** Sizebytes */
+            sizeBytes: number;
+        };
+        /** RequestAttachmentMetadata */
+        RequestAttachmentMetadata: {
+            /** Filename */
+            fileName: string;
+            /** Id */
+            id: string;
+            /**
+             * Mediatype
+             * @enum {string}
+             */
+            mediaType: "image/png" | "image/jpeg" | "image/webp";
+            /** Sizebytes */
+            sizeBytes: number;
+            /** Url */
+            url: string;
+        };
+        /** RequestCreate */
+        RequestCreate: {
+            /** Affectedarea */
+            affectedArea?: string | null;
+            /** Attachments */
+            attachments?: components["schemas"]["RequestAttachmentCreate"][];
+            /** Camera */
+            camera?: string | null;
+            /** Description */
+            description: string;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "Desktop app or camera problem" | "Report problem" | "Other";
+            /** Title */
+            title: string;
+        };
+        /** RequestDetail */
+        RequestDetail: {
+            accountChange?: components["schemas"]["AccountChangeSummary"] | null;
+            /** Affectedarea */
+            affectedArea?: string | null;
+            /** Attachments */
+            attachments?: components["schemas"]["RequestAttachmentMetadata"][];
+            /** Camera */
+            camera?: string | null;
+            /** Closedat */
+            closedAt?: string | null;
+            /** Code */
+            code: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Description */
+            description: string;
+            /** Enterpriseid */
+            enterpriseId?: string | null;
+            /** Enterprisename */
+            enterpriseName?: string | null;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "Sign-in help" | "Desktop app or camera problem" | "Report problem" | "Account change" | "Other";
+            /** Handledat */
+            handledAt?: string | null;
+            handledBy?: components["schemas"]["RequestHandler"] | null;
+            /** Id */
+            id: string;
+            /** Messages */
+            messages?: components["schemas"]["RequestMessageSummary"][];
+            /** Requesteremail */
+            requesterEmail?: string | null;
+            /** Requestername */
+            requesterName: string;
+            /**
+             * Seenbyit
+             * @default false
+             */
+            seenByIt: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "In Progress" | "Resolved" | "Approved";
+            /** Title */
+            title: string;
+            /**
+             * Unread
+             * @default false
+             */
+            unread: boolean;
+            /**
+             * Updated
+             * @default false
+             */
+            updated: boolean;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+        };
+        /** RequestGroupUpdate */
+        RequestGroupUpdate: {
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "Sign-in help" | "Desktop app or camera problem" | "Report problem" | "Account change" | "Other";
+        };
+        /**
+         * RequestHandler
+         * @description The IT person handling a request.
+         */
+        RequestHandler: {
+            /** Accountid */
+            accountId: string;
+            /** Name */
+            name: string;
+        };
+        /** RequestMessageCreate */
+        RequestMessageCreate: {
+            /** Message */
+            message: string;
+        };
+        /** RequestMessageSummary */
+        RequestMessageSummary: {
+            /** Authorid */
+            authorId: string;
+            /** Authorname */
+            authorName: string;
+            /** Authorrole */
+            authorRole: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "message" | "note" | "status";
+            /** Message */
+            message: string;
+            /** Requestid */
+            requestId: string;
+        };
+        /** RequestReadResponse */
+        RequestReadResponse: {
+            /** Readcount */
+            readCount: number;
+        };
+        /** RequestReadUpdate */
+        RequestReadUpdate: {
+            /**
+             * All
+             * @default false
+             */
+            all: boolean;
+            /** Requestids */
+            requestIds?: string[];
+        };
+        /** RequestStatusUpdate */
+        RequestStatusUpdate: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "In Progress" | "Resolved" | "Approved";
+        };
+        /** RequestSummary */
+        RequestSummary: {
+            accountChange?: components["schemas"]["AccountChangeSummary"] | null;
+            /** Affectedarea */
+            affectedArea?: string | null;
+            /** Attachments */
+            attachments?: components["schemas"]["RequestAttachmentMetadata"][];
+            /** Camera */
+            camera?: string | null;
+            /** Closedat */
+            closedAt?: string | null;
+            /** Code */
+            code: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Description */
+            description: string;
+            /** Enterpriseid */
+            enterpriseId?: string | null;
+            /** Enterprisename */
+            enterpriseName?: string | null;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "Sign-in help" | "Desktop app or camera problem" | "Report problem" | "Account change" | "Other";
+            /** Handledat */
+            handledAt?: string | null;
+            handledBy?: components["schemas"]["RequestHandler"] | null;
+            /** Id */
+            id: string;
+            /** Requesteremail */
+            requesterEmail?: string | null;
+            /** Requestername */
+            requesterName: string;
+            /**
+             * Seenbyit
+             * @default false
+             */
+            seenByIt: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "In Progress" | "Resolved" | "Approved";
+            /** Title */
+            title: string;
+            /**
+             * Unread
+             * @default false
+             */
+            unread: boolean;
+            /**
+             * Updated
+             * @default false
+             */
+            updated: boolean;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
         };
         /** RetentionCleanupCountsResponse */
         RetentionCleanupCountsResponse: {
@@ -2626,179 +3767,6 @@ export interface components {
             /** Name */
             name: string;
         };
-        /** SupportTicketAttachmentCreate */
-        SupportTicketAttachmentCreate: {
-            /** Dataurl */
-            dataUrl: string;
-            /** Filename */
-            fileName: string;
-            /**
-             * Mediatype
-             * @enum {string}
-             */
-            mediaType: "image/png" | "image/jpeg" | "image/webp";
-            /** Sizebytes */
-            sizeBytes: number;
-        };
-        /** SupportTicketAttachmentMetadata */
-        SupportTicketAttachmentMetadata: {
-            /** Filename */
-            fileName: string;
-            /** Id */
-            id: string;
-            /**
-             * Mediatype
-             * @enum {string}
-             */
-            mediaType: "image/png" | "image/jpeg" | "image/webp";
-            /** Sizebytes */
-            sizeBytes: number;
-            /** Url */
-            url: string;
-        };
-        /** SupportTicketCreate */
-        SupportTicketCreate: {
-            /** Affectedarea */
-            affectedArea?: string | null;
-            /** Attachments */
-            attachments?: components["schemas"]["SupportTicketAttachmentCreate"][];
-            /** Cameranode */
-            cameraNode?: string | null;
-            /**
-             * Category
-             * @enum {string}
-             */
-            category: "Camera Issue" | "Report Concern" | "Maintenance" | "Account & Security" | "Other";
-            /** Description */
-            description: string;
-            /**
-             * Priority
-             * @default Normal
-             * @enum {string}
-             */
-            priority: "Low" | "Normal" | "High" | "Urgent";
-            /** Subject */
-            subject: string;
-        };
-        /** SupportTicketDetail */
-        SupportTicketDetail: {
-            /** Affectedarea */
-            affectedArea?: string | null;
-            /** Attachments */
-            attachments?: components["schemas"]["SupportTicketAttachmentMetadata"][];
-            /** Cameranode */
-            cameraNode?: string | null;
-            /** Category */
-            category: string;
-            /** Code */
-            code: string;
-            /**
-             * Createdat
-             * Format: date-time
-             */
-            createdAt: string;
-            /** Description */
-            description: string;
-            /** Enterpriseid */
-            enterpriseId: string;
-            /** Enterprisename */
-            enterpriseName: string;
-            /** Id */
-            id: string;
-            /** Messages */
-            messages?: components["schemas"]["SupportTicketMessageSummary"][];
-            /** Priority */
-            priority: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "Open" | "In Review" | "Resolved";
-            /** Subject */
-            subject: string;
-            /** Submittedby */
-            submittedBy: string;
-            /**
-             * Updatedat
-             * Format: date-time
-             */
-            updatedAt: string;
-        };
-        /** SupportTicketMessageCreate */
-        SupportTicketMessageCreate: {
-            /** Message */
-            message: string;
-        };
-        /** SupportTicketMessageSummary */
-        SupportTicketMessageSummary: {
-            /** Authorid */
-            authorId: string;
-            /** Authorname */
-            authorName: string;
-            /** Authorrole */
-            authorRole: string;
-            /**
-             * Createdat
-             * Format: date-time
-             */
-            createdAt: string;
-            /** Id */
-            id: string;
-            /** Message */
-            message: string;
-            /** Ticketid */
-            ticketId: string;
-        };
-        /** SupportTicketStatusUpdate */
-        SupportTicketStatusUpdate: {
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "Open" | "In Review" | "Resolved";
-        };
-        /** SupportTicketSummary */
-        SupportTicketSummary: {
-            /** Affectedarea */
-            affectedArea?: string | null;
-            /** Attachments */
-            attachments?: components["schemas"]["SupportTicketAttachmentMetadata"][];
-            /** Cameranode */
-            cameraNode?: string | null;
-            /** Category */
-            category: string;
-            /** Code */
-            code: string;
-            /**
-             * Createdat
-             * Format: date-time
-             */
-            createdAt: string;
-            /** Description */
-            description: string;
-            /** Enterpriseid */
-            enterpriseId: string;
-            /** Enterprisename */
-            enterpriseName: string;
-            /** Id */
-            id: string;
-            /** Priority */
-            priority: string;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "Open" | "In Review" | "Resolved";
-            /** Subject */
-            subject: string;
-            /** Submittedby */
-            submittedBy: string;
-            /**
-             * Updatedat
-             * Format: date-time
-             */
-            updatedAt: string;
-        };
         /** SystemSettingsPayload */
         SystemSettingsPayload: {
             /** Updatedat */
@@ -2867,6 +3835,54 @@ export interface components {
             unsubmittedEvents: number;
             /** Unsyncedevents */
             unsyncedEvents: number;
+        };
+        /**
+         * TwoFactorChallengeResponse
+         * @description The password was right and the account uses two-step verification: send a code next.
+         */
+        TwoFactorChallengeResponse: {
+            /** Challengetoken */
+            challengeToken: string;
+            /** Expiresinseconds */
+            expiresInSeconds: number;
+            /**
+             * Twofactorrequired
+             * @default true
+             * @constant
+             */
+            twoFactorRequired: true;
+        };
+        /** TwoFactorConfirmRequest */
+        TwoFactorConfirmRequest: {
+            /** Code */
+            code: string;
+        };
+        /** TwoFactorConfirmResponse */
+        TwoFactorConfirmResponse: {
+            /** Recoverycodes */
+            recoveryCodes: string[];
+            user: components["schemas"]["AuthUser"];
+        };
+        /** TwoFactorDisableRequest */
+        TwoFactorDisableRequest: {
+            /** Currentpassword */
+            currentPassword: string;
+        };
+        /** TwoFactorLoginRequest */
+        TwoFactorLoginRequest: {
+            /** Challengetoken */
+            challengeToken: string;
+            /** Code */
+            code?: string | null;
+            /** Recoverycode */
+            recoveryCode?: string | null;
+        };
+        /** TwoFactorSetupResponse */
+        TwoFactorSetupResponse: {
+            /** Otpauthuri */
+            otpauthUri: string;
+            /** Secret */
+            secret: string;
         };
         /** UserNotificationSummary */
         UserNotificationSummary: {
@@ -2960,13 +3976,18 @@ export interface components {
             currentVisitors: number | null;
             /** Differencepercent */
             differencePercent?: number | null;
+            /**
+             * End
+             * @description Last day asked for, in Philippine time, when chosen by date.
+             */
+            end?: string | null;
             /** Lastupdatedat */
             lastUpdatedAt?: string | null;
             /**
              * Range
-             * @enum {string}
+             * @description The preset range, or null when start and end chose the days.
              */
-            range: "today" | "7d" | "30d";
+            range: ("today" | "7d" | "30d") | null;
             /** Scopeid */
             scopeId?: string | null;
             /** Scopename */
@@ -2978,10 +3999,63 @@ export interface components {
             scopeType: "city" | "barangay" | "enterprise";
             /** Series */
             series?: components["schemas"]["VisitorInsightPoint"][];
+            /**
+             * Start
+             * @description First day asked for, in Philippine time, when chosen by date.
+             */
+            start?: string | null;
             /** Typicalvisitors */
             typicalVisitors?: number | null;
             /** Unusuallybusy */
             unusuallyBusy?: components["schemas"]["VisitorInsightEnterprise"][];
+        };
+        /** VisitorRankingEnterprise */
+        VisitorRankingEnterprise: {
+            /** Barangay */
+            barangay: string;
+            /** Category */
+            category: string;
+            /** Enterpriseid */
+            enterpriseId: string;
+            /** Enterprisename */
+            enterpriseName: string;
+            /** Visitors */
+            visitors: number;
+        };
+        /**
+         * VisitorRankingSummary
+         * @description Visitors per enterprise for a date range, for ranking enterprises, barangays or categories.
+         */
+        VisitorRankingSummary: {
+            /**
+             * Cameradays
+             * @description Days counted from camera counts, today included.
+             */
+            cameraDays: number;
+            /**
+             * End
+             * Format: date
+             */
+            end: string;
+            /** Enterprises */
+            enterprises: components["schemas"]["VisitorRankingEnterprise"][];
+            /** Includestoday */
+            includesToday: boolean;
+            /**
+             * Reportmonths
+             * @description Whole past months, as YYYY-MM, counted from monthly reports.
+             */
+            reportMonths: string[];
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * Uncovereddays
+             * @description Days older than the camera history without a monthly report.
+             */
+            uncoveredDays: number;
         };
     };
     responses: never;
@@ -3111,21 +4185,112 @@ export interface operations {
             };
         };
     };
-    resolve_enterprise_profile_change_request_accounts_enterprises__account_id__profile_change_requests__request_type__patch: {
+    list_enterprise_closures_accounts_enterprises__account_id__closures_get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 account_id: string;
-                request_type: "businessEmail" | "contactNumber";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosureSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_enterprise_closure_accounts_enterprises__account_id__closures_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["EnterpriseProfileChangeRequestResolution"];
+                "application/json": components["schemas"]["ClosureCreate"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosureSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_enterprise_closure_accounts_enterprises__account_id__closures__closure_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+                closure_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_enterprise_account_accounts_enterprises__account_or_enterprise_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_or_enterprise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -3301,6 +4466,37 @@ export interface operations {
             };
         };
     };
+    send_account_password_reset_accounts__account_id__password_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountPasswordResetSent"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_account_status_accounts__account_id__status_patch: {
         parameters: {
             query?: never;
@@ -3352,6 +4548,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityLogSummary"][];
+                };
+            };
+        };
+    };
+    get_cleanup_status_activity_logs_cleanup_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityLogCleanupStatus"];
                 };
             };
         };
@@ -3626,6 +4842,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["LoginResponse"] | components["schemas"]["TwoFactorChallengeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    login_two_factor_auth_login_two_factor_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["LoginResponse"];
                 };
             };
@@ -3874,6 +5123,88 @@ export interface operations {
             };
         };
     };
+    list_own_closures_auth_profile_closures_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosureSummary"][];
+                };
+            };
+        };
+    };
+    add_own_closure_auth_profile_closures_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClosureCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosureSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_own_closure_auth_profile_closures__closure_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                closure_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     request_contact_number_change_auth_profile_contact_number_change_post: {
         parameters: {
             query?: never;
@@ -3940,6 +5271,39 @@ export interface operations {
             };
         };
     };
+    request_enterprise_name_change_auth_profile_enterprise_name_change_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnterpriseNameChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountChangeRequestResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_lead_admin_name_auth_profile_lead_admin_patch: {
         parameters: {
             query?: never;
@@ -3973,7 +5337,80 @@ export interface operations {
             };
         };
     };
+    update_own_opening_hours_auth_profile_opening_hours_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpeningHours"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthUser"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     restore_session_auth_session_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+        };
+    };
+    current_session_auth_sessions_current_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CurrentSessionResponse"];
+                };
+            };
+        };
+    };
+    revoke_other_sessions_auth_sessions_revoke_others_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -4022,6 +5459,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_system_notice_auth_system_notice_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceNoticePayload"];
                 };
             };
         };
@@ -4075,6 +5532,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_setup_auth_two_factor_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorConfirmResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disable_auth_two_factor_disable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorDisableRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthUser"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_setup_auth_two_factor_setup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorSetupResponse"];
                 };
             };
         };
@@ -4178,6 +5721,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                sinceDays?: number | null;
             };
             header?: never;
             path?: never;
@@ -4327,41 +5871,6 @@ export interface operations {
             };
         };
     };
-    update_alert_status_operational_alerts__alert_code__status_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                alert_code: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["OperationalAlertStatusUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OperationalAlertSummary"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_enterprise_desktop_backup_operational_desktop_backup_get: {
         parameters: {
             query?: never;
@@ -4410,6 +5919,100 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_connection_gap_operational_desktop_connection_gap_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesktopConnectionGap"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_desktop_event_operational_desktop_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DesktopEvent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_desktop_report_submissions_operational_desktop_report_submissions_get: {
+        parameters: {
+            query?: {
+                /** @description Only this reporting period, for example October 2026. */
+                period?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeReportSummary"][];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -4508,6 +6111,102 @@ export interface operations {
             };
         };
     };
+    list_enterprise_health_summaries_operational_enterprise_health_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseHealthSummary"][];
+                };
+            };
+        };
+    };
+    get_enterprise_health_summary_operational_enterprise_health__enterprise_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterprise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseHealthSummary"];
+                };
+            };
+            /** @description No enterprise has this ID. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_enterprise_health_strip_operational_enterprise_health__enterprise_id__today_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                enterprise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnterpriseHealthToday"];
+                };
+            };
+            /** @description No enterprise has this ID. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_map_enterprises_operational_map_enterprises_get: {
         parameters: {
             query?: never;
@@ -4523,9 +6222,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
+                    "application/json": components["schemas"]["MapEnterpriseSummary"][];
                 };
             };
         };
@@ -4705,41 +6402,6 @@ export interface operations {
             };
         };
     };
-    return_final_report_revision_operational_reports_final__report_id__return_revision_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                report_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["FinalReportRevisionReturn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FinalReportSummary"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     update_final_report_workflow_status_operational_reports_final__report_id__status_patch: {
         parameters: {
             query?: never;
@@ -4830,9 +6492,12 @@ export interface operations {
             };
         };
     };
-    get_summary_operational_telemetry_summary_get: {
+    list_request_summaries_operational_requests_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only this enterprise's requests: its enterprise ID or account id. */
+                enterpriseId?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4845,32 +6510,21 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OperationalSummary"];
+                    "application/json": components["schemas"]["RequestSummary"][];
                 };
             };
-        };
-    };
-    list_tickets_operational_tickets_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
+            /** @description Validation Error */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SupportTicketSummary"][];
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
     };
-    create_enterprise_support_ticket_operational_tickets_post: {
+    send_request_operational_requests_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -4879,7 +6533,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SupportTicketCreate"];
+                "application/json": components["schemas"]["RequestCreate"];
             };
         };
         responses: {
@@ -4889,7 +6543,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SupportTicketSummary"];
+                    "application/json": components["schemas"]["RequestDetail"];
                 };
             };
             /** @description Validation Error */
@@ -4903,12 +6557,45 @@ export interface operations {
             };
         };
     };
-    get_ticket_detail_operational_tickets__ticket_id__get: {
+    read_requests_operational_requests_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestReadUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestReadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_request_operational_requests__request_id__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                ticket_id: string;
+                request_id: string;
             };
             cookie?: never;
         };
@@ -4920,7 +6607,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SupportTicketDetail"];
+                    "application/json": components["schemas"]["RequestDetail"];
                 };
             };
             /** @description Validation Error */
@@ -4934,12 +6621,12 @@ export interface operations {
             };
         };
     };
-    get_ticket_attachment_operational_tickets__ticket_id__attachments__attachment_index__get: {
+    get_request_attachment_operational_requests__request_id__attachments__attachment_index__get: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                ticket_id: string;
+                request_id: string;
                 attachment_index: number;
             };
             cookie?: never;
@@ -4966,18 +6653,18 @@ export interface operations {
             };
         };
     };
-    create_ticket_message_operational_tickets__ticket_id__messages_post: {
+    move_request_operational_requests__request_id__group_patch: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                ticket_id: string;
+                request_id: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SupportTicketMessageCreate"];
+                "application/json": components["schemas"]["RequestGroupUpdate"];
             };
         };
         responses: {
@@ -4987,7 +6674,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SupportTicketDetail"];
+                    "application/json": components["schemas"]["RequestDetail"];
                 };
             };
             /** @description Validation Error */
@@ -5001,18 +6688,18 @@ export interface operations {
             };
         };
     };
-    update_ticket_status_operational_tickets__ticket_id__status_patch: {
+    reply_to_request_operational_requests__request_id__messages_post: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                ticket_id: string;
+                request_id: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SupportTicketStatusUpdate"];
+                "application/json": components["schemas"]["RequestMessageCreate"];
             };
         };
         responses: {
@@ -5022,7 +6709,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SupportTicketDetail"];
+                    "application/json": components["schemas"]["RequestDetail"];
                 };
             };
             /** @description Validation Error */
@@ -5032,6 +6719,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_note_for_it_operational_requests__request_id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestMessageCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_operational_requests__request_id__reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_on_request_operational_requests__request_id__start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_request_status_operational_requests__request_id__status_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestStatusUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_summary_operational_telemetry_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationalSummary"];
                 };
             };
         };
@@ -5042,6 +6881,10 @@ export interface operations {
                 range?: "today" | "7d" | "30d";
                 enterpriseId?: string | null;
                 barangay?: string | null;
+                /** @description First day, in Philippine time. Chooses the days instead of range. */
+                start?: string | null;
+                /** @description Last day, in Philippine time. Give it together with start. */
+                end?: string | null;
             };
             header?: never;
             path?: never;
@@ -5056,6 +6899,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VisitorInsightsSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_admin_visitor_ranking_operational_visitor_insights_ranking_get: {
+        parameters: {
+            query: {
+                /** @description First day of the range, in Philippine time. */
+                start: string;
+                /** @description Last day of the range, in Philippine time. */
+                end: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitorRankingSummary"];
                 };
             };
             /** @description Validation Error */

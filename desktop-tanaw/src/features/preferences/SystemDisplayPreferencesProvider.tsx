@@ -2,13 +2,17 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { staffApi } from "../../lib/axios";
 import { resolveSystemTimeFormat } from "../../utils/date-time";
+import { resolveReportDueDay, setReportDueDay } from "../reports/model/report-due-day";
+
 import { useAuthStore } from "../login/stores/auth-store";
 import { notifyError, notifySuccess } from "../toasts/services/toast-service";
 import { getAccountPreferences, updateAccountPreferences } from "./account-preferences-service";
 import {
   defaultDisplayPreferences,
+  sameDisplayPreferences,
   SystemDisplayPreferencesContext,
-  textSizeRootValue,
+  textSizeScale,
+  toDisplayPreferences,
   type DisplayPreferences,
   type PreferenceSaveStatus,
 } from "./system-display-preferences";
@@ -16,6 +20,8 @@ import {
 type SystemSettingsResponse = {
   values: Record<string, string | boolean | number>;
 };
+
+const EMPTY_VALUES: Record<string, string | boolean | number> = {};
 
 export function SystemDisplayPreferencesProvider({ children }: { children: ReactNode }) {
   const token = useAuthStore((state) => state.token);
@@ -35,6 +41,9 @@ export function SystemDisplayPreferencesProvider({ children }: { children: React
   const activeAccountIdRef = useRef(accountId);
   const interactionVersionRef = useRef(0);
   const timeFormat = resolveSystemTimeFormat(settingsQuery.data?.values["display.timeFormat"]);
+  const settingsValues = settingsQuery.data?.values ?? EMPTY_VALUES;
+  // Report statuses are worked out in plain functions far from React; they read the due day here.
+  setReportDueDay(resolveReportDueDay(settingsValues["reports.dueDay"]));
   const activeLocalState = localState?.accountId === accountId ? localState : null;
   const displayPreferences = activeLocalState?.preferences ?? defaultDisplayPreferences;
   const saveStatus = activeLocalState?.status ?? "idle";
@@ -51,7 +60,7 @@ export function SystemDisplayPreferencesProvider({ children }: { children: React
     void getAccountPreferences()
       .then((preferences) => {
         if (disposed || activeAccountIdRef.current !== accountId || interactionVersionRef.current !== interactionVersion) return;
-        const display = { textSize: preferences.textSize, interfaceScale: preferences.interfaceScale };
+        const display = toDisplayPreferences(preferences);
         confirmedRef.current = display;
         desiredRef.current = display;
         setLocalState({ accountId, preferences: display, status: "saved" });
@@ -69,8 +78,8 @@ export function SystemDisplayPreferencesProvider({ children }: { children: React
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.textSize = displayPreferences.textSize;
-    root.dataset.interfaceScale = displayPreferences.interfaceScale;
-    root.style.setProperty("--tanaw-root-font-size", textSizeRootValue(displayPreferences.textSize));
+    // A multiplier of the fluid root size (index.css), so the choice holds at every window size.
+    root.style.setProperty("--tanaw-text-scale", String(textSizeScale(displayPreferences.textSize)));
   }, [displayPreferences]);
 
   const persist = useCallback((snapshot: DisplayPreferences, targetAccountId?: string) => {
@@ -80,7 +89,7 @@ export function SystemDisplayPreferencesProvider({ children }: { children: React
       try {
         const saved = await updateAccountPreferences(snapshot);
         if (activeAccountIdRef.current !== targetAccountId) return;
-        const confirmed = { textSize: saved.textSize, interfaceScale: saved.interfaceScale };
+        const confirmed = toDisplayPreferences(saved);
         confirmedRef.current = confirmed;
         failedDesiredRef.current = null;
         if (sameDisplayPreferences(desiredRef.current, snapshot)) {
@@ -124,15 +133,11 @@ export function SystemDisplayPreferencesProvider({ children }: { children: React
 
   return (
     <SystemDisplayPreferencesContext.Provider
-      value={{ timeFormat, displayPreferences, saveStatus, updateDisplayPreferences, resetDisplayPreferences, retryDisplayPreferencesSave }}
+      value={{ timeFormat, settingsValues, displayPreferences, saveStatus, updateDisplayPreferences, resetDisplayPreferences, retryDisplayPreferencesSave }}
     >
       {children}
     </SystemDisplayPreferencesContext.Provider>
   );
-}
-
-function sameDisplayPreferences(left: DisplayPreferences, right: DisplayPreferences) {
-  return left.textSize === right.textSize && left.interfaceScale === right.interfaceScale;
 }
 
 async function getSystemSettings() {
