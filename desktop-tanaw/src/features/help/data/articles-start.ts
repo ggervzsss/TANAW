@@ -78,7 +78,7 @@ export const gettingStartedArticles: HelpArticle[] = [
           { term: "Password & Security", definition: "Change the password you sign in with." },
           { term: "Appearance", definition: "Theme and text size." },
           { term: "Requests", definition: "Ask IT for help with the desktop app, a camera or a report, and follow their replies." },
-          { term: "Developer Settings", definition: "How hard this computer works on each camera, extra detail on camera previews, and sample Dashboard data." },
+          { term: "Developer Settings", definition: "How hard this computer works on each camera and extra detail on camera previews." },
         ],
         callouts: [{ tone: "tip", text: "Select Back at the top of General Settings to return to the page you came from." }],
       },

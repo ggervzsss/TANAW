@@ -27,9 +27,6 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["app"]
 
-[project.scripts]
-sample-data = "app.features.sample_data.cli:main"
-
 [dependency-groups]
 dev = [
     "mypy>=2.1.0",

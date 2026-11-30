@@ -21,8 +21,6 @@ from app.config.report_config import (
     ReportSubmissionRequest,
     ReportSubmissionResponse,
     ReportUploadRejectedRequest,
-    SamplePrepareRequest,
-    SamplePrepareResponse,
     SyncMarkResponse,
     TelemetrySnapshot,
     TelemetryWatermark,
@@ -310,21 +308,3 @@ def record_local_backup_revision(
         )
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-
-
-@router.post("/sample/prepare", response_model=SamplePrepareResponse)
-def prepare_sample_counts(payload: SamplePrepareRequest, request: Request) -> SamplePrepareResponse:
-    try:
-        return SamplePrepareResponse(
-            **registry(request).prepare_sample_counts(
-                report_id=payload.report_id,
-                enterprise_id=payload.enterprise_id,
-                enterprise_name=payload.enterprise_name,
-                entries=payload.entries,
-                exits=payload.exits,
-                unique_count=payload.unique_count,
-                period=payload.period,
-            )
-        )
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc

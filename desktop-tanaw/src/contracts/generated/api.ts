@@ -1054,23 +1054,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/operational/desktop/sample-preparation": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Desktop Sample Preparation */
-        get: operations["get_desktop_sample_preparation_operational_desktop_sample_preparation_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/operational/desktop/telemetry": {
         parameters: {
             query?: never;
@@ -3725,31 +3708,6 @@ export interface components {
             /** Workerready */
             workerReady: boolean;
         };
-        /** SamplePreparationCounts */
-        SamplePreparationCounts: {
-            /** Entries */
-            entries: number;
-            /** Exits */
-            exits: number;
-            /** Peakoccupancy */
-            peakOccupancy: number;
-            /** Period */
-            period: string;
-            /** Reportid */
-            reportId: string;
-            /** Uniquecount */
-            uniqueCount: number;
-        };
-        /** SamplePreparationSummary */
-        SamplePreparationSummary: {
-            counts?: components["schemas"]["SamplePreparationCounts"] | null;
-            /** Enterpriseid */
-            enterpriseId: string;
-            /** Enterprisename */
-            enterpriseName: string;
-            /** Pendingcounts */
-            pendingCounts?: components["schemas"]["SamplePreparationCounts"][];
-        };
         /** StatusResponse */
         StatusResponse: {
             /** Status */
@@ -6054,26 +6012,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_desktop_sample_preparation_operational_desktop_sample_preparation_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SamplePreparationSummary"] | null;
                 };
             };
         };

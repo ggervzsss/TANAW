@@ -1,4 +1,4 @@
-import { apiPaths, type ApiDesktopReportSubmission, type ApiDesktopTelemetry, type ApiSchemas } from "../../../contracts/api";
+import { apiPaths, type ApiDesktopReportSubmission, type ApiDesktopTelemetry } from "../../../contracts/api";
 import { isAxiosError } from "axios";
 import { staffApi } from "../../../lib/axios";
 import { DAY_MS, philippineDayStart } from "../../../utils/date-time";
@@ -17,22 +17,17 @@ import {
   markLocalEventsSynced,
   markLocalReportSynced,
   markLocalReportUploadRejected,
-  prepareLocalSampleCounts,
   purgeLocalReportRawEvents,
   type LocalReportSubmissionRecord,
   type MlHealth,
   type MlServiceStatus,
   type MlSession,
 } from "../../camera/services/ml-service";
-import { getCurrentReportingPeriod } from "../../reports/model/reporting-calendar";
 import { listEnterpriseFinalReports, type EnterpriseFinalReport } from "../../reports/services/report-history";
-import { isSameReportingMonth } from "../../reports/utils/reporting-period";
 import { buildCameraMonitoringSummary } from "./camera-monitoring";
 import { getDesktopAppInfo } from "./desktop-app-info";
 
 export const DESKTOP_REPORT_SYNC_EVENT = "tanaw:desktop-report-submitted";
-/** Sample preparation finished; open reports re-read the origins it may have confirmed. */
-export const DESKTOP_SAMPLE_PREPARED_EVENT = "tanaw:desktop-sample-prepared";
 
 const DEVICE_ID_STORAGE_KEY = "tanaw-desktop-device-id";
 
@@ -54,50 +49,6 @@ function assertSyncSessionCurrent(session: SyncSession) {
   }
 }
 
-export type BackendSamplePreparationCounts = ApiSchemas["SamplePreparationCounts"];
-export type BackendSamplePreparation = ApiSchemas["SamplePreparationSummary"];
-
-export async function getDesktopSamplePreparation() {
-  const response = await staffApi.get<BackendSamplePreparation | null>(apiPaths.desktopSamplePreparation);
-  return response.data;
-}
-
-const preparedSamplePeriods = new Set<string>();
-
-/**
- * Records the backend sample dataset's months in the local establishment ledger.
- * The local service leaves days with camera counts alone, so repeated calls are safe.
- * Completed months are sent once per local day; the current month is sent on every
- * call so today's sample visits keep up with the clock.
- */
-export async function prepareDesktopSampleCounts() {
-  const preparation = await getDesktopSamplePreparation();
-  const pending = preparation?.pendingCounts ?? [];
-  if (!preparation || !pending.length) return 0;
-  const today = philippineDayStart(new Date());
-  const currentPeriod = getCurrentReportingPeriod();
-  const periods = pending.filter((counts) => isSameReportingMonth(counts.period, currentPeriod) || !preparedSamplePeriods.has(`${preparation.enterpriseId}|${counts.reportId}|${today}`));
-  if (!periods.length) return 0;
-  const serviceStatus = await getMlServiceStatus();
-  const baseUrl = serviceStatus.baseUrl || DEFAULT_ML_SERVICE_BASE_URL;
-  let preparedDays = 0;
-  for (const counts of periods) {
-    const result = await prepareLocalSampleCounts(baseUrl, {
-      enterpriseId: preparation.enterpriseId,
-      enterpriseName: preparation.enterpriseName,
-      entries: counts.entries,
-      exits: counts.exits,
-      uniqueCount: counts.uniqueCount,
-      period: counts.period,
-      reportId: counts.reportId,
-    });
-    preparedSamplePeriods.add(`${preparation.enterpriseId}|${counts.reportId}|${today}`);
-    preparedDays += result.days;
-  }
-  // Origins can be confirmed even when no day changed, so notify after every run.
-  window.dispatchEvent(new Event(DESKTOP_SAMPLE_PREPARED_EVENT));
-  return preparedDays;
-}
 
 export async function syncDesktopTelemetry() {
   const capturedAt = new Date();

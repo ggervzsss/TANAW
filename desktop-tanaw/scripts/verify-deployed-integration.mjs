@@ -28,7 +28,10 @@ try {
 } catch {
   throw new Error("Credential input must be a valid JSON line.");
 }
-const result = { executablePath, startedAt: new Date().toISOString(), syntheticReportAuthorized: !verifyExisting };
+// The synthetic report round trip needs counts on the device. Recording visitor counts without a camera was removed with the mock data (it used the ML service's /sample/prepare).
+// The device refuses a report without recorded counts, so the round trip waits for the new mock-data design.
+const SYNTHETIC_REPORT_ENABLED = false;
+const result = { executablePath, startedAt: new Date().toISOString(), syntheticReportAuthorized: !verifyExisting && SYNTHETIC_REPORT_ENABLED };
 const telemetryStatuses = [];
 let realtimeReady = 0;
 let active;
@@ -70,6 +73,9 @@ try {
     result.cloudReportId = previous.cloudReportId;
     result.existingReportStillSingleAndSynced = true;
     result.visibleInInstalledReportHistory = true;
+  } else if (!SYNTHETIC_REPORT_ENABLED) {
+    result.syntheticReport = "skipped: no way to record counts without a camera";
+    console.log("Synthetic report round trip skipped: no way to record counts without a camera.");
   } else {
     const existing = await cloud(active.page, "/operational/reports/intake");
     const usedPeriods = new Set(existing.map((report) => report.period));
@@ -111,15 +117,7 @@ try {
         }
       } else await route.abort("internetdisconnected");
     });
-    await local(active.page, "/sample/prepare", "POST", {
-      report_id: reportId,
-      enterprise_id: session.enterpriseId,
-      entries: 3,
-      exits: 1,
-      unique_count: 2,
-      peak_occupancy: 2,
-      period,
-    });
+    await recordSyntheticCounts({ reportId, enterpriseId: session.enterpriseId, entries: 3, exits: 1, uniqueCount: 2, period });
     await local(active.page, "/reports/local-submit", "POST", {
       report_id: reportId,
       period,
@@ -181,6 +179,10 @@ try {
 }
 await writeFile(path.join(outputDirectory, verifyExisting ? "deployed-integration-current.json" : "deployed-integration.json"), `${JSON.stringify(result, null, 2)}\n`);
 console.log(JSON.stringify(result, null, 2));
+
+async function recordSyntheticCounts() {
+  throw new Error("Recording counts without a camera is not available yet.");
+}
 
 async function launch() {
   const env = Object.fromEntries(

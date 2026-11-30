@@ -367,7 +367,7 @@ export type DesktopBackupRunner = {
  * followed by local edits cannot replace the only good copy. A conflict (another
  * computer saved first) sends the next run back through reconciliation.
  */
-export function createDesktopBackupRunner(session: BackupSession, { onRestored, onReconciled }: { onRestored: (result: LocalBackupRestoreResult) => void; onReconciled: () => void }): DesktopBackupRunner {
+export function createDesktopBackupRunner(session: BackupSession, { onRestored }: { onRestored: (result: LocalBackupRestoreResult) => void }): DesktopBackupRunner {
   let reconciled = false;
   let running = false;
   let fingerprint: string | null = null;
@@ -390,7 +390,6 @@ export function createDesktopBackupRunner(session: BackupSession, { onRestored, 
             reconciled = true;
             fingerprint = recovery.fingerprint ?? fingerprint;
             if (recovery.restored) onRestored(recovery.restored);
-            onReconciled();
           }
           const result = await uploadBackup(session, fingerprint, new Date());
           if (result.status === "conflict" || result.status === "recovery_pending") {

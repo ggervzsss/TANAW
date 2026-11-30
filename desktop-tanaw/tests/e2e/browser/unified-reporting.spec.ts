@@ -72,7 +72,6 @@ async function setup(page: Page, mode: "open_space" | "entrance_exit" | "mixed",
   let uploadRefusal: string | null = null;
   let uploadWait = Promise.resolve();
   let localSaveAvailable = true;
-  let sampleRequests = 0;
   await page.clock.install({ time: new Date("2026-11-02T02:00:00Z") });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.route("**/auth/login", (route) => {
@@ -100,14 +99,11 @@ async function setup(page: Page, mode: "open_space" | "entrance_exit" | "mixed",
       return route.fulfill({ status: uploadAvailable ? 202 : 503, json: uploadAvailable ? {} : { detail: "Offline test" } });
     }
     if (submitted && path.endsWith("/reports/intake")) return route.fulfill({ json: [cloudReport] });
-    if (path.endsWith("/desktop/sample-preparation")) return route.fulfill({ json: null });
     return route.fulfill({ json: [] });
   });
   await mockMlRequest(page, "*", (request) => {
     const path = new URL(request.url).pathname;
     const reply = (body: unknown, status = 200) => mlResponse({ status, body: JSON.stringify(body) });
-    // Without a backend sample dataset, nothing synthetic may enter the local ledger.
-    if (path === "/sample/prepare") sampleRequests += 1;
     if (path === "/context/enterprise") return reply({ enterprise_id: user.enterpriseId, enterprise_name: user.enterpriseName });
     if (path === "/cameras") return reply(mode === "mixed" ? [profile(1, "entrance_exit"), profile(2, "open_space")] : [profile(1, mode)]);
     if (path === "/cameras/runtime")
@@ -209,7 +205,6 @@ async function setup(page: Page, mode: "open_space" | "entrance_exit" | "mixed",
     submissions,
     uploads,
     getSaved: () => saved,
-    getSampleRequests: () => sampleRequests,
     getRestoreRequests: () => restoreRequests,
     enableUpload: () => {
       uploadAvailable = true;
@@ -330,7 +325,6 @@ for (const mode of ["open_space", "entrance_exit", "mixed"] as const) {
     expect(state.uploads.at(-1)?.submissionId).toBe(firstUpload.submissionId);
     expect(state.uploads.at(-1)?.uniqueCount).toBe(2);
     expect(state.submissions).toHaveLength(1);
-    expect(state.getSampleRequests()).toBe(0);
   });
 }
 

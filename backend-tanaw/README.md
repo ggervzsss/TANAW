@@ -20,7 +20,6 @@ monitoring, report review, notifications, and support.
 | Email and notifications | Sends activation and recovery messages and records delivery status.                    |
 | Activity history        | Records actions used for troubleshooting and audit.                                    |
 | Live updates            | Notifies connected applications when relevant information changes.                     |
-| Development sample data | Creates controlled local test records for demonstrations and workflow testing.         |
 
 ## How It Works
 

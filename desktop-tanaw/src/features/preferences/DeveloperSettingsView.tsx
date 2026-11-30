@@ -1,11 +1,11 @@
-import { Code2, Gauge, LayoutDashboard } from "lucide-react";
+import { Code2, Gauge } from "lucide-react";
 import { useState } from "react";
 import { SettingsGroup } from "../../ui-kit/patterns/GeneralSettings";
 import { DesignSwitch } from "../../components/DesignSwitch";
 import { DEVICE_PERFORMANCE_OPTIONS, devicePerformanceLabel, readDevicePerformanceProfile, useDevicePerformanceProfile, type DevicePerformanceProfile } from "../camera/model/device-performance";
 import { applyDevicePerformanceProfile, DEFAULT_ML_SERVICE_BASE_URL, getMlServiceStatus } from "../camera/services/ml-service";
 import { notifyError, notifyInfo, notifySuccess, notifyWarning } from "../toasts/services/toast-service";
-import { SAMPLE_DASHBOARD_SHORTCUT, updateDeveloperSettings, useDeveloperSettings } from "./developer-settings";
+import { updateDeveloperSettings, useDeveloperSettings } from "./developer-settings";
 
 type ApplyState = { kind: "idle" } | { kind: "applying" } | { kind: "done"; message: string } | { kind: "error"; message: string };
 
@@ -87,15 +87,6 @@ export function DeveloperSettingsView() {
             onChange={(detectionLabels) => updateDeveloperSettings({ detectionLabels })}
           />
         </div>
-      </SettingsGroup>
-
-      <SettingsGroup icon={<LayoutDashboard size={17} aria-hidden="true" />} title="Dashboard preview" description="For checking the Dashboard layout before real counts build up.">
-        <DesignSwitch
-          label="Sample dashboard data"
-          description={`Fill the Dashboard with made-up counts, cameras and reports. Nothing is saved, sent to the LGU or added to reports. A note on the Dashboard shows while it is on. On the Dashboard, ${SAMPLE_DASHBOARD_SHORTCUT} switches it on or off.`}
-          checked={settings.sampleDashboard}
-          onChange={(sampleDashboard) => updateDeveloperSettings({ sampleDashboard })}
-        />
       </SettingsGroup>
     </div>
   );

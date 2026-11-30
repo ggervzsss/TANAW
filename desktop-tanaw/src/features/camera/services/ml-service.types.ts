@@ -444,24 +444,6 @@ export type LocalBackupRevisionRequest = LocalBackupLedgerRequest & {
   server_revision: number | null;
 };
 
-export type SamplePreparationRequest = {
-  enterpriseId: string;
-  enterpriseName: string;
-  entries: number;
-  exits: number;
-  uniqueCount: number;
-  period: string;
-  reportId: string;
-};
-
-export type SamplePreparationResult = {
-  enterprise_id: string;
-  enterprise_name: string | null;
-  period: string;
-  prepared: boolean;
-  days: number;
-};
-
 export type CameraTestResult = {
   ok: boolean;
   message: string;

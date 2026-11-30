@@ -173,10 +173,6 @@ async function configureBackendRoutes(page: Page) {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(enterpriseUser) });
       return;
     }
-    if (path === "/operational/desktop/sample-preparation") {
-      await route.fulfill({ status: 200, contentType: "application/json", body: "null" });
-      return;
-    }
     if (path === "/operational/desktop/telemetry") requests.telemetryPosts += 1;
     if (route.request().method() === "GET") {
       await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });

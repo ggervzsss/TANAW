@@ -118,10 +118,10 @@ export const settingsArticles: HelpArticle[] = [
   {
     id: "developer-settings",
     title: "Tune performance and previews in Developer Settings",
-    summary: "Choose how hard this computer works on each camera, show more detail on camera previews, and try the Dashboard with sample data.",
+    summary: "Choose how hard this computer works on each camera and show more detail on camera previews.",
     category: "Settings & Display",
     kind: "guide",
-    keywords: ["developer settings", "performance profile", "auto", "balanced", "high accuracy", "compatibility", "low power", "detection details", "sample data", "ctrl+shift+m"],
+    keywords: ["developer settings", "performance profile", "auto", "balanced", "high accuracy", "compatibility", "low power", "detection details"],
     page: { label: "Open Developer Settings", destination: "developer" },
     sections: [
       {
@@ -140,16 +140,7 @@ export const settingsArticles: HelpArticle[] = [
         paragraphs: [
           "Normally each detected person shows only a plain box. Turn on Detection details to show more on the preview. It changes what you see, not how TANAW counts.",
         ],
-      },
-      {
-        heading: "Dashboard preview",
-        paragraphs: [
-          "Sample dashboard data fills the Dashboard with made-up counts, cameras and reports, to check the layout before real counts build up. Nothing is saved, sent to the LGU or added to reports, and a Sample data note shows on the Dashboard while it is on. Ctrl+Shift+M on the Dashboard turns it on or off.",
-        ],
-        callouts: [
-          { tone: "warning", text: "Turn sample data off before you read your figures. While it is on, the Dashboard does not show your real counts." },
-          { tone: "note", text: "Developer Settings apply to this computer only." },
-        ],
+        callouts: [{ tone: "note", text: "Developer Settings apply to this computer only." }],
       },
     ],
     relatedArticleIds: ["live-metrics", "counts-look-wrong"],

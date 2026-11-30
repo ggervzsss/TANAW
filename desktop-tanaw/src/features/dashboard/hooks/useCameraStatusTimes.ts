@@ -19,14 +19,14 @@ function read(key: string) {
  * "counting since 7:02 AM" or "not counting since 3:10 PM". The local service reports only whether a
  * camera counts now, so a time is the first moment this computer saw the change.
  */
-export function useCameraStatusTimes(cameras: Camera[], live: EstablishmentLive | null, override?: CameraStatusMarks) {
+export function useCameraStatusTimes(cameras: Camera[], live: EstablishmentLive | null) {
   const enterpriseId = useAuthStore((state) => state.user?.enterpriseId) ?? "local";
   const key = `${STORAGE_PREFIX}${enterpriseId}`;
   const [marks, setMarks] = useState<CameraStatusMarks>(() => read(key));
   const ids = cameras.map((camera) => camera.id).join(",");
 
   useEffect(() => {
-    if (override || !live) return;
+    if (!live) return;
     setMarks((previous) => {
       const next = nextCameraMarks(previous, ids ? ids.split(",").map(Number) : [], live, Date.now());
       if (JSON.stringify(next) === JSON.stringify(previous)) return previous;
@@ -37,7 +37,7 @@ export function useCameraStatusTimes(cameras: Camera[], live: EstablishmentLive 
       }
       return next;
     });
-  }, [ids, key, live, override]);
+  }, [ids, key, live]);
 
-  return override ?? marks;
+  return marks;
 }

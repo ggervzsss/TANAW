@@ -15,13 +15,12 @@ const REFRESH_MS = 5 * 60 * 1000;
  * the last four weeks, hour by hour; a range loads the days before it. Missing history leaves the
  * chart without a usual line rather than failing.
  */
-export function useUsualBaseline(range: DashboardRange, enabled = true) {
+export function useUsualBaseline(range: DashboardRange) {
   const enterpriseId = useAuthStore((state) => state.user?.enterpriseId);
   const key = JSON.stringify([enterpriseId, range.from, range.to]);
   const [baseline, setBaseline] = useState<Baseline | null>(null);
 
   useEffect(() => {
-    if (!enabled) return undefined;
     let disposed = false;
     const [expectedEnterprise, from, to] = JSON.parse(key) as [string | undefined, string, string];
     const selected = { from, to };
@@ -47,7 +46,7 @@ export function useUsualBaseline(range: DashboardRange, enabled = true) {
       disposed = true;
       window.clearInterval(timer);
     };
-  }, [key, enabled]);
+  }, [key]);
 
   const current = baseline?.key === key ? baseline : null;
   return { usualHours: current?.hours ?? [], usualDays: current?.days ?? null };

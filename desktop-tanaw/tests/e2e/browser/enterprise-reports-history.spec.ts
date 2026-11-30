@@ -73,7 +73,6 @@ test("keeps the modern Reports workspace dense, rounded, and fully interactive",
     if (url.pathname.startsWith("/reports/drafts/")) return mlResponse({ status: 200, body: "null" });
     return mlResponse({ status: 503, body: JSON.stringify({ detail: "Not required by Reports presentation coverage" }) });
   });
-  await page.route("**/operational/desktop/sample-preparation", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "null" }));
   await page.route("**/operational/reports/intake", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
 
   await page.goto("/#/enterprise/reports");

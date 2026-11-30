@@ -1387,53 +1387,6 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   }
 }
 
-/* ---------- Sparse days and sample data ---------- */
-
-/* Sample data: a compact note beside the date control, so it costs the page no height. */
-.dash-sample-note {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  max-width: 32.5rem;
-  min-height: 2.375rem;
-  margin: 0;
-  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
-  border: 1px dashed var(--dash-gold);
-  border-radius: 10px;
-  background: rgb(215 179 90 / 0.1);
-  color: #6f540c;
-  font-size: var(--tanaw-fs-caption);
-  line-height: 1.125rem;
-  font-weight: 500;
-}
-.dark .dash-sample-note {
-  color: var(--dash-gold-ink);
-}
-.dash-sample-note svg {
-  flex: none;
-}
-.dash-sample-note strong {
-  margin-right: 0.25rem;
-  font-weight: 700;
-}
-.dash-sample-note span {
-  flex: 1;
-}
-.dash-sample-note button {
-  flex: none;
-  height: 1.75rem;
-  padding: 0 0.625rem;
-  border: 1px solid var(--dash-gold);
-  border-radius: 7px;
-  background: transparent;
-  color: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-.dash-sample-note button:hover {
-  background: rgb(215 179 90 / 0.18);
-}
-
 /* ---------- Loading ----------
  * Skeletons hold the exact shape of what is coming, so nothing jumps when the counts arrive. The
  * tint, the shimmer, the wait before they show and the fade of the content that replaces them are
@@ -1908,13 +1861,6 @@ html .enterprise-shell .enterprise-content:has(.dash) {
   }
 }
 @media (max-height: 760px) {
-  .dash-sample-note {
-    min-height: 2.125rem;
-    font-size: var(--tanaw-fs-caption);
-  }
-  .dash-sample-note button {
-    height: 1.5rem;
-  }
   .dash-footnote {
     font-size: var(--tanaw-fs-caption);
   }

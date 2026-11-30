@@ -19,7 +19,6 @@ from app.analytics.visitor_sex import (
 from app.attributes import SexEvidence
 from app.identity.establishment_registry import EstablishmentRegistry
 from app.storage.repositories.establishment_repository import day_bounds
-from app.storage.repositories.establishment_sample_repository import prepare_sample_period
 
 MODEL = "sex-head@test"
 
@@ -276,27 +275,6 @@ def test_days_without_a_sex_head_are_unavailable(tmp_path: Path) -> None:
     assert (result["male_count"], result["female_count"]) == (None, None)
     assert result["sex_estimation_state"] == "unavailable"
     assert result["policy_version"] == 3
-
-
-def test_sample_months_have_male_and_female_for_every_day(tmp_path: Path) -> None:
-    service = EstablishmentRegistry(str(tmp_path), "park")
-    prepare_sample_period(
-        service.repository,
-        report_id="REP-SAMPLE",
-        period="October 2026",
-        entries=360,
-        exits=340,
-        unique_count=300,
-        now=datetime(2026, 11, 2, tzinfo=UTC),
-    )
-    start = datetime.fromisoformat(day_bounds("2026-10-01")[0])
-    end = datetime.fromisoformat(day_bounds("2026-11-01")[0])
-    result = service.repository.summary(start, end)
-    assert result["unique_count"] > 0
-    assert result["male_count"] + result["female_count"] == result["unique_count"]
-    assert 0.35 < result["female_count"] / result["unique_count"] < 0.65
-    for day in result["days"]:
-        assert day["male_count"] + day["female_count"] == day["unique_count"]
 
 
 def test_a_day_with_no_usable_views_has_no_invented_split() -> None:

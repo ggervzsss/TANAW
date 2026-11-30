@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { MlDetectionTrack } from "../../../../../../src/features/camera/services/ml-service.types";
 import { trackLabelLines } from "../../../../../../src/features/camera/model/track-labels";
 
-const off = { detectionLabels: false, sampleDashboard: false };
+const off = { detectionLabels: false };
 
 function track(changes: Partial<MlDetectionTrack> = {}): MlDetectionTrack {
   return {
@@ -41,7 +41,7 @@ describe("person box labels", () => {
   });
 
   it.each(["entrance_exit", "open_space"] as const)("shows no sex text on %s tracks even with obsolete input", (analysisMode) => {
-    const developer = { detectionLabels: true, sampleDashboard: false, demographics: true };
+    const developer = { detectionLabels: true, demographics: true };
     const obsoleteTrack = {
       ...track(),
       sex_estimate: { female_probability: 0.28, evidence_weight: 2.34, model: "synthetic" },

@@ -1,18 +1,15 @@
-"""Development sample history written through the establishment counting ledger.
+"""Test helper: fill one reporting month of an establishment ledger.
 
-Backend sample data provides monthly totals. This module turns one month into
+Tests that need a month of recorded days (backups, restores, report snapshots) call
+``record_period`` instead of driving cameras. It splits a monthly total into
 deterministic doorway visits, records them as establishment observations and
-occupancy intervals, and lets the regular daily rebuild produce the summaries
-that Dashboard and Reports read.
+occupancy intervals, and lets the regular daily rebuild produce the summaries.
+Completed days are finalized; today holds only the visits up to ``now``. A day a
+camera already recorded keeps only the camera's data. Days also get confirmed
+visitor origins in the month's report draft, except today and the three days
+before it.
 
-Completed days are finalized immediately. Today holds only the visits up to the
-current time and is rewritten on each call, so it keeps pace with the clock. A
-day where a real camera records keeps only the camera's data, so sample visits
-never inflate real counts.
-
-Sample days also get confirmed visitor origins in the month's report draft, so
-past forms are ready to review. Today and the three days before it are left for
-the user to fill in, which keeps the daily entry workflow testable.
+Test-only: the desktop app has no way to record counts without a camera.
 """
 
 import json
@@ -53,7 +50,7 @@ ORIGIN_SHARES = {
 }
 
 
-def prepare_sample_period(
+def record_period(
     repository: EstablishmentRepository,
     *,
     report_id: str,

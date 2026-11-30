@@ -4,14 +4,13 @@ import { useAuthStore } from "../../login/stores/auth-store";
 import { notifySuccess } from "../../toasts/services/toast-service";
 import { usePersistentIssue } from "../../toasts/services/persistent-issue";
 import { createConnectionTracker, isConnectionFailure, reportConnectionGap } from "../services/connection-gap";
-import { DESKTOP_REPORT_SYNC_EVENT, DESKTOP_SAMPLE_PREPARED_EVENT, prepareDesktopSampleCounts, syncDesktopReportSubmissions, syncDesktopTelemetry } from "../services/cloud-sync";
+import { DESKTOP_REPORT_SYNC_EVENT, syncDesktopReportSubmissions, syncDesktopTelemetry } from "../services/cloud-sync";
 import { CAMERA_FRAME_STALE_AFTER_MS } from "../services/camera-monitoring";
 import { DESKTOP_BACKUP_RESTORED_EVENT, captureBackupSession, createDesktopBackupRunner, type BackupSession } from "../services/local-backup";
 
 const TELEMETRY_LIVE_MIN_INTERVAL_MS = 1_000;
 const TELEMETRY_RECONCILE_INTERVAL_MS = 30_000;
 const REPORT_SYNC_INTERVAL_MS = 20_000;
-const SAMPLE_PREPARATION_INTERVAL_MS = 60_000;
 /** The server backup is refreshed hourly; an unchanged backup is not uploaded again. */
 export const BACKUP_INTERVAL_MS = 60 * 60_000;
 /** A failed backup or restore check is retried this often. */
@@ -57,7 +56,7 @@ export function useDesktopCloudSync(contextReady: boolean) {
   const enterpriseScope = useAuthStore((state) => state.user?.enterpriseId ?? state.user?.id ?? "enterprise");
   const [connectionLost, setConnectionLost] = useState(false);
   usePersistentIssue({ id: "tanaw-server-connection", title: "No connection to TANAW", message: connectionLost ? NO_CONNECTION_MESSAGE : null, tone: "warning" });
-  const syncStateRef = useRef({ preparation: false, reports: false, telemetry: false });
+  const syncStateRef = useRef({ reports: false, telemetry: false });
   const liveTelemetryRef = useRef<LiveTelemetryState>({
     lastSignature: null,
     lastSyncedAt: 0,
@@ -148,11 +147,9 @@ export function useDesktopCloudSync(contextReady: boolean) {
           onRestored: (restored) => {
             notifySuccess(restoredBackupMessage(restored), "desktop-backup-restored");
             window.dispatchEvent(new Event(DESKTOP_BACKUP_RESTORED_EVENT));
-            // Open reports re-read their drafts, and restored reports upload.
-            window.dispatchEvent(new Event(DESKTOP_SAMPLE_PREPARED_EVENT));
+            // Open reports re-read their drafts on the restore event; restored reports upload.
             void runReportSync();
           },
-          onReconciled: () => void runSamplePreparation(),
         })
       : null;
 
@@ -171,20 +168,6 @@ export function useDesktopCloudSync(contextReady: boolean) {
         backupState.changeTimerId = undefined;
         void runBackup();
       }, BACKUP_AFTER_CHANGE_DELAY_MS);
-    };
-
-    const runSamplePreparation = async () => {
-      // Development sample counts wait until the server copy is merged or confirmed absent.
-      if (syncStateRef.current.preparation || isDisposed || !backupRunner?.reconciled) return;
-      syncStateRef.current.preparation = true;
-      try {
-        // Development only: the backend returns nothing unless its sample dataset exists.
-        await prepareDesktopSampleCounts();
-      } catch {
-        // Sample counts are optional; the next interval retries.
-      } finally {
-        syncStateRef.current.preparation = false;
-      }
     };
 
     const handleLiveCameraStates = (states: MlCameraStates) => {
@@ -210,7 +193,6 @@ export function useDesktopCloudSync(contextReady: boolean) {
 
     runAllSync();
     void runBackup();
-    const preparationIntervalId = window.setInterval(runSamplePreparation, SAMPLE_PREPARATION_INTERVAL_MS);
     const telemetryIntervalId = window.setInterval(scheduleTelemetrySync, TELEMETRY_RECONCILE_INTERVAL_MS);
     const reportIntervalId = window.setInterval(runReportSync, REPORT_SYNC_INTERVAL_MS);
     const backupIntervalId = window.setInterval(runDueBackup, BACKUP_CHECK_INTERVAL_MS);
@@ -222,7 +204,6 @@ export function useDesktopCloudSync(contextReady: boolean) {
       setConnectionLost(false);
       clearLiveTelemetryTimer();
       unsubscribeFromReportEvents?.();
-      window.clearInterval(preparationIntervalId);
       window.clearInterval(telemetryIntervalId);
       window.clearInterval(reportIntervalId);
       window.clearInterval(backupIntervalId);

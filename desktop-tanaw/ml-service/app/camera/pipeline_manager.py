@@ -31,7 +31,6 @@ from app.storage.local_database import LocalDatabase
 from app.storage.repositories.area_repository import AreaRepository
 from app.storage.repositories.establishment_report_repository import EstablishmentReportRepository
 from app.storage.repositories.establishment_repository import EstablishmentRepository
-from app.storage.repositories.establishment_sample_repository import prepare_sample_period
 from app.storage.repositories.local_backup_repository import (
     export_local_backup,
     record_server_revision,
@@ -1061,18 +1060,6 @@ class CameraPipelineRegistry:
             return acknowledge_telemetry(
                 self.establishment_repository().database, ledger_id, event_id_through
             )
-
-    def prepare_sample_counts(
-        self, *, enterprise_id: str, enterprise_name: str | None, **values: Any
-    ) -> dict[str, Any]:
-        with self._lifecycle_lock:
-            if self._enterprise_id != enterprise_id:
-                raise ValueError(
-                    f"Desktop is bound to {self._enterprise_id or 'no enterprise'}. "
-                    f"Log into {enterprise_name or enterprise_id} before preparing counts."
-                )
-            result = prepare_sample_period(self.establishment_repository(), **values)
-        return {**result, "enterprise_id": enterprise_id, "enterprise_name": enterprise_name}
 
     def reset_unreadable_local_data(self, enterprise_id: str) -> dict[str, Any]:
         """Set aside an enterprise's local data that this version cannot open.
