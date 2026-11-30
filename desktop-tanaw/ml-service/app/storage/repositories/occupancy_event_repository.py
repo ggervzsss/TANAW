@@ -112,6 +112,7 @@ class OccupancyEventRepository:
                     event_id,
                 ),
             )
+            _mark_settled_days(connection, "event_id=?", (event_id,))
         return True
 
     def is_entry_pending(self, event_id: str) -> bool:
@@ -125,12 +126,14 @@ class OccupancyEventRepository:
 
     def finalize_pending(self, camera_id: int | None = None) -> int:
         """Keep interrupted or submitted entries as explicit degraded unique estimates."""
-        with self._database.connection() as connection:
+        with self._database.transaction() as connection:
             where = "direction='entry' and reid_decision='pending' and submitted_report_id is null"
             parameters: tuple[Any, ...] = ()
             if camera_id is not None:
                 where += " and camera_id=?"
                 parameters = (camera_id,)
+            # Before the update below: the entries are found by still being pending.
+            _mark_settled_days(connection, where, parameters)
             cursor = connection.execute(
                 "update count_events set is_unique_entry=1, identity_confidence='degraded', "
                 "reid_decision='degraded_pending', payload_json=json_set(payload_json, "
@@ -258,3 +261,22 @@ class OccupancyEventRepository:
             "select current_occupancy from enterprise_occupancy_state where singleton_id = 1"
         ).fetchone()
         return max(0, _safe_int(persisted["current_occupancy"] if persisted else None))
+
+
+def _mark_settled_days(
+    connection: sqlite3.Connection, where: str, parameters: tuple[Any, ...]
+) -> None:
+    """Mark the days of doorway entries being settled, so their summaries are rebuilt.
+
+    While an entry waits for its identity, the day summary leaves it out (see
+    ``EstablishmentRepository.rebuild_day``). Settling it changes only this ledger, so the
+    day is marked changed here, in the same transaction, for the next read to count it.
+    """
+    connection.execute(
+        "insert into establishment_dirty_days (business_date,marked_at,observations) "
+        "select distinct o.business_date,?,1 from establishment_observations o "
+        "where o.observation_id in (select event_id from count_events where " + where + ") "
+        "on conflict(business_date) do update set "
+        "marked_at=max(marked_at,excluded.marked_at),observations=1",
+        (_utc_now(), *parameters),
+    )

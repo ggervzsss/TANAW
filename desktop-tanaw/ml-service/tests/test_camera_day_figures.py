@@ -1,6 +1,7 @@
 """Live per-camera figures follow the business day and the daily report's rules."""
 
 import json
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -14,11 +15,14 @@ from app.storage.repositories.establishment_repository import (
     EstablishmentRepository,
     business_date_for,
 )
+from app.storage.repositories.occupancy_event_repository import OccupancyEventRepository
 
 # 10:00 Asia/Manila on 2026-11-10 (UTC+8).
 MORNING = datetime(2026, 11, 10, 2, 0, tzinfo=UTC)
 TODAY = "2026-11-10"
 YESTERDAY = "2026-11-09"
+# 00:00 Asia/Manila on 2026-11-10: where the Dashboard's day starts.
+DAY_START = datetime(2026, 11, 9, 16, 0, tzinfo=UTC)
 
 
 def _record(
@@ -181,6 +185,96 @@ def test_a_camera_switched_from_doorway_to_zone_keeps_the_two_measurements_apart
     assert (doorway["entries"], doorway["exits"], doorway["estimated_unique_count"]) == (1, 1, 1)
     zone = repository.camera_day_figures(1, TODAY, "open_space")
     assert (zone["entries"], zone["exits"]) == (0, 0)
+
+
+def _crossing_ledger(
+    repository: EstablishmentRepository,
+) -> tuple[OccupancyEventRepository, Callable[..., None], Callable[[], tuple[int, int]]]:
+    """A doorway ledger, a crossing saved as cameras save it, and the two live visitor figures."""
+    ledger = OccupancyEventRepository(repository.database)
+
+    def cross(event_id: str, at: datetime, visitor: str | None = None) -> None:
+        # Saved the moment it is crossed, before identification, as the visitor registry saves
+        # it: with the day marked changed. The ledger waits for the identity decision.
+        if visitor is None:
+            ledger.append(
+                {
+                    "event_id": event_id,
+                    "direction": "entry",
+                    "camera_id": 1,
+                    "reid_decision": "pending",
+                },
+                at.isoformat(),
+            )
+        with repository.database.transaction():
+            repository.save_observation(
+                _record(
+                    event_id, at=at, visitor_id=visitor, confidence="high" if visitor else "pending"
+                )
+            )
+            repository.mark_day_changed(TODAY, at)
+
+    def visitors() -> tuple[int, int]:
+        """(camera Live Metrics, Dashboard) visitors for today, as each live view reads them."""
+        repository.invalidate_camera_figures()
+        camera = repository.camera_visitor_estimate(1, TODAY)["estimated_unique_count"]
+        dashboard = repository.summary(DAY_START, DAY_START + timedelta(days=1), fresh=False)
+        return camera, dashboard["unique_count"]
+
+    return ledger, cross, visitors
+
+
+def test_an_entry_still_being_identified_adds_no_visitor_until_it_is_decided(
+    tmp_path: Path,
+) -> None:
+    repository = _repository(tmp_path)
+    ledger, cross, visitors = _crossing_ledger(repository)
+    cross("first", MORNING, visitor="v-1")
+    assert visitors() == (1, 1)
+
+    # A return visit: while identification runs, neither view shows an extra visitor.
+    cross("return", MORNING + timedelta(minutes=5))
+    assert visitors() == (1, 1)
+    ledger.update_identity(
+        "return",
+        {
+            "visitor_id": "v-1",
+            "is_unique_entry": False,
+            "reid_decision": "matched_existing",
+            "identity_confidence": "high",
+        },
+    )
+    cross("return", MORNING + timedelta(minutes=5), visitor="v-1")
+    assert visitors() == (1, 1)
+
+    # Someone who can never be identified still counts once, as soon as that is decided. Only
+    # the ledger changes, so settling the entry itself must make the day count it.
+    cross("stranger", MORNING + timedelta(minutes=9))
+    assert visitors() == (1, 1)
+    ledger.update_identity(
+        "stranger",
+        {
+            "visitor_id": None,
+            "is_unique_entry": True,
+            "reid_decision": "unidentified",
+            "identity_confidence": "degraded",
+        },
+    )
+    assert visitors() == (2, 2)
+
+
+def test_an_interrupted_entry_counts_once_recovery_settles_it(tmp_path: Path) -> None:
+    repository = _repository(tmp_path)
+    ledger, cross, visitors = _crossing_ledger(repository)
+    cross("first", MORNING, visitor="v-1")
+    # The service stopped while this entry was being identified.
+    cross("interrupted", MORNING + timedelta(minutes=5))
+    assert visitors() == (1, 1)
+
+    # Binding the enterprise or starting a camera settles it as a degraded estimate.
+    assert ledger.finalize_pending() == 1
+
+    assert visitors() == (2, 2)
 
 
 def test_exits_never_add_visitors(tmp_path: Path) -> None:

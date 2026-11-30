@@ -775,7 +775,8 @@ def test_doorway_replay_matches_live_through_appearance_events_and_gates(
     live = run(False)
     assert run(True) == live
     assert live == (
-        Figures(1, 0, 1, 1),
+        # The run ends while its one entry is still being identified: no visitor counted yet.
+        Figures(1, 0, 1, 0),
         [[1, 2], [1, 2], [], [1, 2]],
         1001.0,
         ["2026-01-15T02:00:01+00:00"],
