@@ -1,0 +1,1411 @@
+/*
+ * Help Center, laid out like documentation rather than a dashboard. One open page across the
+ * app's width, no cards: a short masthead (the title with its civic line, one line of lede, and
+ * the search beside them on wide pages), a hairline, then the topics as a compact list on the
+ * left and the chosen topic on the right. Guides are quiet rows split by hairlines that tint on
+ * hover. Articles read at a comfortable measure, with the topic's other guides on their left and
+ * the article's sections on their right when there is room.
+ *
+ * Colour follows 60-30-10: the page surface carries most of the screen, ink and hairlines the
+ * structure, and Civic Green only marks what is current or what can be acted on. Seal Gold is the
+ * civic line and the eyebrow's ink.
+ *
+ * Layout answers to the page's own width (container queries), so the shell's padding, the window
+ * size and the reader's text size all count. Type uses the app's rem scale (tokens.css).
+ *
+ *   Home      < 60rem  one column: topics as a row of chips that scrolls sideways, then the topic
+ *             >= 60rem topics | the topic, Still stuck? at its foot
+ *             >= 72rem the search moves beside the title
+ */
+
+.help-page {
+  --help-line: var(--tanaw-border-soft);
+  --help-ease: var(--ease-tanaw-out, cubic-bezier(0.2, 0.8, 0.2, 1));
+  --help-radius: 12px;
+  --help-line-mid: var(--tanaw-accent-ink);
+  /* Tinted controls (DESIGN.md): a soft translucent fill, solid only while a field is focused. */
+  --help-tint: rgb(18 52 35 / 0.05);
+  --help-field: color-mix(in srgb, var(--tanaw-accent-ink) 6%, transparent);
+  --help-field-hover: color-mix(in srgb, var(--tanaw-accent-ink) 9%, transparent);
+  --help-field-focus: var(--tanaw-surface);
+  --help-measure: 48rem;
+  width: 100%;
+  min-width: 0;
+  max-width: 96rem;
+  margin-inline: auto;
+  padding-bottom: 3rem;
+  color: var(--tanaw-text);
+  font-family: var(--font-sans);
+  container: help-page / inline-size;
+}
+.dark .help-page {
+  --help-line-mid: color-mix(in srgb, var(--tanaw-accent-ink) 55%, var(--tanaw-action));
+  --help-tint: rgb(174 188 201 / 0.07);
+}
+
+.help-page :where(button, a, input):focus-visible {
+  outline: 2px solid var(--tanaw-focus-ring);
+  outline-offset: 2px;
+}
+.help-page ::selection {
+  background: var(--tanaw-success-bg);
+  color: var(--tanaw-text);
+}
+
+/* ---------- Header: eyebrow, title with civic line, lede ---------- */
+
+.help-kicker {
+  color: var(--tanaw-gold-ink);
+  font-size: var(--tanaw-fs-meta);
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.help-title {
+  margin-top: 0.25rem;
+  color: var(--tanaw-text);
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 1.25rem + 1.2vw, 2.375rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+/* Green, Seal Gold, green: the civic line that signs the Dashboard and Settings titles. */
+.help-title::after {
+  display: block;
+  width: 3.5rem;
+  height: 0.25rem;
+  margin-top: 0.75rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--tanaw-action) 0%, var(--help-line-mid) 30%, var(--tanaw-gold-line) 50%, var(--help-line-mid) 70%, var(--tanaw-action) 100%);
+  transform-origin: left center;
+  animation: help-line-draw 700ms var(--help-ease) 120ms both;
+  content: "";
+}
+@keyframes help-line-draw {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+.help-lede {
+  max-width: 60ch;
+  margin-top: 0.875rem;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-body);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+/* ---------- Masthead: the title and, beside it on wide pages, the search ---------- */
+
+.help-masthead {
+  display: grid;
+  gap: 1.25rem 3rem;
+  align-items: end;
+  padding-bottom: 1.75rem;
+  border-bottom: 1px solid var(--help-line);
+}
+@container help-page (width >= 72rem) {
+  .help-masthead {
+    grid-template-columns: minmax(0, 1fr) minmax(26rem, 38rem);
+  }
+}
+.help-header {
+  min-width: 0;
+}
+
+.help-search {
+  display: grid;
+  gap: 0.625rem;
+  min-width: 0;
+}
+.help-search-field {
+  position: relative;
+}
+.help-search-icon {
+  position: absolute;
+  top: 50%;
+  left: 1rem;
+  color: var(--tanaw-text-muted);
+  translate: 0 -50%;
+  pointer-events: none;
+  transition: color var(--tanaw-duration-fast) var(--help-ease);
+}
+.help-search-field:focus-within .help-search-icon {
+  color: var(--tanaw-accent-ink);
+}
+.help-search-input {
+  width: 100%;
+  height: 3.25rem;
+  padding-inline: 2.875rem 3rem;
+  border: 1px solid var(--help-line);
+  border-radius: var(--help-radius);
+  background: var(--help-field);
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-body);
+  text-overflow: ellipsis;
+  appearance: none;
+  outline: 2px solid transparent;
+  transition:
+    border-color var(--tanaw-duration-fast) var(--help-ease),
+    background-color var(--tanaw-duration-fast) var(--help-ease),
+    box-shadow var(--tanaw-duration-base) var(--help-ease);
+}
+.help-search-input::placeholder {
+  color: var(--tanaw-text-placeholder);
+}
+/* The field draws its own clear button. */
+.help-search-input::-webkit-search-cancel-button {
+  appearance: none;
+}
+.help-search-input:hover {
+  background: var(--help-field-hover);
+}
+.help-page .help-search-input:focus,
+.help-page .help-search-input:focus-visible {
+  border-color: var(--tanaw-accent-ink);
+  background: var(--help-field-focus);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--tanaw-focus-ring) 16%, transparent);
+  outline: 2px solid transparent;
+}
+.help-search-clear {
+  position: absolute;
+  top: 50%;
+  right: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  color: var(--tanaw-text-muted);
+  translate: 0 -50%;
+  transition:
+    background-color var(--tanaw-duration-fast) var(--help-ease),
+    color var(--tanaw-duration-fast) var(--help-ease);
+}
+.help-search-clear:hover {
+  background: var(--tanaw-control-hover);
+  color: var(--tanaw-text);
+}
+
+/* Popular searches: quiet text links in one line under the field. */
+.help-suggest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.625rem;
+  color: var(--tanaw-text-muted);
+  font-size: var(--tanaw-fs-meta);
+}
+.help-suggest ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The dot follows each search, so a wrapped line never starts with one. */
+.help-suggest li:not(:last-child)::after {
+  margin-left: 0.25rem;
+  color: var(--tanaw-text-muted);
+  content: "·";
+}
+.help-suggest-link {
+  padding: 0.125rem;
+  border-radius: 4px;
+  color: var(--tanaw-text-secondary);
+  font-weight: 550;
+  text-underline-offset: 3px;
+  transition: color var(--tanaw-duration-fast) var(--help-ease);
+}
+.help-suggest-link:hover,
+.help-suggest-link[aria-pressed="true"] {
+  color: var(--tanaw-accent-ink);
+  text-decoration: underline;
+}
+
+/* ---------- Layout: the topics, then the chosen topic ---------- */
+
+.help-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.75rem 3rem;
+  padding-top: 2rem;
+}
+/* A column of its own, so the row of topic chips scrolls inside it on narrow pages. */
+.help-sidebar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-width: 0;
+}
+.help-main {
+  display: grid;
+  gap: 3rem;
+  min-width: 0;
+  align-content: start;
+  container: help-main / inline-size;
+}
+
+@container help-page (width >= 60rem) {
+  .help-layout {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    align-items: start;
+  }
+  .help-sidebar {
+    position: sticky;
+    top: 1.5rem;
+  }
+}
+
+/* A small muted heading over a side list: Topics, More in a topic, On this page. */
+.help-sidebar-title {
+  margin: 0 0 0.5rem;
+  color: var(--tanaw-text-muted);
+  font-size: var(--tanaw-fs-caption);
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+}
+.help-rail .help-sidebar-title {
+  padding-inline: 0.625rem;
+}
+
+/* ---------- Topics ---------- */
+
+.help-rail {
+  min-width: 0;
+}
+.help-topics {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.help-topic {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0.375rem 0.625rem;
+  border-radius: 8px;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-meta);
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: left;
+  transition:
+    background-color var(--tanaw-duration-fast) var(--help-ease),
+    color var(--tanaw-duration-fast) var(--help-ease);
+}
+.help-topic:hover {
+  background: var(--tanaw-control-hover);
+  color: var(--tanaw-text);
+}
+.help-topic[aria-current="true"] {
+  color: var(--tanaw-accent-ink);
+  font-weight: 650;
+}
+/* The green tint behind the chosen topic; it glides from one topic to the next. */
+.help-topic-highlight {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--tanaw-selected-bg);
+}
+.help-page .help-topic:focus-visible {
+  outline-offset: 0;
+}
+.help-topic-label {
+  flex: 1;
+  min-width: 0;
+}
+.help-topic-count {
+  flex: none;
+  color: var(--tanaw-text-muted);
+  font-size: var(--tanaw-fs-caption);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Narrow pages: the topics are one row of soft chips that scrolls sideways, above the guides. */
+@container help-page (width < 60rem) {
+  .help-topics {
+    display: flex;
+    gap: 0.375rem;
+    margin-inline: -0.25rem;
+    padding: 0.25rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .help-topics::-webkit-scrollbar {
+    display: none;
+  }
+  .help-topics > li {
+    flex: none;
+  }
+  .help-topic {
+    min-height: 2.5rem;
+    padding: 0.5rem 0.875rem;
+    border-radius: 999px;
+    background: var(--help-tint);
+    white-space: nowrap;
+  }
+}
+
+/* ---------- Views and sections ---------- */
+
+.help-view {
+  display: grid;
+  gap: 2.75rem;
+  min-width: 0;
+  animation: help-rise var(--tanaw-duration-slow, 260ms) var(--help-ease) both;
+}
+@keyframes help-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.help-view-header {
+  display: grid;
+  gap: 0.25rem;
+}
+.help-view-title {
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-heading-lg);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.help-view-description {
+  max-width: 70ch;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-body);
+  line-height: 1.55;
+}
+.help-view-count {
+  color: var(--tanaw-text-muted);
+  font-size: var(--tanaw-fs-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.help-section {
+  min-width: 0;
+}
+.help-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.375rem 1rem;
+  margin-bottom: 0.625rem;
+}
+.help-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  min-width: 0;
+}
+.help-section-title {
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-heading);
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+h3.help-section-title {
+  font-size: var(--tanaw-fs-lead);
+}
+.help-section-count {
+  color: var(--tanaw-text-muted);
+  font-size: var(--tanaw-fs-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A quiet text button: Expand all, See all, Clear search. */
+.help-quiet-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.25rem;
+  padding-inline: 0.875rem;
+  border-radius: 999px;
+  color: var(--tanaw-accent-ink);
+  font-size: var(--tanaw-fs-meta);
+  font-weight: 600;
+  transition: background-color var(--tanaw-duration-fast) var(--help-ease);
+}
+.help-quiet-button:hover {
+  background: var(--tanaw-control-hover);
+}
+.help-quiet-button:active {
+  background: var(--tanaw-selected-bg);
+}
+.help-quiet-button > svg {
+  flex: none;
+  transition: translate var(--tanaw-duration-base) var(--help-ease);
+}
+.help-quiet-button:hover > svg:last-child:not(:first-child) {
+  translate: 2px 0;
+}
+/* Beside a heading, or under a list, its text lines up with the column edge. */
+.help-section-header > .help-quiet-button,
+.help-more {
+  margin-inline: -0.875rem;
+}
+.help-more {
+  justify-self: start;
+}
+
+.help-inline-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--tanaw-accent-ink);
+  font-size: var(--tanaw-fs-control);
+  font-weight: 600;
+  text-align: left;
+  text-underline-offset: 3px;
+}
+.help-inline-link:hover {
+  text-decoration: underline;
+}
+.help-inline-link > svg {
+  flex: none;
+  transition: translate var(--tanaw-duration-base) var(--help-ease);
+}
+.help-inline-link:hover > svg {
+  translate: 2px 0;
+}
+
+/* Search matches: a soft green wash behind the matching letters. */
+.help-mark {
+  padding-inline: 1px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--tanaw-accent-ink) 16%, transparent);
+  color: inherit;
+}
+
+/* ---------- Start here: the guides to read first, numbered, two to a row ---------- */
+
+.help-start {
+  display: grid;
+  column-gap: 1.5rem;
+  margin: 0 -0.75rem;
+  padding: 0;
+  list-style: none;
+}
+@container help-main (width >= 44rem) {
+  .help-start {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.help-start > li {
+  position: relative;
+  min-width: 0;
+  animation: help-rise 240ms var(--help-ease) both;
+  animation-delay: calc(min(var(--help-row, 0), 6) * 30ms);
+}
+.help-start > li::before {
+  position: absolute;
+  top: 0;
+  right: 0.75rem;
+  left: 0.75rem;
+  height: 1px;
+  background: var(--help-line);
+  content: "";
+  pointer-events: none;
+}
+.help-start-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.875rem;
+  width: 100%;
+  height: 100%;
+  padding: 1rem 0.75rem;
+  border-radius: var(--help-radius);
+  color: inherit;
+  text-align: left;
+  transition: background-color var(--tanaw-duration-base) var(--help-ease);
+}
+.help-start-item:hover {
+  background: var(--tanaw-control-hover);
+}
+.help-start-item:active {
+  background: var(--tanaw-selected-bg);
+}
+.help-page .help-start-item:focus-visible {
+  outline-offset: 0;
+}
+.help-start-number {
+  min-width: 0.75rem;
+  color: var(--tanaw-accent-ink);
+  font-size: var(--tanaw-fs-meta);
+  font-weight: 700;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.help-start-text {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.help-start-title {
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-body);
+  font-weight: 650;
+  line-height: 1.4;
+  transition: color var(--tanaw-duration-fast) var(--help-ease);
+}
+.help-start-item:hover .help-start-title {
+  color: var(--tanaw-accent-ink);
+}
+.help-start-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-meta);
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.help-start-meta {
+  color: var(--tanaw-text-muted);
+  font-size: var(--tanaw-fs-caption);
+}
+
+/* ---------- Guide rows: hairlines between, a soft tint on hover ---------- */
+
+/* Rows bleed 12px past the column so their text lines up with the headings and the tint has room. */
+.help-list {
+  margin: 0 -0.75rem;
+  padding: 0;
+  list-style: none;
+}
+.help-list > li {
+  position: relative;
+  animation: help-rise 240ms var(--help-ease) both;
+  animation-delay: calc(min(var(--help-row, 0), 8) * 24ms);
+}
+.help-list > li + li::before {
+  position: absolute;
+  top: 0;
+  right: 0.75rem;
+  left: 0.75rem;
+  height: 1px;
+  background: var(--help-line);
+  transition: opacity var(--tanaw-duration-fast) var(--help-ease);
+  content: "";
+  pointer-events: none;
+}
+/* The hairlines either side of a tinted row step back so the tint reads as one soft shape. */
+.help-list:not([data-columns]) > li:hover::before,
+.help-list:not([data-columns]) > li:hover + li::before,
+.help-list:not([data-columns]) > li:focus-within::before,
+.help-list:not([data-columns]) > li:focus-within + li::before,
+.help-list:not([data-columns]) > li:has([aria-current])::before,
+.help-list:not([data-columns]) > li:has([aria-current]) + li::before {
+  opacity: 0;
+}
+/* Two columns of rows where there is room, read across. */
+@container help-main (width >= 52rem) {
+  .help-list[data-columns] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1.5rem;
+  }
+  /* In two columns the first row of each column has no hairline above it. */
+  .help-list[data-columns] > li:nth-child(2)::before {
+    opacity: 0;
+  }
+}
+
+.help-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.875rem 0.75rem;
+  border-radius: var(--help-radius);
+  color: inherit;
+  text-align: left;
+  transition: background-color var(--tanaw-duration-base) var(--help-ease);
+}
+.help-row:hover:not([aria-current]) {
+  background: var(--tanaw-control-hover);
+}
+.help-row:active:not([aria-current]) {
+  background: var(--tanaw-selected-bg);
+}
+.help-row[aria-current] {
+  background: var(--tanaw-selected-bg);
+  cursor: default;
+}
+.help-page .help-row:focus-visible {
+  outline-offset: 0;
+}
+.help-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: 78ch;
+}
+.help-row-title {
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-body);
+  font-weight: 650;
+  line-height: 1.4;
+  transition: color var(--tanaw-duration-fast) var(--help-ease);
+}
+.help-row:hover .help-row-title,
+.help-row[aria-current] .help-row-title {
+  color: var(--tanaw-accent-ink);
+}
+.help-row-snippet {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-meta);
+  line-height: 1.55;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.help-row-meta {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 0.125rem;
+  color: var(--tanaw-text-muted);
+  font-size: var(--tanaw-fs-caption);
+  line-height: 1.4;
+}
+.help-row-arrow {
+  flex: none;
+  color: var(--tanaw-text-muted);
+  transition:
+    color var(--tanaw-duration-fast) var(--help-ease),
+    translate var(--tanaw-duration-base) var(--help-ease);
+}
+.help-row:hover .help-row-arrow,
+.help-row:focus-visible .help-row-arrow {
+  color: var(--tanaw-accent-ink);
+  translate: 2px 0;
+}
+
+/* Brief rows: a title and one line of summary, for Common issues. */
+.help-list[data-brief] .help-row {
+  padding-block: 0.75rem;
+}
+.help-list[data-brief] .help-row-snippet {
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+}
+/* Compact rows: a title alone, for the topic's guides beside an article. */
+.help-list[data-compact] .help-row {
+  padding-block: 0.625rem;
+}
+.help-list[data-compact] .help-row-title {
+  font-size: var(--tanaw-fs-meta);
+  font-weight: 600;
+}
+
+/* ---------- Browse by topic: each topic's first guides as plain links, in columns ---------- */
+
+.help-groups {
+  display: grid;
+  gap: 1.75rem 3rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--help-line);
+}
+@container help-main (width >= 40rem) {
+  .help-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container help-main (width >= 70rem) {
+  .help-groups {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.help-group {
+  display: grid;
+  align-content: start;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.help-group-title {
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-body);
+  font-weight: 650;
+  line-height: 1.4;
+}
+.help-group-list {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.help-group-item {
+  display: block;
+  padding: 0.1875rem 0;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-meta);
+  line-height: 1.5;
+  text-align: left;
+  text-underline-offset: 3px;
+  transition: color var(--tanaw-duration-fast) var(--help-ease);
+}
+.help-group-item:hover {
+  color: var(--tanaw-accent-ink);
+  text-decoration: underline;
+}
+
+/* ---------- Frequently asked questions: an accordion ---------- */
+
+.help-faq-stacks {
+  display: grid;
+  gap: 0 2.5rem;
+}
+@container help-main (width >= 56rem) {
+  .help-faq-stacks[data-stacks="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+/* Questions inside an article stay in one column at its measure. */
+.help-article .help-faq-stacks {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: var(--help-measure);
+}
+.help-faq-list {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid var(--help-line);
+  list-style: none;
+}
+.help-faq-item {
+  border-top: 1px solid var(--help-line);
+}
+.help-faq-heading {
+  margin: 0;
+}
+.help-faq-question {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: calc(100% + 1.5rem);
+  margin-inline: -0.75rem;
+  padding: 1rem 0.75rem;
+  border-radius: var(--help-radius);
+  color: var(--tanaw-text);
+  text-align: left;
+  transition: background-color var(--tanaw-duration-base) var(--help-ease);
+}
+.help-faq-question:hover {
+  background: var(--tanaw-control-hover);
+}
+.help-page .help-faq-question:focus-visible {
+  outline-offset: 0;
+}
+.help-faq-question-text {
+  min-width: 0;
+  font-size: var(--tanaw-fs-lead);
+  font-weight: 600;
+  line-height: 1.45;
+}
+.help-faq-question[aria-expanded="true"] .help-faq-question-text {
+  color: var(--tanaw-accent-ink);
+}
+.help-faq-chevron {
+  flex: none;
+  color: var(--tanaw-text-muted);
+  transition:
+    rotate var(--tanaw-duration-base) var(--help-ease),
+    color var(--tanaw-duration-fast) var(--help-ease);
+}
+.help-faq-question[aria-expanded="true"] .help-faq-chevron {
+  color: var(--tanaw-accent-ink);
+  rotate: 180deg;
+}
+.help-faq-answer {
+  overflow: hidden;
+}
+.help-faq-answer-body {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 0 0 1.25rem;
+}
+.help-faq-answer-body p {
+  max-width: 70ch;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-body);
+  line-height: 1.7;
+}
+.help-faq-answer-body .help-inline-link {
+  margin-top: 0.25rem;
+}
+
+/* ---------- Still stuck? ---------- */
+
+.help-support {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.875rem 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--help-line);
+}
+.help-support-text {
+  display: grid;
+  flex: 1 1 24rem;
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: 72ch;
+}
+.help-support-title {
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-lead);
+  font-weight: 650;
+  line-height: 1.35;
+}
+.help-support-text p {
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-meta);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.help-support-action {
+  flex: none;
+  margin-left: auto;
+}
+@container help-page (width < 40rem) {
+  .help-support-action {
+    margin-left: 0;
+  }
+}
+
+/* ---------- Empty states ---------- */
+
+.help-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3rem 1rem;
+  text-align: center;
+}
+.help-empty--page {
+  padding-block: 4rem;
+}
+.help-empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 999px;
+  background: var(--tanaw-selected-bg);
+  color: var(--tanaw-accent-ink);
+}
+.help-empty-title {
+  margin-top: 1rem;
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-lead);
+  font-weight: 650;
+}
+.help-empty-title--page {
+  font-family: var(--font-display);
+  font-size: var(--tanaw-fs-heading-lg);
+  font-weight: 700;
+}
+.help-empty-text {
+  max-width: 46ch;
+  margin-top: 0.375rem;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-body);
+  line-height: 1.6;
+}
+.help-empty-action {
+  margin-top: 1.25rem;
+}
+
+/* ---------- Article ---------- */
+
+.help-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--tanaw-fs-meta);
+}
+.help-crumbs li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.help-crumbs li > svg {
+  flex: none;
+  color: var(--tanaw-text-muted);
+}
+.help-crumbs button {
+  min-height: 2.25rem;
+  padding-inline: 0.5rem;
+  border-radius: 8px;
+  color: var(--tanaw-accent-ink);
+  font-weight: 600;
+  transition: background-color var(--tanaw-duration-fast) var(--help-ease);
+}
+.help-crumbs li:first-child button {
+  margin-left: -0.5rem;
+}
+.help-crumbs button:hover {
+  background: var(--tanaw-control-hover);
+}
+.help-crumbs-current span {
+  max-width: 48ch;
+  overflow: hidden;
+  padding-inline: 0.5rem;
+  color: var(--tanaw-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container help-page (width < 40rem) {
+  .help-crumbs .help-crumbs-current {
+    display: none;
+  }
+}
+
+.help-article-layout {
+  display: grid;
+  gap: 2.5rem;
+  margin-top: 1.25rem;
+}
+.help-article {
+  min-width: 0;
+  container: help-article / inline-size;
+}
+.help-article-topic,
+.help-toc {
+  display: none;
+  min-width: 0;
+}
+
+/* Wide: the article, and its sections beside it. */
+@container help-page (width >= 64rem) {
+  .help-article-layout[data-toc] {
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem);
+    gap: 3.5rem;
+    align-items: start;
+  }
+  .help-article-layout[data-toc] .help-article {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .help-toc {
+    position: sticky;
+    top: 1.5rem;
+    display: block;
+    grid-row: 1;
+    grid-column: 2;
+  }
+}
+/* Wider: the topic's other guides on the left as well. */
+@container help-page (width >= 88rem) {
+  .help-article-layout,
+  .help-article-layout[data-toc] {
+    grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
+    gap: 3.5rem;
+    align-items: start;
+  }
+  .help-article-layout[data-toc] {
+    grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr) minmax(12rem, 15rem);
+  }
+  .help-article-topic {
+    position: sticky;
+    top: 1.5rem;
+    display: block;
+    grid-row: 1;
+    grid-column: 1;
+    padding-right: 1.5rem;
+    border-right: 1px solid var(--help-line);
+  }
+  .help-article-layout .help-article,
+  .help-article-layout[data-toc] .help-article {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .help-toc {
+    grid-column: 3;
+  }
+}
+/* A short window cannot hold a tall rail in place; it scrolls with the page instead. */
+@media (height < 46rem) {
+  .help-rail,
+  .help-article-topic {
+    position: static;
+  }
+}
+
+.help-article-header {
+  padding-bottom: 2rem;
+  border-bottom: 1px solid var(--help-line);
+}
+.help-article-title {
+  max-width: 32ch;
+  font-size: clamp(1.875rem, 1.35rem + 1.3vw, 2.5rem);
+}
+.help-article-lede {
+  max-width: 64ch;
+}
+.help-article-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-top: 1.25rem;
+  color: var(--tanaw-text-muted);
+  font-size: var(--tanaw-fs-meta);
+}
+/* The page an article is about: a quiet tinted button, never a second green action. */
+.help-page-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  padding-inline: 1rem 0.875rem;
+  border-radius: var(--help-radius);
+  background: var(--help-tint);
+  color: var(--tanaw-accent-ink);
+  font-size: var(--tanaw-fs-control);
+  font-weight: 600;
+  transition: background-color var(--tanaw-duration-fast) var(--help-ease);
+}
+.help-page-link:hover {
+  background: var(--tanaw-selected-bg);
+}
+.help-page-link:active {
+  scale: 0.98;
+}
+.help-page-link > svg {
+  transition: translate var(--tanaw-duration-base) var(--help-ease);
+}
+.help-page-link:hover > svg {
+  translate: 1px -1px;
+}
+
+.help-article-body {
+  display: grid;
+  gap: 2.75rem;
+  padding-block: 2.25rem 2.75rem;
+}
+.help-article-section {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+  scroll-margin-top: 1.5rem;
+}
+.help-article-heading {
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-heading);
+  font-weight: 650;
+  line-height: 1.3;
+}
+.help-article-heading:focus {
+  outline: none;
+}
+.help-article-heading:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--tanaw-focus-ring);
+  outline-offset: 4px;
+}
+@container help-article (width >= 36rem) {
+  .help-article-heading {
+    font-size: var(--tanaw-fs-heading-lg);
+  }
+}
+
+.help-article-paragraph,
+.help-bullets li {
+  max-width: var(--help-measure);
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-lead);
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+
+/* Numbered steps: a green figure on a thread that runs to the next step, and what you see after. */
+.help-steps {
+  max-width: var(--help-measure);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: help-step;
+}
+.help-steps > li {
+  position: relative;
+  padding: 0 0 1.375rem 3rem;
+  counter-increment: help-step;
+}
+.help-steps > li:last-child {
+  padding-bottom: 0;
+}
+.help-steps > li::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  background: var(--tanaw-selected-bg);
+  color: var(--tanaw-accent-ink);
+  font-size: var(--tanaw-fs-meta);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  content: counter(help-step);
+}
+.help-steps > li:not(:last-child)::after {
+  position: absolute;
+  top: 2.375rem;
+  bottom: 0.375rem;
+  left: 1rem;
+  width: 1px;
+  background: var(--help-line);
+  content: "";
+}
+.help-step-text {
+  padding-top: 0.1875rem;
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-lead);
+  font-weight: 500;
+  line-height: 1.6;
+}
+.help-step-result {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.375rem;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-control);
+  line-height: 1.55;
+}
+.help-step-result-icon {
+  flex: none;
+  margin-top: 0.2rem;
+  color: var(--tanaw-accent-ink);
+}
+
+.help-bullets {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-left: 1.375rem;
+  list-style: disc;
+}
+.help-bullets li {
+  padding-left: 0.25rem;
+}
+.help-bullets li::marker {
+  color: var(--tanaw-accent-ink);
+}
+
+/* Terms: the word in ink and semibold, its meaning beside it on wide articles, below on narrow. */
+.help-terms {
+  display: grid;
+  max-width: 60rem;
+  margin: 0;
+  border-top: 1px solid var(--help-line);
+}
+.help-term {
+  display: grid;
+  gap: 0.25rem 2rem;
+  padding-block: 0.875rem;
+  border-bottom: 1px solid var(--help-line);
+}
+@container help-article (width >= 44rem) {
+  .help-term {
+    grid-template-columns: minmax(12rem, 17rem) minmax(0, 1fr);
+  }
+}
+.help-term dt {
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-body);
+  font-weight: 600;
+  line-height: 1.55;
+}
+.help-term dd {
+  margin: 0;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-body);
+  line-height: 1.65;
+}
+
+/* Callouts: quiet tinted rows with an icon and a label in the tone's ink. */
+.help-callout {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  max-width: var(--help-measure);
+  padding: 0.875rem 1rem;
+  border-radius: var(--help-radius);
+  --help-callout-ink: var(--tanaw-accent-ink);
+  background: color-mix(in srgb, var(--help-callout-ink) 7%, transparent);
+}
+.help-callout[data-tone="note"] {
+  --help-callout-ink: var(--tanaw-info-text);
+}
+.help-callout[data-tone="warning"] {
+  --help-callout-ink: var(--tanaw-warning-text);
+  background: color-mix(in srgb, var(--help-callout-ink) 9%, transparent);
+}
+.help-callout-icon {
+  flex: none;
+  margin-top: 0.1875rem;
+  color: var(--help-callout-ink);
+}
+.help-callout p {
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-body);
+  line-height: 1.6;
+}
+.help-callout-label {
+  color: var(--help-callout-ink);
+  font-weight: 650;
+}
+
+.help-article > .help-faq,
+.help-article > .help-support,
+.help-related {
+  margin-bottom: 2.75rem;
+}
+.help-article > .help-support {
+  padding-bottom: 0;
+}
+
+/* On this page: the section being read takes a green edge. */
+.help-toc ol {
+  margin: 0;
+  padding: 0;
+  border-left: 1px solid var(--help-line);
+  list-style: none;
+}
+.help-toc button {
+  display: block;
+  width: 100%;
+  margin-left: -1px;
+  padding: 0.4375rem 0.75rem;
+  border-left: 2px solid transparent;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-meta);
+  line-height: 1.45;
+  text-align: left;
+  transition:
+    color var(--tanaw-duration-fast) var(--help-ease),
+    border-color var(--tanaw-duration-base) var(--help-ease);
+}
+.help-toc button:hover {
+  color: var(--tanaw-text);
+}
+.help-toc button[aria-current] {
+  border-left-color: var(--tanaw-action);
+  color: var(--tanaw-accent-ink);
+  font-weight: 600;
+}
+.dark .help-toc button[aria-current] {
+  border-left-color: var(--tanaw-accent-ink);
+}
+.help-page .help-toc button:focus-visible {
+  outline-offset: -2px;
+}
+
+/* ---------- Accessibility ---------- */
+
+/* Windows High Contrast: keep the current topic, the open question and callouts visible. */
+@media (forced-colors: active) {
+  .help-topic[aria-current],
+  .help-row[aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .help-search-input:focus {
+    outline: 2px solid Highlight;
+  }
+  .help-callout {
+    border: 1px solid CanvasText;
+  }
+  .help-toc button[aria-current] {
+    border-left-color: Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .help-title::after,
+  .help-view,
+  .help-start > li,
+  .help-list > li {
+    animation: none;
+  }
+  .help-search-icon,
+  .help-search-input,
+  .help-search-clear,
+  .help-suggest-link,
+  .help-list > li::before,
+  .help-row,
+  .help-row-title,
+  .help-row-arrow,
+  .help-topic,
+  .help-start-item,
+  .help-start-title,
+  .help-group-item,
+  .help-quiet-button > svg,
+  .help-faq-question,
+  .help-faq-chevron,
+  .help-inline-link > svg,
+  .help-page-link,
+  .help-page-link > svg,
+  .help-toc button {
+    transition: none;
+  }
+  .help-row:hover .help-row-arrow,
+  .help-row:focus-visible .help-row-arrow,
+  .help-quiet-button:hover > svg:last-child:not(:first-child),
+  .help-inline-link:hover > svg,
+  .help-page-link:hover > svg {
+    translate: none;
+  }
+}

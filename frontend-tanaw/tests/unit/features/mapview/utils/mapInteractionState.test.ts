@@ -35,7 +35,7 @@ describe("map interaction state", () => {
     expect(second.cameraTarget).toEqual({ type: "barangay", barangayName: "Landayan" });
   });
 
-  it.each<MapDeselectReason>(["map-background", "back", "all-barangays", "inactive"])("clears selection on %s and fits the city only on request", (reason) => {
+  it.each<MapDeselectReason>(["map-background", "back", "all-barangays", "inactive"])("clears selection on %s and returns to the whole-city view", (reason) => {
     const selectedEnterprise = mapInteractionReducer(initialMapInteractionState, {
       type: "select-enterprise",
       barangayName: "San Antonio",
@@ -43,7 +43,7 @@ describe("map interaction state", () => {
     });
     expect(mapInteractionReducer(selectedEnterprise, { type: "clear-barangay", reason })).toEqual({
       ...initialMapInteractionState,
-      cameraTarget: reason === "map-background" ? { type: "citywide" } : { type: "citywide", fit: true },
+      cameraTarget: { type: "citywide", fit: true },
     });
   });
 
@@ -92,5 +92,23 @@ describe("map background deselection", () => {
     expect(shouldClearBarangayFromMapClick("San Antonio", "Landayan")).toBe(false);
     expect(shouldClearBarangayFromMapClick("San Antonio", "San Antonio")).toBe(false);
     expect(shouldClearBarangayFromMapClick(null, null)).toBe(false);
+  });
+});
+
+describe("showing an enterprise without zooming to it", () => {
+  it("selects a pin in place when it does not open a barangay", () => {
+    const state = mapInteractionReducer(initialMapInteractionState, { type: "show-enterprise", barangayName: "Poblacion", enterpriseId: "plaza", drill: false });
+
+    expect(state).toEqual({ ...initialMapInteractionState, selectedEnterpriseId: "plaza" });
+    expect(state.cameraTarget).toBe(initialMapInteractionState.cameraTarget);
+  });
+
+  it("opens the enterprise's barangay when drilling in, and keeps the camera for another pin there", () => {
+    const drilled = mapInteractionReducer(initialMapInteractionState, { type: "show-enterprise", barangayName: "Landayan", enterpriseId: "church", drill: true });
+    expect(drilled).toEqual({ cameraTarget: { type: "barangay", barangayName: "Landayan" }, selectedBarangayName: "Landayan", selectedEnterpriseId: "church" });
+
+    const again = mapInteractionReducer(drilled, { type: "show-enterprise", barangayName: "Landayan", enterpriseId: "walk", drill: true });
+    expect(again.cameraTarget).toBe(drilled.cameraTarget);
+    expect(again.selectedEnterpriseId).toBe("walk");
   });
 });

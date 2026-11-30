@@ -2,7 +2,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useAuthStore } from "@/app/store/authStore";
 import {
   getVisitorInsights,
-  getOperationalSummary,
+  getVisitorRanking,
   listFinalReports,
   listIntakeReports,
   listOperationalMapEnterprises,
@@ -10,17 +10,12 @@ import {
   type VisitorInsightParams,
 } from "@/shared/services/operationalSync";
 
-export const operationalSummaryQueryKey = ["operational", "summary"];
 export const operationalReportsQueryKey = ["operational", "reports", "intake"];
 export const operationalFinalReportsQueryKey = ["operational", "reports", "final"];
 export const operationalMapEnterprisesQueryKey = ["operational", "map-enterprises"];
 export const operationalNotificationsQueryKey = ["operational", "notifications"];
 export const visitorInsightsQueryKey = ["operational", "visitor-insights"];
-
-export function useOperationalSummary() {
-  const token = useAuthStore((state) => state.token);
-  return useQuery({ queryKey: operationalSummaryQueryKey, queryFn: getOperationalSummary, enabled: Boolean(token) });
-}
+export const visitorRankingQueryKey = ["operational", "visitor-ranking"];
 
 export function useOperationalReports() {
   const token = useAuthStore((state) => state.token);
@@ -59,6 +54,19 @@ export function useVisitorInsights(params: VisitorInsightParams, enabled = true)
     queryKey: [...visitorInsightsQueryKey, params],
     queryFn: () => getVisitorInsights(params),
     enabled: Boolean(token) && enabled,
+  });
+}
+
+const VISITOR_RANKING_STALE_MS = 60_000;
+
+/** One request for Most Visited: visitors per enterprise for the range. */
+export function useVisitorRanking(params: { start: string; end: string }, enabled = true) {
+  const token = useAuthStore((state) => state.token);
+  return useQuery({
+    queryKey: [...visitorRankingQueryKey, params],
+    queryFn: () => getVisitorRanking(params),
+    enabled: Boolean(token) && enabled,
+    staleTime: VISITOR_RANKING_STALE_MS,
   });
 }
 

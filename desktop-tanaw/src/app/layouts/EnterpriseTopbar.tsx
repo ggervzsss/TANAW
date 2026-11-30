@@ -1,5 +1,5 @@
-import { Camera, FileText, LayoutDashboard, Menu, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Bot, Camera, FileText, LayoutDashboard, Menu, X } from "lucide-react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { TopbarAccount } from "../../ui-kit/patterns/TopbarAccount";
 import { TopbarNavigation } from "../../ui-kit/patterns/TopbarNavigation";
@@ -7,7 +7,9 @@ import { NotificationDropdown } from "../../features/notifications/components/No
 import type { AuthUser } from "../../features/login/types";
 import type { EnterpriseNotification, EnterpriseView } from "../../types/enterprise";
 import { getEnterpriseTopbarControlClasses } from "./enterpriseTopbarTheme";
-import { SAN_PEDRO_SEAL_IMAGE } from "../../lib/assets";
+import { TANAW_LOGO } from "../../lib/assets";
+import { ASSISTANT_LAUNCHER_ID, useAssistantStore } from "../../features/dashboard/stores/assistant-store";
+import "./enterprise-topbar-glass.css";
 
 type EnterpriseTopbarProps = {
   activeView: EnterpriseView;
@@ -37,7 +39,7 @@ export function EnterpriseBrand() {
   return (
     <div className="flex shrink-0 items-center gap-4 max-sm:gap-2">
       <div className="flex items-center gap-4 max-sm:gap-2">
-        <img src={SAN_PEDRO_SEAL_IMAGE} alt="San Pedro Seal" className="h-12 w-12 rounded-full border border-white/25 bg-white/12 p-1.5 shadow-[0_10px_24px_rgba(0,0,0,0.26)] max-sm:size-8" />
+        <img src={TANAW_LOGO} alt="" className="size-12 shrink-0 rounded-full bg-white object-cover shadow-[0_0_0_2px_rgb(255_255_255/0.35),0_8px_20px_rgb(0_0_0/0.24)] max-sm:size-9" />
         <span className="font-display text-2xl font-bold tracking-wide drop-shadow-sm max-sm:text-base">TANAW</span>
       </div>
       <span className="h-9 w-px bg-white/18 max-sm:hidden" aria-hidden="true" />
@@ -67,6 +69,14 @@ export function EnterpriseTopbar({
 }: EnterpriseTopbarProps) {
   const [showMobileNav, setShowMobileNav] = useState(false);
   const notificationMenuRef = useRef<HTMLDivElement>(null);
+  const assistantOpen = useAssistantStore((state) => state.open);
+  const toggleAssistant = useAssistantStore((state) => state.toggle);
+
+  // The edge highlights follow the pointer through a CSS variable, without re-rendering.
+  const followPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const bar = event.currentTarget;
+    bar.style.setProperty("--topbar-edge-x", `${event.clientX - bar.getBoundingClientRect().left}px`);
+  };
 
   useEffect(() => {
     if (!isNotificationsOpen) return undefined;
@@ -125,12 +135,14 @@ export function EnterpriseTopbar({
 
   return (
     <div className="sticky top-0 z-1000 w-full text-white">
-      <div data-topbar-theme={resolvedTheme} className="enterprise-topbar relative overflow-visible shadow-[0_16px_40px_rgba(2,20,8,0.34)] ring-1 ring-white/10">
+      <div data-topbar-theme={resolvedTheme} className="enterprise-topbar relative overflow-visible shadow-[0_16px_40px_rgba(2,20,8,0.34)] ring-1 ring-white/10" onPointerMove={followPointer}>
         <div className="enterprise-topbar__building" aria-hidden="true">
           <div data-topbar-image="day" className="enterprise-topbar__image enterprise-topbar__image--day" />
           <div data-topbar-image="night" className="enterprise-topbar__image enterprise-topbar__image--night" />
         </div>
         <div className="enterprise-topbar__overlay" aria-hidden="true" />
+        <div className="enterprise-topbar__edge enterprise-topbar__edge--top" aria-hidden="true" />
+        <div className="enterprise-topbar__edge enterprise-topbar__edge--bottom" aria-hidden="true" />
         <div className="relative z-10 flex h-22 items-center gap-5 px-8 max-2xl:gap-4 max-xl:px-6 max-sm:h-18 max-sm:gap-1 max-sm:px-2">
           <EnterpriseBrand />
 
@@ -155,6 +167,18 @@ export function EnterpriseTopbar({
           </button>
 
           <div className="relative ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1">
+            <button
+              id={ASSISTANT_LAUNCHER_ID}
+              type="button"
+              aria-label={assistantOpen ? "Close TANAW Insights" : "Open TANAW Insights"}
+              aria-expanded={assistantOpen}
+              aria-controls={assistantOpen ? "tanaw-assistant-panel" : undefined}
+              title="TANAW Insights"
+              onClick={toggleAssistant}
+              className={`tanaw-topbar-compact-control flex h-11 w-11 items-center justify-center rounded-full border backdrop-blur-md hover:-translate-y-0.5 ${controlClasses.icon}`}
+            >
+              <Bot size={20} />
+            </button>
             <div ref={notificationMenuRef} className="sm:relative">
               <NotificationDropdown
                 isOpen={isNotificationsOpen}

@@ -12,7 +12,7 @@ export function SystemLockedMetrics({ demo, metrics }: SystemLockedMetricsProps)
 
   return (
     <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)]">
-      <p className="mb-3 text-[10px] font-bold tracking-widest text-gray-500 uppercase">Visitor Summary</p>
+      <p className="mb-3 text-xs font-bold tracking-widest text-gray-500 uppercase">Visitor Summary</p>
       <div className="space-y-3">
         <MetricRow label="Male" value={totals.male.toLocaleString()} />
         <MetricRow label="Female" value={totals.female.toLocaleString()} />

@@ -44,19 +44,20 @@ async function geometry(page: Page, selector: string) {
   );
 }
 
+/** The dashboard parts whose size and type must not move when the theme changes. */
+const DASHBOARD_PARTS = ".dash-figure,.dash-traffic,.dash-locations,.dash-reports";
+
 export async function verifyThemeAndFilters(page: Page, info: TestInfo, downloads = true) {
   await page.setViewportSize({ width: 1440, height: 1024 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(page.locator(".overview-layout")).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.locator(".overview-metrics")).toHaveAttribute("aria-busy", "false");
+  await expect(page.locator(".dash-figures")).toHaveAttribute("aria-busy", "false");
   await expect(page.locator(".overview-layout .design-skeleton")).toHaveCount(0);
   await switchTheme(page, "light");
-  await expect(page.locator(".overview-metric").first()).toHaveCSS("opacity", "1");
+  await expect(page.locator(".dash-figure").first()).toHaveCSS("opacity", "1");
   await page.mouse.move(0, 0);
-  const cardBorder = await token(page, "--tanaw-border-soft");
-  await expect.poll(async () => (await geometry(page, ".overview-metrics,.overview-charts > section,.overview-secondary > section")).every((node) => node.border === cardBorder)).toBe(true);
-  const before = await geometry(page, ".overview-metric,.overview-charts > section,.overview-secondary > section");
+  const before = await geometry(page, DASHBOARD_PARTS);
   await page.evaluate(() => {
     const key = "tanaw-enterprise-theme";
     window.localStorage.setItem(key, "dark");
@@ -65,8 +66,7 @@ export async function verifyThemeAndFilters(page: Page, info: TestInfo, download
     Object.assign(window, { __themeImmediate: { dark: document.documentElement.classList.contains("dark"), elapsed: performance.now() - t } });
   });
   expect(await page.evaluate(() => (window as unknown as { __themeImmediate: { dark: boolean } }).__themeImmediate.dark)).toBe(true);
-  await expect(page.locator(".overview-metrics")).toHaveCSS("background-color", await token(page, "--tanaw-surface"));
-  const dark = await geometry(page, ".overview-metric,.overview-charts > section,.overview-secondary > section");
+    const dark = await geometry(page, DASHBOARD_PARTS);
   dark.forEach((node, i) => {
     expect({ x: node.x, y: node.y, w: node.w, h: node.h, font: node.font, size: node.size, weight: node.weight }).toEqual({
       x: before[i].x,
@@ -81,14 +81,17 @@ export async function verifyThemeAndFilters(page: Page, info: TestInfo, download
   await auditDarkContrast(page, info, "dashboard", ".overview-layout");
   await page.screenshot({ path: info.outputPath("dark-dashboard.png"), fullPage: true });
   await page.getByRole("button", { name: "Open TANAW Insights" }).click();
-  await expect(page.getByRole("complementary", { name: "TANAW Insights" })).toBeVisible();
+  const assistant = page.getByRole("complementary", { name: "TANAW Insights" });
+  await expect(assistant).toBeVisible();
+  // The audit skips translucent text, so wait for the panel's fade-in to finish.
+  await expect(assistant).toHaveCSS("opacity", "1");
   await auditDarkContrast(page, info, "assistant", ".tanaw-assistant");
   await page.screenshot({ path: info.outputPath("dark-assistant.png"), fullPage: true });
   await page.getByRole("button", { name: "Collapse TANAW Insights" }).click();
   for (const theme of ["light", "dark", "light", "dark"] as const) await switchTheme(page, theme);
   await expect(page.locator("html")).toHaveClass(/dark/);
   await switchTheme(page, "light");
-  await expect.poll(() => geometry(page, ".overview-metric,.overview-charts > section,.overview-secondary > section")).toEqual(before);
+  await expect.poll(() => geometry(page, DASHBOARD_PARTS)).toEqual(before);
   await switchTheme(page, "dark");
   await page.getByRole("button", { name: "Camera Setup", exact: true }).click();
   await page.getByRole("button", { name: "Edit configuration" }).click();
@@ -123,7 +126,7 @@ export async function verifyThemeAndFilters(page: Page, info: TestInfo, download
   await switchTheme(page, "dark");
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await expect(page.locator(".report-origin-table")).toBeVisible();
-  await expect(page.getByLabel("System unique visitor count", { exact: true })).not.toHaveText("\u2026");
+  await expect(page.getByLabel("System visitor count", { exact: true })).not.toHaveText("\u2026");
   await auditDarkContrast(page, info, "create-reports", ".tanaw-reports-workspace");
   await page.screenshot({ path: info.outputPath("dark-create-reports.png"), fullPage: true });
   await page.locator(".report-day-picker > button").click();
@@ -156,25 +159,21 @@ export async function verifyThemeAndFilters(page: Page, info: TestInfo, download
   await expect(preview.locator(".var1-document")).toHaveCSS("color", "rgb(0, 0, 0)");
   await page.screenshot({ path: info.outputPath("dark-dot-preview.png"), fullPage: true });
   await page.keyboard.press("Escape");
-  await rows
-    .first()
-    .getByRole("button", { name: /^View / })
-    .click();
+  // A focused row opens with Enter; downloading happens inside the preview.
+  await rows.first().focus();
+  await page.keyboard.press("Enter");
   await expect(preview).toBeVisible();
-  await page.keyboard.press("Escape");
   if (downloads) {
     const downloaded = page.waitForEvent("download");
-    await rows
-      .first()
-      .getByRole("button", { name: /^Download / })
-      .click();
+    await preview.getByRole("button", { name: "Download PDF", exact: true }).click();
     expect((await downloaded).suggestedFilename()).toMatch(/\.pdf$/);
   }
+  await page.keyboard.press("Escape");
   await choose(page, "Filter reports by reporting period", "All Periods");
   await expect(rows).toHaveCount(original.length);
   const tones = await page.locator(".report-status").evaluateAll((nodes) => nodes.map((node) => ({ tone: node.getAttribute("data-tone"), bg: getComputedStyle(node).backgroundColor })));
-  for (const tone of ["draft", "submitted", "pending", "consolidated", "returned"]) expect(tones.some((item) => item.tone === tone)).toBe(true);
-  expect(new Set(tones.map((item) => item.bg)).size).toBe(5);
+  for (const tone of ["missing", "pending", "submitted", "consolidated"]) expect(tones.some((item) => item.tone === tone)).toBe(true);
+  expect(new Set(tones.map((item) => item.bg)).size).toBe(4);
   expect(await page.evaluate(() => (window as unknown as { __filterPageIdentity: string }).__filterPageIdentity)).toBe("same-document");
   await page.getByRole("combobox", { name: "Filter reports by status" }).click();
   await expect(page.locator(".tanaw-dropdown-menu")).toHaveCSS("background-color", await token(page, "--theme-raised"));
@@ -320,23 +319,35 @@ async function auditDarkContrast(page: Page, info: TestInfo, label: string, scop
       if (!text || !node.getClientRects().length || node.closest('details:not([open]),[disabled],[aria-disabled="true"],[hidden],.var1-document')) continue;
       const style = getComputedStyle(node);
       if (style.visibility !== "visible") continue;
-      const ancestors = [];
+      const ancestors: { color: string; stops: string[] }[] = [];
       let parent: HTMLElement | null = node;
-      let image = false,
+      let picture = false,
         opacity = 1;
       while (parent) {
         const s = getComputedStyle(parent);
-        ancestors.unshift(s.backgroundColor);
-        image ||= s.backgroundImage !== "none";
+        // A gradient surface is measured against each of its colour stops; a picture cannot be.
+        const stops = s.backgroundImage === "none" ? [] : (s.backgroundImage.match(/rgba?\([^)]*\)|color\([^)]*\)|#[\da-f]{3,8}\b/gi) ?? []);
+        ancestors.unshift({ color: s.backgroundColor, stops });
+        picture ||= s.backgroundImage.includes("url(");
         opacity *= Number(s.opacity);
         parent = parent.parentElement;
       }
-      if (image || opacity < 0.99) continue; // Gradients and transient animation frames need separate visual review.
-      let bg = [21, 27, 33];
-      for (const background of ancestors) bg = blend(rgba(background), bg);
-      const fg = blend(rgba(node instanceof HTMLInputElement && !node.value ? getComputedStyle(node, "::placeholder").color : style.color), bg);
-      const [light, dark] = [luminance(fg), luminance(bg)].sort((a, b) => b - a);
-      const ratio = (light + 0.05) / (dark + 0.05);
+      if (picture || opacity < 0.99) continue; // Pictures and transient animation frames need separate visual review.
+      let backgrounds = [[21, 27, 33]];
+      for (const { color, stops } of ancestors) {
+        backgrounds = backgrounds.map((under) => blend(rgba(color), under));
+        if (stops.length) backgrounds = backgrounds.flatMap((under) => stops.map((stop) => blend(rgba(stop), under)));
+        backgrounds = [...new Map(backgrounds.map((value) => [value.map(Math.round).join(), value])).values()];
+      }
+      const foreground = rgba(node instanceof HTMLInputElement && !node.value ? getComputedStyle(node, "::placeholder").color : style.color);
+      // The weakest contrast across the surface's colours.
+      let ratio = Infinity,
+        bg = backgrounds[0];
+      for (const background of backgrounds) {
+        const [light, dark] = [luminance(blend(foreground, background)), luminance(background)].sort((a, b) => b - a);
+        const candidate = (light + 0.05) / (dark + 0.05);
+        if (candidate < ratio) [ratio, bg] = [candidate, background];
+      }
       const size = Number.parseFloat(style.fontSize),
         weight = Number.parseInt(style.fontWeight);
       const required = size >= 24 || (size >= 18.66 && weight >= 700) ? 3 : 4.5;

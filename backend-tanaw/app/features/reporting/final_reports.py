@@ -3,13 +3,13 @@ from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import cast
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import raiseload
 
 from app.core.date_time import ensure_aware
-from app.features.accounts.models import Account, AccountRole
+from app.features.accounts.models import Account, AccountRole, AccountStatus
 from app.features.reporting.counting import complete_sum
 from app.features.reporting.errors import (
     InvalidReportWorkflowError,
@@ -25,18 +25,20 @@ from app.features.reporting.models import (
     FinalReport,
     FinalReportSource,
 )
+from app.features.reporting.periods import reporting_period_key
 from app.features.reporting.policies import (
     FINAL_REPORT_ARCHIVED_STATUS,
-    FINAL_REPORT_RETURNED_STATUS,
+    FINAL_REPORT_DRAFT_STATUS,
+    final_report_consolidation_status,
+    final_report_expected_enterprises,
     final_report_period,
     resolve_final_report_status_transition,
     to_final_report_archived_from_status,
-    validate_final_report_revision_return,
     validate_final_report_sources,
+    validate_final_report_target,
 )
 from app.features.reporting.schemas import (
     FinalReportCreate,
-    FinalReportRevisionReturn,
     FinalReportSourceSummary,
     FinalReportStatusUpdate,
     FinalReportSummary,
@@ -108,6 +110,13 @@ async def load_final_report_sources(
 async def create_final_report(
     db: AsyncSession, payload: FinalReportCreate
 ) -> FinalReportSummary | None:
+    """Consolidates a month's accepted reports into its one open consolidated report.
+
+    With no open report for the month, this creates one; with a Draft, it adds the given reports.
+    Either way the report is Finalized when the month is complete (every expected enterprise sent
+    its report and every report is included) and stays a Draft otherwise. The included reports are
+    marked Consolidated in both cases, so the desktop app shows them as consolidated.
+    """
     source_reports = list(
         await db.scalars(
             select(EnterpriseReportSubmission)
@@ -120,41 +129,42 @@ async def create_final_report(
     if len(source_reports) != len(payload.reportIds):
         return None
     validate_final_report_sources(source_reports)
+    period = consolidation_period(source_reports, payload.period)
+    await lock_final_report_period(db, period)
 
-    existing_sources = list(
-        await db.scalars(
-            select(FinalReportSource)
+    if payload.reportIds:
+        already_consolidated = await db.scalar(
+            select(FinalReportSource.id)
             .where(FinalReportSource.intake_report_id.in_(payload.reportIds))
-            .order_by(FinalReportSource.intake_report_id.asc())
-            .with_for_update(of=FinalReportSource)
-            .execution_options(populate_existing=True)
+            .limit(1)
         )
-    )
-    if existing_sources:
-        return await reconsolidate_returned_final_report(
-            db,
-            payload,
-            source_reports,
-            existing_sources,
-        )
+        if already_consolidated is not None:
+            raise ReportAlreadyConsolidatedError(
+                "One or more source reports already belong to another final report."
+            )
 
-    period = final_report_period(source_reports)
-    report = FinalReport(
-        report_code=await generate_final_report_code(db, period),
-        title="Citywide Tourism Aggregation",
-        period=period,
-        generated_on=datetime.now(UTC),
-        prepared_by=payload.preparedBy,
-        prepared_role="Staff Processing Division",
-        status="Draft",
-        total_entry=complete_sum(item.entries for item in source_reports),
-        total_exit=complete_sum(item.exits for item in source_reports),
-        total_unique=sum(item.unique_count for item in source_reports),
-        enterprise_count=len({item.enterprise_profile_id for item in source_reports}),
-    )
+    report = await find_open_final_report(db, period)
+    validate_final_report_target(period, report.status if report else None)
+    if report is None and not source_reports:
+        raise InvalidReportWorkflowError(f"No accepted reports for {period} to consolidate yet.")
+
+    now = datetime.now(UTC)
     try:
-        db.add(report)
-        await db.flush()
+        if report is None:
+            report = FinalReport(
+                report_code=await generate_final_report_code(db, period),
+                title="Citywide Tourism Aggregation",
+                period=period,
+                generated_on=now,
+                prepared_by=payload.preparedBy,
+                prepared_role="Staff Processing Division",
+                status=FINAL_REPORT_DRAFT_STATUS,
+                total_unique=0,
+                enterprise_count=0,
+                enterprise_total=0,
+            )
+            db.add(report)
+            await db.flush()
         for source in source_reports:
             mark_source_consolidated(source)
             db.add(final_report_source_snapshot(report.id, source))
@@ -164,120 +174,98 @@ async def create_final_report(
         raise ReportAlreadyConsolidatedError(
             "One or more source reports were consolidated by another request."
         ) from exc
-    await db.refresh(report)
-    return await to_final_report_summary(db, report)
 
-
-async def reconsolidate_returned_final_report(
-    db: AsyncSession,
-    payload: FinalReportCreate,
-    source_reports: list[EnterpriseReportSubmission],
-    existing_sources: list[FinalReportSource],
-) -> FinalReportSummary:
-    final_report_ids = {source.final_report_id for source in existing_sources}
-    selected_source_ids = {source.id for source in source_reports}
-    linked_source_ids = {source.intake_report_id for source in existing_sources}
-    if len(final_report_ids) != 1 or linked_source_ids != selected_source_ids:
-        raise ReportAlreadyConsolidatedError(
-            "One or more source reports already belong to another final report."
-        )
-
-    final_report_id = next(iter(final_report_ids))
-    report = await db.scalar(
-        select(FinalReport)
-        .where(FinalReport.id == final_report_id)
-        .with_for_update(of=FinalReport)
-        .execution_options(populate_existing=True)
+    sources = (await load_final_report_sources(db, [report.id])).get(report.id, [])
+    expected = final_report_expected_enterprises(
+        await active_enterprise_ids(db), await period_reporting_enterprise_ids(db, period)
     )
-    all_sources = list(
+    report.total_entry = complete_sum(source.entries for source in sources)
+    report.total_exit = complete_sum(source.exits for source in sources)
+    report.total_unique = sum(source.unique_count for source in sources)
+    report.enterprise_count = len({source.enterprise_profile_id for source in sources})
+    report.enterprise_total = len(expected)
+    report.status = final_report_consolidation_status(
+        expected_enterprise_ids=expected,
+        period_reports=await period_report_statuses(db, period),
+    )
+    report.updated_at = now
+    await db.flush()
+    await db.refresh(report)
+    return final_report_summary(report, sources)
+
+
+def consolidation_period(
+    source_reports: Sequence[EnterpriseReportSubmission], requested_period: str | None
+) -> str:
+    """The month to consolidate: the reports' month, or the requested month when no report is
+    given (to finalize a draft that has nothing new to add)."""
+    if source_reports:
+        period = final_report_period(source_reports)
+        if requested_period is not None and reporting_period_key(
+            requested_period
+        ) != reporting_period_key(period):
+            raise InvalidReportWorkflowError(
+                f"The reports belong to {period}, not {requested_period.strip()}."
+            )
+        return period
+    period = (requested_period or "").strip()
+    if reporting_period_key(period) is None:
+        raise InvalidReportWorkflowError(
+            "Reporting period must use the Month YYYY format, for example June 2026."
+        )
+    return period
+
+
+async def lock_final_report_period(db: AsyncSession, period: str) -> None:
+    """Serializes consolidations of one month, so concurrent requests add to one report."""
+    key = reporting_period_key(period) or period.strip()
+    await db.execute(select(func.pg_advisory_xact_lock(func.hashtext(f"final-report:{key}"))))
+
+
+async def find_open_final_report(
+    db: AsyncSession, period: str, *, excluding_id: str | None = None
+) -> FinalReport | None:
+    """The month's consolidated report that is not archived, locked for update."""
+    statement = select(FinalReport).where(
+        FinalReport.period == period,
+        FinalReport.status != FINAL_REPORT_ARCHIVED_STATUS,
+    )
+    if excluding_id is not None:
+        statement = statement.where(FinalReport.id != excluding_id)
+    statement = (
+        statement.limit(1).with_for_update(of=FinalReport).execution_options(populate_existing=True)
+    )
+    return cast(FinalReport | None, await db.scalar(statement))
+
+
+async def active_enterprise_ids(db: AsyncSession) -> set[str]:
+    """Enterprises expected to report: active and activated, as the Staff Reports page lists them."""
+    return set(
         await db.scalars(
-            select(FinalReportSource)
-            .where(FinalReportSource.final_report_id == final_report_id)
-            .order_by(FinalReportSource.intake_report_id.asc())
-            .with_for_update(of=FinalReportSource)
-            .execution_options(populate_existing=True)
+            select(Account.id)
+            .join(Account.enterprise_profile)
+            .where(
+                Account.role == AccountRole.ENTERPRISE,
+                Account.status == AccountStatus.ACTIVE,
+                Account.activated_at.is_not(None),
+            )
         )
     )
-    if (
-        report is None
-        or report.status != FINAL_REPORT_RETURNED_STATUS
-        or {source.intake_report_id for source in all_sources} != selected_source_ids
-    ):
-        raise ReportAlreadyConsolidatedError(
-            "One or more source reports already belong to another final report."
-        )
-
-    report.generated_on = datetime.now(UTC)
-    report.prepared_by = payload.preparedBy
-    report.prepared_role = "Staff Processing Division"
-    report.status = "Draft"
-    report.archived_from_status = None
-    report.total_entry = complete_sum(item.entries for item in source_reports)
-    report.total_exit = complete_sum(item.exits for item in source_reports)
-    report.total_unique = sum(item.unique_count for item in source_reports)
-    report.enterprise_count = len({item.enterprise_profile_id for item in source_reports})
-
-    reports_by_id = {source.id: source for source in source_reports}
-    for stored_source in all_sources:
-        source = reports_by_id[stored_source.intake_report_id]
-        update_final_report_source_snapshot(stored_source, source)
-        mark_source_consolidated(source)
-
-    await db.flush()
-    await db.refresh(report)
-    return await to_final_report_summary(db, report)
 
 
-async def return_final_report_for_revision(
-    db: AsyncSession, report_id: str, payload: FinalReportRevisionReturn
-) -> FinalReportSummary | None:
-    report = await find_final_report(db, report_id, for_update=True)
-    if report is None:
-        return None
-    sources = list(
-        (
-            await db.scalars(
-                select(FinalReportSource)
-                .where(FinalReportSource.final_report_id == report.id)
-                .order_by(FinalReportSource.intake_report_id.asc())
-                .with_for_update(of=FinalReportSource)
-                .execution_options(populate_existing=True)
-            )
-        ).all()
+async def period_reporting_enterprise_ids(db: AsyncSession, period: str) -> set[str]:
+    return {enterprise_id for enterprise_id, _ in await period_report_statuses(db, period)}
+
+
+async def period_report_statuses(db: AsyncSession, period: str) -> list[tuple[str, str]]:
+    """Each of the month's reports as (enterprise id, review status)."""
+    rows = await db.execute(
+        select(
+            EnterpriseReportSubmission.enterprise_profile_id,
+            EnterpriseReportSubmission.review_status,
+        ).where(EnterpriseReportSubmission.period == period)
     )
-    source_ids = {source.intake_report_id for source in sources}
-    selected_source_ids = set(payload.sourceReportIds)
-    validate_final_report_revision_return(report.status, source_ids, selected_source_ids)
-
-    intake_reports = {
-        intake_report.id: intake_report
-        for intake_report in (
-            await db.scalars(
-                select(EnterpriseReportSubmission)
-                .where(EnterpriseReportSubmission.id.in_(source_ids))
-                .order_by(EnterpriseReportSubmission.id.asc())
-                .with_for_update(of=EnterpriseReportSubmission)
-                .execution_options(populate_existing=True)
-            )
-        ).all()
-    }
-
-    for source in sources:
-        intake_report = intake_reports.get(source.intake_report_id)
-        if intake_report is None:
-            continue
-        if source.intake_report_id in selected_source_ids:
-            intake_report.review_status = "Returned"
-            intake_report.remarks = payload.remarks
-        else:
-            intake_report.review_status = "Ready to Consolidate"
-            intake_report.remarks = "Restored to Ready to Consolidate after final audit return."
-
-    report.status = FINAL_REPORT_RETURNED_STATUS
-    report.archived_from_status = None
-    await db.flush()
-    await db.refresh(report)
-    return await to_final_report_summary(db, report)
+    return [(enterprise_id, review_status) for enterprise_id, review_status in rows.tuples()]
 
 
 async def update_final_report_status(
@@ -286,21 +274,26 @@ async def update_final_report_status(
     report = await find_final_report(db, report_id, for_update=True)
     if report is None:
         return None
-    if payload.status == FINAL_REPORT_RETURNED_STATUS and not (
-        report.status == FINAL_REPORT_ARCHIVED_STATUS
-        and report.archived_from_status == FINAL_REPORT_RETURNED_STATUS
-    ):
-        raise InvalidReportWorkflowError(
-            "Use the final audit return action to return a draft final report for revision."
-        )
-
     next_status, archived_from_status = resolve_final_report_status_transition(
         current_status=report.status,
         current_archived_from_status=report.archived_from_status,
         requested_status=payload.status,
     )
-    report.status = next_status
-    report.archived_from_status = archived_from_status
+    restoring = (
+        report.status == FINAL_REPORT_ARCHIVED_STATUS
+        and next_status != FINAL_REPORT_ARCHIVED_STATUS
+    )
+    if restoring:
+        await lock_final_report_period(db, report.period)
+        if await find_open_final_report(db, report.period, excluding_id=report.id) is not None:
+            raise InvalidReportWorkflowError(
+                f"{report.period} already has a consolidated report. Archive it before restoring "
+                "this one."
+            )
+    if (next_status, archived_from_status) != (report.status, report.archived_from_status):
+        report.status = next_status
+        report.archived_from_status = archived_from_status
+        report.updated_at = datetime.now(UTC)
     await db.flush()
     await db.refresh(report)
     return await to_final_report_summary(db, report)
@@ -332,6 +325,8 @@ def final_report_summary(
         title=report.title,
         period=report.period,
         generatedOn=ensure_aware(report.generated_on).date().isoformat(),
+        generatedAt=ensure_aware(report.generated_on),
+        updatedAt=ensure_aware(report.updated_at),
         preparedBy=report.prepared_by,
         preparedRole=report.prepared_role,
         status=report.status,  # type: ignore[arg-type]
@@ -340,6 +335,7 @@ def final_report_summary(
         totalExit=report.total_exit,
         totalUnique=report.total_unique,
         enterpriseCount=report.enterprise_count,
+        enterpriseTotal=report.enterprise_total,
         sources=[
             FinalReportSourceSummary(
                 id=source.intake_report_id,
@@ -385,7 +381,9 @@ def source_demographics(
 def final_report_source_snapshot(
     final_report_id: str, source: EnterpriseReportSubmission
 ) -> FinalReportSource:
-    snapshot = FinalReportSource(
+    payload = parse_report_payload(source.payload_json) or {}
+    demographics = report_demographics_from_payload(payload, source.unique_count)
+    return FinalReportSource(
         final_report_id=final_report_id,
         intake_report_id=source.id,
         enterprise_profile_id=source.enterprise_profile_id,
@@ -395,33 +393,18 @@ def final_report_source_snapshot(
         unique_count=source.unique_count,
         entries=source.entries,
         exits=source.exits,
+        counting_json=payload.get("counting"),
+        this_prov_male=demographics.thisProvMale if demographics else None,
+        this_prov_female=demographics.thisProvFemale if demographics else None,
+        this_prov_unspecified=demographics.thisProvUnspecified if demographics else None,
+        other_prov_male=demographics.otherProvMale if demographics else None,
+        other_prov_female=demographics.otherProvFemale if demographics else None,
+        foreign_male=demographics.foreignMale if demographics else None,
+        foreign_female=demographics.foreignFemale if demographics else None,
+        this_city_male=demographics.thisCityMale if demographics else None,
+        this_city_female=demographics.thisCityFemale if demographics else None,
+        this_city_unspecified=demographics.thisCityUnspecified if demographics else None,
     )
-    update_final_report_source_snapshot(snapshot, source)
-    return snapshot
-
-
-def update_final_report_source_snapshot(
-    snapshot: FinalReportSource, source: EnterpriseReportSubmission
-) -> None:
-    snapshot.enterprise = source.enterprise_name
-    snapshot.attraction_code = source.attraction_code
-    snapshot.code = source.report_id
-    snapshot.unique_count = source.unique_count
-    snapshot.entries = source.entries
-    snapshot.exits = source.exits
-    payload = parse_report_payload(source.payload_json) or {}
-    snapshot.counting_json = payload.get("counting")
-    demographics = report_demographics_from_payload(payload, source.unique_count)
-    snapshot.this_prov_male = demographics.thisProvMale if demographics else None
-    snapshot.this_prov_female = demographics.thisProvFemale if demographics else None
-    snapshot.this_prov_unspecified = demographics.thisProvUnspecified if demographics else None
-    snapshot.other_prov_male = demographics.otherProvMale if demographics else None
-    snapshot.other_prov_female = demographics.otherProvFemale if demographics else None
-    snapshot.foreign_male = demographics.foreignMale if demographics else None
-    snapshot.foreign_female = demographics.foreignFemale if demographics else None
-    snapshot.this_city_male = demographics.thisCityMale if demographics else None
-    snapshot.this_city_female = demographics.thisCityFemale if demographics else None
-    snapshot.this_city_unspecified = demographics.thisCityUnspecified if demographics else None
 
 
 def mark_source_consolidated(source: EnterpriseReportSubmission) -> None:

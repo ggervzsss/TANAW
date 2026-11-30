@@ -1,20 +1,28 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { CircleAlert, MapPin, Maximize, Minimize, Play, RefreshCw, Settings, Square, Trash2, Video } from "lucide-react";
-import { Button, Card } from "../../../ui-kit";
+import { createPortal } from "react-dom";
+import { CircleAlert, MapPin, Maximize, Minimize, Play, RefreshCw, Settings, Square, Video } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
+import { Button, cn, useSkeletonReveal } from "../../../ui-kit";
 import type { Camera } from "../../../types/enterprise";
 import { getUserFacingIssueMessage } from "../../toasts/services/persistent-issue";
+import { useBoundedLoading } from "../hooks/useBoundedLoading";
+import { CAMERA_MORPH_TRANSITION, useCameraMorph } from "../hooks/useCameraMorph";
 import { CameraSettingsPanel } from "./CameraSettingsPanel";
 import { cameraDisplayKey, readCameraDisplay } from "../model/camera-display";
 import { cameraModeName } from "../utils/camera-mode";
 import { CameraLiveMetrics } from "./CameraLiveMetrics";
+import { CameraMonitorSkeleton } from "./CameraSetupSkeleton";
 import { CameraStatusBadge } from "./CameraList";
 import { CameraValidationWarnings } from "./CameraValidationWarnings";
 import { CameraVideoPreview, type CameraPreviewState } from "./CameraVideoPreview";
 import { NoCameraSelected } from "./NoCameraSelected";
+import { PerformanceStatus } from "./PerformanceStatus";
 import type { MlAreaState, MlCounts, MlDetections, MlHealth, MlServiceStatus } from "../services/ml-service";
 
 export type CameraPreviewPanelProps = {
   storageKey?: string;
+  /** The saved cameras are still loading; the panel shows a placeholder in its own shape. */
+  loading?: boolean;
   runtimeReady?: boolean;
   cameras?: Camera[];
   activeCam?: Camera;
@@ -45,6 +53,11 @@ export type CameraPreviewPanelProps = {
   onStopProcessing: () => void | Promise<boolean | undefined>;
   onTestConnection: () => void;
   onEditFormChange: Dispatch<SetStateAction<Camera | null>>;
+  /**
+   * Where Camera Settings opens: a layer over the camera page, so the page stays behind it, blurred.
+   * Without one, Camera Settings takes the preview's place.
+   */
+  settingsHost?: HTMLElement | null;
 };
 
 export function CameraPreviewPanel(props: CameraPreviewPanelProps) {
@@ -54,6 +67,12 @@ export function CameraPreviewPanel(props: CameraPreviewPanelProps) {
   useEffect(() => {
     setPreviewState("connecting");
   }, [activeCam?.id]);
+
+  const showSkeleton = !activeCam && Boolean(props.loading) && !serviceError && !error;
+  // The selected camera fades in where its outline stood, when the outline was seen.
+  const reveal = useSkeletonReveal(showSkeleton);
+
+  if (showSkeleton) return <CameraMonitorSkeleton />;
 
   if (!activeCam)
     return (
@@ -70,22 +89,37 @@ export function CameraPreviewPanel(props: CameraPreviewPanelProps) {
       </div>
     );
 
-  if (isEditMode && editForm) return <CameraSettingsPanel key={activeCam.id} {...props} initialPreviewState={previewState} activeCam={activeCam} editForm={editForm} />;
+  const settings = isEditMode && editForm ? <CameraSettingsPanel key={activeCam.id} {...props} initialPreviewState={previewState} activeCam={activeCam} editForm={editForm} /> : null;
+  if (settings && !props.settingsHost) return settings;
 
-  return <CameraMonitor key={activeCam.id} {...props} activeCam={activeCam} onPreviewStateChange={setPreviewState} />;
+  // The monitor stays mounted under Camera Settings, so its live video carries on behind the blur
+  // and does not reconnect when Settings closes.
+  return (
+    <>
+      <CameraMonitor key={activeCam.id} {...props} activeCam={activeCam} onPreviewStateChange={setPreviewState} reveal={reveal} />
+      {settings && props.settingsHost ? createPortal(settings, props.settingsHost) : null}
+    </>
+  );
 }
 
 type CameraMonitorProps = CameraPreviewPanelProps & {
   activeCam: Camera;
   onPreviewStateChange: (state: CameraPreviewState) => void;
+  /** The skeleton-reveal class, when the monitor takes the place of its skeleton. */
+  reveal?: string;
 };
 
 function CameraMonitor({
-  activeCam, area, counts, detections, error, health, isRestartingService, isSaving, isStarting, isStopping, isTesting,
-  onDelete, onEdit, onEditFormChange, onPreviewStateChange, onRestartService, onStartProcessing, onStopProcessing,
+  activeCam, area, reveal, counts, detections, error, health, isRestartingService, isSaving, isStarting, isStopping, isTesting,
+  onEdit, onEditFormChange, onPreviewStateChange, onRestartService, onStartProcessing, onStopProcessing,
   runtimeReady = true, serviceError, serviceStatus, storageKey, streamUrl, warnings,
 }: CameraMonitorProps) {
   const previewRef = useRef<HTMLElement>(null);
+  const reduceMotion = useReducedMotion() ?? false;
+  const iconRef = useRef<HTMLSpanElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useCameraMorph(iconRef, `camera-icon-${activeCam.id}`);
+  useCameraMorph(titleRef, `camera-title-${activeCam.id}`);
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState(false);
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -95,6 +129,7 @@ function CameraMonitor({
   const controlsDisabled = isRestartingService || isSaving || isTesting;
   const serviceIssue = serviceStatus?.error ?? serviceError;
   const issue = serviceIssue ?? error ?? health?.error ?? counts.error;
+  const metricsLoading = useBoundedLoading(!runtimeReady && !serviceIssue);
   const displayPreferences = readCameraDisplay(cameraDisplayKey(storageKey ?? "tanaw-camera", activeCam.id));
   const canRefresh = Boolean(counts.running && streamUrl);
   const processLabel = starting ? "Starting Camera…" : isStopping ? "Stopping Camera…" : counts.running ? "Stop Camera" : "Start Camera";
@@ -133,23 +168,27 @@ function CameraMonitor({
   }
 
   return (
-    <Card className="camera-preview-card" role="region" aria-label="Selected camera">
+    <div className={cn("camera-preview-card", reveal)} role="region" aria-label="Selected camera">
       <header className="camera-preview-heading">
-        <span className="camera-identity-icon"><Video size={21} aria-hidden="true" /></span>
+        <span ref={iconRef} className="camera-identity-icon"><Video size={20} aria-hidden="true" /></span>
         <div className="camera-identity">
           <div className="camera-identity-title">
-            <h3 title={activeCam.name}>{activeCam.name}</h3>
+            <h3 ref={titleRef} title={activeCam.name}>{activeCam.name}</h3>
             <CameraStatusBadge status={isStopping ? "stopping" : starting ? "starting" : activeCam.status} />
           </div>
           <p><MapPin size={14} aria-hidden="true" /><span>{activeCam.zone} · {cameraModeName(activeCam.analysisMode)}</span></p>
         </div>
         <div className="camera-header-actions">
           <Button variant="secondary" aria-label="Edit configuration" leadingIcon={<Settings size={16} aria-hidden="true" />} onClick={onEdit}>Settings</Button>
-          <Button variant="ghost" className="camera-icon-button" aria-label="Delete camera" title="Delete camera" onClick={onDelete}><Trash2 size={16} aria-hidden="true" /></Button>
         </div>
       </header>
 
-      <div className="camera-preview-layout">
+      <motion.div
+        className="camera-preview-layout"
+        initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={reduceMotion ? { duration: 0 } : CAMERA_MORPH_TRANSITION}
+      >
         <section ref={previewRef} className="camera-preview-surface" aria-labelledby="camera-preview-heading">
           <div className="camera-preview-toolbar">
             <h4 id="camera-preview-heading"><Video size={17} aria-hidden="true" />Camera Preview</h4>
@@ -198,8 +237,9 @@ function CameraMonitor({
           </div>
           {fullscreenError && <p className="camera-preview-feedback" role="alert">Fullscreen is unavailable. Try again.</p>}
         </section>
-        <CameraLiveMetrics activeCam={activeCam} area={area} counts={counts} health={health} runtimeReady={runtimeReady && !serviceIssue} />
-      </div>
-    </Card>
+        <CameraLiveMetrics activeCam={activeCam} area={area} counts={counts} health={health} runtimeReady={runtimeReady && !serviceIssue} loading={metricsLoading}
+          footer={<PerformanceStatus effectiveProfile={health?.effective_processing_profile ?? null} analyticsFps={health?.analytics_fps ?? null} />} />
+      </motion.div>
+    </div>
   );
 }

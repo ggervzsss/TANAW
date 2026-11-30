@@ -137,9 +137,14 @@ def test_live_zone_identity_matching_preserves_gap_recovery_and_independent_dwel
             patch.object(manager._reidentifier, "status", return_value={"reid_model_ready": True}),
             patch.object(manager._tracker, "track_people", return_value=[]),
             patch.object(manager._counting_track_resolver, "resolve") as motion,
+            patch.object(
+                manager._counting_track_resolver,
+                "source_mapping_matches",
+                side_effect=lambda track_id, source_id: track_id == source_id,
+            ),
             patch.object(manager._reid_worker, "poll") as fast,
             patch.object(manager._quality_reid_worker, "poll", return_value=[]),
-            patch.object(manager, "_schedule_track_embedding"),
+            patch.object(manager, "_admit_track_embeddings"),
         ):
             manager._begin_area(config)
             tracker = manager._area_tracker
@@ -175,11 +180,29 @@ def test_live_zone_identity_matching_preserves_gap_recovery_and_independent_dwel
                 motion.return_value = [track] if x is not None else []
                 # Each zone frame may deliver several finished embeddings for one track.
                 fast.return_value = [
-                    ReIdResult(1, track_id, track_id, VECTOR, 0.9, at - 0.1, at)
+                    ReIdResult(
+                        1,
+                        track_id,
+                        track_id,
+                        VECTOR,
+                        0.9,
+                        at - 0.1,
+                        at,
+                        manager._reid_generation(session),
+                    )
                 ] * embedding
                 if second == 5:
                     fast.return_value = [
-                        ReIdResult(1, track_id, track_id, VECTOR, 0.9, anchor - 1, at)
+                        ReIdResult(
+                            1,
+                            track_id,
+                            track_id,
+                            VECTOR,
+                            0.9,
+                            anchor - 1,
+                            at,
+                            manager._reid_generation(session),
+                        )
                     ]
                 with (
                     patch("app.camera.camera_manager.time.monotonic", return_value=at),
@@ -194,7 +217,7 @@ def test_live_zone_identity_matching_preserves_gap_recovery_and_independent_dwel
                     assert _area_state(manager)["unique_visitors"] == 0
                 if second == 4:
                     assert tracker.snapshot()["temporarily_missing"] == 1
-                    assert tracker.snapshot()["presence"] == 0
+                    assert tracker.snapshot()["presence"] == 1
                 if second == 5:
                     assert tracker.active_records()[0]["visit_id"] == first_visit
                     assert tracker.active_records()[0]["uncertain_gap_count"] == 1

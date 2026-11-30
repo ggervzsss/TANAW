@@ -1,2 +1,2 @@
-export * from "./adminOperations";
-export * from "./technicalIssues";
+export * from "./adminRequests";
+export * from "./requestUpdates";

@@ -1,0 +1,130 @@
+/*
+ * Loading placeholders. A quiet block in the shape of what is loading, tinted from the surface it
+ * sits on, with one slow band of light passing over the whole window.
+ *
+ * - One wave, not many: the band is a single gradient pinned to the window
+ *   (background-attachment: fixed), so every block lights up as the same band passes over it, left
+ *   to right, instead of each block shimmering on its own. syncSkeletonSweep() (ui-kit/lib/skeleton)
+ *   puts blocks that appear later on the same beat.
+ * - The sweep eases in and out, so the band lingers off screen between passes and crosses calmly.
+ * - Nothing flashes: a block waits --tanaw-skeleton-wait before it fades in, so a fast load goes
+ *   straight to content. A whole skeleton screen waits and fades as one, its blocks with it.
+ * - Content that replaces a skeleton the person saw fades and rises in (.tanaw-skeleton-reveal),
+ *   rather than popping. It ends with no transform or opacity left on the content.
+ * - Reduced motion: a still tint, no sweep and no pulse; blocks still wait, then appear at once.
+ */
+:root {
+  /* Ink at a whisper on the light surfaces, and a band of white light over it. */
+  --tanaw-skeleton-base: rgb(16 36 27 / 0.06);
+  --tanaw-skeleton-shine: rgb(255 255 255 / 0.62);
+  --tanaw-skeleton-radius: 10px;
+  --tanaw-skeleton-sweep: 1.8s;
+  --tanaw-skeleton-sweep-ease: cubic-bezier(0.45, 0, 0.55, 1);
+  /* Matches SKELETON_WAIT_MS in ui-kit/lib/skeleton.ts. */
+  --tanaw-skeleton-wait: 180ms;
+  --tanaw-skeleton-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.dark {
+  /* The dark palette's border hue, quieter than a hairline, with a slightly brighter band. */
+  --tanaw-skeleton-base: rgb(174 188 201 / 0.08);
+  --tanaw-skeleton-shine: rgb(174 188 201 / 0.11);
+}
+
+/*
+ * The component rules sit in the components layer so Tailwind utilities passed through
+ * <Skeleton className> (rounded-*, hidden, sm:block, sizes) still override the default shape.
+ */
+@layer components {
+  .tanaw-skeleton,
+  .design-skeleton {
+    display: block;
+    border-radius: var(--tanaw-skeleton-radius);
+    background-color: var(--tanaw-skeleton-base);
+    /*
+     * A band 60% of the window wide in an image twice the window's width. The keyframes carry it
+     * from just past the left edge to just past the right one.
+     */
+    background-image: linear-gradient(
+      100deg,
+      transparent 35%,
+      var(--tanaw-skeleton-shine) 50%,
+      transparent 65%
+    );
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+    background-size: 200vw 100vh;
+    background-position: -130vw 0;
+    animation:
+      tanaw-skeleton-fade 240ms var(--tanaw-skeleton-ease) var(--tanaw-skeleton-delay, var(--tanaw-skeleton-wait)) backwards,
+      tanaw-skeleton-sweep var(--tanaw-skeleton-sweep) var(--tanaw-skeleton-sweep-ease) infinite;
+  }
+
+  /* Round and pill shapes for avatars, icons and badges. */
+  .tanaw-skeleton--circle {
+    border-radius: 999px;
+  }
+  .tanaw-skeleton--pill {
+    border-radius: 999px;
+  }
+
+  .tanaw-skeleton-text {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .tanaw-skeleton-text .tanaw-skeleton {
+    height: 12px;
+    border-radius: 6px;
+  }
+  .tanaw-skeleton-text .tanaw-skeleton:last-child:not(:first-child) {
+    width: 62%;
+  }
+
+  /*
+   * A whole skeleton screen (a view or panel still loading). It waits, then fades in as one; its
+   * blocks skip their own wait so the screen never appears in pieces.
+   */
+  .tanaw-skeleton-screen {
+    --tanaw-skeleton-delay: 0ms;
+    animation: tanaw-skeleton-fade 240ms var(--tanaw-skeleton-ease) var(--tanaw-skeleton-wait) backwards;
+  }
+
+  /* Content arriving in place of a skeleton the person saw (useSkeletonReveal). */
+  .tanaw-skeleton-reveal {
+    animation: tanaw-skeleton-reveal 220ms var(--tanaw-skeleton-ease) backwards;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tanaw-skeleton,
+    .design-skeleton {
+      background-image: none;
+      animation: tanaw-skeleton-fade 1ms var(--tanaw-skeleton-delay, var(--tanaw-skeleton-wait)) backwards;
+    }
+    .tanaw-skeleton-screen {
+      animation: tanaw-skeleton-fade 1ms var(--tanaw-skeleton-wait) backwards;
+    }
+    .tanaw-skeleton-reveal {
+      animation: tanaw-skeleton-fade 160ms ease-out backwards;
+    }
+  }
+}
+
+@keyframes tanaw-skeleton-sweep {
+  from {
+    background-position: -130vw 0;
+  }
+  to {
+    background-position: 30vw 0;
+  }
+}
+@keyframes tanaw-skeleton-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes tanaw-skeleton-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}

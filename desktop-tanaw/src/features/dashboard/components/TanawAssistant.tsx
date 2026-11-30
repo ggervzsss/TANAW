@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react";
 import { ArrowUpRight, Bot, Brain, Send, X } from "lucide-react";
+import { ASSISTANT_LAUNCHER_ID } from "../stores/assistant-store";
+import { clampPanelWidth, dragPanelWidth, keyPanelWidth, type DockSide } from "../utils/assistant-panel";
 import { DEFAULT_ML_SERVICE_BASE_URL, getEstablishmentHourly, getEstablishmentLive, getEstablishmentSummary, getMlServiceStatus } from "../../camera/services/ml-service";
 import { useAuthStore } from "../../login/stores/auth-store";
 import { useSystemDisplayPreferences } from "../../preferences/system-display-preferences";
 import type { ReportRecord } from "../../../types/enterprise";
 import type { TrendFilter } from "../types/dashboard";
 import { compose, dataNeeds, loadAssistantData, PERIOD_FOR_FILTER, SUGGESTIONS, understand, type AssistantDataSource, type Language, type LanguagePreference, type Reply } from "../assistant";
+import "../tanaw-assistant.css";
 
 const LANGUAGE_STORAGE_KEY = "tanaw:assistant-language";
 const LANGUAGE_OPTIONS: ReadonlyArray<{ value: LanguagePreference; label: string; hint: string }> = [
@@ -65,7 +68,6 @@ export function TanawAssistant({ open, onToggle, filter, report }: { open: boole
   const reduceMotion = useReducedMotion();
   const conversation = useRef<HTMLDivElement>(null);
   const composer = useRef<HTMLInputElement>(null);
-  const launcher = useRef<HTMLButtonElement>(null);
   const nextMessageId = useRef(0);
   const savedScroll = useRef(0);
   const followLatest = useRef(false);
@@ -87,7 +89,7 @@ export function TanawAssistant({ open, onToggle, filter, report }: { open: boole
   }, []);
   useEffect(() => {
     if (!open) {
-      if (wasOpen.current) launcher.current?.focus({ preventScroll: true });
+      if (wasOpen.current) document.getElementById(ASSISTANT_LAUNCHER_ID)?.focus({ preventScroll: true });
       wasOpen.current = false;
       return;
     }
@@ -165,111 +167,95 @@ export function TanawAssistant({ open, onToggle, filter, report }: { open: boole
   );
 
   return (
-    <AnimatePresence initial={false}>
-      {!open ? (
-        <motion.button
-          key="assistant-launcher"
-          ref={launcher}
-          type="button"
-          className="assistant-launcher"
-          aria-label="Open TANAW Insights"
-          aria-controls="tanaw-assistant-panel"
-          aria-expanded={false}
-          onClick={onToggle}
-          initial={{ opacity: 0, scale: 0.94 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.96 }}
-          transition={{ duration: reduceMotion ? 0 : 0.18 }}
-        >
-          <Bot size={48} />
-        </motion.button>
-      ) : null}
-      {open ? (
-        <AssistantPanel key="assistant-panel" reduceMotion={Boolean(reduceMotion)}>
-          <header>
-            <Bot size={43} />
-            <div>
-              <h2>TANAW Insights</h2>
-              <p>Answers from your establishment's counts</p>
-            </div>
-            <button className="design-icon-button" type="button" aria-label="Collapse TANAW Insights" aria-expanded={true} onClick={onToggle}>
-              <X size={18} />
-            </button>
-          </header>
-          <div className="assistant-language" role="group" aria-label="Reply language">
-            <span aria-hidden="true">Reply in</span>
-            {LANGUAGE_OPTIONS.map((option) => (
-              <button key={option.value} type="button" aria-pressed={language === option.value} title={option.hint} onClick={() => chooseLanguage(option.value)}>
-                {option.label}
+    <div className="tanaw-assistant-scope">
+      <AnimatePresence initial={false}>
+        {open ? (
+          <AssistantPanel key="assistant-panel" reduceMotion={Boolean(reduceMotion)}>
+            <header>
+              <Bot size={43} />
+              <div>
+                <h2>TANAW Insights</h2>
+                <p>Answers from your establishment's counts</p>
+              </div>
+              <button className="design-icon-button" type="button" aria-label="Collapse TANAW Insights" aria-expanded={true} onClick={onToggle}>
+                <X size={18} />
               </button>
-            ))}
-          </div>
-          <div
-            ref={conversation}
-            className="assistant-conversation"
-            role="log"
-            aria-label="Insights conversation"
-            aria-live="polite"
-            aria-busy={pending}
-            onScroll={(event) => {
-              savedScroll.current = event.currentTarget.scrollTop;
-              if (event.currentTarget.scrollHeight - event.currentTarget.scrollTop - event.currentTarget.clientHeight < 24) followLatest.current = true;
-            }}
-            onWheel={() => {
-              followLatest.current = false;
-            }}
-            onPointerDown={() => {
-              followLatest.current = false;
-            }}
-            onKeyDown={(event) => {
-              if (["PageUp", "Home", "ArrowUp"].includes(event.key)) followLatest.current = false;
-            }}
-          >
-            <div className="assistant-message" lang={shownLanguage}>
-              <Brain />
-              <div>
-                <strong>{copy.greeting}</strong>
-                <p>{copy.intro}</p>
-              </div>
+            </header>
+            <div className="assistant-language" role="group" aria-label="Reply language">
+              <span aria-hidden="true">Reply in</span>
+              {LANGUAGE_OPTIONS.map((option) => (
+                <button key={option.value} type="button" aria-pressed={language === option.value} title={option.hint} onClick={() => chooseLanguage(option.value)}>
+                  {option.label}
+                </button>
+              ))}
             </div>
-            <div className="assistant-message" lang={shownLanguage}>
-              <Brain />
-              <div>
-                <strong>{copy.prompt}</strong>
-                {suggestions(shownLanguage)}
-              </div>
-            </div>
-            {messages.map((message) => (
-              <motion.div
-                className="assistant-exchange"
-                key={message.id}
-                initial={!reduceMotion && message.id === latestMessageId ? { opacity: 0, y: 6 } : false}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: reduceMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
-              >
-                <p className="assistant-question">{message.question}</p>
-                <div className="assistant-message" lang={message.reply?.language ?? shownLanguage}>
-                  <Brain />
-                  {message.reply ? <ReplyBody reply={message.reply} suggestions={suggestions} /> : <div className="assistant-pending">{copy.checking}</div>}
+            <div
+              ref={conversation}
+              className="assistant-conversation"
+              role="log"
+              aria-label="Insights conversation"
+              aria-live="polite"
+              aria-busy={pending}
+              onScroll={(event) => {
+                savedScroll.current = event.currentTarget.scrollTop;
+                if (event.currentTarget.scrollHeight - event.currentTarget.scrollTop - event.currentTarget.clientHeight < 24) followLatest.current = true;
+              }}
+              onWheel={() => {
+                followLatest.current = false;
+              }}
+              onPointerDown={() => {
+                followLatest.current = false;
+              }}
+              onKeyDown={(event) => {
+                if (["PageUp", "Home", "ArrowUp"].includes(event.key)) followLatest.current = false;
+              }}
+            >
+              <div className="assistant-message" lang={shownLanguage}>
+                <Brain />
+                <div>
+                  <strong>{copy.greeting}</strong>
+                  <p>{copy.intro}</p>
                 </div>
-              </motion.div>
-            ))}
-          </div>
-          <p className="assistant-disclosure">{copy.disclosure}</p>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              void ask(input);
-            }}
-          >
-            <input ref={composer} aria-label="Ask TANAW about your visitor data" placeholder={copy.placeholder} value={input} maxLength={1000} onChange={(event) => setInput(event.target.value)} />
-            <button type="submit" aria-label="Send message" disabled={!input.trim() || pending}>
-              <Send size={23} />
-            </button>
-          </form>
-        </AssistantPanel>
-      ) : null}
-    </AnimatePresence>
+              </div>
+              <div className="assistant-message" lang={shownLanguage}>
+                <Brain />
+                <div>
+                  <strong>{copy.prompt}</strong>
+                  {suggestions(shownLanguage)}
+                </div>
+              </div>
+              {messages.map((message) => (
+                <motion.div
+                  className="assistant-exchange"
+                  key={message.id}
+                  initial={!reduceMotion && message.id === latestMessageId ? { opacity: 0, y: 6 } : false}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: reduceMotion ? 0 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <p className="assistant-question">{message.question}</p>
+                  <div className="assistant-message" lang={message.reply?.language ?? shownLanguage}>
+                    <Brain />
+                    {message.reply ? <ReplyBody reply={message.reply} suggestions={suggestions} /> : <div className="assistant-pending">{copy.checking}</div>}
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+            <p className="assistant-disclosure">{copy.disclosure}</p>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void ask(input);
+              }}
+            >
+              <input ref={composer} aria-label="Ask TANAW about your visitor data" placeholder={copy.placeholder} value={input} maxLength={1000} onChange={(event) => setInput(event.target.value)} />
+              <button type="submit" aria-label="Send message" disabled={!input.trim() || pending}>
+                <Send size={23} />
+              </button>
+            </form>
+          </AssistantPanel>
+        ) : null}
+      </AnimatePresence>
+    </div>
   );
 }
 
@@ -295,20 +281,172 @@ function ReplyBody({ reply, suggestions }: { reply: Reply; suggestions: (languag
   );
 }
 
+const PANEL_WIDTH_STORAGE_KEY = "tanaw:assistant-width";
+const PANEL_MIN_WIDTH = 360;
+const PANEL_DEFAULT_WIDTH = 420;
+const PANEL_KEY_STEP = 32;
+
+function readPanelWidth() {
+  try {
+    const stored = Number(localStorage.getItem(PANEL_WIDTH_STORAGE_KEY));
+    return Number.isFinite(stored) && stored >= PANEL_MIN_WIDTH ? stored : PANEL_DEFAULT_WIDTH;
+  } catch {
+    return PANEL_DEFAULT_WIDTH;
+  }
+}
+
+/** Space kept between the end of the Live Occupancy text and the panel's edge. */
+const PANEL_TEXT_GAP = 20;
+
+/** Where the text inside an element ends on screen, ignoring the empty part of its column. */
+function textRight(element: Element) {
+  let right = 0;
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.textContent?.trim()) continue;
+    range.selectNodeContents(node);
+    right = Math.max(right, range.getBoundingClientRect().right);
+  }
+  range.detach();
+  return right;
+}
+
+/**
+ * The widest the panel may grow: its left edge stops just past the end of the Live Occupancy text,
+ * so Cameras, Total Entries and Live Occupancy always stay readable.
+ */
+function maxPanelWidth() {
+  const occupancy = document.querySelector('[data-metric-segment="occupancy"]');
+  const right = occupancy ? textRight(occupancy) : 0;
+  const limit = right > 0 ? window.innerWidth - right - PANEL_TEXT_GAP : window.innerWidth * 0.4;
+  return Math.max(PANEL_MIN_WIDTH, Math.round(limit));
+}
+
+/** The widest the panel may be right now: never past the Live Occupancy text, nor wider than the window. */
+function panelLimit() {
+  return Math.min(maxPanelWidth(), window.innerWidth);
+}
+
+/** Where the panel starts: just under the topbar. */
+function topbarBottom() {
+  const topbar = document.querySelector<HTMLElement>(".enterprise-topbar");
+  return topbar ? Math.max(0, Math.round(topbar.getBoundingClientRect().bottom)) : 72;
+}
+
+/** The window edge the panel docks against. The handle on its other edge resizes it. */
+const PANEL_SIDE: DockSide = "right";
+
+/**
+ * TANAW Insights docks to the right edge and floats over the dashboard, so opening or widening it
+ * never reflows the page. Its left edge drags (or takes the arrow keys) between a readable minimum
+ * and the start of Total Entries; the chosen width is remembered on this computer.
+ */
 function AssistantPanel({ children, reduceMotion }: { children: ReactNode; reduceMotion: boolean }) {
   const present = useIsPresent();
+  const [width, setWidth] = useState(readPanelWidth);
+  const [top, setTop] = useState(topbarBottom);
+  const [maxWidth, setMaxWidth] = useState(panelLimit);
+  const [dragging, setDragging] = useState(false);
+  /** The drag under way: which pointer, and where it and the width started. */
+  const drag = useRef<{ pointerId: number; startX: number; startWidth: number; max: number } | null>(null);
+  const shown = Math.min(width, maxWidth);
+
+  // The width is remembered once a drag ends, not on every step of it.
+  useEffect(() => {
+    if (dragging) return;
+    try {
+      localStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(width));
+    } catch {
+      // The width still applies until the app closes.
+    }
+  }, [width, dragging]);
+
+  useEffect(() => {
+    const update = () => {
+      setTop(topbarBottom());
+      setMaxWidth(panelLimit());
+    };
+    update();
+    window.addEventListener("resize", update);
+    // The limit follows the Live Occupancy text, which arrives after loading and changes as it updates.
+    const figures = document.querySelector("[data-unified-metrics-header]");
+    const watcher = typeof MutationObserver === "undefined" ? null : new MutationObserver(update);
+    if (figures) watcher?.observe(figures, { childList: true, subtree: true, characterData: true });
+    return () => {
+      window.removeEventListener("resize", update);
+      watcher?.disconnect();
+    };
+  }, []);
+
+  const commit = (next: number) => {
+    const limit = panelLimit();
+    setMaxWidth(limit);
+    setWidth(clampPanelWidth(next, PANEL_MIN_WIDTH, limit));
+  };
+
+  // The handle keeps the pointer from pressing to release, so the drag carries on outside it, and
+  // the width moves by how far the pointer has moved: no jump when it is pressed slightly off the edge.
+  const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || drag.current) return;
+    event.preventDefault();
+    const max = panelLimit();
+    setMaxWidth(max);
+    drag.current = { pointerId: event.pointerId, startX: event.clientX, startWidth: shown, max };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDragging(true);
+  };
+  const moveDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const current = drag.current;
+    if (!current || current.pointerId !== event.pointerId) return;
+    setWidth(dragPanelWidth({ side: PANEL_SIDE, startWidth: current.startWidth, startX: current.startX, clientX: event.clientX, min: PANEL_MIN_WIDTH, max: current.max }));
+  };
+  const endDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!drag.current || drag.current.pointerId !== event.pointerId) return;
+    drag.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    setDragging(false);
+  };
+  const onHandleKey = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    const limit = panelLimit();
+    const next = keyPanelWidth({ key: event.key, side: PANEL_SIDE, width: shown, step: PANEL_KEY_STEP, min: PANEL_MIN_WIDTH, max: limit });
+    if (next === null) return;
+    event.preventDefault();
+    commit(next);
+  };
+
   return (
     <motion.aside
       id="tanaw-assistant-panel"
-      className="design-card tanaw-assistant"
+      className={`design-card tanaw-assistant tanaw-assistant-dock${dragging ? " is-resizing" : ""}`}
       aria-label="TANAW Insights"
       aria-hidden={!present}
       {...(!present ? { inert: "" } : {})}
-      initial={{ opacity: 0, x: 10, scale: 0.99 }}
-      animate={{ opacity: 1, x: 0, scale: 1 }}
-      exit={{ opacity: 0, x: 8, scale: 0.99 }}
-      transition={{ duration: reduceMotion ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] }}
+      style={{ top, width: shown }}
+      initial={{ opacity: 0, x: 48 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: 48 }}
+      transition={{ duration: reduceMotion ? 0 : 0.32, ease: [0.22, 1, 0.36, 1] }}
     >
+      <div
+        className="tanaw-assistant-resize"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize TANAW Insights"
+        aria-valuemin={PANEL_MIN_WIDTH}
+        aria-valuemax={maxWidth}
+        aria-valuenow={shown}
+        tabIndex={0}
+        onPointerDown={startDrag}
+        onPointerMove={moveDrag}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
+        onDoubleClick={() => commit(PANEL_DEFAULT_WIDTH)}
+        onKeyDown={onHandleKey}
+      >
+        <span aria-hidden="true" />
+      </div>
       {children}
     </motion.aside>
   );

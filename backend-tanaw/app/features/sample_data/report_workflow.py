@@ -8,16 +8,14 @@ from app.features.accounts.models import Account, AccountRole
 from app.features.activity_logs.models import ActivityLog
 from app.features.monitoring.models import EnterpriseTelemetrySnapshot
 from app.features.notifications.models import UserNotification
-from app.features.notifications.service import (
-    STAFF_REPORT_RESUBMITTED_NOTIFICATION,
-    STAFF_REPORT_SUBMITTED_NOTIFICATION,
-)
+from app.features.notifications.service import STAFF_REPORT_SUBMITTED_NOTIFICATION
 from app.features.reporting.counting import complete_sum
 from app.features.reporting.final_reports import final_report_source_snapshot
 from app.features.reporting.models import (
     EnterpriseReportSubmission,
     FinalReport,
 )
+from app.features.reporting.policies import final_report_consolidation_status
 from app.features.sample_data.daily_details import sample_report_details
 from app.features.sample_data.dataset import (
     SAMPLE_CAMERA_PREFIX,
@@ -29,6 +27,8 @@ from app.features.sample_data.definitions import (
     REPORTING_STAFF_NAME,
 )
 from app.features.sample_data.helpers import (
+    MISSING_REPORT_ENTERPRISE_INDEX,
+    add_months,
     last_reported_day,
     latest_capture_time,
     month_starts,
@@ -76,6 +76,14 @@ async def create_operational_history(
             submitted_at = sample_submitted_at(month_start, enterprise_index, range_end)
             should_skip = should_skip_target_report(
                 month_start, current_month, enterprise.id, target.id
+            )
+            not_sent = (
+                submitted_at is None
+                or month_start >= current_month
+                or (
+                    month_start == add_months(current_month, -1)
+                    and enterprise_index == MISSING_REPORT_ENTERPRISE_INDEX
+                )
             )
             if should_skip:
                 target_prepared_counts.append(
@@ -133,10 +141,10 @@ async def create_operational_history(
             db.add(snapshot)
             telemetry.append(snapshot)
 
-            if should_skip:
+            if should_skip or not_sent or submitted_at is None:
                 continue
 
-            review_status = seeded_review_status(month_start, current_month)
+            review_status = seeded_review_status(month_start, current_month, enterprise_index)
             details = sample_report_details(
                 seed=f"{profile.account_id}:{period}",
                 enterprise_id=profile.enterprise_id,
@@ -171,9 +179,7 @@ async def create_operational_history(
                 status="Submitted",
                 review_status=review_status,
                 notes="Monthly visitor count submitted for LGU review.",
-                remarks="Please verify the entry and exit variance before resubmission."
-                if review_status == "Returned"
-                else None,
+                remarks=None,
                 sync_status="synced",
                 payload_json=json.dumps(
                     {
@@ -195,7 +201,9 @@ async def create_operational_history(
             db.add(report)
             reports.append(report)
 
-    staff_notification_reports = prepare_staff_notification_reports(reports, current_month)
+    staff_notification_reports = prepare_staff_notification_reports(
+        reports, add_months(current_month, -1)
+    )
     await db.flush()
     if not target_prepared_counts:
         raise SystemExit(
@@ -210,52 +218,28 @@ async def create_operational_history(
 
 
 def prepare_staff_notification_reports(
-    reports: list[EnterpriseReportSubmission], current_month: datetime
-) -> list[tuple[EnterpriseReportSubmission, str]]:
-    candidates = [
+    reports: list[EnterpriseReportSubmission], reporting_month: datetime
+) -> list[EnterpriseReportSubmission]:
+    """The reporting month's first two reports still waiting for staff, each announced to staff
+    as a new submission."""
+    period = period_label(reporting_month)
+    return [
         report
         for report in reports
-        if report.submitted_at.year == current_month.year
-        and report.submitted_at.month == current_month.month
+        if report.period == period and report.review_status == "Pending Review"
     ][:2]
-    prepared: list[tuple[EnterpriseReportSubmission, str]] = []
-
-    for index, report in enumerate(candidates):
-        is_resubmission = index == 1
-        notification_type = (
-            STAFF_REPORT_RESUBMITTED_NOTIFICATION
-            if is_resubmission
-            else STAFF_REPORT_SUBMITTED_NOTIFICATION
-        )
-        payload = json.loads(report.payload_json or "{}")
-        payload["status"] = "Resubmitted" if is_resubmission else "Submitted"
-        report.payload_json = json.dumps(payload, sort_keys=True)
-        report.review_status = "Pending Review"
-        report.notes = (
-            "Revised monthly visitor count resubmitted for LGU review."
-            if is_resubmission
-            else "Monthly visitor count submitted for LGU review."
-        )
-        report.remarks = None
-        prepared.append((report, notification_type))
-
-    return prepared
 
 
 async def create_staff_report_notifications(
     db: AsyncSession,
     lgu_accounts: list[Account],
-    report_notifications: list[tuple[EnterpriseReportSubmission, str]],
+    reports: list[EnterpriseReportSubmission],
 ) -> int:
     staff_accounts = [account for account in lgu_accounts if account.role == AccountRole.STAFF]
+    notification_type = STAFF_REPORT_SUBMITTED_NOTIFICATION
     count = 0
     for staff_account in staff_accounts:
-        for report, notification_type in report_notifications:
-            action_label = (
-                "resubmitted"
-                if notification_type == STAFF_REPORT_RESUBMITTED_NOTIFICATION
-                else "submitted"
-            )
+        for report in reports:
             db.add(
                 UserNotification(
                     id=sample_uuid(
@@ -268,7 +252,7 @@ async def create_staff_report_notifications(
                     recipient_role=staff_account.role.value,
                     title=notification_type,
                     message=(
-                        f"{report.enterprise_name} {action_label} "
+                        f"{report.enterprise_name} submitted "
                         f"{report.report_id} for {report.period}."
                     ),
                     notification_type=notification_type,
@@ -285,23 +269,23 @@ async def create_staff_report_notifications(
     return count
 
 
-async def create_final_reports(
-    db: AsyncSession,
-    history: dict,
-    expected_enterprise_ids: set[str],
-) -> list[FinalReport]:
+async def create_final_reports(db: AsyncSession, history: dict) -> list[FinalReport]:
+    """One monthly report per month whose reports are consolidated. Past sample months count as
+    closed: the enterprises that sent a report are the ones the month waited for, so a month is
+    Finalized unless one of its reports still awaits review, which leaves it a Draft."""
     reports_by_period: dict[str, list[EnterpriseReportSubmission]] = {}
+    statuses_by_period: dict[str, list[tuple[str, str]]] = {}
     for report in history["reports"]:
+        statuses_by_period.setdefault(report.period, []).append(
+            (report.enterprise_profile_id, report.review_status)
+        )
         if report.review_status == "Consolidated":
-            reports_by_period.setdefault(f"{report.month} {report.submitted_at.year}", []).append(
-                report
-            )
+            reports_by_period.setdefault(report.period, []).append(report)
 
     final_reports: list[FinalReport] = []
     for period, reports in sorted(reports_by_period.items()):
-        submitted_enterprise_ids = {report.enterprise_profile_id for report in reports}
-        if submitted_enterprise_ids != expected_enterprise_ids:
-            continue
+        period_reports = statuses_by_period[period]
+        expected = {enterprise_id for enterprise_id, _ in period_reports}
         final_report = FinalReport(
             id=sample_uuid("final-report", period),
             report_code=f"{SAMPLE_FINAL_REPORT_PREFIX}{period.replace(' ', '-').upper()}",
@@ -310,11 +294,14 @@ async def create_final_reports(
             generated_on=max(report.submitted_at for report in reports) + timedelta(days=2),
             prepared_by=REPORTING_STAFF_NAME,
             prepared_role="Staff Processing Division",
-            status="Finalized",
+            status=final_report_consolidation_status(
+                expected_enterprise_ids=expected, period_reports=period_reports
+            ),
             total_entry=complete_sum(report.entries for report in reports),
             total_exit=complete_sum(report.exits for report in reports),
             total_unique=sum(report.unique_count for report in reports),
             enterprise_count=len({report.enterprise_profile_id for report in reports}),
+            enterprise_total=len(expected),
         )
         db.add(final_report)
         await db.flush()
@@ -328,38 +315,25 @@ async def create_final_reports(
 
 
 async def create_activity_logs(
-    db: AsyncSession, history: dict, final_reports: list[FinalReport]
+    db: AsyncSession, history: dict, final_reports: list[FinalReport], range_end: datetime
 ) -> int:
-    count = 0
+    """Report submissions and staff review decisions, logged as the live workflow logs them (linked
+    by the intake report's ID), so the portals can show who reviewed each report and when."""
+    logs: list[ActivityLog] = []
     for report in history["reports"]:
-        db.add(
-            ActivityLog(
-                id=sample_uuid("activity-report", report.id),
-                timestamp=report.submitted_at,
-                category="Staff Submission",
-                severity="Success",
-                actor=report.enterprise_name,
-                actor_role="Enterprise Account",
-                action="Submit Enterprise Report",
-                target=report.enterprise_name,
-                summary=f"{report.enterprise_name} submitted {report.report_id} for {report.period}.",
-                source_id=f"{SAMPLE_SOURCE_PREFIX}report:{report.id}",
-                metadata_json=json.dumps(
-                    {
-                        "enterpriseId": report.enterprise_profile.enterprise_id,
-                        "period": report.period,
-                    },
-                    sort_keys=True,
-                ),
-            )
-        )
-        count += 1
+        submitted_at = report.submitted_at
+        logs.append(_submission_log(report, submitted_at))
+        reviewed_at = max(submitted_at, min(submitted_at + timedelta(days=1), range_end))
+        if report.review_status in {"Ready to Consolidate", "Consolidated"}:
+            logs.append(_review_log(report, "Ready to Consolidate", reviewed_at, None))
+    db.add_all(logs)
+    count = len(logs)
     for final_report in final_reports:
         db.add(
             ActivityLog(
                 id=sample_uuid("activity-final-report", final_report.id),
                 timestamp=final_report.generated_on,
-                category="Staff Operation",
+                activity_group="Reports",
                 severity="Success",
                 actor=REPORTING_STAFF_NAME,
                 actor_role="LGU Staff",
@@ -376,3 +350,54 @@ async def create_activity_logs(
         count += 1
     await db.flush()
     return count
+
+
+def _submission_log(report: EnterpriseReportSubmission, at: datetime) -> ActivityLog:
+    return ActivityLog(
+        id=sample_uuid("activity-report", report.id, "latest"),
+        timestamp=at,
+        activity_group="Reports",
+        severity="Success",
+        actor=report.enterprise_name,
+        actor_role="Enterprise Account",
+        action="Submit Enterprise Report",
+        target=report.enterprise_name,
+        summary=f"{report.enterprise_name} submitted {report.report_id} for {report.period}.",
+        source_id=report.id,
+        metadata_json=json.dumps(
+            {
+                "enterpriseId": report.enterprise_profile.enterprise_id,
+                "period": report.period,
+                "uniqueCount": report.unique_count,
+            },
+            sort_keys=True,
+        ),
+    )
+
+
+def _review_log(
+    report: EnterpriseReportSubmission, status: str, at: datetime, remarks: str | None
+) -> ActivityLog:
+    return ActivityLog(
+        id=sample_uuid("activity-review", report.id, status, at.isoformat()),
+        timestamp=at,
+        activity_group="Reports",
+        severity="Success",
+        actor=REPORTING_STAFF_NAME,
+        actor_role="LGU Staff",
+        action=f"Report {status}",
+        target=report.enterprise_name,
+        summary=(
+            f"{REPORTING_STAFF_NAME} marked {report.report_id} from "
+            f"{report.enterprise_name} as {status}."
+        ),
+        source_id=report.id,
+        metadata_json=json.dumps(
+            {
+                "enterpriseId": report.enterprise_profile.enterprise_id,
+                "period": report.period,
+                "remarks": remarks,
+            },
+            sort_keys=True,
+        ),
+    )

@@ -30,6 +30,17 @@ export function deleteZonePoint(value: OpenSpaceSettings, index: number): OpenSp
   return validateOpenSpace(next) ? null : next;
 }
 
+export function insertZonePointAfter(value: OpenSpaceSettings, index: number): OpenSpaceSettings | null {
+  const points = value.polygon;
+  const start = points[index];
+  if (!start || points.length < 3 || points.length >= MAX_ZONE_POINTS) return null;
+
+  const end = points[(index + 1) % points.length];
+  const midpoint = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+  const next = withZonePolygon(value, [...points.slice(0, index + 1), midpoint, ...points.slice(index + 1)]);
+  return validateOpenSpace(next) ? null : next;
+}
+
 export function insertZonePoint(points: Polygon, index: number, at: ZonePoint, width: number, height: number): Polygon {
   const start = points[index];
   const end = points[(index + 1) % points.length];

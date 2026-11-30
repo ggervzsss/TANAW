@@ -3,20 +3,20 @@ from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
-from sqlalchemy import ColumnElement, Select, and_, case, delete, false, func, or_, select
+from sqlalchemy import delete, select
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.features.accounts.models import Account, AccountRole, SystemConfiguration
 from app.features.activity_logs.models import ActivityLog
 from app.features.activity_logs.schemas import (
+    ActivityGroup,
     ActivityLogActorRole,
+    ActivityLogCleanupStatus,
     ActivityLogCreate,
     ActivityLogSummary,
-    ActivityResolutionStatus,
+    ActivityLogTechnical,
 )
-from app.features.monitoring.models import OperationalAlert
-from app.features.support.models import SupportTicket
 
 ROLE_LABELS: dict[AccountRole, ActivityLogActorRole] = {
     AccountRole.ADMIN: "Admin",
@@ -24,29 +24,18 @@ ROLE_LABELS: dict[AccountRole, ActivityLogActorRole] = {
     AccountRole.STAFF: "LGU Staff",
     AccountRole.ENTERPRISE: "Enterprise Account",
 }
+
+
 SYSTEM_SETTINGS_ID = "default"
 LOG_RETENTION_DAYS = 180
 LOG_RETENTION_DAYS_SETTING_KEY = "logs.retentionDays"
 ALLOWED_LOG_RETENTION_DAYS = frozenset({90, 180, 365})
-IMPORTANT_TICKET_ACTIONS = frozenset({"Submit Support Ticket", "Submit Important Support Request"})
-IT_ISSUE_ACTIONS = frozenset({"Alert Created", "Desktop Application Problem"})
-ADMIN_ACTIVITY_CATEGORIES = frozenset({"Admin Operation", "Staff Submission", "Staff Operation"})
-ADMIN_IT_ACTIVITY_ACTIONS = frozenset(
-    {
-        "Approve Enterprise Profile Change",
-        "Approve Verified Email Change",
-        "Create Enterprise Account",
-        "Create LGU Account",
-        "Decline Enterprise Profile Change",
-        "Decline Verified Email Change",
-        "Delete Old Activity",
-        "Update Account Status",
-        "Update Enterprise Account",
-        "Update LGU Account",
-        "Update Support Ticket Status",
-        "Update System Settings",
-    }
-)
+CLEANUP_ACTION = "Delete Old Activity"
+CLEANUP_SOURCE_ID = "activity-log-purge"
+SYSTEM_ACTOR = "TANAW"
+# The scheduled cleanup runs every hour; it records a run that removed nothing once a day.
+SCHEDULED_CLEANUP_QUIET_RECORD_INTERVAL = timedelta(days=1)
+ACTIVITY_READER_ROLES = frozenset({AccountRole.ADMIN, AccountRole.IT})
 
 
 def get_actor_role_label_for_role(role: AccountRole) -> ActivityLogActorRole:
@@ -57,164 +46,35 @@ def get_actor_role_label(account: Account) -> ActivityLogActorRole:
     return get_actor_role_label_for_role(account.role)
 
 
-def can_role_view_log(role: str, log: ActivityLog | ActivityLogSummary) -> bool:
-    category = log.category
-    actor_role = log.actor_role if isinstance(log, ActivityLog) else log.actorRole
-    action = log.action
-    severity = log.severity
-
-    if role == AccountRole.ADMIN.value:
-        return (
-            category in ADMIN_ACTIVITY_CATEGORIES
-            or (
-                category == "IT Activity"
-                and (action in ADMIN_IT_ACTIVITY_ACTIONS or action.startswith("Alert "))
-            )
-            or (
-                category == "System"
-                and (severity in {"Warning", "Critical"} or action.startswith("Alert "))
-            )
-            or (action in IMPORTANT_TICKET_ACTIONS and severity == "Warning")
-            or (action == "Desktop Application Problem" and severity == "Warning")
-            or severity == "Critical"
-        )
-    if role == AccountRole.IT.value:
-        return (
-            category in {"System", "IT Activity", "Enterprise Activity"}
-            or actor_role == "IT Personnel"
-        )
-    return False
+def can_role_view_activity(role: str) -> bool:
+    """Admin and IT read every activity record; nobody else reads Activity."""
+    return role in {AccountRole.ADMIN.value, AccountRole.IT.value}
 
 
-def role_visibility_clause(role: str) -> ColumnElement[bool]:
-    """``can_role_view_log`` as a SQL condition, so a listing limit counts only visible logs."""
-    if role == AccountRole.ADMIN.value:
-        return or_(
-            ActivityLog.category.in_(ADMIN_ACTIVITY_CATEGORIES),
-            and_(
-                ActivityLog.category == "IT Activity",
-                or_(
-                    ActivityLog.action.in_(ADMIN_IT_ACTIVITY_ACTIONS),
-                    ActivityLog.action.startswith("Alert "),
-                ),
-            ),
-            and_(
-                ActivityLog.category == "System",
-                or_(
-                    ActivityLog.severity.in_({"Warning", "Critical"}),
-                    ActivityLog.action.startswith("Alert "),
-                ),
-            ),
-            and_(
-                ActivityLog.action.in_(IMPORTANT_TICKET_ACTIONS), ActivityLog.severity == "Warning"
-            ),
-            and_(
-                ActivityLog.action == "Desktop Application Problem",
-                ActivityLog.severity == "Warning",
-            ),
-            ActivityLog.severity == "Critical",
-        )
-    if role == AccountRole.IT.value:
-        return or_(
-            ActivityLog.category.in_({"System", "IT Activity", "Enterprise Activity"}),
-            ActivityLog.actor_role == "IT Personnel",
-        )
-    return false()
+def includes_it_detail(role: str) -> bool:
+    return role == AccountRole.IT.value
 
 
 async def list_activity_logs_for_account(
     db: AsyncSession, account: Account, limit: int = 250
 ) -> list[ActivityLogSummary]:
+    if account.role not in ACTIVITY_READER_ROLES:
+        return []
     retention_days = await get_activity_log_retention_days(db)
     cutoff = activity_log_retention_cutoff(retention_days)
-    if account.role == AccountRole.ADMIN:
-        visible = activity_resolution_records().where(role_visibility_clause(account.role.value))
-        activity = visible.cte("activity_resolution")
-        active = select(activity.c.id, activity.c.resolution).where(
-            activity.c.resolution == "Unresolved"
-        )
-        history = (
-            select(activity.c.id, activity.c.resolution)
-            .where(
-                activity.c.retention_timestamp >= cutoff,
-                activity.c.resolution.is_distinct_from("Unresolved"),
-            )
-            .order_by(activity.c.retention_timestamp.desc(), activity.c.id.desc())
-            .limit(limit)
-        )
-        records = active.union_all(history).subquery()
-        result_rows = await db.execute(
-            select(ActivityLog, records.c.resolution)
-            .join(records, records.c.id == ActivityLog.id)
-            .order_by(ActivityLog.timestamp.desc(), ActivityLog.id.desc())
-        )
-        return [
-            to_activity_log_summary(log, cast(ActivityResolutionStatus | None, state))
-            for log, state in result_rows
-            if can_role_view_log(account.role.value, log)
-        ]
-
     result = await db.scalars(
         select(ActivityLog)
-        .where(ActivityLog.timestamp >= cutoff, role_visibility_clause(account.role.value))
-        .order_by(ActivityLog.timestamp.desc())
+        .where(ActivityLog.timestamp >= cutoff)
+        .order_by(ActivityLog.timestamp.desc(), ActivityLog.id.desc())
         .limit(limit)
     )
-    return [
-        to_activity_log_summary(log) for log in result if can_role_view_log(account.role.value, log)
-    ]
-
-
-def activity_resolution_records() -> Select[tuple[str, str | None, datetime]]:
-    # Keep the original audit timestamp and read current state from Work Center.
-    issue_matches = and_(
-        ActivityLog.action.in_(IT_ISSUE_ACTIONS),
-        OperationalAlert.owner == "IT",
-        ActivityLog.severity.in_({"Warning", "Critical"}),
-        or_(
-            OperationalAlert.id == ActivityLog.source_id,
-            OperationalAlert.alert_code == ActivityLog.source_id,
-            func.concat("sample:activity:technical:", OperationalAlert.id) == ActivityLog.source_id,
-        ),
-    )
-    ticket_matches = and_(
-        ActivityLog.action.in_(IMPORTANT_TICKET_ACTIONS),
-        SupportTicket.priority.in_({"High", "Urgent"}),
-        or_(
-            SupportTicket.id == ActivityLog.source_id,
-            func.concat("sample:activity:ticket:", SupportTicket.id) == ActivityLog.source_id,
-        ),
-    )
-    status = func.coalesce(OperationalAlert.status, SupportTicket.status)
-    resolution = case(
-        (status == "Resolved", "Resolved"),
-        (status.is_not(None), "Unresolved"),
-        else_=None,
-    )
-    # A long-running issue remains visible for the retention window after it closes.
-    retention_timestamp = case(
-        (
-            status == "Resolved",
-            func.greatest(
-                ActivityLog.timestamp, OperationalAlert.updated_at, SupportTicket.updated_at
-            ),
-        ),
-        else_=ActivityLog.timestamp,
-    )
-    return (
-        select(
-            ActivityLog.id,
-            resolution.label("resolution"),
-            retention_timestamp.label("retention_timestamp"),
-        )
-        .outerjoin(OperationalAlert, issue_matches)
-        .outerjoin(SupportTicket, ticket_matches)
-    )
+    with_detail = includes_it_detail(account.role.value)
+    return [to_activity_log_summary(log, include_it_detail=with_detail) for log in result]
 
 
 async def create_activity_log(db: AsyncSession, payload: ActivityLogCreate) -> ActivityLogSummary:
     log = ActivityLog(
-        category=payload.category,
+        activity_group=payload.group,
         severity=payload.severity,
         actor=payload.actor,
         actor_role=payload.actorRole,
@@ -222,38 +82,41 @@ async def create_activity_log(db: AsyncSession, payload: ActivityLogCreate) -> A
         target=payload.target,
         summary=payload.summary,
         source_id=payload.sourceId,
+        it_detail=payload.itDetail,
         metadata_json=json.dumps(payload.metadata) if payload.metadata else None,
     )
     db.add(log)
     await db.flush()
     await db.refresh(log)
-    return to_activity_log_summary(log)
+    return to_activity_log_summary(log, include_it_detail=True)
 
 
 async def record_activity_log(
     db: AsyncSession,
     *,
-    category: str,
+    group: ActivityGroup,
     severity: str,
     actor: str,
     actor_role: str,
     action: str,
     target: str,
     summary: str,
-    source_id: str,
+    source_id: str | None,
+    it_detail: str | None = None,
     metadata: dict[str, str | int | float | bool | None] | None = None,
 ) -> None:
-    """Record a user-facing activity without exposing transport schemas to callers."""
+    """Record one activity: a plain summary for everyone, plus optional details for IT."""
     await create_activity_log(
         db,
         ActivityLogCreate(
-            category=category,  # type: ignore[arg-type]
+            group=group,
             severity=severity,  # type: ignore[arg-type]
             actor=actor,
             actorRole=actor_role,  # type: ignore[arg-type]
             action=action,
             target=target,
             summary=summary,
+            itDetail=it_detail,
             sourceId=source_id,
             metadata=metadata,
         ),
@@ -271,16 +134,112 @@ async def purge_expired_activity_logs(
     db: AsyncSession, retention_days: int, now: datetime | None = None
 ) -> int:
     cutoff = activity_log_retention_cutoff(retention_days, now)
-    activity = activity_resolution_records().where(ActivityLog.timestamp < cutoff).subquery()
-    expired = select(activity.c.id).where(
-        activity.c.retention_timestamp < cutoff,
-        activity.c.resolution.is_distinct_from("Unresolved"),
-    )
     result = cast(
         CursorResult[Any],
-        await db.execute(delete(ActivityLog).where(ActivityLog.id.in_(expired))),
+        await db.execute(delete(ActivityLog).where(ActivityLog.timestamp < cutoff)),
     )
     return result.rowcount or 0
+
+
+async def _latest_cleanup_log(db: AsyncSession) -> ActivityLog | None:
+    return cast(
+        ActivityLog | None,
+        await db.scalar(
+            select(ActivityLog)
+            .where(ActivityLog.action == CLEANUP_ACTION)
+            .order_by(ActivityLog.timestamp.desc(), ActivityLog.id.desc())
+            .limit(1)
+        ),
+    )
+
+
+async def _record_cleanup(
+    db: AsyncSession,
+    *,
+    actor: str,
+    actor_role: ActivityLogActorRole,
+    deleted_count: int,
+    retention_days: int,
+) -> None:
+    await create_activity_log(
+        db,
+        ActivityLogCreate(
+            group="Settings & Maintenance",
+            severity="Warning" if deleted_count else "Info",
+            actor=actor,
+            actorRole=actor_role,
+            action=CLEANUP_ACTION,
+            target="System Activity",
+            summary=(
+                f"{actor} deleted {deleted_count} activity records older than "
+                f"{retention_days} days."
+            ),
+            sourceId=CLEANUP_SOURCE_ID,
+            metadata={"deletedCount": deleted_count, "retentionDays": retention_days},
+        ),
+    )
+
+
+async def purge_old_activity(db: AsyncSession, actor: Account) -> tuple[int, int]:
+    """IT removes activity older than the retention period now. Returns (deleted, days)."""
+    retention_days = await get_activity_log_retention_days(db)
+    deleted_count = await purge_expired_activity_logs(db, retention_days)
+    await _record_cleanup(
+        db,
+        actor=actor.display_name,
+        actor_role=get_actor_role_label(actor),
+        deleted_count=deleted_count,
+        retention_days=retention_days,
+    )
+    return deleted_count, retention_days
+
+
+async def run_scheduled_activity_cleanup(db: AsyncSession, now: datetime | None = None) -> int:
+    """The scheduled retention cleanup's share: remove old activity and record the run.
+
+    A run that removed nothing is recorded at most once a day, so the hourly schedule does not
+    fill Activity with empty cleanups while the last-cleanup time stays current.
+    """
+    current = now or datetime.now(UTC)
+    retention_days = await get_activity_log_retention_days(db)
+    deleted_count = await purge_expired_activity_logs(db, retention_days, current)
+    if deleted_count == 0:
+        latest = await _latest_cleanup_log(db)
+        if latest is not None and _as_utc(latest.timestamp) > (
+            current - SCHEDULED_CLEANUP_QUIET_RECORD_INTERVAL
+        ):
+            return 0
+    await _record_cleanup(
+        db,
+        actor=SYSTEM_ACTOR,
+        actor_role="System",
+        deleted_count=deleted_count,
+        retention_days=retention_days,
+    )
+    return deleted_count
+
+
+async def get_activity_cleanup_status(db: AsyncSession) -> ActivityLogCleanupStatus:
+    retention_days = await get_activity_log_retention_days(db)
+    latest = await _latest_cleanup_log(db)
+    if latest is None:
+        return ActivityLogCleanupStatus(retentionDays=retention_days)
+    deleted_count: int | None = None
+    try:
+        metadata = json.loads(latest.metadata_json) if latest.metadata_json else None
+    except json.JSONDecodeError:
+        metadata = None
+    if isinstance(metadata, dict):
+        value = metadata.get("deletedCount")
+        if isinstance(value, int) and not isinstance(value, bool):
+            deleted_count = value
+    return ActivityLogCleanupStatus(
+        lastRunAt=latest.timestamp, deletedCount=deleted_count, retentionDays=retention_days
+    )
+
+
+def _as_utc(value: datetime) -> datetime:
+    return value.replace(tzinfo=UTC) if value.tzinfo is None else value
 
 
 def resolve_activity_log_retention_days(values: Mapping[str, object] | None) -> int:
@@ -313,20 +272,27 @@ def load_system_settings_values(record: SystemConfiguration | None) -> dict[str,
     }
 
 
-def to_activity_log_summary(
-    log: ActivityLog, resolution: ActivityResolutionStatus | None = None
-) -> ActivityLogSummary:
+def to_activity_log_summary(log: ActivityLog, *, include_it_detail: bool) -> ActivityLogSummary:
     return ActivityLogSummary(
         id=log.id,
         timestamp=log.timestamp,
-        category=log.category,  # type: ignore[arg-type]
+        group=log.activity_group,  # type: ignore[arg-type]
         severity=log.severity,  # type: ignore[arg-type]
         actor=log.actor,
         actorRole=log.actor_role,  # type: ignore[arg-type]
         action=log.action,
         target=log.target,
         summary=log.summary,
+        itDetail=log.it_detail if include_it_detail else None,
         sourceId=log.source_id,
-        resolutionStatus=resolution,
         metadata=json.loads(log.metadata_json) if log.metadata_json else None,
+        technical=to_activity_log_technical(log) if include_it_detail else None,
+    )
+
+
+def to_activity_log_technical(log: ActivityLog) -> ActivityLogTechnical | None:
+    if log.ip_address is None and log.user_agent is None and log.session_id is None:
+        return None
+    return ActivityLogTechnical(
+        ipAddress=log.ip_address, userAgent=log.user_agent, sessionId=log.session_id
     )

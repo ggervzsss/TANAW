@@ -1,25 +1,33 @@
 import { useMemo, useState } from "react";
-import { Download, Search } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
 import { SelectDropdown } from "../../../components/SelectDropdown";
 import { ExpandableText } from "../../../components/ExpandableText";
 import { ReportPopover } from "./ReportPopover";
+import { Skeleton, useSkeletonReveal } from "../../../ui-kit";
 import type { ReportRecord } from "../../../types/enterprise";
 import { useSystemDisplayPreferences } from "../../preferences/system-display-preferences";
 import { formatPhilippineDateTime } from "../../../utils/date-time";
 import { formatReportingPeriodLabel, reportingMonthKey } from "../utils/reporting-period";
 import type { ReportLedgerRow } from "../model/report-ledger";
 import { uploadStatusLabel } from "../model/report-workspace";
+import { isReopenedReport, isUploadRejected, reportReference } from "../model/report-lifecycle";
+import { REPORTING_STATUSES, REPORTING_STATUS_TONE, isSubmittedStatus } from "../model/report-status";
+import { formatReportingPeriodDueDate } from "../model/reporting-calendar";
 
 export type { ReportLedgerRow } from "../model/report-ledger";
 type Props = {
   activeLedgerKey: string;
   ledgerRows: ReportLedgerRow[];
-  onDownloadReport: (report: ReportRecord) => void;
+  /** True while the first reporting periods load; rows show placeholders instead of "none yet". */
+  isLoading?: boolean;
   onPreviewReport: (report: ReportRecord) => void;
   onSelectReport: (row: ReportLedgerRow) => void;
 };
 
-export function ReportLedgerTable({ activeLedgerKey, ledgerRows, onDownloadReport, onPreviewReport, onSelectReport }: Props) {
+const SKELETON_ROWS = 3;
+const SKELETON_WIDTHS = ["72%", "64%", "40%", "70%", "66%", "48%"];
+
+export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = false, onPreviewReport, onSelectReport }: Props) {
   const openReport = (row: ReportLedgerRow) => {
     onSelectReport(row);
     onPreviewReport(row.report);
@@ -29,7 +37,6 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, onDownloadRepor
   const [periodFilter, setPeriodFilter] = useState("year");
   const [statusFilter, setStatusFilter] = useState("All");
   const thisYear = new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Manila" }).format(new Date());
-  const statuses = useMemo(() => Array.from(new Set(ledgerRows.map((row) => row.statusLabel))).sort(), [ledgerRows]);
   const periods = useMemo(() => Array.from(new Set(ledgerRows.map((row) => row.report.period ?? row.report.date))), [ledgerRows]);
   const filteredRows = useMemo(
     () =>
@@ -42,6 +49,8 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, onDownloadRepor
       }),
     [ledgerRows, periodFilter, statusFilter, thisYear, searchQuery],
   );
+  // The reports fade in where their placeholder rows stood, when those rows were seen.
+  const reveal = useSkeletonReveal(isLoading && !filteredRows.length);
 
   return (
     <section className="report-ledger" aria-label="Report history">
@@ -72,7 +81,7 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, onDownloadRepor
           <SelectDropdown
             value={statusFilter}
             onChange={setStatusFilter}
-            options={[["All", "All Statuses"], ...statuses.map((status) => [status, status] as const)]}
+            options={[["All", "All Statuses"], ...REPORTING_STATUSES.map((status) => [status, status] as const)]}
             ariaLabel="Filter reports by status"
             menuClassName="reports-dropdown-menu"
             restoreFocusOnTab
@@ -87,19 +96,18 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, onDownloadRepor
         </label>
       </ReportPopover>
       <div className="report-history-table-scroll" tabIndex={0} role="region" aria-label="Report history table">
+        {/* Column widths live in reports.css, which folds the Time column into the date in a narrow window. */}
         <table>
-          <colgroup>
-            {[16, 17, 16, 14, 16, 10, 11].map((width, index) => (
-              <col key={index} style={{ width: `${width}%` }} />
-            ))}
-          </colgroup>
           <thead>
             <tr>
-              {["Report ID", "Reporting Period", "Visitor Counted", "Status", "Date Submitted", "Time", "Actions"].map((title) => (
+              {["Report ID", "Reporting Period", "Visitor Counted", "Status", "Date Submitted", "Time"].map((title) => (
                 <th key={title} scope="col">
                   {title}
                 </th>
               ))}
+              <th scope="col">
+                <span className="sr-only">Open</span>
+              </th>
             </tr>
           </thead>
           <tbody key={`${periodFilter}:${statusFilter}:${searchQuery}`} className="report-history-results">
@@ -109,10 +117,11 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, onDownloadRepor
               return (
                 <tr
                   key={row.key}
+                  className={reveal}
                   role="button"
                   tabIndex={0}
                   aria-selected={activeLedgerKey === row.key}
-                  aria-label={`${row.reportLabel}, ${formatReportingPeriodLabel(report.period ?? report.date)}`}
+                  aria-label={`${row.reportLabel}, ${formatReportingPeriodLabel(report.period ?? report.date)}, ${row.statusLabel}`}
                   onClick={(event) => {
                     if ((event.target as Element).closest("button, a, input, select, textarea, summary")) return;
                     openReport(row);
@@ -125,55 +134,57 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, onDownloadRepor
                   }}
                 >
                   <td className="report-history-id-cell" title={row.reportDescription}>
-                    <ExpandableText primary={report.id} ariaLabel="report name and description" className="report-history-id" />
+                    <ExpandableText primary={row.kind === "history" ? reportReference(report) : report.id} ariaLabel="report name and description" className="report-history-id" />
                   </td>
                   <td>{formatReportingPeriodLabel(report.period ?? report.date)}</td>
                   <td className="report-history-count">{report.unique.toLocaleString()}</td>
                   <td>
-                    <span className="report-status" data-tone={statusTone(row)}>
+                    <span className="report-status" data-tone={REPORTING_STATUS_TONE[row.statusLabel]}>
                       {row.statusLabel}
                     </span>
-                    {/* A rejected upload is never retried, so it must not read as waiting. */}
-                    {report.syncStatus && report.syncStatus !== "synced" && (
+                    {/* TANAW's reason stays with the report it refused. */}
+                    {row.kind === "history" && statusReason(report) ? (
+                      <ExpandableText primary={statusReason(report)!} ariaLabel="reason" className="report-status-reason" />
+                    ) : report.syncStatus && report.syncStatus !== "synced" ? (
                       <span className="report-upload-state" data-state={report.syncStatus}>
                         {uploadStatusLabel(report.syncStatus)}
                       </span>
+                    ) : (
+                      dueNote(row) && <span className="report-upload-state">{dueNote(row)}</span>
                     )}
                   </td>
-                  <td>{submitted ? formatPhilippineDateTime(submitted, timeFormat, { dateStyle: "medium" }) : "—"}</td>
-                  <td>{submitted ? formatPhilippineDateTime(submitted, timeFormat, { timeStyle: "short" }) : "—"}</td>
                   <td>
-                    <div className="report-history-actions">
-                      <button
-                        type="button"
-                        className="report-view-action"
-                        aria-label={`View ${row.reportLabel}`}
-                        title="View report"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          openReport(row);
-                        }}
-                      >
-                        View
-                      </button>
-                      <button
-                        type="button"
-                        className="report-download-action"
-                        aria-label={`Download ${row.reportLabel}`}
-                        title="Download PDF"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          onDownloadReport(report);
-                        }}
-                      >
-                        <Download size={16} aria-hidden="true" />
-                      </button>
-                    </div>
+                    {submitted ? formatPhilippineDateTime(submitted, timeFormat, { dateStyle: "medium" }) : "—"}
+                    {submitted && (
+                      <span className="report-history-time-inline">
+                        {formatPhilippineDateTime(submitted, timeFormat, { timeStyle: "short" })}
+                      </span>
+                    )}
+                  </td>
+                  <td>{submitted ? formatPhilippineDateTime(submitted, timeFormat, { timeStyle: "short" }) : "—"}</td>
+                  <td className="report-history-open" aria-hidden="true">
+                    <ChevronRight />
                   </td>
                 </tr>
               );
             })}
-            {!filteredRows.length && (
+            {!filteredRows.length &&
+              isLoading &&
+              Array.from({ length: SKELETON_ROWS }, (_, row) => (
+                <tr key={`loading-${row}`} className="report-history-skeleton-row">
+                  {[...SKELETON_WIDTHS, null].map((width, column) => (
+                    <td key={column}>
+                      {row === 0 && column === 0 && (
+                        <span className="sr-only" role="status">
+                          Loading reports…
+                        </span>
+                      )}
+                      {width && <Skeleton className="report-history-skeleton" style={{ width }} />}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            {!filteredRows.length && !isLoading && (
               <tr>
                 <td colSpan={7} className="report-history-empty">
                   {ledgerRows.length ? "No matching reports found." : "No reporting periods available yet."}
@@ -187,10 +198,17 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, onDownloadRepor
   );
 }
 
-function statusTone(row: ReportLedgerRow) {
-  if (row.report.status === "Returned for Revision") return "returned";
-  if (row.kind === "pending" || row.statusLabel === "Pending Submission") return "pending";
-  if (row.report.status === "Submitted" || row.report.status === "Resubmitted") return "submitted";
-  if (row.report.status === "Consolidated") return "consolidated";
-  return "draft";
+/** When a month not submitted yet is due ("Due Dec 10, 2026"), or was ("Was due Nov 10, 2026"). */
+function dueNote(row: ReportLedgerRow) {
+  if (isSubmittedStatus(row.statusLabel)) return null;
+  const due = formatReportingPeriodDueDate(row.report.period ?? row.report.date);
+  if (!due) return null;
+  return row.statusLabel === "Missing" ? `Was due ${due}` : `Due ${due}`;
+}
+
+/** Why TANAW refused a report, and that a fixed report replaced it. */
+function statusReason(report: ReportRecord) {
+  if (!isUploadRejected(report)) return null;
+  const reason = report.rejectionReason ?? "No reason given";
+  return isReopenedReport(report) ? `${reason} · Reopened to fix` : reason;
 }

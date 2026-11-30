@@ -1,6 +1,6 @@
 import { apiClient } from "../lib/apiClient";
-import { apiPaths, type ApiNotification, type ApiSchemas } from "@/contracts/api";
-import type { FinalReport, FinalReportStatus, IntakeReport, MapEnterprise, OperationalSummary, ReportStatus, VisitorInsightRange, VisitorInsights } from "../types";
+import { apiPaths, type ApiNotification, type ApiSchemas, type ApiVisitorRanking } from "@/contracts/api";
+import type { FinalReport, FinalReportStatus, IntakeReport, MapEnterprise, ReportStatus, VisitorInsightRange, VisitorInsights } from "../types";
 
 export type BackendNotificationSeverity = ApiNotification["severity"];
 export type BackendNotification = ApiNotification;
@@ -20,13 +20,6 @@ export type UpdateReportStatusPayload = Omit<ApiSchemas["ReportStatusUpdate"], "
 export type FinalReportCreatePayload = ApiSchemas["FinalReportCreate"];
 
 export type FinalReportStatusPayload = Omit<ApiSchemas["FinalReportStatusUpdate"], "status"> & { status: FinalReportStatus };
-
-export type FinalReportRevisionPayload = ApiSchemas["FinalReportRevisionReturn"];
-
-export async function getOperationalSummary() {
-  const response = await apiClient.get<OperationalSummary>(apiPaths.telemetrySummary);
-  return response.data;
-}
 
 export async function listIntakeReports() {
   const response = await apiClient.get<IntakeReport[]>(apiPaths.intakeReports);
@@ -61,11 +54,6 @@ export async function updateFinalReportStatus(reportId: string, payload: FinalRe
   return response.data;
 }
 
-export async function returnFinalReportForRevision(reportId: string, payload: FinalReportRevisionPayload) {
-  const response = await apiClient.post<FinalReport>(`/operational/reports/final/${reportId}/return-revision`, payload);
-  return response.data;
-}
-
 export async function listOperationalMapEnterprises() {
   const response = await apiClient.get<MapEnterpriseResponse[]>("/operational/map-enterprises");
   return response.data.filter(hasCoordinates).map((enterprise) => ({
@@ -77,14 +65,23 @@ export async function listOperationalMapEnterprises() {
   }));
 }
 
-export type VisitorInsightParams = {
-  range: VisitorInsightRange;
+/**
+ * A preset `range`, or `start` and `end` (ISO days, Philippine time) for chosen days: one day gives a
+ * point per hour, more days a point per day, within the server's 30 days of camera history.
+ */
+export type VisitorInsightParams = ({ range: VisitorInsightRange; start?: never; end?: never } | { range?: never; start: string; end: string }) & {
   enterpriseId?: string;
   barangay?: string;
 };
 
 export async function getVisitorInsights(params: VisitorInsightParams) {
   const response = await apiClient.get<VisitorInsights>("/operational/visitor-insights", { params });
+  return response.data;
+}
+
+/** Visitors per enterprise for a date range (ISO days, Philippine time), from monthly reports and camera counts. */
+export async function getVisitorRanking(params: { start: string; end: string }) {
+  const response = await apiClient.get<ApiVisitorRanking>(apiPaths.visitorRanking, { params });
   return response.data;
 }
 

@@ -249,6 +249,8 @@ def _report_submission_row(row: sqlite3.Row) -> dict[str, Any]:
         "sync_status": row["sync_status"],
         "synced_at": row["synced_at"],
         "raw_purged_at": row["raw_purged_at"],
+        "rejection_reason": row["rejection_reason"],
+        "reopened_at": row["reopened_at"],
     }
 
 

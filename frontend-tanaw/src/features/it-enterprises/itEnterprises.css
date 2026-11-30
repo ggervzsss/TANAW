@@ -1,0 +1,304 @@
+/*
+ * IT Enterprises and Manage an enterprise. Colours only these screens use: the camera strip.
+ * Everything else comes from the app tokens in src/styles/tokens.css.
+ */
+
+.it-enterprises {
+  --ite-counting: #2f8f5b;
+  --ite-gaps: #d97706;
+  --ite-down: #b91c1c;
+  --ite-closed: #cbd5e1;
+  --ite-future: var(--tanaw-surface-inset);
+}
+
+.dark .it-enterprises {
+  --ite-counting: #4ade80;
+  --ite-gaps: #fbbf24;
+  --ite-down: #f87171;
+  --ite-closed: #3b4a5a;
+  --ite-future: var(--tanaw-surface-inset);
+}
+
+.it-enterprises .ite-slot {
+  height: 22px;
+  border-radius: 4px;
+}
+
+.it-enterprises .ite-slot[data-state="counting"] {
+  background: var(--ite-counting);
+}
+
+/* Stripes, so a drop-out does not rely on colour alone. */
+.it-enterprises .ite-slot[data-state="gaps"] {
+  background: repeating-linear-gradient(135deg, var(--ite-gaps) 0 5px, color-mix(in srgb, var(--ite-gaps) 55%, transparent) 5px 8px);
+}
+
+.it-enterprises .ite-slot[data-state="down"] {
+  background: var(--ite-down);
+}
+
+.it-enterprises .ite-slot[data-state="closed"] {
+  background: var(--ite-closed);
+}
+
+.it-enterprises .ite-slot[data-state="future"] {
+  background: var(--ite-future);
+  border: 1px dashed var(--tanaw-border);
+}
+
+/*
+ * The enterprise table: column names on a quiet green band with soft ends, rows split by
+ * hairlines. A row tints on hover with 12px ends; the hairlines beside it step back.
+ */
+.it-enterprises .ite-table thead th {
+  background: color-mix(in srgb, var(--tanaw-accent-ink) 6%, transparent);
+}
+
+.it-enterprises .ite-table thead th:first-child {
+  border-radius: 10px 0 0 10px;
+}
+
+.it-enterprises .ite-table thead th:last-child {
+  border-radius: 0 10px 10px 0;
+}
+
+.it-enterprises .ite-table tbody :is(th, td) {
+  border-bottom: 1px solid var(--tanaw-border-soft);
+  transition:
+    background-color var(--tanaw-duration-fast) var(--ease-tanaw-out),
+    border-color var(--tanaw-duration-fast) var(--ease-tanaw-out);
+}
+
+@media (hover: hover) {
+  .it-enterprises .ite-table tbody tr.tanaw-row-link:hover > * {
+    background: var(--tanaw-control-hover);
+    border-bottom-color: transparent;
+  }
+
+  .it-enterprises .ite-table tbody tr:has(+ tr.tanaw-row-link:hover) > * {
+    border-bottom-color: transparent;
+  }
+
+  .it-enterprises .ite-table tbody tr.tanaw-row-link:hover > :first-child {
+    border-radius: 12px 0 0 12px;
+  }
+
+  .it-enterprises .ite-table tbody tr.tanaw-row-link:hover > :last-child {
+    border-radius: 0 12px 12px 0;
+  }
+}
+
+/* Figures and tab panels fade up a few pixels when they arrive. */
+.it-enterprises .ite-value,
+.it-enterprises .ite-panel {
+  animation: ite-rise var(--tanaw-duration-base) var(--ease-tanaw-out) both;
+}
+
+@keyframes ite-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .it-enterprises .ite-table tbody :is(th, td) {
+    transition: none;
+  }
+
+  .it-enterprises .ite-value,
+  .it-enterprises .ite-panel {
+    animation: none;
+  }
+}
+
+/*
+ * The figures: three in one ruled row. Phones put the first two side by side and the cameras
+ * figure, with its link, across the row under them.
+ */
+.it-enterprises .ite-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border-block: 1px solid var(--tanaw-border-soft);
+}
+
+.it-enterprises .ite-figure {
+  padding: 1.125rem 1.5rem;
+}
+
+.it-enterprises .ite-figure:first-child {
+  padding-left: 0;
+}
+
+.it-enterprises .ite-figure + .ite-figure {
+  border-left: 1px solid var(--tanaw-border-soft);
+}
+
+@media (max-width: 1023px) {
+  .it-enterprises .ite-figure {
+    padding: 1rem 1.25rem;
+  }
+
+  .it-enterprises .ite-figure:first-child {
+    padding-left: 0;
+  }
+
+  .it-enterprises .ite-figure:last-child {
+    padding-right: 0;
+  }
+}
+
+@media (max-width: 639px) {
+  .it-enterprises .ite-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .it-enterprises .ite-figure:nth-child(2) {
+    padding-right: 0;
+  }
+
+  .it-enterprises .ite-figure:nth-child(3) {
+    grid-column: 1 / -1;
+    padding-inline: 0;
+    border-top: 1px solid var(--tanaw-border-soft);
+    border-left: 0;
+  }
+
+  .it-enterprises .ite-figures .ite-value {
+    font-size: 2rem;
+  }
+}
+
+/*
+ * Below 1280px (phones, tablets and small laptops) each enterprise is a stacked row split by
+ * hairlines, not a sideways scrolling table: the four columns no longer fit at the larger type.
+ * The name and place lead; Account, Desktop app and Cameras follow as labelled lines (side by side
+ * from 640px); an invitation button spans the row on phones. The chevron keeps the top right corner.
+ */
+@media (max-width: 1279px) {
+  .it-enterprises .ite-table {
+    display: block;
+    min-width: 0;
+  }
+
+  .it-enterprises .ite-table caption,
+  .it-enterprises .ite-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .it-enterprises .ite-table tbody {
+    display: block;
+  }
+
+  .it-enterprises .ite-table tbody tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 1rem;
+    border-bottom: 1px solid var(--tanaw-border-soft);
+  }
+
+  .it-enterprises .ite-table tbody :is(th, td) {
+    display: block;
+    padding: 0;
+    border-bottom: 0;
+    text-align: left;
+  }
+
+  .it-enterprises .ite-table tbody th {
+    padding-right: 2rem;
+  }
+
+  .it-enterprises .ite-table tbody td[data-label] {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    column-gap: 0.75rem;
+    margin-top: 0.5rem;
+  }
+
+  .it-enterprises .ite-table tbody td[data-label]::before {
+    content: attr(data-label);
+    grid-row: 1 / span 2;
+    padding-top: 1px;
+    color: var(--tanaw-text-muted);
+    font-size: var(--tanaw-fs-meta, 0.875rem);
+  }
+
+  .it-enterprises .ite-table tbody td[data-label] > * {
+    grid-column: 2;
+  }
+
+  .it-enterprises .ite-table tbody td:last-child > div {
+    display: flex;
+    min-height: 0;
+  }
+
+  .it-enterprises .ite-table tbody td[data-actions] {
+    margin-top: 0.875rem;
+  }
+
+  .it-enterprises .ite-table tbody td[data-actions] button {
+    flex: 1;
+  }
+
+  .it-enterprises .ite-table .tanaw-row-chevron {
+    position: absolute;
+    top: 1.25rem;
+    right: 0.25rem;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1279px) {
+  .it-enterprises .ite-table tbody tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 1.5rem;
+  }
+
+  .it-enterprises .ite-table tbody th,
+  .it-enterprises .ite-table tbody td:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .it-enterprises .ite-table tbody td[data-label] {
+    display: block;
+    margin-top: 0.75rem;
+  }
+
+  .it-enterprises .ite-table tbody td[data-label]::before {
+    display: block;
+    margin-bottom: 0.125rem;
+  }
+
+  .it-enterprises .ite-table tbody td[data-actions] button {
+    flex: none;
+  }
+}
+
+/* Touch screens: the Back link and the tabs take a full thumb's height. */
+@media (pointer: coarse) {
+  .it-enterprises .tanaw-portal-header > a {
+    min-height: 2.75rem;
+  }
+
+  .it-enterprises [role="tablist"] > [role="tab"] {
+    min-height: 2.75rem;
+  }
+}
+
+/* Phones: fields use 16px text so the browser does not zoom into them. */
+@media (max-width: 639px) {
+  :is(.it-enterprises, .ite-dialog) :is(input, textarea, select) {
+    font-size: 1rem;
+  }
+}

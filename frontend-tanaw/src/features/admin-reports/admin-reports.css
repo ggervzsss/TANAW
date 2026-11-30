@@ -1,0 +1,614 @@
+/*
+ * Enterprise Reports (admin): column grids for the report list and the per-enterprise month history.
+ * Open rows split by hairlines, with a soft 12px tint on hover and when chosen; no boxed tables.
+ */
+
+.tanaw-er-cols {
+  display: grid;
+  grid-template-columns: minmax(15rem, 1.6fr) minmax(5rem, 0.6fr) repeat(3, minmax(8rem, 0.9fr)) 24px;
+  align-items: center;
+  column-gap: 20px;
+}
+
+/* Column headers: the one place uppercase tracked labels stay. */
+.tanaw-er-head {
+  color: var(--tanaw-label);
+  font-size: var(--tanaw-fs-caption, 0.8125rem);
+  font-weight: 600;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.tanaw-er-item {
+  border-bottom: 1px solid var(--tanaw-border-soft);
+  transition: border-color 160ms var(--ease-tanaw-out);
+}
+
+/* The hovered or chosen row reads as one rounded tint, so its own hairline steps aside. */
+.tanaw-er-item:has(> .tanaw-er-row:hover),
+.tanaw-er-item:has(> .tanaw-er-row[aria-expanded="true"]) {
+  border-bottom-color: transparent;
+}
+
+.tanaw-er-row {
+  width: 100%;
+  padding: 14px 12px;
+  border-radius: 12px;
+  text-align: left;
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-body, 1rem);
+  transition: background-color 200ms var(--ease-tanaw-out);
+}
+
+@media (hover: hover) {
+  .tanaw-er-row:hover {
+    background: var(--tanaw-control-hover);
+  }
+}
+
+.tanaw-er-row:active {
+  background: var(--tanaw-selected-bg);
+}
+
+.tanaw-er-row .tanaw-er-row__name {
+  transition: color 200ms var(--ease-tanaw-out);
+}
+
+.tanaw-er-row:hover .tanaw-er-row__name {
+  color: var(--tanaw-accent-ink);
+}
+
+.tanaw-er-row[aria-expanded="true"] {
+  background: var(--tanaw-selected-bg);
+}
+
+.tanaw-er-row[aria-expanded="true"] .tanaw-er-row__name {
+  color: var(--tanaw-accent-ink);
+}
+
+.tanaw-er-row .tanaw-er-row__chevron {
+  color: var(--tanaw-text-muted);
+  transition:
+    color 160ms var(--ease-tanaw-out),
+    transform 200ms var(--ease-tanaw-out);
+}
+
+@media (hover: hover) {
+  .tanaw-er-row:hover .tanaw-er-row__chevron {
+    color: var(--tanaw-accent-ink);
+    transform: translateX(2px);
+  }
+}
+
+.tanaw-er-row:focus-visible,
+.tanaw-er-month-row:focus-visible {
+  outline: 2px solid var(--tanaw-focus-ring);
+  outline-offset: -2px;
+}
+
+/*
+ * Phones and tablets (below 60rem): each enterprise is one stacked, tappable row with no sideways scroll. The name and chevron
+ * lead, the submission and review pills follow (with an overdue note), then when it was sent and
+ * who reviewed it on one quiet line. The row's ::after breaks the line before that last one.
+ */
+@media (width < 60rem) {
+  .tanaw-er-row.tanaw-er-cols {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+    padding: 14px 8px;
+  }
+
+  .tanaw-er-row.tanaw-er-cols::after {
+    content: "";
+    order: 5;
+    flex-basis: 100%;
+  }
+
+  /* The column headings say nothing a stacked row does not; the row labels its own lines. */
+  .tanaw-er-head.tanaw-er-cols {
+    display: none;
+  }
+
+  .tanaw-er-row .tanaw-er-cell--name {
+    order: 1;
+    flex: 1 1 calc(100% - 24px);
+  }
+
+  .tanaw-er-row .tanaw-er-row__chevron {
+    order: 2;
+    flex: none;
+  }
+
+  .tanaw-er-row :is(.tanaw-er-cell--submission, .tanaw-er-cell--review) {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin-top: 10px;
+  }
+
+  .tanaw-er-row .tanaw-er-cell--submission {
+    order: 3;
+  }
+
+  .tanaw-er-row .tanaw-er-cell--submission > span:not(:first-child) {
+    margin-top: 0;
+    font-size: var(--tanaw-fs-meta, 0.875rem);
+  }
+
+  .tanaw-er-row .tanaw-er-cell--review {
+    order: 4;
+  }
+
+  .tanaw-er-row :is(.tanaw-er-cell--sent, .tanaw-er-cell--reviewer) {
+    margin-top: 8px;
+    font-size: var(--tanaw-fs-meta, 0.875rem);
+  }
+
+  .tanaw-er-row .tanaw-er-cell--sent {
+    order: 6;
+  }
+
+  .tanaw-er-row .tanaw-er-cell--reviewer {
+    order: 7;
+    min-width: 0;
+  }
+
+  .tanaw-er-row .tanaw-er-cell--reviewer::before {
+    content: "·";
+    margin-right: 8px;
+    color: var(--tanaw-text-muted);
+  }
+
+  .tanaw-er-row .tanaw-er-cell--reviewer[data-empty] {
+    display: none;
+  }
+
+  /* Loading rows in the same stacked shape: the name lines, then the two pills. */
+  .tanaw-er-skeleton-row.tanaw-er-cols {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 8px;
+    padding: 14px 8px;
+  }
+
+  .tanaw-er-skeleton-row > :first-child {
+    flex-basis: 100%;
+  }
+
+  .tanaw-er-skeleton-row > :is(:nth-child(2), :nth-child(5), :last-child) {
+    display: none;
+  }
+}
+
+/* A section fades up a few pixels when what it shows changes. */
+.tanaw-er-fade {
+  animation: tanaw-er-fade-up 240ms var(--ease-tanaw-out) both;
+}
+
+@keyframes tanaw-er-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/*
+ * The report details sheet: it slides in from the right over the blurred page and sits on the
+ * page's own green-washed surface, not a white card. Sections are split by hairlines; the header
+ * stays while the body scrolls, and takes its hairline once something scrolls under it.
+ */
+.tanaw-er-sheet-backdrop {
+  --tanaw-er-sheet-width: min(74rem, calc(100vw - 5rem));
+  --tanaw-er-gutter: clamp(1.25rem, 3vw, 2.75rem);
+}
+
+.tanaw-er-sheet {
+  max-width: var(--tanaw-er-sheet-width);
+  border-left: 1px solid color-mix(in srgb, var(--tanaw-accent-ink) 22%, transparent);
+  background-color: var(--tanaw-page-bg);
+  background-image: var(--tanaw-top-wash);
+  background-repeat: no-repeat;
+  box-shadow: -28px 0 60px -40px rgb(3 20 12 / 0.55);
+}
+
+@media (max-width: 47.99rem) {
+  .tanaw-er-sheet {
+    max-width: none;
+    border-left: 0;
+    box-shadow: none;
+  }
+}
+
+.tanaw-er-sheet__header {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: max(1.75rem, env(safe-area-inset-top)) var(--tanaw-er-gutter) 1.25rem;
+  border-bottom: 1px solid transparent;
+  transition: border-color 200ms var(--ease-tanaw-out);
+}
+
+.tanaw-er-sheet__header[data-scrolled] {
+  border-bottom-color: var(--tanaw-border-soft);
+}
+
+.tanaw-er-sheet__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.375rem;
+  color: var(--tanaw-accent-ink);
+  font-size: var(--tanaw-fs-meta, 0.875rem);
+  font-weight: 650;
+}
+
+.tanaw-er-sheet__eyebrow::before {
+  content: "";
+  width: 1.125rem;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--tanaw-accent-ink) 0 60%, var(--tanaw-gold-line) 60%);
+}
+
+.tanaw-er-sheet__close {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.25rem -0.5rem 0 0;
+  border-radius: 999px;
+  color: var(--tanaw-text-secondary);
+  background: var(--tanaw-control-bg);
+  transition:
+    background-color 200ms var(--ease-tanaw-out),
+    color 200ms var(--ease-tanaw-out),
+    rotate 220ms var(--ease-tanaw-out),
+    scale 120ms var(--ease-tanaw-out);
+}
+
+.tanaw-er-sheet__close:hover {
+  color: var(--tanaw-text);
+  background: var(--tanaw-control-bg-hover);
+  rotate: 90deg;
+}
+
+.tanaw-er-sheet__close:active {
+  scale: 0.92;
+}
+
+.tanaw-er-sheet__close:focus-visible {
+  outline: 2px solid var(--tanaw-focus-ring);
+  outline-offset: 2px;
+}
+
+.tanaw-er-sheet__body {
+  container-type: inline-size;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--tanaw-er-gutter) max(2.5rem, env(safe-area-inset-bottom));
+}
+
+/* The opened month: its status, how late or when due, and its report ID at the far end. */
+.tanaw-er-sheet__status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding-block: 1rem;
+  border-block: 1px solid var(--tanaw-border-soft);
+}
+
+.tanaw-er-sheet__code {
+  margin-left: auto;
+  color: var(--tanaw-text-muted);
+  font-size: var(--tanaw-fs-meta, 0.875rem);
+  font-variant-numeric: tabular-nums;
+}
+
+@container (width < 34rem) {
+  .tanaw-er-sheet__code {
+    margin-left: 0;
+    flex-basis: 100%;
+  }
+}
+
+/* Contact and camera facts: an open row of short facts that wraps, no boxes. */
+.tanaw-er-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 1rem 2.5rem;
+  margin: 0;
+  padding-block: 1.25rem 1.5rem;
+}
+
+.tanaw-er-facts dt {
+  color: var(--tanaw-text-muted);
+  font-size: var(--tanaw-fs-meta, 0.875rem);
+}
+
+.tanaw-er-facts dd {
+  margin: 0.25rem 0 0;
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-body, 1rem);
+  font-weight: 600;
+}
+
+.tanaw-er-facts__note {
+  grid-column: span 2;
+}
+
+.tanaw-er-facts__note dd {
+  color: var(--tanaw-text-secondary);
+  font-weight: 400;
+}
+
+@container (width < 30rem) {
+  .tanaw-er-facts__note {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The year's three figures: the number first, then what it counts. Open, split only by air. */
+.tanaw-er-figures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem 2.5rem;
+  margin: 0;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--tanaw-border-soft);
+}
+
+.tanaw-er-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+/* The figure reads before its label. */
+.tanaw-er-figure > dd {
+  order: -1;
+}
+
+.tanaw-er-figure__note {
+  display: block;
+  margin-top: 0.5rem;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-meta, 0.875rem);
+}
+
+@container (width < 36rem) {
+  .tanaw-er-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/*
+ * Month list columns: chevron, period, report ID, sent or due, submission, staff review, reviewed
+ * by. The sent column fits "Was due Nov 10" on one line, so it never runs under the status.
+ */
+.tanaw-er-month-cols {
+  display: grid;
+  grid-template-columns: 18px minmax(8.5rem, 1.1fr) minmax(9.5rem, 1fr) minmax(9.25rem, 1fr) minmax(7.5rem, 0.8fr) minmax(8.5rem, 0.85fr) minmax(7rem, 1fr);
+  align-items: center;
+  column-gap: 16px;
+}
+
+.tanaw-er-month-cols > * {
+  min-width: 0;
+}
+
+.tanaw-er-month-head {
+  border-radius: 10px;
+  border-bottom-color: transparent !important;
+  background: color-mix(in srgb, var(--tanaw-accent-ink) 6%, transparent);
+}
+
+.tanaw-er-month-head > * {
+  white-space: nowrap;
+}
+
+/* Narrower sheets drop the report ID and reviewer columns; the report log still names both. */
+@container (width < 58rem) {
+  .tanaw-er-month-cols {
+    grid-template-columns: 18px minmax(8rem, 1.2fr) minmax(9.25rem, 1fr) minmax(7.25rem, 0.9fr) minmax(8.25rem, 0.9fr);
+  }
+
+  .tanaw-er-optional {
+    display: none;
+  }
+}
+
+@container (width < 36rem) {
+  .tanaw-er-month-cols {
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+  }
+
+  .tanaw-er-month-cols > :nth-child(4),
+  .tanaw-er-month-cols > :nth-child(6) {
+    display: none;
+  }
+}
+
+/*
+ * Months are split by straight hairlines; only an open month (a tinted block) rounds its corners,
+ * so no row reads as the edge of a card.
+ */
+.tanaw-er-month-item {
+  border-radius: 0;
+  transition:
+    background-color 200ms var(--ease-tanaw-out),
+    border-color 200ms var(--ease-tanaw-out),
+    border-radius 200ms var(--ease-tanaw-out);
+}
+
+.tanaw-er-month-item + .tanaw-er-month-item {
+  border-top: 1px solid var(--tanaw-border-soft);
+}
+
+/* An open month and its report log read as one softly tinted block. */
+.tanaw-er-month-item[data-open="true"] {
+  border-radius: 12px;
+  background: var(--tanaw-control-hover);
+}
+
+.tanaw-er-month-item[data-open="true"],
+.tanaw-er-month-item[data-open="true"] + .tanaw-er-month-item,
+.tanaw-er-month-item:has(> .tanaw-er-month-row:hover),
+.tanaw-er-month-item:has(> .tanaw-er-month-row:hover) + .tanaw-er-month-item {
+  border-top-color: transparent;
+}
+
+.tanaw-er-month-row {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  text-align: left;
+  font-size: var(--tanaw-fs-body, 1rem);
+  color: var(--tanaw-text);
+  transition: background-color 160ms var(--ease-tanaw-out);
+}
+
+.tanaw-er-month-row:hover {
+  background: var(--tanaw-control-hover);
+}
+
+@media (hover: hover) {
+  .tanaw-er-month-row:hover .tanaw-er-month-chevron {
+    color: var(--tanaw-accent-ink);
+    translate: 2px 0;
+  }
+}
+
+.tanaw-er-month-row[aria-expanded="true"]:hover .tanaw-er-month-chevron {
+  translate: none;
+}
+
+/* "Show all months": the chevron dips toward the months it will add. */
+.tanaw-er-more {
+  transition:
+    background-color 200ms var(--ease-tanaw-out),
+    scale 120ms var(--ease-tanaw-out);
+}
+
+.tanaw-er-more:active {
+  scale: 0.97;
+}
+
+.tanaw-er-more svg {
+  transition:
+    rotate 220ms var(--ease-tanaw-out),
+    translate 200ms var(--ease-tanaw-out);
+}
+
+@media (hover: hover) {
+  .tanaw-er-more:hover svg {
+    translate: 0 1px;
+  }
+}
+
+.tanaw-er-log {
+  animation: tanaw-er-log-in 200ms var(--ease-tanaw-out);
+}
+
+@keyframes tanaw-er-log-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.tanaw-er-month-chevron {
+  color: var(--tanaw-text-muted);
+  transition:
+    color 160ms var(--ease-tanaw-out),
+    transform 200ms var(--ease-tanaw-out),
+    translate 200ms var(--ease-tanaw-out);
+}
+
+.tanaw-er-month-row[aria-expanded="true"] .tanaw-er-month-chevron {
+  transform: rotate(90deg);
+  color: var(--tanaw-accent-ink);
+}
+
+.tanaw-er-log-item {
+  position: relative;
+  padding: 0 0 14px 22px;
+  border-left: 2px solid var(--tanaw-border-soft);
+}
+
+.tanaw-er-log-item:last-child {
+  border-left-color: transparent;
+}
+
+.tanaw-er-log-dot {
+  position: absolute;
+  top: 4px;
+  left: -6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--tanaw-st-waiting-fill);
+}
+
+.tanaw-er-log-dot[data-tone="submitted"] {
+  background: var(--tanaw-action);
+}
+
+.tanaw-er-log-dot[data-tone="pending"] {
+  background: var(--tanaw-st-pending);
+}
+
+.tanaw-er-log-dot[data-tone="missing"] {
+  background: var(--tanaw-st-missing);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tanaw-er-item,
+  .tanaw-er-row,
+  .tanaw-er-row .tanaw-er-row__name,
+  .tanaw-er-row .tanaw-er-row__chevron,
+  .tanaw-er-month-item,
+  .tanaw-er-month-row,
+  .tanaw-er-month-chevron,
+  .tanaw-er-more,
+  .tanaw-er-more svg,
+  .tanaw-er-sheet__header,
+  .tanaw-er-sheet__close {
+    transition: none;
+  }
+
+  .tanaw-er-row:hover .tanaw-er-row__chevron {
+    transform: none;
+  }
+
+  .tanaw-er-month-row:hover .tanaw-er-month-chevron,
+  .tanaw-er-more:active,
+  .tanaw-er-more:hover svg {
+    translate: none;
+    scale: none;
+  }
+
+  .tanaw-er-log,
+  .tanaw-er-fade {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tanaw-er-sheet__close:hover,
+  .tanaw-er-sheet__close:active {
+    rotate: none;
+    scale: none;
+  }
+}

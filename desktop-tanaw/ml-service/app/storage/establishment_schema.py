@@ -44,4 +44,11 @@ ESTABLISHMENT_SCHEMA = (
         end_sources_json text not null,
         unique(start_at))""",
     "create index idx_establishment_occupancy_time on establishment_occupancy_intervals(end_at)",
+    # Days whose inputs changed since their summary was rebuilt. Marked in the same
+    # transaction as the inputs and cleared in the same transaction as the rebuilt summary, so
+    # a rollback keeps the work and a restart still finds it.
+    """create table establishment_dirty_days (
+        business_date text primary key,
+        marked_at text not null,
+        observations integer not null check(observations in (0,1)))""",
 )

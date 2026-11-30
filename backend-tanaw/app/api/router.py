@@ -11,7 +11,7 @@ from app.features.monitoring.router import router as monitoring_router
 from app.features.notifications.router import router as notifications_router
 from app.features.realtime.router import router as realtime_router
 from app.features.reporting.router import router as reporting_router
-from app.features.support.router import router as support_router
+from app.features.requests.router import router as requests_router
 
 api_router = APIRouter()
 api_router.include_router(activity_logs_router)
@@ -23,6 +23,6 @@ api_router.include_router(maintenance_router)
 api_router.include_router(dev_router)
 api_router.include_router(monitoring_router)
 api_router.include_router(reporting_router)
-api_router.include_router(support_router)
+api_router.include_router(requests_router)
 api_router.include_router(notifications_router)
 api_router.include_router(realtime_router)

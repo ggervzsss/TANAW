@@ -1,54 +1,91 @@
-﻿import { LogIn, LogOut, ScanFace, UsersRound } from "lucide-react";
-import type { EstablishmentLive, EstablishmentSummary } from "../../camera/services/ml-service";
-import type { TrendFilter } from "../types/dashboard";
-import { motion, useReducedMotion } from "motion/react";
+﻿import type { ReactNode } from "react";
+import type { Camera } from "../../../types/enterprise";
+import type { EstablishmentLive, EstablishmentSummary } from "../../camera/services/establishment.types";
+import type { DashboardRange } from "../types/dashboard";
+import { isSingleDay, rangePhrase } from "../utils/dashboard-range";
+import { isCameraCounting } from "../utils/establishment";
+import { useSkeletonReveal } from "../../../ui-kit/lib/skeleton";
 
-type Props = { summary: EstablishmentSummary | null; live: EstablishmentLive | null; filter: TrendFilter; loading: boolean };
-export function EstablishmentMetrics({ summary, live, filter, loading }: Props) {
-  const reduceMotion = useReducedMotion();
-  const visitorsAvailable = summary && summary.reconciliation_state !== "not_collected" && summary.identification_state !== "unavailable";
-  const movementAvailable = summary && summary.movement_state !== "unavailable";
-  const period = filter === "Today" ? "Today’s" : filter === "Week" ? "7-day" : "30-day";
-  const metrics = [
-    {
-      id: "occupancy",
-      title: "Current Occupancy",
-      value: live?.occupancy,
-      description: live?.state === "partial" ? "people inside · some cameras offline" : "people inside",
-      icon: ScanFace,
-    },
-    {
-      id: "entries",
-      title: `${period} Entries`,
-      value: movementAvailable ? summary.entries : null,
-      description: movementAvailable ? "total entries" : "boundary not measured",
-      icon: LogIn,
-    },
-    {
-      id: "exits",
-      title: `${period} Exits`,
-      value: movementAvailable ? summary.exits : null,
-      description: movementAvailable ? "total exits" : "boundary not measured",
-      icon: LogOut,
-    },
-    { id: "visitors", title: "Unique Visitors", value: visitorsAvailable ? summary.unique_count : null, description: "estimated", icon: UsersRound },
-  ];
+type MetricsProps = {
+  cameras: Camera[];
+  summary: EstablishmentSummary | null;
+  live: EstablishmentLive | null;
+  range: DashboardRange;
+  today: string;
+  loading: boolean;
+};
+
+const count = (value: number) => value.toLocaleString("en-US");
+
+function Figure({ segment, name, qualifier, tone, children }: { segment: string; name: string; qualifier: string; tone?: "alert"; children: ReactNode }) {
   return (
-    <section className="overview-metrics" data-unified-metrics-header aria-label="Enterprise analytics summary" aria-busy={loading}>
-      {metrics.map(({ id, title, value, description, icon: Icon }) => (
-        <article className="overview-metric design-card" key={id} data-metric-segment={id}>
-          <span className="overview-metric-icon">
-            <Icon aria-hidden="true" />
-          </span>
-          <div>
-            <h3>{title}</h3>
-            <motion.strong key={`${loading}-${value}`} initial={{ opacity: reduceMotion ? 1 : 0.6 }} animate={{ opacity: 1 }} transition={{ duration: reduceMotion ? 0 : 0.2, ease: "easeOut" }}>
-              {loading ? <span className="design-skeleton" aria-label="Loading count" /> : value == null ? "—" : value.toLocaleString()}
-            </motion.strong>
-            <p>{value == null && !loading ? "Unavailable" : description}</p>
-          </div>
-        </article>
-      ))}
+    <article className={`dash-figure${tone ? ` dash-figure-${tone}` : ""}`} data-metric-segment={segment}>
+      <h3 className="dash-figure-label">
+        <span className="dash-figure-name">{name}</span> <small>{qualifier}</small>
+      </h3>
+      {children}
+    </article>
+  );
+}
+
+/**
+ * The figure itself, with no caption under it. A dash says nothing on its own, so `missing` tells a
+ * screen reader why the figure is not there.
+ */
+function Value({ loading, reveal, missing, children }: { loading: boolean; reveal?: string; missing?: string | null; children: ReactNode }) {
+  if (loading) return <span className="design-skeleton dash-figure-skeleton" aria-hidden="true" />;
+  return (
+    <strong className={reveal ? `dash-figure-value ${reveal}` : "dash-figure-value"}>
+      {children}
+      {missing && <span className="sr-only">. {missing}</span>}
+    </strong>
+  );
+}
+
+export function EstablishmentMetrics({ cameras, summary, live, range, today, loading }: MetricsProps) {
+  const counting = cameras.filter((camera) => isCameraCounting(camera.id, live));
+  const stopped = live ? cameras.filter((camera) => !isCameraCounting(camera.id, live)) : [];
+  const entriesUnavailable = summary?.movement_state === "unavailable";
+  const single = isSingleDay(range);
+  const peakValue = summary?.peak_occupancy ?? null;
+  const occupancy = live?.occupancy ?? null;
+  // The four figures arrive together, fading in where their placeholders stood.
+  const reveal = useSkeletonReveal(loading);
+
+  return (
+    <section className="dash-figures" data-unified-metrics-header aria-label="Enterprise analytics summary" aria-busy={loading}>
+      {/* Which camera is not counting reads in Monitored Locations; here the bars say how many. */}
+      <Figure segment="cameras" name="Cameras" qualifier="counting right now" tone={stopped.length ? "alert" : undefined}>
+        <Value loading={loading} reveal={reveal}>
+          {counting.length}
+          <span className="dash-figure-of">of {cameras.length}</span>
+          {cameras.length > 0 && (
+            <span className="dash-meter" aria-hidden="true">
+              {cameras.map((camera) => (
+                <i key={camera.id} className={isCameraCounting(camera.id, live) ? "dash-meter-on" : "dash-meter-off"} />
+              ))}
+            </span>
+          )}
+        </Value>
+      </Figure>
+
+      <Figure segment="entries" name="Total Entries" qualifier={range.from === today && single ? "recorded today" : `recorded ${rangePhrase(range, today)}`}>
+        <Value loading={loading} reveal={reveal} missing={entriesUnavailable ? "Unavailable for these cameras" : null}>
+          {summary && !entriesUnavailable ? count(summary.entries) : "—"}
+        </Value>
+      </Figure>
+
+      <Figure segment="occupancy" name="Live Occupancy" qualifier="current visitor inside">
+        <Value loading={loading} reveal={reveal} missing={live?.state === "unavailable" ? "No camera is counting" : null}>
+          {occupancy !== null ? count(occupancy) : "—"}
+        </Value>
+      </Figure>
+
+      <Figure segment="peak" name="Peak Occupancy" qualifier="highest visitor record">
+        <Value loading={loading} reveal={reveal} missing={peakValue === null ? "No visitors recorded yet" : null}>
+          {peakValue !== null ? count(peakValue) : "—"}
+        </Value>
+      </Figure>
     </section>
   );
 }

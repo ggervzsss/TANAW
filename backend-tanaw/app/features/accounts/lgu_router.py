@@ -46,13 +46,13 @@ router = APIRouter(prefix="/accounts", tags=["LGU accounts"])
 
 @router.get("/lgu", response_model=list[AccountSummary])
 async def list_lgu_accounts(
-    _: ITAccount,
+    actor: ITAccount,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> list[AccountSummary]:
     accounts = await list_accounts_by_roles(
         db, [AccountRole.IT, AccountRole.ADMIN, AccountRole.STAFF]
     )
-    return await to_account_summaries_with_requests(db, accounts)
+    return await to_account_summaries_with_requests(db, accounts, viewer=actor)
 
 
 @router.post("/lgu", response_model=AccountSummary, status_code=status.HTTP_201_CREATED)
@@ -86,27 +86,19 @@ async def create_lgu_account(
     )
     await record_account_log(
         db,
-        category="IT Activity",
+        group="Accounts",
         severity="Success",
         actor=actor.display_name,
         actor_role="IT Personnel",
         action="Create LGU Account",
         target=account.email,
-        summary=f"{actor.display_name} created {account.title} account {account.display_name}.",
+        summary=(
+            f"{actor.display_name} created {account.title} account {account.display_name} "
+            "and sent the activation email."
+        ),
         source_id=account.id,
     )
-    await record_account_log(
-        db,
-        category="System",
-        severity="Info",
-        actor="TANAW System",
-        actor_role="System",
-        action="Activation Email Queued",
-        target=account.email,
-        summary=f"The system queued an account activation email for {account.display_name}.",
-        source_id=account.id,
-    )
-    return await to_account_summary_with_requests(db, account)
+    return await to_account_summary_with_requests(db, account, viewer=actor)
 
 
 @router.patch("/lgu/{account_id}", response_model=AccountSummary)
@@ -187,7 +179,7 @@ async def update_lgu_account(
 
     await record_account_log(
         db,
-        category="IT Activity",
+        group="Accounts",
         severity="Success",
         actor=actor.display_name,
         actor_role="IT Personnel",
@@ -200,4 +192,4 @@ async def update_lgu_account(
             "requestedEmail": requested_email if email_change_requested else None,
         },
     )
-    return await to_account_summary_with_requests(db, account)
+    return await to_account_summary_with_requests(db, account, viewer=actor)

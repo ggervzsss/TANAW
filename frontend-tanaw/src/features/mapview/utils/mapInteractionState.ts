@@ -11,6 +11,11 @@ export type MapInteractionState = {
 export type MapInteractionAction =
   | { type: "select-barangay"; barangayName: string }
   | { type: "select-enterprise"; barangayName: string; enterpriseId: string }
+  /**
+   * Selects an enterprise without zooming to it. With `drill`, the map also opens the enterprise's
+   * barangay, where the dashboard shows that barangay's other enterprises; otherwise the camera stays.
+   */
+  | { type: "show-enterprise"; barangayName: string; enterpriseId: string; drill: boolean }
   | { type: "clear-barangay"; reason: MapDeselectReason }
   | { type: "close-enterprise"; enterpriseId: string };
 
@@ -37,16 +42,17 @@ export function mapInteractionReducer(state: MapInteractionState, action: MapInt
         selectedBarangayName: state.selectedBarangayName,
         selectedEnterpriseId: action.enterpriseId,
       };
-    case "clear-barangay": {
-      if (action.reason !== "map-background") {
-        return { ...initialMapInteractionState, cameraTarget: { type: "citywide", fit: true } };
-      }
-      if (state.selectedBarangayName === null && state.selectedEnterpriseId === null && state.cameraTarget.type === "citywide") {
-        return state;
-      }
-
-      return initialMapInteractionState;
-    }
+    case "show-enterprise":
+      if (!action.drill) return { ...state, selectedEnterpriseId: action.enterpriseId };
+      return {
+        cameraTarget: state.cameraTarget.type === "barangay" && state.selectedBarangayName === action.barangayName ? state.cameraTarget : { type: "barangay", barangayName: action.barangayName },
+        selectedBarangayName: action.barangayName,
+        selectedEnterpriseId: action.enterpriseId,
+      };
+    // However the barangay is left (All barangays, Back, a click outside San Pedro), the map returns
+    // to the whole-city view it opened with.
+    case "clear-barangay":
+      return { ...initialMapInteractionState, cameraTarget: { type: "citywide", fit: true } };
     case "close-enterprise":
       return state.selectedEnterpriseId === action.enterpriseId ? { ...state, selectedEnterpriseId: null } : state;
   }

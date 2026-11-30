@@ -23,7 +23,7 @@ function userFor(role: "it" | "admin" | "staff") {
 
 async function mockPortal(page: Page, role: Parameters<typeof userFor>[0]) {
   const user = userFor(role);
-  let preferences = { theme: "dark", textSize: "extra-large", interfaceScale: "comfortable" };
+  let preferences = { theme: "dark", textSize: "extra-large" };
   await page.route("**/auth/session", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ token: "integration-token", user }) }));
   await page.route("**/auth/me", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(user) }));
   await page.route("**/auth/preferences", (route) => {
@@ -33,27 +33,21 @@ async function mockPortal(page: Page, role: Parameters<typeof userFor>[0]) {
   await page.route("**/auth/system-settings", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ values: {} }) }));
   await page.route("**/operational/alerts", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
   await page.route("**/operational/notifications", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
-  await page.route("**/operational/tickets", (route) => route.fulfill({ json: [] }));
+  for (const endpoint of ["**/operational/requests", "**/operational/enterprise-health", "**/accounts/enterprises", "**/accounts/lgu", /\/mail\/deliveries(\?.*)?$/]) {
+    await page.route(endpoint, (route) => route.fulfill({ json: [] }));
+  }
 }
 
 for (const { role, path, previousTitle } of [
-  { role: "it", path: "/it/work-center", previousTitle: "Work Center" },
-  { role: "admin", path: "/admin/mapview", previousTitle: "Map View" },
-  { role: "staff", path: "/staff/analytics", previousTitle: "Dashboard" },
+  { role: "it", path: "/it/requests", previousTitle: "Requests" },
+  { role: "admin", path: "/admin/requests", previousTitle: "Requests" },
+  { role: "staff", path: "/staff/consolidated-reports", previousTitle: "Consolidated Reports" },
 ] as const) {
   test(`${role} Settings takes over the portal page and returns to ${previousTitle}`, async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 900 });
     await mockPortal(page, role);
-    if (role === "admin") {
-      await page.route(/https:\/\/[abcd]\.basemaps\.cartocdn\.com\//, (route) => route.abort());
-      await page.route("**/operational/map-enterprises", (route) => route.fulfill({ json: [] }));
-    }
     await page.goto(path, { waitUntil: "domcontentloaded" });
-    if (role === "admin") {
-      await expect(page.locator("#admin-enterprise-map")).toBeAttached();
-    } else {
-      await expect(page.getByRole("heading", { name: previousTitle, exact: true })).toBeVisible();
-    }
+    await expect(page.getByRole("heading", { name: previousTitle, exact: true })).toBeVisible();
 
     const trigger = page.getByRole("button", { name: "Open account menu" });
     await trigger.click();
@@ -71,18 +65,21 @@ for (const { role, path, previousTitle } of [
     await expect(profile.getByRole("heading", { name: userFor(role).displayName })).toBeVisible();
     await expect(profile.getByText(userFor(role).email, { exact: true })).toHaveCount(1);
     await expect(profile.getByRole("button", { name: "Edit email" })).toHaveCount(0);
-    await expect(main.getByRole("button", { name: "Save Changes" })).toBeInViewport();
-    await expect(main.getByRole("button", { name: "Support Tickets" })).toHaveCount(role === "staff" ? 0 : 1);
-    await expect(main.getByRole("button", { name: "System Settings" })).toHaveCount(role === "it" ? 1 : 0);
+    // One edit model: fields are always editable and the save bar appears only with unsaved changes.
+    await expect(profile.getByRole("button", { name: /^(Edit|Lock) / })).toHaveCount(0);
+    await expect(profile.getByLabel("First Name", { exact: true })).toBeEditable();
+    await expect(main.getByRole("button", { name: "Save changes" })).toHaveCount(0);
+    await expect(main.getByRole("button", { name: "Discard" })).toHaveCount(0);
+    // Only the Admin keeps a Requests section; IT handles requests and system settings on their own screens.
+    await expect(main.getByRole("button", { name: "Requests", exact: true })).toHaveCount(role === "admin" ? 1 : 0);
+    await expect(main.getByRole("button", { name: "System Settings" })).toHaveCount(0);
     await expect(main.getByRole("button", { name: "Developer Settings" })).toHaveCount(0);
     await expect(workspace).toBeFocused();
     await page.keyboard.press("Tab");
     await expect(back).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(new RegExp(path + "$"));
-    if (role !== "admin") {
-      await expect(page.getByRole("heading", { name: previousTitle, exact: true })).toBeVisible();
-    }
+    await expect(page.getByRole("heading", { name: previousTitle, exact: true })).toBeVisible();
   });
 }
 
@@ -117,31 +114,38 @@ test("the whole account menu row responds at either edge in both themes", async 
 test("integrates IT settings and help routes with browser history at enlarged text", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await mockPortal(page, "it");
-  await page.goto("/it/dashboard");
+  await page.goto("/it/requests");
   await expect(page.locator("html")).toHaveCSS("font-size", "20px");
   await expect(page.getByRole("button", { name: /Switch to .* mode/ })).toHaveCount(0);
-  const trigger = page.getByRole("button", { name: "Open account menu" });
-  await trigger.press("Enter");
-  const menu = page.locator(`[id="${await trigger.getAttribute("aria-controls")}"]`);
-  await expect(menu.getByRole("button")).toHaveText(["General Settings", "Help Center", "Sign Out"]);
-  const box = await menu.boundingBox();
+  // On a phone the account actions sit in the navigation sheet, under the page links.
+  const navigationButton = page.locator("[data-topbar-menu-button]");
+  const sheet = page.getByRole("dialog", { name: "IT Portal menu" });
+  const account = sheet.getByRole("region", { name: "Your account" });
+  await expect(navigationButton).toHaveAccessibleName("Open navigation");
+  await navigationButton.press("Enter");
+  await expect(navigationButton).toHaveAttribute("aria-expanded", "true");
+  await expect(account.getByRole("button")).toHaveText(["Edit profile", "General Settings", "Help Center", "Sign Out"]);
+  const box = await sheet.boundingBox();
   expect(box?.x).toBeGreaterThanOrEqual(0);
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(361);
-  await page.keyboard.press("Tab");
-  await expect(menu.getByRole("button", { name: "General Settings" })).toBeFocused();
+  await expect.poll(() => sheet.evaluate((element) => element.contains(document.activeElement))).toBe(true);
   await page.keyboard.press("Escape");
-  await expect(trigger).toBeFocused();
-  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(sheet).toHaveCount(0);
+  await expect(navigationButton).toBeFocused();
+  await expect(navigationButton).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("button", { name: "Notifications", exact: true }).click();
   await expect(page.getByText("All caught up")).toBeInViewport();
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Edit profile" }).press("Enter");
+  await navigationButton.click();
+  await account.getByRole("button", { name: "Edit profile" }).press("Enter");
   await expect(page).toHaveURL(/\/it\/settings\/profile$/);
   await expect(page.getByRole("heading", { name: "Profile Information" })).toBeVisible();
   await expect.poll(() => page.locator(".tanaw-settings-panel").evaluate((panel) => panel.scrollWidth <= panel.clientWidth + 1)).toBe(true);
-  await expect(page.getByRole("button", { name: "System Settings" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Appearance" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "System Settings" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Requests", exact: true })).toHaveCount(0);
   await page.goBack();
-  await expect(page).toHaveURL(/\/it\/dashboard$/);
+  await expect(page).toHaveURL(/\/it\/requests$/);
   await page.goForward();
   await expect(page).toHaveURL(/\/it\/settings\/profile$/);
   await page.getByRole("button", { name: "Appearance" }).click();
@@ -156,9 +160,9 @@ test("integrates IT settings and help routes with browser history at enlarged te
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(page.locator("[data-topbar-theme]")).toHaveAttribute("data-topbar-theme", "dark");
   await page.getByRole("button", { name: "Back from General Settings" }).click();
-  await expect(page).toHaveURL(/\/it\/dashboard$/);
-  await page.getByRole("button", { name: "Open account menu" }).click();
-  await page.getByRole("button", { name: "Help Center" }).click();
+  await expect(page).toHaveURL(/\/it\/requests$/);
+  await navigationButton.click();
+  await account.getByRole("button", { name: "Help Center" }).click();
   await expect(page).toHaveURL(/\/it\/help$/);
   await expect(page.locator("html")).toHaveClass(/dark/);
 });
@@ -173,16 +177,19 @@ test("restricts Admin settings and saves profile changes through the existing AP
   await expect(page).toHaveURL(/\/admin\/settings$/);
   await expect(page.getByRole("button", { name: "System Settings" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Developer Settings" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Support Tickets" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Requests", exact: true })).toBeVisible();
   const branding = page.locator("[data-portal-role-label]").locator("..");
   await expect(branding.getByRole("link")).toHaveCount(0);
   await expect(branding.getByRole("button")).toHaveCount(0);
   await branding.getByText("TANAW", { exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/settings$/);
-  const save = page.getByRole("button", { name: "Save Changes" });
-  await expect(save).toBeDisabled();
-  await page.getByRole("button", { name: "Edit First Name" }).click();
+  const save = page.getByRole("button", { name: "Save changes" });
+  const discardChanges = page.getByRole("button", { name: "Discard", exact: true });
+  await expect(save).toHaveCount(0);
   await page.getByLabel("First Name", { exact: true }).fill("Discarded");
+  await expect(page.getByRole("status").filter({ hasText: "Unsaved changes" })).toBeVisible();
+  await expect(save).toBeInViewport();
+  await expect(discardChanges).toBeInViewport();
   await page.getByRole("button", { name: "Back from General Settings" }).click();
   const discard = page.getByRole("dialog", { name: "Discard unsaved settings?" });
   await expect(discard).toBeVisible();
@@ -194,17 +201,18 @@ test("restricts Admin settings and saves profile changes through the existing AP
   await expect(signOut).toBeVisible();
   await signOut.getByRole("button", { name: "Keep editing" }).click();
   await expect(page.getByLabel("First Name", { exact: true })).toHaveValue("Discarded");
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await discardChanges.click();
   await expect(page.getByLabel("First Name", { exact: true })).toHaveValue("Integration");
-  await page.getByRole("button", { name: "Edit First Name" }).click();
+  await expect(save).toHaveCount(0);
+  await expect(page.getByLabel("First Name", { exact: true })).toBeFocused();
   await page.getByLabel("First Name", { exact: true }).fill("");
   await save.click();
   await expect(page.getByLabel("First Name", { exact: true })).toHaveAttribute("aria-invalid", "true");
   await page.getByLabel("First Name", { exact: true }).fill("Updated");
   await save.click();
   await expect(page.getByText("Profile updated.")).toBeVisible();
-  await expect(save).toBeDisabled();
+  await expect(save).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Open account menu" })).toHaveText(/Updated User/);
-  await page.getByRole("button", { name: "Support Tickets", exact: true }).click();
-  await expect(page.getByText("Admin can review ticket status, attachments, and conversations.", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Requests", exact: true }).click();
+  await expect(page.getByText("Requests people sent to IT, with their conversations and status.", { exact: true })).toBeVisible();
 });

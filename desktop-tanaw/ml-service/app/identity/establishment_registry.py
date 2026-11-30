@@ -7,11 +7,13 @@ import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime, time, timedelta
+from time import monotonic
 from typing import Any, Concatenate, Literal
 
 import numpy as np
 
 from app.attributes import SexEvidence
+from app.attributes.sex_estimator import SEX_VIEWS_KEY
 from app.identity.models import VisitorDecision, normalize_embedding
 from app.identity.unique_visitor_registry import UniqueVisitorRegistry
 from app.storage.local_database import LocalDatabase
@@ -65,7 +67,8 @@ class EstablishmentRegistry:
         self._registries: dict[tuple[str, int, str | None], UniqueVisitorRegistry] = {}
         self._gallery_versions: dict[UniqueVisitorRegistry, tuple[Any, ...]] = {}
         self._present_tracks: dict[int, tuple[datetime, set[str]]] = {}
-        self._last_track_refresh: dict[tuple[int, str], datetime] = {}
+        self._binding_tracks: dict[int, dict[str, int]] = {}
+        self._last_track_refresh: dict[tuple[int, str, bool], float] = {}
         # Successor physical track key -> (predecessor key, linked at).
         self._track_links: dict[str, tuple[str, datetime]] = {}
         self._last_sweep_at: datetime | None = None
@@ -78,50 +81,63 @@ class EstablishmentRegistry:
         camera_id: int,
         track_key: str,
         observed_at: datetime,
-        embedding: np.ndarray,
+        embedding: np.ndarray | None,
         model_name: str,
         quality_embedding: np.ndarray | None = None,
         quality_model_name: str | None = None,
         sex_evidence: SexEvidence | None = None,
         view_embedding: np.ndarray | None = None,
+        monotonic_at: float | None = None,
     ) -> None:
         """Enrich an existing doorway observation when usable appearance arrives late."""
         with self._lock:
-            key = (camera_id, track_key)
+            now = monotonic() if monotonic_at is None else monotonic_at
+            key = (camera_id, track_key, embedding is not None)
             previous = self._last_track_refresh.get(key)
-            if previous is not None and (observed_at - previous).total_seconds() < 1:
+            if previous is not None and now - previous < 1:
                 return
-            self._last_track_refresh[key] = observed_at
-            self._last_track_refresh = {
-                item: at
-                for item, at in self._last_track_refresh.items()
-                if (observed_at - at).total_seconds() < 60
-            }
             with self.database.connection() as db:
                 source = db.execute(
                     "select * from establishment_observations where track_key=? "
                     "and analysis_mode='entrance_exit' order by first_at desc,business_date desc limit 1",
                     (f"{camera_id}:{track_key}",),
                 ).fetchone()
-            if source is None or source["kind"] == "exit" or source["ended_at"] is not None:
-                return
-            self.observe(
-                observation_id=source["observation_id"],
-                camera_id=camera_id,
-                track_key=track_key,
-                analysis_mode="entrance_exit",
-                kind="entry",
-                qualified=True,
-                first_at=datetime.fromisoformat(source["first_at"]),
-                observed_at=observed_at,
-                embedding=embedding,
-                model_name=model_name,
-                quality_embedding=quality_embedding,
-                quality_model_name=quality_model_name,
-                sex_evidence=sex_evidence,
-                payload=json.loads(source["payload_json"]),
-                view_embedding=view_embedding,
-            )
+            if source is not None and source["kind"] != "exit" and source["ended_at"] is None:
+                first = datetime.fromisoformat(source["first_at"])
+                last = datetime.fromisoformat(source["last_at"])
+                if observed_at < last or (
+                    embedding is None
+                    and source["business_date"]
+                    != observed_at.astimezone(TIMEZONE).date().isoformat()
+                ):
+                    # Enrich the stored span if wall time went back. A refresh does not
+                    # create a crossing or re-date the original capture. Late quality-only
+                    # evidence also uses this span when it arrives after midnight.
+                    observed_at = last
+                self.observe(
+                    observation_id=source["observation_id"],
+                    camera_id=camera_id,
+                    track_key=track_key,
+                    analysis_mode="entrance_exit",
+                    kind="entry",
+                    qualified=True,
+                    first_at=first,
+                    observed_at=observed_at,
+                    embedding=embedding,
+                    model_name=model_name,
+                    quality_embedding=quality_embedding,
+                    quality_model_name=quality_model_name,
+                    sex_evidence=sex_evidence,
+                    payload=json.loads(source["payload_json"]),
+                    view_embedding=view_embedding,
+                )
+            self.database.after_commit(lambda: self._record_track_refresh(key, now))
+
+    def _record_track_refresh(self, key: tuple[int, str, bool], now: float) -> None:
+        self._last_track_refresh[key] = now
+        self._last_track_refresh = {
+            item: at for item, at in self._last_track_refresh.items() if now - at < 60
+        }
 
     @contextmanager
     def atomic(self) -> Iterator[None]:
@@ -143,6 +159,19 @@ class EstablishmentRegistry:
                 observed_at,
                 {f"{camera_id}:{key}" for key in track_keys},
             )
+
+    def retain_track_bindings(self, camera_id: int, track_keys: set[str]) -> None:
+        """Drop this camera's inactive cache entries. Observations keep the durable binding."""
+        with self._lock:
+            bound = self._binding_tracks.get(camera_id)
+            if not bound:
+                return
+            for key in bound.keys() - track_keys:
+                track_id = bound.pop(key)
+                for registry in self._registries.values():
+                    registry.forget_session_track(track_id)
+            if not bound:
+                self._binding_tracks.pop(camera_id)
 
     @_serialized
     def observe(
@@ -169,6 +198,7 @@ class EstablishmentRegistry:
         payload: dict[str, Any] | None = None,
         sex_evidence: SexEvidence | None = None,
         view_embedding: np.ndarray | None = None,
+        area_as_of: datetime | None = None,
     ) -> VisitorDecision:
         """Save one physical observation and resolve which visitor it shows.
 
@@ -183,9 +213,13 @@ class EstablishmentRegistry:
             )
         if ended_at is not None and not first <= timestamp(ended_at) <= at:
             raise ValueError("A visit endpoint must fall within its observation range.")
+        normalized = normalize_embedding(embedding) if embedding is not None else None
+        quality = normalize_embedding(quality_embedding) if quality_embedding is not None else None
         crossing = (
             self._unidentified_crossing_day(observation_id, observed_at)
-            if analysis_mode == "entrance_exit" and kind == "entry" and embedding is not None
+            if analysis_mode == "entrance_exit"
+            and kind == "entry"
+            and (normalized is not None or quality is not None)
             else None
         )
         if crossing is not None:
@@ -212,10 +246,21 @@ class EstablishmentRegistry:
                 sex_evidence=sex_evidence,
                 view_embedding=view_embedding,
             )
+        physical_key = track_key
         track_key = f"{camera_id}:{track_key}"
         business_date = observed_at.astimezone(TIMEZONE).date().isoformat()
-        normalized = normalize_embedding(embedding) if embedding is not None else None
         with self._lock, self.database.transaction() as db:
+            if area_as_of is not None and not self.repository.area_day_writable(
+                business_date, area_as_of
+            ):
+                return VisitorDecision(
+                    visitor_id=None,
+                    is_unique_entry=False,
+                    reid_score=None,
+                    reid_decision="closed_business_day",
+                    identity_confidence="pending",
+                    business_date=business_date,
+                )
             source = db.execute(
                 "select first_at,camera_id,track_key,kind from establishment_observations "
                 "where observation_id=? order by business_date limit 1",
@@ -228,7 +273,8 @@ class EstablishmentRegistry:
                     kind,
                 ):
                     raise ValueError("An observation ID cannot be reassigned to another source.")
-                first = source["first_at"]
+                if kind != "area_visit":
+                    first = source["first_at"]
             previous = db.execute(
                 "select * from establishment_observations where track_key=? and business_date=? "
                 "order by last_at desc limit 1",
@@ -244,8 +290,10 @@ class EstablishmentRegistry:
                 business_date=business_date,
             )
             finalized = False
+            observation_model = previous["model_name"] if previous else None
             if qualified and normalized is not None:
                 registry = self._registry(model_name, normalized.size, quality_model_name)
+                observation_model = f"{model_name}:{normalized.size}"
                 self._refresh_registry(registry, business_date, observed_at)
                 excluded = self._excluded_visitors(
                     track_key, at, business_date, entering=kind == "entry"
@@ -256,7 +304,11 @@ class EstablishmentRegistry:
                 physical_track = _track_id(track_key)
                 if registry.visitor_id_for_track(physical_track) is None:
                     # A track that resumed a lost one is the same person, whatever its score.
-                    linked = self._linked_visitor(db, track_key, business_date)
+                    # The observation is the durable binding after a restart. The
+                    # registry still checks that the visitor belongs to this model/day.
+                    linked = decision.visitor_id or self._linked_visitor(
+                        db, track_key, business_date
+                    )
                     if linked is not None and linked not in excluded:
                         registry.bind_track(physical_track, linked)
                 decision = registry.resolve_entry(
@@ -272,11 +324,32 @@ class EstablishmentRegistry:
                     finalize=ended_at is not None,
                     allow_new_identity=kind != "exit",
                 )
+                if registry.visitor_id_for_track(physical_track) is not None:
+                    self._binding_tracks.setdefault(camera_id, {})[physical_key] = physical_track
                 if decision.reid_decision == "track_existing" and quality_embedding is not None:
                     registry.record_quality_embedding_for_track(
                         _track_id(track_key), quality_embedding, observed_at
                     )
                 self._gallery_versions[registry] = self._gallery_signature(registry, business_date)
+            elif qualified and quality is not None and quality_model_name is not None:
+                decision, quality_model = self._resolve_quality_only(
+                    db,
+                    track_key,
+                    first,
+                    at,
+                    observed_at,
+                    business_date,
+                    model_name,
+                    quality_model_name,
+                    quality,
+                    decision,
+                    entering=kind == "entry",
+                )
+                observation_model = quality_model or observation_model
+            observation_payload = dict(payload or {})
+            observation_payload.pop(SEX_VIEWS_KEY, None)
+            if sex_evidence is not None and sex_evidence.views is not None:
+                observation_payload[SEX_VIEWS_KEY] = [sex_evidence.quality_head, sex_evidence.views]
             record = {
                 "observation_id": observation_id,
                 "business_date": business_date,
@@ -285,13 +358,7 @@ class EstablishmentRegistry:
                 "kind": kind,
                 "track_key": track_key,
                 "revision_id": revision_id,
-                "model_name": (
-                    f"{model_name}:{normalized.size}"
-                    if normalized is not None
-                    else previous["model_name"]
-                    if previous
-                    else None
-                ),
+                "model_name": observation_model,
                 "visitor_id": decision.visitor_id,
                 "identity_confidence": decision.identity_confidence,
                 "reid_decision": decision.reid_decision,
@@ -302,7 +369,7 @@ class EstablishmentRegistry:
                 "ended_at": timestamp(ended_at) if ended_at is not None else None,
                 "arrival_observed": int(arrival_observed),
                 "departure_observed": int(departure_observed),
-                "payload_json": json.dumps(payload or {}, sort_keys=True),
+                "payload_json": json.dumps(observation_payload, sort_keys=True),
                 # The track's latest male/female evidence replaces earlier, weaker evidence.
                 "sex_logit_sum": sex_evidence.logit_sum if sex_evidence else None,
                 "sex_weight": sex_evidence.weight if sex_evidence else 0.0,
@@ -317,6 +384,73 @@ class EstablishmentRegistry:
                 self.repository.reconcile_identities(business_date)
                 self.repository.mark_day_changed(business_date, observed_at)
             return decision
+
+    def _resolve_quality_only(
+        self,
+        db: Any,
+        track_key: str,
+        first: str,
+        at: str,
+        observed_at: datetime,
+        business_date: str,
+        model_name: str,
+        quality_model_name: str,
+        embedding: np.ndarray,
+        previous: VisitorDecision,
+        *,
+        entering: bool,
+    ) -> tuple[VisitorDecision, str | None]:
+        if previous.visitor_id is not None:
+            return previous, None
+        prefix = f"{model_name}@{IDENTITY_NAMESPACE}"
+        spaces = db.execute(
+            "select distinct v.model_name from visitor_identities v "
+            "join visitor_model_embeddings m on m.visitor_id=v.visitor_id "
+            "where v.business_date=? and v.expires_at>=? and v.identity_status!='merged' "
+            "and substr(v.model_name,1,length(?))=? and m.embedding_dim=? "
+            "and m.model_name=? || substr(v.model_name,length(?)+1)",
+            (
+                business_date,
+                at,
+                prefix,
+                prefix,
+                embedding.size,
+                f"{quality_model_name}@{IDENTITY_NAMESPACE}",
+                prefix,
+            ),
+        ).fetchall()
+        if len(spaces) != 1:
+            return previous, None
+        dimension = int(str(spaces[0]["model_name"]).removeprefix(prefix))
+        registry = self._registry(model_name, dimension, quality_model_name)
+        self._refresh_registry(registry, business_date, observed_at)
+        excluded = self._excluded_visitors(track_key, at, business_date, entering=entering)
+        if entering and first != at:
+            excluded.update(
+                self._just_entered_visitors(
+                    db, track_key, datetime.fromisoformat(first), business_date
+                )
+            )
+        # A late sample can arrive after the other person left. Use the event's
+        # observed span as well as the current co-visibility checks.
+        excluded.update(
+            str(row["visitor_id"])
+            for row in db.execute(
+                "select visitor_id from visitor_identities where business_date=? "
+                "and model_name=? and first_seen_at>=? "
+                "union select visitor_id from establishment_observations "
+                "where business_date=? and visitor_id is not null and track_key!=? "
+                "and last_at>=? and first_at<=?",
+                (business_date, registry.model_name, first, business_date, track_key, first, at),
+            )
+        )
+        visitor, score, reason = registry.match_quality_only(embedding, frozenset(excluded))
+        if visitor is None:
+            return VisitorDecision(None, False, score, reason, "pending", business_date), None
+        registry.bind_track(_track_id(track_key), visitor)
+        return VisitorDecision(visitor, False, score, reason, "high", business_date), (
+            f"{model_name}:{dimension}"
+        )
 
     def _unidentified_crossing_day(
         self, observation_id: str, observed_at: datetime
@@ -359,12 +493,14 @@ class EstablishmentRegistry:
         at = timestamp(observed_at)
         business_date = observed_at.astimezone(TIMEZONE).date().isoformat()
         with self._lock, self.database.transaction() as db:
-            self._track_links[successor] = (predecessor, observed_at)
+            previous_links = self._track_links
+            self.database.after_rollback(lambda: setattr(self, "_track_links", previous_links))
             self._track_links = {
                 key: link
-                for key, link in self._track_links.items()
+                for key, link in previous_links.items()
                 if (observed_at - link[1]).total_seconds() < TRACK_LINK_RETENTION_SECONDS
             }
+            self._track_links[successor] = (predecessor, observed_at)
             for registry in self._registries.values():
                 self._refresh_registry(registry, business_date, observed_at)
             visitor = self._linked_visitor(db, successor, business_date)
@@ -384,9 +520,12 @@ class EstablishmentRegistry:
                 if merged is None:
                     return None
                 visitor, changed = merged, True
+            track_id = _track_id(successor)
             for registry in self._registries.values():
-                if registry.visitor_id_for_track(_track_id(successor)) is None:
-                    registry.bind_track(_track_id(successor), visitor)
+                if registry.visitor_id_for_track(track_id) is None and registry.bind_track(
+                    track_id, visitor
+                ):
+                    self._binding_tracks.setdefault(camera_id, {})[track_key] = track_id
             changed |= self._bind_unidentified(
                 db, self._link_group(successor), visitor, business_date
             )
@@ -409,7 +548,7 @@ class EstablishmentRegistry:
                 and 0 <= (now - self._last_sweep_at).total_seconds() < MIN_SWEEP_INTERVAL_SECONDS
             ):
                 return False
-            self._last_sweep_at = now
+            self.database.after_commit(lambda: setattr(self, "_last_sweep_at", now))
             settled_yesterday = self._settle_previous_day(db, now)
             spaces = {
                 str(row["model_name"])
@@ -475,6 +614,9 @@ class EstablishmentRegistry:
         self, registry: UniqueVisitorRegistry, business_date: str, now: datetime
     ) -> None:
         """Reload a registry's gallery when the database changed, keeping its wait clocks."""
+        # Changes are private under the registry lock through SQLite commit. On rollback,
+        # reload from committed identities/observations, including stashed day bindings.
+        self.database.after_rollback(self._invalidate_galleries)
         if self._gallery_versions.get(registry) == self._gallery_signature(registry, business_date):
             return
         registry.refresh_gallery(None, now)
@@ -488,6 +630,12 @@ class EstablishmentRegistry:
                     str(row["visitor_id"]), datetime.fromisoformat(row["first_seen_at"])
                 )
         self._gallery_versions[registry] = self._gallery_signature(registry, business_date)
+
+    def _invalidate_galleries(self) -> None:
+        self._registries.clear()
+        self._gallery_versions.clear()
+        self._placeholder_keys.clear()
+        self._binding_tracks.clear()
 
     def _registry_for_space(self, db: Any, space: str, business_date: str) -> None:
         """The registry for a stored identity space, e.g. after a restart."""

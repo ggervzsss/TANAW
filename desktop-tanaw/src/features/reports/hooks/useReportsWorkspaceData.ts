@@ -13,11 +13,20 @@ import {
 import { useAuthStore } from "../../login/stores/auth-store";
 import { usePersistentIssue } from "../../toasts/services/persistent-issue";
 import { originsFromPayload } from "../model/daily-origins";
-import { countingFromPayload, getDemographicDraftKey, mergeReportHistory, reportFromCloudSubmission, reportFromLocalSubmission, type PreparedReportCounts } from "../model/report-workspace";
-import { listEnterpriseReportHistory } from "../services/report-history";
+import { useRealtimeEvent } from "../../realtime/realtime-context";
+import {
+  applyCloudReview,
+  countingFromPayload,
+  getDemographicDraftKey,
+  mergeReportHistory,
+  reportFromCloudSubmission,
+  reportFromLocalSubmission,
+  type PreparedReportCounts,
+} from "../model/report-workspace";
+import { listEnterpriseReportSubmissions } from "../services/report-history";
 import { isSameReportingMonth, reportingMonthKey } from "../utils/reporting-period";
 
-export function metricsFromEstablishment(summary: EstablishmentSummary): Metrics {
+function metricsFromEstablishment(summary: EstablishmentSummary): Metrics {
   return {
     entries: summary.movement_state === "unavailable" ? null : summary.entries,
     exits: summary.movement_state === "unavailable" ? null : summary.exits,
@@ -27,7 +36,7 @@ export function metricsFromEstablishment(summary: EstablishmentSummary): Metrics
   };
 }
 
-export function reportBaselineError(summary: EstablishmentSummary | null): string | null {
+function reportBaselineError(summary: EstablishmentSummary | null): string | null {
   if (!summary || summary.reconciliation_state === "not_collected") return "No observations have been collected for this reporting period.";
   if (summary.identification_state === "unavailable") return "The visitor estimate is unavailable for this reporting period.";
   return null;
@@ -109,9 +118,9 @@ export function useReportsWorkspaceData({ currentReportingPeriod, period, setRep
         })
       )
         throw new Error("Saved report data belongs to another establishment.");
-      let cloud: Awaited<ReturnType<typeof listEnterpriseReportHistory>> = [];
+      let cloud: Awaited<ReturnType<typeof listEnterpriseReportSubmissions>> = [];
       try {
-        cloud = await listEnterpriseReportHistory();
+        cloud = await listEnterpriseReportSubmissions();
       } catch {
         /* Local snapshots remain available offline. */
       }
@@ -127,6 +136,27 @@ export function useReportsWorkspaceData({ currentReportingPeriod, period, setRep
       if (sequence === ledgerSequence.current && useAuthStore.getState().user?.enterpriseId === enterpriseId) setLedgerError(error instanceof Error ? error.message : "Unable to load saved reports.");
     }
   }, [enterpriseId, setReportsHistory, timeFormat]);
+
+  /** Reads one month's report and review state from TANAW, for example right after a send. */
+  const refreshMonthReview = useCallback(
+    async (reportPeriod: string) => {
+      try {
+        const cloud = await listEnterpriseReportSubmissions(reportPeriod);
+        if (useAuthStore.getState().user?.enterpriseId !== enterpriseId) return;
+        const reports = cloud.filter((item) => !enterpriseId || item.enterpriseId === enterpriseId).map((item) => reportFromCloudSubmission(item, timeFormat));
+        setReportsHistory((current) => applyCloudReview(current, reports));
+      } catch {
+        /* The regular refresh tries again. */
+      }
+    },
+    [enterpriseId, setReportsHistory, timeFormat],
+  );
+
+  // Staff accepting or consolidating a report reaches this computer as a notification
+  // or a report event; the review state shown here follows it without waiting for the next poll.
+  useRealtimeEvent((event) => {
+    if (event.event_type.startsWith("report.") || event.event_type === "notification.created") void refreshLocalReports();
+  });
 
   useEffect(() => {
     void refreshLocalMetrics();
@@ -150,9 +180,10 @@ export function useReportsWorkspaceData({ currentReportingPeriod, period, setRep
     currentMetrics: current ? metricsFromEstablishment(current.current) : EMPTY,
     counting: current?.selected ?? null,
     pendingPeriodCounts: current?.periods ?? [],
-    metricsError: requestError ?? (current ? reportBaselineError(current.selected) : "Loading establishment summaries…"),
+    metricsError: requestError ?? (current ? reportBaselineError(current.selected) : "Loading this month's counts…"),
     loading: !current && !requestError,
     refreshLocalMetrics,
     refreshLocalReports,
+    refreshMonthReview,
   };
 }

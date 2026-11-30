@@ -1,12 +1,14 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from uuid import uuid4
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     Enum,
     Float,
@@ -82,6 +84,21 @@ class Account(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The sign-in before the latest one, shown to the owner so an unexpected sign-in stands out.
+    previous_login_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Two-step verification (authenticator app). The seeds are random values the authenticator
+    # key is derived from with the server secret (auth/secret_values.py); the key is never stored.
+    totp_secret_seed: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    totp_pending_secret_seed: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    totp_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The last accepted code's time step: a code is accepted once (RFC 6238, section 5.2).
+    totp_last_used_step: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # A JSON list of keyed hashes of the unused one-time recovery codes.
+    totp_recovery_code_hashes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    deactivated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    deactivated_by_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     enterprise_profile: Mapped[EnterpriseProfile | None] = relationship(
         back_populates="account",
         cascade="all, delete-orphan",
@@ -119,6 +136,10 @@ class EnterpriseProfile(Base):
     building_capacity: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
     gateway_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
     gateway_status: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    opening_hours_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_check_in_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -126,6 +147,34 @@ class EnterpriseProfile(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
     account: Mapped[Account] = relationship(back_populates="enterprise_profile")
+
+
+class EnterpriseClosure(Base):
+    """Dates a place is temporarily closed, so it is never shown as offline then."""
+
+    __tablename__ = "enterprise_closures"
+    __table_args__ = (
+        CheckConstraint("end_date >= start_date", name="ck_enterprise_closures_dates"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    enterprise_profile_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey(
+            "enterprise_profiles.account_id",
+            name="fk_enterprise_closures_enterprise_profile_id",
+            ondelete="CASCADE",
+        ),
+        index=True,
+        nullable=False,
+    )
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False)
+    reason: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    created_by_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
 
 
 class AccountEmailChangeRequest(Base):

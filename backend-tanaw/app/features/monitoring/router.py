@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -12,44 +13,64 @@ from app.features.accounts.enterprise import (
     enterprise_name,
     require_enterprise_profile,
 )
-from app.features.accounts.models import Account, AccountRole, AccountStatus, EnterpriseProfile
+from app.features.accounts.models import (
+    Account,
+    AccountRole,
+    AccountStatus,
+    EnterpriseProfile,
+    SystemConfiguration,
+)
+from app.features.accounts.opening_hours import local_time
+from app.features.activity_logs.service import get_actor_role_label
 from app.features.activity_logs.service import record_activity_log as record_operational_log
+from app.features.auth.system_settings import (
+    load_system_settings_values,
+    resolve_busy_alert_percent,
+)
 from app.features.monitoring.alerts import (
-    can_manage_operational_alert,
-    create_operational_alert,
-    evaluate_telemetry_alerts,
-    get_active_operational_alert,
-    list_operational_alerts,
-    resolve_operational_alert,
-    to_operational_alert_summary,
+    evaluate_busy_alert,
+    evaluate_camera_alerts,
+    list_live_alerts,
+    live_alerts_by_enterprise,
+    record_alert_events,
+    resolve_camera_wait_minutes,
+    utc_now,
 )
 from app.features.monitoring.backups import (
     DesktopBackupConflictError,
     get_desktop_backup,
     save_desktop_backup,
 )
-from app.features.monitoring.models import OperationalAlert
+from app.features.monitoring.health import (
+    find_enterprise,
+    get_enterprise_health,
+    get_enterprise_health_today,
+    list_enterprise_health,
+)
+from app.features.monitoring.live_status import load_current_closures, place_status
 from app.features.monitoring.schemas import (
     DesktopBackup,
     DesktopBackupSummary,
     DesktopBackupUpload,
+    DesktopConnectionGap,
+    DesktopEvent,
     DesktopTelemetryIngest,
-    OperationalAlertStatusUpdate,
+    EnterpriseHealthSummary,
+    EnterpriseHealthToday,
+    MapEnterpriseAlert,
+    MapEnterpriseSummary,
     OperationalAlertSummary,
     TelemetrySnapshotSummary,
     VisitorInsightRange,
     VisitorInsightsSummary,
+    VisitorRankingSummary,
 )
 from app.features.monitoring.telemetry import ingest_telemetry, list_latest_telemetry
-from app.features.monitoring.visitor_insights import get_visitor_insights
-from app.features.notifications.service import (
-    NOTIFY_CAMERA_SESSION_ERROR_KEY,
-    NOTIFY_GATEWAY_SERVICE_ERROR_KEY,
-    NOTIFY_SYNC_DELAY_KEY,
-    create_role_notifications,
-    mark_source_notifications_read,
-    system_setting_enabled,
+from app.features.monitoring.visitor_insights import (
+    InvalidInsightRangeError,
+    get_visitor_insights,
 )
+from app.features.monitoring.visitor_ranking import InvalidRankingRangeError, get_visitor_ranking
 
 router = APIRouter(prefix="/operational", tags=["monitoring"])
 
@@ -59,7 +80,6 @@ OperationalReadAccount = Annotated[
 EnterpriseAccount = Annotated[Account, Depends(require_roles({"enterprise"}))]
 AdminAccount = Annotated[Account, Depends(require_roles({"admin"}))]
 AlertReadAccount = Annotated[Account, Depends(require_roles({"admin", "it"}))]
-AlertManageAccount = Annotated[Account, Depends(require_roles({"admin", "it"}))]
 
 
 @router.post(
@@ -73,119 +93,82 @@ async def ingest_desktop_telemetry(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> TelemetrySnapshotSummary:
     snapshot = await ingest_telemetry(db, account, payload)
-    for event_type, alert_summary in await evaluate_telemetry_alerts(db, account, payload):
-        if event_type == "alert.created" and alert_summary.owner == "Admin":
-            await create_role_notifications(
-                db,
-                recipient_roles=[AccountRole.ADMIN],
-                title=f"{alert_summary.enterprise or alert_summary.requester} needs attention.",
-                message=alert_summary.summary,
-                notification_type="High Visitor Activity",
-                severity=alert_summary.severity,
-                actor=account,
-                source_type="operational.alert",
-                source_id=alert_summary.id,
-            )
-        if alert_summary.owner == "Admin":
-            await record_operational_log(
-                db,
-                category="Admin Operation",
-                severity=("Success" if event_type == "alert.resolved" else alert_summary.severity),
-                actor="TANAW",
-                actor_role="System",
-                action="Alert Resolved" if event_type == "alert.resolved" else "Alert Created",
-                target=alert_summary.enterprise or alert_summary.requester,
-                summary=alert_summary.summary,
-                source_id=alert_summary.id,
-                metadata={
-                    "alertType": alert_summary.type,
-                    "status": alert_summary.status,
-                },
-            )
-
-    sync_source_id = f"sync-failed:{account.id}"
-    existing_sync_alert = await get_active_operational_alert(
-        db, alert_type="Maintenance Request", source_id=sync_source_id
+    now = utc_now()
+    record = await db.scalar(select(SystemConfiguration).where(SystemConfiguration.id == "default"))
+    settings = load_system_settings_values(record)
+    events = await evaluate_busy_alert(
+        db, account, payload, now=now, trigger_percent=resolve_busy_alert_percent(settings)
     )
-    if payload.metrics.unsyncedEvents > 0 and await system_setting_enabled(
-        db, NOTIFY_SYNC_DELAY_KEY
-    ):
-        sync_alert = await create_operational_alert(
-            db,
-            alert_type="Maintenance Request",
-            severity="Warning",
-            requester=account.display_name,
-            enterprise=enterprise_name(account),
-            summary=(
-                f"{payload.metrics.unsyncedEvents} desktop record"
-                f"{'' if payload.metrics.unsyncedEvents == 1 else 's'} waiting to upload."
-            ),
-            required_action="Review the desktop app connection and retry the upload.",
-            resolution_mode="Remote Review",
-            owner="IT",
-            source_id=sync_source_id,
-        )
-        sync_alert_summary = to_operational_alert_summary(sync_alert)
-        if existing_sync_alert is None:
-            await notify_it_technical_issue(db, account, sync_alert_summary)
-    elif payload.metrics.unsyncedEvents == 0:
-        await resolve_and_publish_it_alert(
-            db,
-            alert_type="Maintenance Request",
-            source_id=sync_source_id,
-            recovery_message="Visitor data is uploading normally again.",
-        )
-
-    session_error_setting_key = (
-        NOTIFY_CAMERA_SESSION_ERROR_KEY
-        if payload.session.cameraId is not None or payload.session.cameraName
-        else NOTIFY_GATEWAY_SERVICE_ERROR_KEY
+    events += await evaluate_camera_alerts(
+        db, account, payload, now=now, wait_minutes=resolve_camera_wait_minutes(settings)
     )
-    session_source_id = f"telemetry:{account.id}:{payload.session.cameraId or 'gateway'}"
-    existing_session_alert = await get_active_operational_alert(
-        db, alert_type="Maintenance Request", source_id=session_source_id
-    )
-    if payload.session.error and await system_setting_enabled(db, session_error_setting_key):
-        maintenance_alert = await create_operational_alert(
-            db,
-            alert_type="Maintenance Request",
-            severity="Critical",
-            requester=account.display_name,
-            enterprise=enterprise_name(account),
-            summary=payload.session.error,
-            required_action="Review the camera or desktop app error and restore monitoring.",
-            resolution_mode="Remote Review",
-            owner="IT",
-            source_id=session_source_id,
-        )
-        maintenance_alert_summary = to_operational_alert_summary(maintenance_alert)
-        if existing_session_alert is None:
-            await notify_it_technical_issue(db, account, maintenance_alert_summary)
-            await record_operational_log(
-                db,
-                category="Enterprise Activity",
-                severity="Warning",
-                actor=enterprise_name(account),
-                actor_role="Enterprise Account",
-                action="Desktop Application Problem",
-                target=enterprise_name(account),
-                summary=f"{enterprise_name(account)} reported a desktop application problem: {payload.session.error}",
-                source_id=maintenance_alert.id,
-                metadata={
-                    "enterpriseId": snapshot.enterpriseId,
-                    "cameraName": snapshot.cameraName,
-                    "status": snapshot.status,
-                },
-            )
-    elif not payload.session.error:
-        await resolve_and_publish_it_alert(
-            db,
-            alert_type="Maintenance Request",
-            source_id=session_source_id,
-            recovery_message="The camera or desktop application is working normally again.",
-        )
-
+    await record_alert_events(db, events)
     return snapshot
+
+
+@router.post("/desktop/connection-gap", status_code=status.HTTP_204_NO_CONTENT)
+async def report_connection_gap(
+    payload: DesktopConnectionGap,
+    account: EnterpriseAccount,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    """The desktop app reports, once it reconnects, how long it could not reach TANAW."""
+    place = enterprise_name(account)
+    start = local_time(payload.startedAt).strftime("%I:%M %p").lstrip("0")
+    end = local_time(payload.endedAt).strftime("%I:%M %p").lstrip("0")
+    minutes = round((payload.endedAt - payload.startedAt).total_seconds() / 60)
+    summary = (
+        f"The desktop app at {place} could not connect from {start} to {end} (the app was running)."
+        if payload.appRunning
+        else f"The desktop app at {place} was closed from {start} to {end}."
+    )
+    await record_operational_log(
+        db,
+        group="Monitoring",
+        severity="Info",
+        actor=place,
+        actor_role="Enterprise Account",
+        action="Desktop App Offline",
+        target=place,
+        summary=summary,
+        source_id=account.id,
+        it_detail=f"Offline for {minutes} minutes. App running: {'yes' if payload.appRunning else 'no'}.",
+        metadata={"minutes": minutes, "appRunning": payload.appRunning},
+    )
+
+
+DESKTOP_EVENT_TEXT = {
+    "camera_added": ("Add Camera", "added the {camera} camera"),
+    "camera_removed": ("Remove Camera", "removed the {camera} camera"),
+    "camera_changed": ("Change Camera", "changed the {camera} camera's settings"),
+    "counting_area_changed": (
+        "Change Counting Area",
+        "changed the {camera} camera's counting area",
+    ),
+    "local_data_reset": ("Reset Desktop Data", "reset the data saved on its computer"),
+}
+
+
+@router.post("/desktop/events", status_code=status.HTTP_204_NO_CONTENT)
+async def report_desktop_event(
+    payload: DesktopEvent,
+    account: EnterpriseAccount,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> None:
+    place = enterprise_name(account)
+    action, text = DESKTOP_EVENT_TEXT[payload.type]
+    await record_operational_log(
+        db,
+        group="Settings & Maintenance",
+        severity="Warning" if payload.type == "local_data_reset" else "Info",
+        actor=place,
+        actor_role=get_actor_role_label(account),
+        action=action,
+        target=place,
+        summary=f"{place} {text.format(camera=payload.cameraName or 'a')}.",
+        source_id=account.id,
+        it_detail=payload.detail,
+    )
 
 
 @router.put(
@@ -214,55 +197,6 @@ async def get_enterprise_desktop_backup(
     return await get_desktop_backup(db, account)
 
 
-async def notify_it_technical_issue(
-    db: AsyncSession, actor: Account, alert: OperationalAlertSummary
-) -> None:
-    affected_name = alert.enterprise or alert.requester
-    await create_role_notifications(
-        db,
-        recipient_roles=[AccountRole.IT],
-        title=f"{affected_name} has a technical issue.",
-        message=f"{alert.summary} {alert.requiredAction}",
-        notification_type="Technical Issue",
-        severity=alert.severity,
-        actor=actor,
-        source_type="operational.alert",
-        source_id=alert.id,
-        replace_existing_for_source=True,
-    )
-
-
-async def resolve_and_publish_it_alert(
-    db: AsyncSession,
-    *,
-    alert_type: str,
-    source_id: str,
-    recovery_message: str,
-) -> None:
-    resolved = await resolve_operational_alert(
-        db,
-        alert_type=alert_type,
-        source_id=source_id,
-        recovery_message=recovery_message,
-    )
-    if resolved is None:
-        return
-    summary = to_operational_alert_summary(resolved)
-    await mark_source_notifications_read(db, source_type="operational.alert", source_id=summary.id)
-    await record_operational_log(
-        db,
-        category="System",
-        severity="Success",
-        actor="TANAW",
-        actor_role="System",
-        action="Technical Issue Resolved",
-        target=resolved.enterprise or resolved.requester,
-        summary=recovery_message,
-        source_id=resolved.id,
-        metadata={"alertType": resolved.alert_type, "status": resolved.status},
-    )
-
-
 @router.get("/visitor-insights", response_model=VisitorInsightsSummary)
 async def get_admin_visitor_insights(
     _: AdminAccount,
@@ -270,25 +204,56 @@ async def get_admin_visitor_insights(
     range_value: Annotated[VisitorInsightRange, Query(alias="range")] = "7d",
     enterprise_id: Annotated[str | None, Query(alias="enterpriseId")] = None,
     barangay: str | None = None,
+    start: Annotated[
+        date | None,
+        Query(description="First day, in Philippine time. Chooses the days instead of range."),
+    ] = None,
+    end: Annotated[
+        date | None,
+        Query(description="Last day, in Philippine time. Give it together with start."),
+    ] = None,
 ) -> VisitorInsightsSummary:
     if enterprise_id and barangay:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Choose either an establishment or a barangay insight scope.",
         )
-    return await get_visitor_insights(
-        db,
-        range_value,
-        enterprise_id=enterprise_id,
-        barangay=barangay,
-    )
+    try:
+        return await get_visitor_insights(
+            db,
+            range_value,
+            enterprise_id=enterprise_id,
+            barangay=barangay,
+            start=start,
+            end=end,
+        )
+    except InvalidInsightRangeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
 
 
-@router.get("/map-enterprises")
+@router.get("/visitor-insights/ranking", response_model=VisitorRankingSummary)
+async def get_admin_visitor_ranking(
+    _: AdminAccount,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    start: Annotated[date, Query(description="First day of the range, in Philippine time.")],
+    end: Annotated[date, Query(description="Last day of the range, in Philippine time.")],
+) -> VisitorRankingSummary:
+    """Visitors per enterprise for a date range, from monthly reports and camera counts."""
+    try:
+        return await get_visitor_ranking(db, start, end)
+    except InvalidRankingRangeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc)
+        ) from exc
+
+
+@router.get("/map-enterprises", response_model=list[MapEnterpriseSummary])
 async def list_map_enterprises(
     account: OperationalReadAccount,
     db: Annotated[AsyncSession, Depends(get_db)],
-) -> list[dict]:
+) -> list[MapEnterpriseSummary]:
     latest = {item.enterpriseId: item for item in await list_latest_telemetry(db, account)}
     statement = (
         select(Account)
@@ -303,39 +268,104 @@ async def list_map_enterprises(
     if account.role == AccountRole.ENTERPRISE:
         statement = statement.where(Account.id == account.id)
 
-    result = await db.scalars(statement)
-    enterprises = []
-    for enterprise in result:
+    accounts = list((await db.scalars(statement)).all())
+    now = utc_now()
+    closures = await load_current_closures(
+        db, [enterprise.id for enterprise in accounts], local_time(now).date()
+    )
+    alerts = await live_alerts_by_enterprise(db)
+    enterprises: list[MapEnterpriseSummary] = []
+    for enterprise in accounts:
         profile = require_enterprise_profile(enterprise)
         telemetry = latest.get(enterprise_identifier(enterprise))
+        place_alerts = alerts.get(enterprise.id, [])
+        live = place_status(profile, closures.get(enterprise.id, []), place_alerts, now)
         enterprises.append(
-            {
-                "id": profile.enterprise_id,
-                "name": profile.enterprise_name,
-                "barangay": profile.barangay or "Unassigned",
-                "category": attraction_category(
+            MapEnterpriseSummary(
+                id=profile.enterprise_id,
+                name=profile.enterprise_name,
+                barangay=profile.barangay or "Unassigned",
+                category=attraction_category(
                     profile.attraction_code, profile.attraction_description
                 ),
-                "fullAddress": profile.address or "Address not provided",
-                "lat": profile.latitude,
-                "lng": profile.longitude,
-                "totalLiveOccupancy": telemetry.currentOccupancy
+                fullAddress=profile.address or "Address not provided",
+                lat=profile.latitude,
+                lng=profile.longitude,
+                totalLiveOccupancy=telemetry.currentOccupancy
                 if telemetry and telemetry.gatewayStatus == "Connected"
                 else None,
-                "estimatedUniqueCount": telemetry.uniqueCount if telemetry else None,
-                "monitoringStatus": monitoring_status_from_telemetry(telemetry),
-                "occupancyStatus": occupancy_status_from_telemetry(
+                estimatedUniqueCount=telemetry.uniqueCount if telemetry else None,
+                monitoringStatus=monitoring_status_from_telemetry(telemetry),
+                occupancyStatus=occupancy_status_from_telemetry(
                     telemetry, profile.building_capacity
                 ),
-                "cameraMonitoring": telemetry.monitoring.model_dump() if telemetry else None,
-                "contact": enterprise.phone or enterprise.email,
-                "lastSync": telemetry.receivedAt.isoformat() if telemetry else None,
-                "gatewayStatus": telemetry.gatewayStatus
+                cameraMonitoring=telemetry.monitoring.model_dump() if telemetry else None,
+                contact=enterprise.phone or enterprise.email,
+                lastSync=telemetry.receivedAt.isoformat() if telemetry else None,
+                gatewayStatus=telemetry.gatewayStatus
                 if telemetry
                 else profile.gateway_status or "Not Linked",
-            }
+                pinState=live.pin_state,
+                openNow=live.open_now,
+                offlineSince=live.offline_since,
+                closedReason=live.closed_reason,
+                alerts=[
+                    MapEnterpriseAlert(
+                        type=alert.alert_type,  # type: ignore[arg-type]
+                        camera=alert.camera,
+                        summary=alert.summary,
+                        startedAt=alert.active_at or alert.started_at,
+                    )
+                    for alert in place_alerts
+                ],
+            )
         )
     return enterprises
+
+
+@router.get("/enterprise-health", response_model=list[EnterpriseHealthSummary])
+async def list_enterprise_health_summaries(
+    _: AlertReadAccount,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> list[EnterpriseHealthSummary]:
+    """Every enterprise account's desktop app and cameras, invited and deactivated included."""
+    return await list_enterprise_health(db, utc_now())
+
+
+async def _health_enterprise(db: AsyncSession, enterprise_id: str) -> Account:
+    account = await find_enterprise(db, enterprise_id)
+    if account is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Enterprise not found.")
+    return account
+
+
+@router.get(
+    "/enterprise-health/{enterprise_id}",
+    response_model=EnterpriseHealthSummary,
+    responses={status.HTTP_404_NOT_FOUND: {"description": "No enterprise has this ID."}},
+)
+async def get_enterprise_health_summary(
+    enterprise_id: str,
+    _: AlertReadAccount,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> EnterpriseHealthSummary:
+    account = await _health_enterprise(db, enterprise_id)
+    return await get_enterprise_health(db, account, utc_now())
+
+
+@router.get(
+    "/enterprise-health/{enterprise_id}/today",
+    response_model=EnterpriseHealthToday,
+    responses={status.HTTP_404_NOT_FOUND: {"description": "No enterprise has this ID."}},
+)
+async def get_enterprise_health_strip(
+    enterprise_id: str,
+    _: AlertReadAccount,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> EnterpriseHealthToday:
+    """Each camera's day so far, hour by hour, from today's check-ins and the opening hours."""
+    account = await _health_enterprise(db, enterprise_id)
+    return await get_enterprise_health_today(db, account, utc_now())
 
 
 @router.get("/alerts", response_model=list[OperationalAlertSummary])
@@ -343,50 +373,8 @@ async def list_alerts(
     account: AlertReadAccount,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> list[OperationalAlertSummary]:
-    return await list_operational_alerts(db, account)
-
-
-@router.patch("/alerts/{alert_code}/status", response_model=OperationalAlertSummary)
-async def update_alert_status(
-    alert_code: str,
-    payload: OperationalAlertStatusUpdate,
-    actor: AlertManageAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
-) -> OperationalAlertSummary:
-    alert = await db.scalar(
-        select(OperationalAlert).where(OperationalAlert.alert_code == alert_code)
-    )
-    if alert is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert not found.")
-    if not can_manage_operational_alert(actor, alert):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="This situation is assigned to a different account type.",
-        )
-    previous_status = alert.status
-    alert.status = payload.status
-    await db.flush()
-    await db.refresh(alert)
-    alert_summary = to_operational_alert_summary(alert)
-    if payload.status == "Resolved":
-        await mark_source_notifications_read(
-            db, source_type="operational.alert", source_id=alert_summary.id
-        )
-    actor_role = "Admin" if actor.role == AccountRole.ADMIN else "IT Personnel"
-    activity_category = "Admin Operation" if actor.role == AccountRole.ADMIN else "IT Activity"
-    await record_operational_log(
-        db,
-        category=activity_category,
-        severity="Success" if payload.status == "Resolved" else "Info",
-        actor=actor.display_name,
-        actor_role=actor_role,
-        action=f"Alert {payload.status}",
-        target=alert.enterprise or alert.requester,
-        summary=f"{actor.display_name} marked {alert.alert_code} as {payload.status}.",
-        source_id=alert.id,
-        metadata={"previousStatus": previous_status, "newStatus": payload.status},
-    )
-    return alert_summary
+    """Every alert happening now: busier than usual, and cameras not counting."""
+    return await list_live_alerts(db, account)
 
 
 def monitoring_status_from_telemetry(

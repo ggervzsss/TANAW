@@ -1,10 +1,13 @@
+import builtins
 import re
 from datetime import date, datetime
+from datetime import date as datetime_date
 from ipaddress import IPv4Address
 from typing import Any, Literal
 from urllib.parse import parse_qsl, urlsplit
+from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
 MAX_TELEMETRY_CAMERA_ITEMS = 32
 MAX_TELEMETRY_SERIALIZED_BYTES = 256 * 1024
@@ -50,6 +53,7 @@ class DesktopHealthSummary(BaseModel):
 
 CameraMonitoringState = Literal["not_configured", "stopped", "partial", "running", "error"]
 CameraRuntimeState = Literal["stopped", "starting", "running", "error"]
+CameraAnalysisMode = Literal["entrance_exit", "open_space"]
 
 
 class DesktopCameraMonitoringItem(BaseModel):
@@ -58,6 +62,8 @@ class DesktopCameraMonitoringItem(BaseModel):
     status: CameraRuntimeState
     running: bool = False
     error: str | None = Field(default=None, max_length=1000)
+    mode: CameraAnalysisMode | None = None
+    brand: str | None = Field(default=None, max_length=40)
 
 
 class DesktopCameraMonitoringSummary(BaseModel):
@@ -73,9 +79,17 @@ class DesktopCameraMonitoringSummary(BaseModel):
     )
 
 
+class DesktopAppSummary(BaseModel):
+    """Which desktop app build sent the check-in, and on which computer."""
+
+    version: str = Field(min_length=1, max_length=40)
+    computerName: str | None = Field(default=None, max_length=120)
+
+
 class DesktopTelemetryIngest(BaseModel):
     deviceId: str | None = Field(default=None, max_length=120)
     capturedAt: datetime | None = None
+    app: DesktopAppSummary | None = None
     metrics: DesktopMetricsSummary
     session: DesktopSessionSummary = Field(default_factory=DesktopSessionSummary)
     health: DesktopHealthSummary = Field(default_factory=DesktopHealthSummary)
@@ -162,8 +176,40 @@ class VisitorInsightEnterprise(BaseModel):
     activityLevel: VisitorActivityLevel
 
 
+class VisitorRankingEnterprise(BaseModel):
+    enterpriseId: str
+    enterpriseName: str
+    barangay: str
+    category: str
+    visitors: int = Field(ge=0)
+
+
+class VisitorRankingSummary(BaseModel):
+    """Visitors per enterprise for a date range, for ranking enterprises, barangays or categories."""
+
+    start: date
+    end: date
+    reportMonths: list[str] = Field(
+        description="Whole past months, as YYYY-MM, counted from monthly reports."
+    )
+    cameraDays: int = Field(ge=0, description="Days counted from camera counts, today included.")
+    includesToday: bool
+    uncoveredDays: int = Field(
+        ge=0, description="Days older than the camera history without a monthly report."
+    )
+    enterprises: list[VisitorRankingEnterprise]
+
+
 class VisitorInsightsSummary(BaseModel):
-    range: VisitorInsightRange
+    range: VisitorInsightRange | None = Field(
+        description="The preset range, or null when start and end chose the days."
+    )
+    start: date | None = Field(
+        default=None, description="First day asked for, in Philippine time, when chosen by date."
+    )
+    end: date | None = Field(
+        default=None, description="Last day asked for, in Philippine time, when chosen by date."
+    )
     scopeType: VisitorInsightScope
     scopeId: str | None = None
     scopeName: str
@@ -178,39 +224,157 @@ class VisitorInsightsSummary(BaseModel):
     lastUpdatedAt: datetime | None = None
 
 
-OperationalAlertUrgency = Literal["Normal", "Important", "Urgent"]
-
-
 class OperationalAlertSummary(BaseModel):
+    """A live alert, as the topbar alert icon, the map and the Alerts section show it."""
+
     id: str
-    type: Literal[
-        "Maintenance Request",
-        "Password Reset Request",
-        "Submission Delay",
-        "Foot Traffic Alert",
-        "Occupancy Spike",
-        "Failed Login Threshold",
-    ]
-    severity: Literal["Info", "Warning", "Critical"]
-    urgency: OperationalAlertUrgency
-    enterprise: str | None = None
-    requester: str
+    type: Literal["Busier Than Usual", "Camera Not Counting"]
+    severity: Literal["Warning", "Critical"]
+    status: Literal["Pending", "Active", "Ended"]
+    enterpriseId: str | None = None
+    enterpriseName: str | None = None
+    camera: str | None = None
     summary: str
-    requiredAction: str
-    resolutionMode: Literal[
-        "On-site Visit Required",
-        "In-system Action",
-        "Staff Follow-up",
-        "Remote Review",
-        "Admin Monitoring",
-    ]
-    status: Literal["New", "In Review", "Resolved"]
-    owner: Literal["IT", "Admin", "System"]
-    time: str
+    """The plain sentence everyone sees."""
+    detail: str | None = None
+    """Technical details for IT, such as the error and the last count. Left out for the Admin."""
+    startedAt: datetime
+    endedAt: datetime | None = None
 
 
-class OperationalAlertStatusUpdate(BaseModel):
-    status: Literal["New", "In Review", "Resolved"]
+MapPinState = Literal["normal", "busy", "camera", "offline", "closed"]
+
+
+class MapEnterpriseAlert(BaseModel):
+    type: Literal["Busier Than Usual", "Camera Not Counting"]
+    camera: str | None = None
+    summary: str
+    startedAt: datetime
+
+
+class MapEnterpriseSummary(BaseModel):
+    id: str
+    name: str
+    barangay: str
+    category: str
+    fullAddress: str
+    lat: float | None = None
+    lng: float | None = None
+    totalLiveOccupancy: int | None = None
+    estimatedUniqueCount: int | None = None
+    monitoringStatus: str
+    occupancyStatus: str
+    cameraMonitoring: dict[str, object] | None = None
+    contact: str
+    lastSync: str | None = None
+    gatewayStatus: str
+    pinState: MapPinState
+    """normal, busy (yellow), camera (red), offline (gray) or closed (faded)."""
+    openNow: bool
+    offlineSince: datetime | None = None
+    closedReason: str | None = None
+    alerts: list[MapEnterpriseAlert] = Field(default_factory=list)
+
+
+EnterpriseAccountState = Literal["active", "invited", "expired", "deactivated"]
+DesktopAppStatus = Literal["online", "delayed", "offline", "not_set_up"]
+CameraHealthStatus = Literal["counting", "not_counting", "starting", "stopped"]
+CameraHourState = Literal["counting", "gaps", "down", "closed", "future"]
+
+
+class EnterpriseAppHealth(BaseModel):
+    status: DesktopAppStatus
+    """online under 2 minutes, delayed up to 10, offline after that or on a desktop error.
+
+    A place that is closed, or whose account is not active, is never delayed or offline.
+    """
+    lastDataAt: datetime | None = None
+    version: str | None = None
+    latestVersion: str | None = None
+    computerName: str | None = None
+
+
+class CameraHealth(BaseModel):
+    id: str
+    name: str
+    mode: CameraAnalysisMode | None = None
+    brand: str | None = None
+    status: CameraHealthStatus
+    since: datetime | None = None
+    note: str | None = None
+
+
+class EnterpriseCameraHealth(BaseModel):
+    total: int = Field(ge=0)
+    counting: int = Field(ge=0)
+    list: builtins.list[CameraHealth] = Field(default_factory=builtins.list)
+
+
+class EnterpriseHealthSummary(BaseModel):
+    """How one enterprise's desktop app and cameras are doing, for IT."""
+
+    accountId: str
+    enterpriseId: str
+    name: str
+    barangay: str | None = None
+    category: str
+    accountState: EnterpriseAccountState
+    app: EnterpriseAppHealth
+    openNow: bool | None = None
+    closedReason: str | None = None
+    cameras: EnterpriseCameraHealth
+
+
+class CameraHourSlot(BaseModel):
+    hour: int = Field(ge=0, le=23)
+    state: CameraHourState
+
+
+class CameraDayStrip(BaseModel):
+    id: str
+    name: str
+    mode: CameraAnalysisMode | None = None
+    brand: str | None = None
+    slots: builtins.list[CameraHourSlot]
+    dropCount: int = Field(ge=0)
+    note: str
+
+
+class EnterpriseHealthToday(BaseModel):
+    """Each camera's day so far, one slot per hour of the opening window (Philippine time)."""
+
+    date: datetime_date
+    openFrom: str | None = Field(default=None, description="HH:MM, or null when closed all day.")
+    openTo: str | None = Field(default=None, description="HH:MM, or null when closed all day.")
+    hours: builtins.list[int]
+    cameras: builtins.list[CameraDayStrip]
+
+
+class DesktopConnectionGap(BaseModel):
+    """A period the desktop app could not reach TANAW, reported once it reconnects."""
+
+    startedAt: datetime
+    endedAt: datetime
+    appRunning: bool
+
+    @model_validator(mode="after")
+    def ends_after_start(self) -> DesktopConnectionGap:
+        if self.endedAt <= self.startedAt:
+            raise ValueError("The connection gap must end after it starts.")
+        return self
+
+
+DesktopEventType = Literal[
+    "camera_added", "camera_removed", "camera_changed", "counting_area_changed", "local_data_reset"
+]
+
+
+class DesktopEvent(BaseModel):
+    """Something the enterprise changed in the desktop app, recorded in Activity."""
+
+    type: DesktopEventType
+    cameraName: str | None = Field(default=None, max_length=120)
+    detail: str | None = Field(default=None, max_length=500)
 
 
 DESKTOP_BACKUP_SCHEMA_VERSION = 1
@@ -378,10 +542,25 @@ class DesktopBackupCamera(_StrictBackupModel):
         return self
 
 
-class DesktopBackupUpload(BaseModel):
+class DesktopBackupDoorwayCheckpoint(_StrictBackupModel):
+    """Shared Entry / Exit balance and inclusive event-time cutoff for a Manila business day."""
+
+    version: Literal[1]
+    businessDate: date
+    balance: int = Field(ge=0, strict=True)
+    throughAt: AwareDatetime
+
+    @model_validator(mode="after")
+    def validate_business_date(self) -> DesktopBackupDoorwayCheckpoint:
+        if self.throughAt.astimezone(ZoneInfo("Asia/Manila")).date() != self.businessDate:
+            raise ValueError("The doorway cutoff must fall on its business date.")
+        return self
+
+
+class _DesktopBackupContents(BaseModel):
     """Unsubmitted report data and camera settings, without passwords or raw tracking data."""
 
-    schemaVersion: Literal[1]
+    schemaVersion: Literal[1, 2]
     deviceId: str | None = Field(default=None, max_length=120)
     capturedAt: datetime
     # The server revision this desktop last restored or saved, or None when it has
@@ -394,9 +573,12 @@ class DesktopBackupUpload(BaseModel):
         default_factory=list, max_length=MAX_BACKUP_SUBMISSIONS
     )
     cameras: list[DesktopBackupCamera] = Field(default_factory=list, max_length=MAX_BACKUP_CAMERAS)
+    doorwayCheckpoint: DesktopBackupDoorwayCheckpoint | None = None
 
     @model_validator(mode="after")
-    def validate_backup(self) -> DesktopBackupUpload:
+    def validate_backup(self) -> _DesktopBackupContents:
+        if self.schemaVersion == 1 and self.doorwayCheckpoint is not None:
+            raise ValueError("Doorway checkpoints require backup format 2.")
         dates = [day.businessDate for day in self.days]
         if len(dates) != len(set(dates)):
             raise ValueError("Each backed-up day must appear once.")
@@ -410,6 +592,15 @@ class DesktopBackupUpload(BaseModel):
         camera_ids = [camera.id for camera in self.cameras]
         if len(camera_ids) != len(set(camera_ids)):
             raise ValueError("Each backed-up camera must appear once.")
+        return self
+
+
+class DesktopBackupUpload(_DesktopBackupContents):
+    schemaVersion: Literal[2]
+
+    @model_validator(mode="after")
+    def validate_upload_size(self) -> DesktopBackupUpload:
+        # The server adds its own metadata on read. Apply the limit to the upload only.
         serialized_size = len(self.model_dump_json().encode("utf-8"))
         if serialized_size > MAX_BACKUP_SERIALIZED_BYTES:
             raise ValueError(
@@ -419,7 +610,7 @@ class DesktopBackupUpload(BaseModel):
         return self
 
 
-class DesktopBackup(DesktopBackupUpload):
+class DesktopBackup(_DesktopBackupContents):
     # The establishment this copy belongs to, so the desktop can check it before restoring.
     enterpriseId: str
     revision: int = Field(ge=1)

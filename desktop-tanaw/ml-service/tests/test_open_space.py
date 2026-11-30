@@ -72,7 +72,7 @@ def test_gap_and_restart_never_create_false_completion() -> None:
     for at in range(1, 5):
         t.update({1: (0.5, 0.5)}, float(at))
     t.update({}, 4.5)
-    assert t.snapshot()["presence"] == 0
+    assert t.snapshot()["presence"] == 1
     assert t.snapshot()["temporarily_missing"] == 1
     t.update({1: (0.5, 0.5)}, 5)
     assert t.active_records()[0]["uncertain_gap_count"] == 1

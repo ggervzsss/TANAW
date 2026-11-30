@@ -1,8 +1,10 @@
 import asyncio
 import threading
+import time
 import unittest
 from collections.abc import AsyncGenerator
 from contextlib import ExitStack
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import cast
 from unittest.mock import patch
@@ -158,3 +160,237 @@ class LiveCameraStreamTest(unittest.IsolatedAsyncioTestCase):
             assert frame is not None
             self.assertEqual(frame.shape, (72, 112, 3))
             np.testing.assert_allclose(frame[44, 25], color, atol=3)
+
+
+def test_capture_converts_frames_only_for_a_waiting_loop_or_a_raw_viewer(tmp_path: Path) -> None:
+    from support.cameras import processing_session
+
+    manager = CameraProcessingManager(str(tmp_path), camera_id=1)
+    try:
+        session = processing_session(1, camera_id=1)
+        manager._active_session = session
+        # Before the first frame, capture always converts one.
+        assert manager._capture_wants_frame(session)
+        manager._publish_raw_frame(session, np.zeros((72, 112, 3), dtype=np.uint8))
+        # Busy processing and nobody watching: the newest frame is enough.
+        assert not manager._capture_wants_frame(session)
+        manager._processing_waiting = True
+        assert manager._capture_wants_frame(session)
+        manager._processing_waiting = False
+        # A raw preview viewer gets frames at the preview rate.
+        manager._raw_demand_at = time.monotonic()
+        manager._viewer_grant_at = time.monotonic() - 1.0
+        assert manager._capture_wants_frame(session)
+        # A session that is no longer current never wants frames.
+        assert not manager._capture_wants_frame(processing_session(2, camera_id=1))
+    finally:
+        manager._active_session = None
+        manager.close()
+
+
+def test_raw_preview_viewers_share_one_jpeg_per_frame(tmp_path: Path) -> None:
+    from support.cameras import processing_session
+
+    manager = CameraProcessingManager(str(tmp_path), camera_id=1)
+    try:
+        session = processing_session(1, camera_id=1)
+        manager._active_session = session
+        manager._publish_raw_frame(session, np.zeros((72, 112, 3), dtype=np.uint8))
+        encodes: list[int] = []
+        encode = manager._frame_renderer.encode_frame
+
+        def counting_encode(frame: np.ndarray) -> bytes:
+            encodes.append(1)
+            return encode(frame)
+
+        with patch.object(manager._frame_renderer, "encode_frame", counting_encode):
+            first, cursor = manager.wait_for_stream_frame((-1, 0), 0.5, overlay=False)
+            second, again = manager.wait_for_stream_frame((-1, 0), 0.5, overlay=False)
+        assert first is not None and first == second and cursor == again
+        assert len(encodes) == 1
+    finally:
+        manager._active_session = None
+        manager.close()
+
+
+def test_a_frame_left_in_the_slot_through_an_inference_is_not_analysed(tmp_path: Path) -> None:
+    from support.cameras import processing_session
+
+    manager = CameraProcessingManager(str(tmp_path), camera_id=1)
+    try:
+        session = processing_session(1, camera_id=1)
+        manager._active_session = session
+        manager._source_interval = 0.05  # a 20 fps camera
+        frame = np.zeros((72, 112, 3), dtype=np.uint8)
+        manager._publish_raw_frame(session, frame, time.monotonic() - 1.5)
+        with manager._lock:
+            assert not manager._fresh_frame_ready_locked(0)
+        manager._publish_raw_frame(session, frame, time.monotonic())
+        with manager._lock:
+            assert manager._fresh_frame_ready_locked(0)
+        # Before the camera's rate is known, a fixed allowance applies.
+        manager._source_interval = None
+        manager._publish_raw_frame(session, frame, time.monotonic() - 0.4)
+        with manager._lock:
+            assert manager._fresh_frame_ready_locked(0)
+        manager._publish_raw_frame(session, frame, time.monotonic() - 0.6)
+        with manager._lock:
+            assert not manager._fresh_frame_ready_locked(0)
+    finally:
+        manager._active_session = None
+        manager.close()
+
+
+def test_concurrent_raw_viewers_share_a_single_encode(tmp_path: Path) -> None:
+    from support.cameras import processing_session
+
+    manager = CameraProcessingManager(str(tmp_path), camera_id=1)
+    try:
+        session = processing_session(1, camera_id=1)
+        manager._active_session = session
+        manager._publish_raw_frame(session, np.zeros((72, 112, 3), dtype=np.uint8))
+        encoding = threading.Event()
+        release = threading.Event()
+        encodes: list[int] = []
+        encode = manager._frame_renderer.encode_frame
+
+        def slow_encode(frame: np.ndarray) -> bytes:
+            encodes.append(1)
+            encoding.set()
+            release.wait(5)
+            return encode(frame)
+
+        results: list[bytes | None] = []
+        with patch.object(manager._frame_renderer, "encode_frame", slow_encode):
+            first = threading.Thread(
+                target=lambda: results.append(
+                    manager.wait_for_stream_frame((-1, 0), 1.0, overlay=False)[0]
+                )
+            )
+            first.start()
+            assert encoding.wait(5)
+            second = threading.Thread(
+                target=lambda: results.append(
+                    manager.wait_for_stream_frame((-1, 0), 1.0, overlay=False)[0]
+                )
+            )
+            second.start()
+            time.sleep(0.1)
+            release.set()
+            first.join(5)
+            second.join(5)
+        assert len(encodes) == 1
+        assert len(results) == 2 and results[0] == results[1] is not None
+    finally:
+        manager._active_session = None
+        manager.close()
+
+
+def test_raw_viewer_demand_ends_when_the_viewer_disconnects(tmp_path: Path) -> None:
+    from support.cameras import processing_session
+
+    manager = CameraProcessingManager(str(tmp_path), camera_id=1)
+    try:
+        session = processing_session(1, camera_id=1)
+        manager._active_session = session
+        manager._publish_raw_frame(session, np.zeros((72, 112, 3), dtype=np.uint8))
+        manager._viewer_grant_at = time.monotonic() - 1.0
+        manager.raw_viewer_started()
+        assert manager._capture_wants_frame(session)
+        manager.raw_viewer_stopped()
+        manager._viewer_grant_at = time.monotonic() - 1.0
+        assert not manager._capture_wants_frame(session)
+    finally:
+        manager._active_session = None
+        manager.close()
+
+
+def test_a_queued_raw_viewer_never_replaces_a_newer_cached_frame(tmp_path: Path) -> None:
+    from support.cameras import processing_session
+
+    manager = CameraProcessingManager(str(tmp_path), camera_id=1)
+    try:
+        session = processing_session(1, camera_id=1)
+        manager._active_session = session
+        frame = np.zeros((72, 112, 3), dtype=np.uint8)
+        manager._publish_raw_frame(session, frame)
+        encoding, release = threading.Event(), threading.Event()
+        encode = manager._frame_renderer.encode_frame
+        calls: list[int] = []
+
+        def slow_first(image: np.ndarray) -> bytes:
+            calls.append(1)
+            if len(calls) == 1:
+                encoding.set()
+                release.wait(5)
+            return encode(image)
+
+        results: list[tuple[int, int]] = []
+        with patch.object(manager._frame_renderer, "encode_frame", slow_first):
+            first = threading.Thread(
+                target=lambda: results.append(
+                    manager.wait_for_stream_frame((-1, 0), 1.0, False, True)[1]
+                )
+            )
+            first.start()
+            assert encoding.wait(5)
+            # A newer frame arrives while the first viewer is still encoding frame 1.
+            manager._publish_raw_frame(session, frame)
+            second = threading.Thread(
+                target=lambda: results.append(
+                    manager.wait_for_stream_frame((-1, 0), 1.0, False, True)[1]
+                )
+            )
+            second.start()
+            time.sleep(0.1)
+            release.set()
+            first.join(5)
+            second.join(5)
+        cached = manager._raw_jpeg
+        assert cached is not None and cached[0][1] == 2
+        assert max(results) == cached[0]
+    finally:
+        manager._active_session = None
+        manager.close()
+
+
+def test_raw_subscribers_do_not_extend_the_direct_request_window(tmp_path: Path) -> None:
+    from support.cameras import processing_session
+
+    manager = CameraProcessingManager(str(tmp_path), camera_id=1)
+    try:
+        session = processing_session(1, camera_id=1)
+        manager._active_session = session
+        manager._publish_raw_frame(session, np.zeros((72, 112, 3), dtype=np.uint8))
+        manager.wait_for_stream_frame((-1, 0), 0.2, False, True)
+        assert manager._raw_demand_at is None
+        manager.wait_for_stream_frame((-1, 0), 0.2, False)
+        assert manager._raw_demand_at is not None
+    finally:
+        manager._active_session = None
+        manager.close()
+
+
+def test_a_raw_viewer_gets_every_frame_from_a_source_slower_than_the_preview_rate(
+    tmp_path: Path,
+) -> None:
+    from support.cameras import processing_session
+
+    manager = CameraProcessingManager(str(tmp_path), camera_id=1)
+    try:
+        session = processing_session(1, camera_id=1, stream_fps=24.0)
+        manager._active_session = session
+        manager._publish_raw_frame(session, np.zeros((72, 112, 3), dtype=np.uint8))
+        manager.raw_viewer_started()
+        # A 20 fps camera: grabs 50 ms apart, against a 41.7 ms preview interval.
+        start = time.monotonic()
+        granted = []
+        for index in range(5):
+            with patch(
+                "app.camera.camera_manager.time.monotonic", return_value=start + 0.05 * index
+            ):
+                granted.append(manager._capture_wants_frame(session))
+        assert granted == [True] * 5
+    finally:
+        manager._active_session = None
+        manager.close()

@@ -10,6 +10,7 @@ from app.api.router import api_router
 from app.api.system_router import router as system_router
 from app.core.config import Settings, get_settings
 from app.core.http_security import apply_security_headers
+from app.core.request_context import RequestContextMiddleware
 from app.db.migrations import validate_database_migration_head
 from app.db.session import AsyncSessionLocal, engine
 from app.features.accounts.location_search_runtime import (
@@ -23,6 +24,7 @@ from app.features.maintenance.runtime import (
     start_retention_cleanup_worker,
     stop_retention_cleanup_worker,
 )
+from app.features.monitoring.runtime import start_monitoring_worker, stop_monitoring_worker
 from app.features.realtime.runtime import start_realtime_runtime, stop_realtime_runtime
 
 # PUT is needed by the desktop backup upload; OPTIONS answers preflights.
@@ -47,11 +49,13 @@ def create_lifespan(
         await initialize_location_search_runtime(settings)
         await start_email_outbox_worker(settings)
         await start_retention_cleanup_worker(settings)
+        await start_monitoring_worker(session_factory)
         await start_realtime_runtime(settings)
         try:
             yield
         finally:
             await stop_realtime_runtime()
+            await stop_monitoring_worker()
             await stop_retention_cleanup_worker()
             await stop_email_outbox_worker()
             await close_email_runtime()
@@ -79,6 +83,7 @@ def create_app(
         allow_methods=list(CORS_ALLOWED_METHODS),
         allow_headers=list(CORS_ALLOWED_HEADERS),
     )
+    application.add_middleware(RequestContextMiddleware)
 
     @application.middleware("http")
     async def security_headers_middleware(

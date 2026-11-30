@@ -1,7 +1,11 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Iterable, Sequence
 from typing import cast
 
-from app.features.reporting.errors import InvalidReportWorkflowError
+from app.features.reporting.errors import (
+    DuplicateReportPeriodError,
+    InvalidReportWorkflowError,
+    ReportAlreadyConsolidatedError,
+)
 from app.features.reporting.models import EnterpriseReportSubmission
 from app.features.reporting.periods import reporting_period_key
 from app.features.reporting.schemas import (
@@ -9,32 +13,44 @@ from app.features.reporting.schemas import (
 )
 
 FINAL_REPORT_ARCHIVED_STATUS = "Archived"
-FINAL_REPORT_RETURNED_STATUS = "Returned for Revision"
-FINAL_REPORT_RESTORABLE_STATUSES = {"Draft", "Finalized", FINAL_REPORT_RETURNED_STATUS}
+FINAL_REPORT_DRAFT_STATUS = "Draft"
+FINAL_REPORT_FINALIZED_STATUS = "Finalized"
+FINAL_REPORT_RESTORABLE_STATUSES = {FINAL_REPORT_DRAFT_STATUS, FINAL_REPORT_FINALIZED_STATUS}
+CONSOLIDATED_REVIEW_STATUS = "Consolidated"
 
 
 def resolve_final_report_status_transition(
     *, current_status: str, current_archived_from_status: str | None, requested_status: str
 ) -> tuple[str, str | None]:
+    """Archive a report, or restore an archived one to the status it had. Whether a report is a
+    Draft or Finalized follows from its month's submissions, so neither can be set by hand."""
     if requested_status == FINAL_REPORT_ARCHIVED_STATUS:
         if current_status == FINAL_REPORT_ARCHIVED_STATUS:
             return FINAL_REPORT_ARCHIVED_STATUS, restore_target_status(current_archived_from_status)
         archived_from_status = (
-            current_status if current_status in FINAL_REPORT_RESTORABLE_STATUSES else "Finalized"
+            current_status
+            if current_status in FINAL_REPORT_RESTORABLE_STATUSES
+            else FINAL_REPORT_FINALIZED_STATUS
         )
         return FINAL_REPORT_ARCHIVED_STATUS, archived_from_status
 
-    if current_status == FINAL_REPORT_ARCHIVED_STATUS and requested_status == "Draft":
+    if current_status == FINAL_REPORT_ARCHIVED_STATUS:
         return restore_target_status(current_archived_from_status), None
 
-    return requested_status, None
+    if requested_status == current_status:
+        return current_status, None
+
+    raise InvalidReportWorkflowError(
+        "A consolidated report is finalized by generating it again from Reports once every "
+        "enterprise's report for the month is accepted."
+    )
 
 
 def restore_target_status(archived_from_status: str | None) -> str:
     return (
         archived_from_status
         if archived_from_status in FINAL_REPORT_RESTORABLE_STATUSES
-        else "Finalized"
+        else FINAL_REPORT_FINALIZED_STATUS
     )
 
 
@@ -55,28 +71,22 @@ def validate_report_review_transition(current_status: str, requested_status: str
         raise InvalidReportWorkflowError(
             f"{current_status} reports cannot be changed through intake review actions."
         )
-    if requested_status not in {"Ready to Consolidate", "Returned"}:
+    if requested_status != "Ready to Consolidate":
         raise InvalidReportWorkflowError(
-            "Intake review can only accept a pending report or return it for revision."
+            "Intake review can only accept a pending report as Ready to Consolidate."
         )
 
 
-def validate_new_report_submission(submission_status: str) -> None:
-    if submission_status != "Submitted":
-        raise InvalidReportWorkflowError(
-            "A report can only be resubmitted after staff returns the existing submission."
-        )
+def duplicate_report_period_message(period: str) -> str:
+    return (
+        f"A report for {period} has already been submitted. An enterprise sends one report "
+        "per reporting month, and a submitted report cannot be replaced."
+    )
 
 
-def validate_report_resubmission(current_status: str, submission_status: str) -> None:
-    if current_status != "Returned":
-        raise InvalidReportWorkflowError(
-            f"{current_status} reports cannot be changed by enterprise submission."
-        )
-    if submission_status != "Resubmitted":
-        raise InvalidReportWorkflowError(
-            "A returned report must be submitted through the resubmission workflow."
-        )
+def validate_new_report_submission(period: str, *, period_has_report: bool) -> None:
+    if period_has_report:
+        raise DuplicateReportPeriodError(duplicate_report_period_message(period))
 
 
 def validate_final_report_sources(reports: Sequence[EnterpriseReportSubmission]) -> None:
@@ -94,17 +104,40 @@ def validate_final_report_sources(reports: Sequence[EnterpriseReportSubmission])
         raise InvalidReportWorkflowError("A final report can only include one reporting period.")
 
 
-def validate_final_report_revision_return(
-    current_status: str, source_ids: set[str], selected_source_ids: set[str]
-) -> None:
-    if current_status != "Draft":
-        raise InvalidReportWorkflowError("Only draft final reports can be returned for revision.")
-    if not source_ids:
-        raise InvalidReportWorkflowError("This final report has no source reports to return.")
-
-    unknown_source_ids = selected_source_ids - source_ids
-    if unknown_source_ids:
-        joined_ids = ", ".join(sorted(unknown_source_ids))
-        raise InvalidReportWorkflowError(
-            f"Selected source reports do not belong to this final report: {joined_ids}."
+def validate_final_report_target(period: str, existing_status: str | None) -> None:
+    """A month has one consolidated report that is not archived. A Draft takes newly accepted
+    reports; a Finalized report is complete and takes no more."""
+    if existing_status == FINAL_REPORT_FINALIZED_STATUS:
+        raise ReportAlreadyConsolidatedError(
+            f"The {period} consolidated report is already final. Archive it before generating "
+            "another one."
         )
+
+
+def final_report_expected_enterprises(
+    active_enterprise_ids: Iterable[str], reporting_enterprise_ids: Iterable[str]
+) -> set[str]:
+    """The enterprises a month's consolidated report waits for: every active enterprise, plus any
+    enterprise that sent a report for the month and has since been deactivated."""
+    return {*active_enterprise_ids, *reporting_enterprise_ids}
+
+
+def final_report_consolidation_status(
+    *,
+    expected_enterprise_ids: Collection[str],
+    period_reports: Iterable[tuple[str, str]],
+) -> str:
+    """Finalized when every expected enterprise sent its report for the month and every report for
+    the month is in the consolidated report; a Draft otherwise.
+
+    ``period_reports`` holds each of the month's reports as (enterprise id, review status), with the
+    review status as it stands after this consolidation.
+    """
+    reports = list(period_reports)
+    reported = {enterprise_id for enterprise_id, _ in reports}
+    complete = (
+        bool(reports)
+        and set(expected_enterprise_ids) <= reported
+        and all(status == CONSOLIDATED_REVIEW_STATUS for _, status in reports)
+    )
+    return FINAL_REPORT_FINALIZED_STATUS if complete else FINAL_REPORT_DRAFT_STATUS

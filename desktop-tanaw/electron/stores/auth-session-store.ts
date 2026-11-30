@@ -7,6 +7,11 @@ import { readSecureJson, writeSecureJson } from "./secure-json-store";
 const STORE_FILE = "auth-session.json";
 type StoredAuthSession = { token: string; user: Record<string, unknown> };
 let currentAuthSession: StoredAuthSession | null = null;
+let onIdentityChange: () => void = () => undefined;
+
+export function setAuthSessionIdentityChangeListener(listener: () => void) {
+  onIdentityChange = listener;
+}
 
 export function loadAuthSession(): StoredAuthSession | null {
   if (currentAuthSession) return currentAuthSession;
@@ -17,7 +22,9 @@ export function loadAuthSession(): StoredAuthSession | null {
 export function saveAuthSession(sessionInput: unknown, persist = true) {
   const session = normalizeSession(sessionInput);
   if (!session) return false;
+  const previousUser = currentAuthSession?.user;
   currentAuthSession = session;
+  if ((previousUser?.id ?? previousUser?.email) !== (session.user.id ?? session.user.email) || previousUser?.enterpriseId !== session.user.enterpriseId) onIdentityChange();
   if (persist) {
     writeSecureJson(storePath(), session);
   } else if (existsSync(storePath())) {
@@ -28,6 +35,7 @@ export function saveAuthSession(sessionInput: unknown, persist = true) {
 
 export function clearAuthSession() {
   currentAuthSession = null;
+  onIdentityChange();
   if (existsSync(storePath())) unlinkSync(storePath());
 }
 

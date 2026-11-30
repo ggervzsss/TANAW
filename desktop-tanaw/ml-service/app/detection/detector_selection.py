@@ -120,7 +120,13 @@ def select_detector(
     capabilities: dict[str, Any],
     models_root: Path,
     tracker_config_path: TrackerConfigResolver,
+    exclude: frozenset[tuple[str, str]] = frozenset(),
 ) -> DetectorSelection:
+    """Pick the first usable profile and runtime, skipping ``exclude``d (profile, runtime) pairs.
+
+    ``exclude`` holds pairs that already failed to load during this start, so a fallback tries
+    the same profile on another runtime before a lighter profile, and never retries a failure.
+    """
     requested_profile = processing_profile if processing_profile else "auto"
     requested_runtime = runtime_backend if runtime_backend in RUNTIME_BACKEND_VALUES else "auto"
     requested_tracker = tracker_profile if tracker_profile in TRACKER_PROFILE_VALUES else "auto"
@@ -137,6 +143,8 @@ def select_detector(
     for profile_name in fallback_chain:
         profile = DETECTOR_PROFILES[profile_name]
         for runtime in _runtime_candidates(profile, requested_runtime, capabilities):
+            if (profile_name, runtime) in exclude:
+                continue
             model_path = _first_existing_model_path(profile_name, runtime, models_root)
             if model_path is None:
                 continue

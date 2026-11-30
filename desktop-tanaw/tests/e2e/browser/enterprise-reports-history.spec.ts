@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import { mlResponse, mockMlRequest, switchTheme } from "./support/preload";
 import { signIn, defaultEnterpriseUser } from "./support/session";
 import { token } from "../support/theme-and-filters";
+import { openReportMonth } from "../support/reports";
 
 test("keeps the modern Reports workspace dense, rounded, and fully interactive", async ({ page }) => {
   // About sixty steps across both themes, three viewports and the report preview; a busy full
@@ -54,7 +55,7 @@ test("keeps the modern Reports workspace dense, rounded, and fully interactive",
         body: JSON.stringify([
           {
             report_id: "REP-202607",
-            period: "2026-07",
+            period: "July 2026",
             submitted_at: "2026-08-01T01:00:00Z",
             entries: 140,
             exits: 90,
@@ -91,7 +92,6 @@ test("keeps the modern Reports workspace dense, rounded, and fully interactive",
   expect(await page.locator(".report-create-card").evaluate((card) => getComputedStyle(card).backgroundColor)).not.toBe(raised);
   await page.keyboard.press("Escape");
   await expect(calendar).toBeHidden();
-  await page.getByText("Report details, notes and camera evidence", { exact: true }).click();
   const notes = page.getByPlaceholder("Add notes regarding events, closures, or demographic estimates...");
   await notes.fill("Updated report workspace notes");
   await expect(notes).toHaveValue("Updated report workspace notes");
@@ -103,7 +103,8 @@ test("keeps the modern Reports workspace dense, rounded, and fully interactive",
   await expect(page.getByText("REP-202607", { exact: true }).first()).toBeVisible();
   await page.getByRole("combobox", { name: "Filter reports by status" }).click();
   await page.getByRole("option", { name: "Consolidated" }).click();
-  await page.getByRole("button", { name: "View REP-202607", exact: true }).click();
+  // The whole row opens the report; Reports History has no separate View or Download controls.
+  await page.locator("tbody tr").filter({ hasText: "REP-202607" }).click();
   const preview = page.getByRole("dialog", { name: "Review Report Form", exact: true });
   await expect(preview).toBeVisible();
   await expect(preview).toHaveCSS("border-radius", "16px");
@@ -120,10 +121,21 @@ test("keeps the modern Reports workspace dense, rounded, and fully interactive",
 
   await switchTheme(page, "light");
   await expect(page.locator("html")).not.toHaveClass(/dark/);
+  // Viewing a report in Reports History leaves Create Reports on the draft being edited.
   await page.getByRole("tab", { name: "Create Reports", exact: true }).click();
-  // A report submitted before daily entry shows its monthly origins, without a date picker.
+  await expect(notes).toHaveValue("Updated report workspace notes");
+  await expect(page.getByRole("button", { name: /^Selected day: / })).toBeVisible();
+  await openReportMonth(page, "July 2026");
+  // A report submitted before daily entry shows its monthly origins; its picker switches months only.
   await expect(page.getByRole("table", { name: "Monthly visitor origins" })).toBeVisible();
-  await expect(page.locator(".report-day-picker")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Selected month: July 2026/ })).toBeVisible();
+  await page.locator(".report-day-picker > button").click();
+  await expect(page.getByRole("group", { name: /^Days of / })).toHaveCount(0);
+  // Back on the live month, the notes typed on its draft are still there.
+  await page.getByRole("button", { name: /^Next month, / }).click();
+  await expect(page.getByRole("group", { name: /^Days of / })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(notes).toHaveValue("Updated report workspace notes");
   await page.getByRole("tab", { name: "Reports History", exact: true }).click();
   await page.setViewportSize({ width: 1100, height: 760 });
   await expect(workspace).toBeVisible();
@@ -187,17 +199,18 @@ test("presents unified daily history and distinguishes observed zero from missin
   });
   await mockMlRequest(page, "/reports/local", () => mlResponse({ status: 200, body: "[]" }));
   await page.goto("/#/enterprise/dashboard");
-  await expect(page.getByText("Current Occupancy", { exact: true }).first()).toBeVisible();
-  await expect(page.getByText("Unique Visitors", { exact: true })).toBeVisible();
-  await expect(page.getByRole("combobox", { name: "Dashboard date range" })).toContainText("Today,");
-  await expect(page.getByRole("img", { name: "Today establishment peak occupancy history" })).toBeVisible();
-  await selectDashboardPeriod(page, "Month");
-  await expect(page.getByText("Available observations recorded no visitor activity. Gaps remain unavailable.", { exact: true })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Month establishment peak occupancy history" })).toBeVisible();
   const header = page.locator("[data-unified-metrics-header]");
-  await expect(header.locator('[data-metric-segment="visitors"]').getByText("0", { exact: true })).toBeVisible();
+  await expect(header.getByText("Live Occupancy", { exact: true })).toBeVisible();
+  await expect(header.locator('[data-metric-segment="occupancy"]').getByText("15", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Dashboard date range/ })).toContainText("Today,");
+  await expect(header.locator('[data-metric-segment="entries"]').getByText("3", { exact: true })).toBeVisible();
+  await selectDashboardPeriod(page, "Month");
+  await expect(header.locator('[data-metric-segment="entries"]').getByText("0", { exact: true })).toBeVisible();
+  // An observed zero is a figure, 0; "No visitors recorded yet" is kept for a period with no data.
+  await expect(header.locator('[data-metric-segment="peak"]').getByText("0", { exact: true })).toBeVisible();
+  await expect(header.locator('[data-metric-segment="peak"]')).not.toContainText("No visitors recorded yet");
   await selectDashboardPeriod(page, "Today");
-  await expect(page.getByRole("img", { name: "Today establishment peak occupancy history" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back to present" })).toHaveCount(0);
   await switchTheme(page, "light");
   await expect(page.locator("html")).not.toHaveClass(/dark/);
 });
@@ -215,5 +228,5 @@ test("keeps the camera-service warning and explains unavailable historical data"
   await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible();
   await expect.poll(() => requests).toBeGreaterThan(0);
   await expect(page.getByText("History unavailable. Check the local camera service.", { exact: true }).first()).toBeVisible();
-  await expect(page.getByRole("img", { name: "Today establishment peak occupancy history" })).toHaveCount(0);
+  await expect(page.getByRole("group", { name: /Visitor traffic chart/ })).toHaveCount(0);
 });

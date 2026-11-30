@@ -41,8 +41,11 @@ test("keeps the shared portal login card controlled across desktop viewports", a
     const box = await card.boundingBox();
 
     expect(box).not.toBeNull();
-    expect(box!.width).toBeGreaterThanOrEqual(550);
-    expect(box!.width).toBeLessThanOrEqual(582);
+    // A compact floating panel: 26rem to 31.5rem wide, as tall as its content, centred on the window.
+    // The root size is fluid, so the card grows a little on larger screens.
+    const rem = await page.locator("html").evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize));
+    expect(box!.width).toBeGreaterThanOrEqual(26 * rem - 0.5);
+    expect(box!.width).toBeLessThanOrEqual(31.5 * rem + 0.5);
     expect(box!.x + box!.width).toBeLessThanOrEqual(viewport.width);
     expect(box!.y).toBeGreaterThanOrEqual(0);
     expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
@@ -131,10 +134,13 @@ test("keeps authentication actions reachable on compact mobile viewports", async
   await page.goto("/login");
 
   const loginCard = await page.locator(".tanaw-auth-card").boundingBox();
+  const themeToggle = await page.getByRole("button", { name: /Switch to .* mode/ }).boundingBox();
+  const authMain = await page.locator(".tanaw-auth-main").boundingBox();
   expect(loginCard).not.toBeNull();
-  expect(loginCard!.y).toBeGreaterThanOrEqual(0);
+  // On a phone the card sits under the theme toggle, centred in the space left below it.
+  expect(loginCard!.y).toBeGreaterThanOrEqual(themeToggle!.y + themeToggle!.height);
   expect(loginCard!.y + loginCard!.height).toBeLessThanOrEqual(640);
-  expect(Math.abs(loginCard!.y + loginCard!.height / 2 - 320)).toBeLessThanOrEqual(4);
+  expect(Math.abs(loginCard!.y + loginCard!.height / 2 - (authMain!.y + authMain!.height / 2))).toBeLessThanOrEqual(2);
 
   await page.route("**/auth/account-activation/validate", (route) =>
     route.fulfill({
@@ -171,7 +177,7 @@ test("uses application-controlled login input states in dark and light mode", as
   await email.fill("admin@example.com");
   await expect(emailShell).toHaveAttribute("data-state", "valid");
   await email.focus();
-  await expect(emailShell).toHaveCSS("background-color", "rgb(16, 30, 50)");
+  await expect(emailShell).toHaveCSS("background-color", "rgb(19, 32, 43)");
   await expect(email).toHaveCSS("caret-color", "rgb(52, 211, 153)");
 
   await password.fill("A readable portal passphrase");
@@ -184,7 +190,7 @@ test("uses application-controlled login input states in dark and light mode", as
   await expect(emailShell).toHaveAttribute("data-state", "invalid");
 
   await page.getByRole("button", { name: "Switch to light mode" }).click();
-  await expect(page.getByLabel("Email", { exact: true }).locator("..")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.getByLabel("Email", { exact: true }).locator("..")).toHaveCSS("background-color", "rgba(18, 52, 35, 0.055)");
 });
 
 test("prepares complete light and dark login backgrounds before revealing the page", async ({ page }) => {
@@ -310,7 +316,7 @@ test("keeps the cursor-following glow isolated without interfering with login co
   });
   expect(mutations).toEqual([]);
   expect(await cursor.evaluate((element) => getComputedStyle(element, "::after").animationName)).toBe("tanaw-cursor-ripple");
-  await expect(page.locator(".tanaw-auth-card")).toHaveCSS("backdrop-filter", "blur(24px)");
+  await expect(page.locator(".tanaw-auth-card")).toHaveCSS("backdrop-filter", "blur(24px) saturate(1.4)");
 
   const email = page.getByLabel("Email", { exact: true });
   const password = page.getByLabel("Password", { exact: true });
@@ -423,7 +429,7 @@ test("keeps an explicit login theme through authentication, reload, and logout",
   await page.getByLabel("Password", { exact: true }).fill("Theme continuity passphrase 2026");
   await page.getByRole("button", { name: "Sign in" }).click();
 
-  await expect(page).toHaveURL(/\/staff\/analytics$/);
+  await expect(page).toHaveURL(/\/staff\/reports$/);
   await expect(page.locator("html")).toHaveClass(/dark/);
   await expect.poll(() => synchronizedTheme).toBe("dark");
   expect(await page.evaluate(() => window.localStorage.getItem("tanaw-web-theme"))).toBe("dark");

@@ -37,6 +37,7 @@ async def save_desktop_backup(
 ) -> DesktopBackupSummary:
     profile = require_enterprise_profile(account)
     captured_at = _aware(payload.capturedAt)
+    # Format 2 includes the aggregate checkpoint in the existing backup JSON.
     stored = payload.model_dump(mode="json", exclude={"baseRevision"})
     received_at = datetime.now(UTC)
     values: dict[str, object] = {
@@ -98,6 +99,7 @@ async def get_desktop_backup(db: AsyncSession, account: Account) -> DesktopBacku
     )
     if backup is None:
         return None
+    # Preserve the payload's format on read so pending format-1 uploads can still be verified.
     return DesktopBackup.model_validate(
         {
             **json.loads(backup.payload_json),

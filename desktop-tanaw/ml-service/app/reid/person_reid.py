@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 from hashlib import file_digest
@@ -7,6 +9,7 @@ from pathlib import Path
 from threading import Lock
 from time import monotonic
 from typing import Any
+from weakref import WeakValueDictionary
 
 import cv2
 import numpy as np
@@ -39,6 +42,8 @@ class PersonReIdentifier:
         self.model_name = model_name
         self.mask_head_region = mask_head_region
         self._session: Any | None = None
+        # Keeps the shared session alive while this identifier uses it.
+        self._shared: _SharedSession | None = None
         self._input_name: str | None = None
         self._output_name: str | None = None
         self._providers: list[str] = []
@@ -182,17 +187,18 @@ class PersonReIdentifier:
                 )
                 if provider in available_providers
             ]
-            session_options = ort.SessionOptions()
-            session_options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
-            session_options.intra_op_num_threads = (
-                1 if preferred_providers == ["CPUExecutionProvider"] else 0
+            intra_op_threads = 1 if preferred_providers == ["CPUExecutionProvider"] else 0
+            # The canonical path: a symlink and its target share one session.
+            key = (
+                os.path.realpath(model_source),
+                artifact_digest,
+                tuple(preferred_providers),
+                intra_op_threads,
             )
-            session_options.inter_op_num_threads = 1
-            session = ort.InferenceSession(
-                model_source, sess_options=session_options, providers=preferred_providers
+            shared = _shared_session(
+                key,
+                lambda: _create_session(ort, model_source, preferred_providers, intra_op_threads),
             )
-            input_name = session.get_inputs()[0].name
-            output_name = session.get_outputs()[0].name
         except Exception as exc:
             with self._lock:
                 self._session = None
@@ -201,10 +207,11 @@ class PersonReIdentifier:
             return None
 
         with self._lock:
-            self._session = session
-            self._input_name = input_name
-            self._output_name = output_name
-            self._providers = list(session.get_providers())
+            self._shared = shared
+            self._session = shared.session
+            self._input_name = shared.input_name
+            self._output_name = shared.output_name
+            self._providers = list(shared.providers)
             self._resolved_model_path = model_source
             self._artifact_digest = artifact_digest
             self._status = "loaded"
@@ -259,3 +266,50 @@ def _cached_artifact_digest(path: str, size: int, modified_ns: int, changed_ns: 
     # Metadata invalidates the cache when a model is replaced under the same filename.
     with Path(path).open("rb") as source:
         return file_digest(source, "sha256").hexdigest()
+
+
+@dataclass(frozen=True, eq=False)
+class _SharedSession:
+    """One loaded ONNX Runtime session and its immutable metadata, shared across cameras.
+
+    ``InferenceSession.run`` is safe to call from several threads. Readiness, errors, retry
+    backoff, and timing stay on each ``PersonReIdentifier``, so one camera's failure never
+    changes another camera's status.
+    """
+
+    session: Any
+    input_name: str
+    output_name: str
+    providers: tuple[str, ...]
+
+
+# Sessions live while any identifier holds them; nothing is ever closed explicitly, so one
+# camera shutting down can never dispose of a session another camera is still running.
+_SHARED_SESSIONS: WeakValueDictionary[tuple[Any, ...], _SharedSession] = WeakValueDictionary()
+_SHARED_SESSIONS_LOCK = Lock()
+
+
+def _shared_session(key: tuple[Any, ...], create: Callable[[], _SharedSession]) -> _SharedSession:
+    with _SHARED_SESSIONS_LOCK:
+        shared = _SHARED_SESSIONS.get(key)
+        if shared is None:
+            # Created under the lock: cameras starting together load a model once.
+            shared = create()
+            _SHARED_SESSIONS[key] = shared
+        return shared
+
+
+def _create_session(
+    ort: Any, model_source: str, providers: list[str], intra_op_threads: int
+) -> _SharedSession:
+    session_options = ort.SessionOptions()
+    session_options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+    session_options.intra_op_num_threads = intra_op_threads
+    session_options.inter_op_num_threads = 1
+    session = ort.InferenceSession(model_source, sess_options=session_options, providers=providers)
+    return _SharedSession(
+        session=session,
+        input_name=session.get_inputs()[0].name,
+        output_name=session.get_outputs()[0].name,
+        providers=tuple(session.get_providers()),
+    )

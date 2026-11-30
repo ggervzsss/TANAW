@@ -1,6 +1,7 @@
 import type { BackendNotification } from "../services/notifications";
-import type { EnterpriseNotification, EnterpriseView, ReportRecord } from "../../../types/enterprise";
+import type { EnterpriseNotification, ReportRecord } from "../../../types/enterprise";
 import { formatPhilippineDateTime, type SystemTimeFormat } from "../../../utils/date-time";
+import { notificationTarget, reportNotificationTarget } from "./notification-target";
 
 export function buildEnterpriseNotifications(reportsHistory: ReportRecord[], readNotificationIds: Set<number>, backendNotifications: BackendNotification[], timeFormat: SystemTimeFormat) {
   const persistedNotifications = backendNotifications.map((notification) => backendNotificationToEnterpriseNotification(notification, readNotificationIds, timeFormat));
@@ -18,7 +19,7 @@ function backendNotificationToEnterpriseNotification(notification: BackendNotifi
     id,
     backendId: notification.id,
     type: notificationTypeFromSeverity(notification.severity),
-    message: `${notification.title}: ${notification.message}`,
+    message: notificationText(notification.title, notification.message),
     time: formatNotificationDate(notification.createdAt, timeFormat),
     sortTime: toTimestamp(notification.createdAt),
     read: Boolean(notification.readAt) || readNotificationIds.has(id),
@@ -29,14 +30,14 @@ function backendNotificationToEnterpriseNotification(notification: BackendNotifi
 function buildReportNotifications(report: ReportRecord, timeFormat: SystemTimeFormat): EnterpriseNotification[] {
   const notifications: EnterpriseNotification[] = [];
   const deadline = getReportDeadline(report);
-  const isSubmitted = ["Submitted", "Resubmitted", "Consolidated"].includes(report.status);
+  const isSubmitted = ["Submitted", "Consolidated"].includes(report.status);
 
   if (deadline && !isSubmitted) {
     const deadlineDate = Date.parse(deadline);
     if (Number.isFinite(deadlineDate)) {
       const daysUntilDeadline = Math.ceil((deadlineDate - Date.now()) / 86_400_000);
       if (daysUntilDeadline < 0) {
-        notifications.push(createReportNotification(report, "critical", `${report.id} is overdue for ${formatNotificationDate(deadline, timeFormat)}.`, timeFormat, deadline));
+        notifications.push(createReportNotification(report, "critical", `${report.id} is overdue for ${formatNotificationDate(deadline, timeFormat)}.`, timeFormat, "send", deadline));
       } else if (daysUntilDeadline <= 3) {
         notifications.push(
           createReportNotification(
@@ -44,6 +45,7 @@ function buildReportNotifications(report: ReportRecord, timeFormat: SystemTimeFo
             "warning",
             `${report.id} is due ${daysUntilDeadline === 0 ? "today" : `in ${daysUntilDeadline} day${daysUntilDeadline === 1 ? "" : "s"}`}.`,
             timeFormat,
+            "send",
             deadline,
           ),
         );
@@ -51,24 +53,19 @@ function buildReportNotifications(report: ReportRecord, timeFormat: SystemTimeFo
     }
   }
 
-  if (report.status === "Returned for Revision") {
-    notifications.push(
-      createReportNotification(report, "warning", `${report.id} was returned for revision. ${report.remarks ?? "Please review the report remarks."}`, timeFormat, getLatestAuditTime(report)),
-    );
-  }
-
   if (report.status === "Draft") {
-    notifications.push(createReportNotification(report, "warning", `${report.id} is still a draft for ${report.period ?? report.date}.`, timeFormat, getLatestAuditTime(report)));
+    notifications.push(createReportNotification(report, "warning", `${report.id} is still a draft for ${report.period ?? report.date}.`, timeFormat, "send", getLatestAuditTime(report)));
   }
 
-  if (report.status === "Submitted" || report.status === "Resubmitted") {
-    notifications.push(createReportNotification(report, "success", `${report.id} was ${report.status.toLowerCase()} for ${report.period ?? report.date}.`, timeFormat, getLatestAuditTime(report)));
+  if (report.status === "Submitted") {
+    notifications.push(createReportNotification(report, "success", `${report.id} was submitted for ${report.period ?? report.date}.`, timeFormat, "sent", getLatestAuditTime(report)));
   }
 
   return notifications;
 }
 
-function createReportNotification(report: ReportRecord, type: EnterpriseNotification["type"], message: string, timeFormat: SystemTimeFormat, timeSource?: string): EnterpriseNotification {
+/** `kind`: "send" when the month still has to be sent, "sent" once its report is with TANAW. */
+function createReportNotification(report: ReportRecord, type: EnterpriseNotification["type"], message: string, timeFormat: SystemTimeFormat, kind: "send" | "sent", timeSource?: string): EnterpriseNotification {
   const source = `report:${report.id}:${report.status}:${timeSource ?? report.date}`;
   return {
     id: stableNotificationId(source),
@@ -77,8 +74,17 @@ function createReportNotification(report: ReportRecord, type: EnterpriseNotifica
     time: formatNotificationDate(timeSource ?? report.date, timeFormat),
     sortTime: toTimestamp(timeSource ?? report.date),
     read: false,
-    target: "reports",
+    target: reportNotificationTarget(report, kind),
   };
+}
+
+/** The title and message as one line: "IT replied to your request REQ-0042. IT replied about …". */
+export function notificationText(title: string, message: string) {
+  const heading = String(title ?? "").trim();
+  const body = String(message ?? "").trim();
+  if (!body) return heading;
+  if (!heading) return body;
+  return /[.!?]$/.test(heading) ? `${heading} ${body}` : `${heading}: ${body}`;
 }
 
 function notificationTypeFromSeverity(severity: BackendNotification["severity"]) {
@@ -86,23 +92,6 @@ function notificationTypeFromSeverity(severity: BackendNotification["severity"])
   if (severity === "Warning") return "warning";
   if (severity === "Success") return "success";
   return "info";
-}
-
-function notificationTarget(notification: BackendNotification): EnterpriseView {
-  const text = `${notification.type} ${notification.sourceType ?? ""} ${notification.title}`.toLowerCase();
-  if (text.includes("profile")) {
-    return "profile";
-  }
-  if (text.includes("password") || text.includes("security")) {
-    return "security";
-  }
-  if (text.includes("camera") || text.includes("gateway") || text.includes("sync") || text.includes("threshold")) {
-    return "cameras";
-  }
-  if (text.includes("support") || text.includes("ticket")) {
-    return "tickets";
-  }
-  return "reports";
 }
 
 function getReportDeadline(report: ReportRecord) {

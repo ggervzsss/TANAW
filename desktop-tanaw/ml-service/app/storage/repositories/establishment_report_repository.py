@@ -6,7 +6,11 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
-from app.config.report_config import reporting_period_key, reporting_period_submission_error
+from app.config.report_config import (
+    one_report_per_month_error,
+    reporting_period_key,
+    reporting_period_submission_error,
+)
 from app.storage.local_database import LocalDatabase
 from app.storage.repositories.establishment_repository import (
     TIMEZONE,
@@ -97,9 +101,6 @@ class EstablishmentReportRepository:
         period = begin.strftime("%B %Y")
         request_id = request_id or str(uuid4())
         supplied = json.loads(json.dumps(payload or {}))
-        status = supplied.get("status", "Submitted")
-        if status not in {"Submitted", "Resubmitted"}:
-            raise ValueError("Choose a valid report submission action.")
         digest = hashlib.sha256(
             json.dumps(
                 {
@@ -127,24 +128,19 @@ class EstablishmentReportRepository:
                     )
                 response: dict[str, Any] = json.loads(retried["response_json"])
                 return response
-            existing = db.execute(
-                "select * from report_submissions where report_id=?", (report_id,)
-            ).fetchone()
-            duplicate = db.execute(
-                "select report_id from report_submissions where period=?", (period,)
-            ).fetchone()
-            if duplicate is not None and duplicate["report_id"] != report_id:
-                raise ValueError(f"A report for {period} has already been submitted.")
-            if existing is not None and existing["period"] != period:
-                raise ValueError("A saved report cannot be moved to another reporting period.")
-            if (existing is not None) != (status == "Resubmitted"):
-                raise ValueError("Use the revision workflow to change a saved report.")
+            # A month holds one live report, and TANAW never replaces one it accepted. Only a
+            # report TANAW refused, once reopened to be fixed, gives way to the fixed report.
+            if db.execute(
+                "select 1 from report_submissions where period=? and reopened_at is null",
+                (period,),
+            ).fetchone():
+                raise ValueError(one_report_per_month_error(period))
+            if db.execute(
+                "select 1 from report_submissions where report_id=?", (report_id,)
+            ).fetchone():
+                raise ValueError(f"Report {report_id} has already been submitted.")
 
-            frozen = json.loads(existing["payload_json"]).get("counting") if existing else None
-            if frozen and expected_snapshot_version == frozen.get("snapshot_version"):
-                snapshot = frozen
-            else:
-                snapshot = self.establishment.summary(begin, end)
+            snapshot = self.establishment.summary(begin, end)
             if snapshot["reconciliation_state"] in {"not_collected", "configuration_required"}:
                 raise ValueError(
                     "Collect observations and complete camera counting setup before submitting this period."
@@ -161,12 +157,14 @@ class EstablishmentReportRepository:
                 and expected_snapshot_version != snapshot["snapshot_version"]
             ):
                 raise ValueError(
-                    "The reconciled counts changed. Refresh the period before submitting."
+                    "This month's counts changed while the report was open. "
+                    "Check the figures, then send it again."
                 )
             authoritative = report_metrics(snapshot)
             if metrics is not None and metrics != authoritative:
                 raise ValueError(
-                    "Report metrics do not match the reconciled snapshot. Refresh the period."
+                    "The figures on this report do not match this month's latest counts. "
+                    "Check the figures, then send it again."
                 )
             demo = supplied.get("demo")
             if isinstance(demo, dict):
@@ -185,7 +183,7 @@ class EstablishmentReportRepository:
             ):
                 raise ValueError("All demographic fields must contain non-negative whole numbers.")
             if sum(int(str(demo[field])) for field in DEMO_FIELDS) != authoritative["unique_count"]:
-                raise ValueError("Demographic totals must match the reconciled visitor estimate.")
+                raise ValueError("Demographic totals must match the visitors TANAW counted.")
             supplied["demo"] = demo
             supplied.update(
                 counting=snapshot,
@@ -197,19 +195,14 @@ class EstablishmentReportRepository:
                 },
                 notes=notes or "",
                 period=period,
-                status=status,
+                status="Submitted",
             )
             submitted_at = now.astimezone(UTC).isoformat()
             db.execute(
                 """insert into report_submissions (
-                    report_id,submission_id,period,submitted_at,entries,exits,peak_occupancy,
-                    unique_count,notes,payload_json,sync_status)
-                    values (?,?,?,?,?,?,?,?,?,?,'pending_cloud_sync')
-                on conflict(report_id) do update set submission_id=excluded.submission_id,
-                    submitted_at=excluded.submitted_at,entries=excluded.entries,exits=excluded.exits,
-                    peak_occupancy=excluded.peak_occupancy,unique_count=excluded.unique_count,
-                    notes=excluded.notes,payload_json=excluded.payload_json,
-                    sync_status='pending_cloud_sync',synced_at=null""",
+                    report_id,submission_id,period,submitted_at,entries,exits,
+                    peak_occupancy,unique_count,notes,payload_json,sync_status)
+                    values (?,?,?,?,?,?,?,?,?,?,'pending_cloud_sync')""",
                 (
                     report_id,
                     request_id,
@@ -225,10 +218,17 @@ class EstablishmentReportRepository:
             )
             # Raw doorway events are supporting evidence, not the reporting baseline.
             # Consume only the selected local calendar month; area records remain separate.
+            # Evidence held by a refused report reopened for fixing moves to the fixed report.
             db.execute(
-                "update count_events set submitted_report_id=? where submitted_report_id is null "
-                "and recorded_at>=? and recorded_at<?",
-                (report_id, begin.astimezone(UTC).isoformat(), end.astimezone(UTC).isoformat()),
+                "update count_events set submitted_report_id=? where (submitted_report_id is null "
+                "or submitted_report_id in (select report_id from report_submissions "
+                "where period=? and reopened_at is not null)) and recorded_at>=? and recorded_at<?",
+                (
+                    report_id,
+                    period,
+                    begin.astimezone(UTC).isoformat(),
+                    end.astimezone(UTC).isoformat(),
+                ),
             )
             response = {
                 **authoritative,

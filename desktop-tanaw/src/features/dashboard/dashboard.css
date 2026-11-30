@@ -1,0 +1,2206 @@
+/*
+ * Enterprise dashboard. One open page, no cards: a green-washed band holds the title and the four
+ * figures, then Visitor Traffic with Monitored Locations, then Recent Reports. Spacing and hairlines
+ * separate the parts. Motion: one entrance sequence; everything after that answers an action.
+ */
+
+.dash {
+  --dash-wash-top: var(--tanaw-wash-top);
+  --dash-wash: var(--tanaw-wash);
+  --dash-page: var(--tanaw-surface);
+  --dash-line: #e3ebe5;
+  --dash-line-strong: var(--tanaw-border);
+  --dash-soft: rgb(5 91 37 / 0.07);
+  --dash-soft-strong: rgb(5 91 37 / 0.12);
+  --dash-alert: #b42318;
+  --dash-alert-soft: #fef3f2;
+  /* Entries by period: one green that deepens with the count, so the busiest period is Civic Green. */
+  --dash-shade-1: #c3e2cd;
+  --dash-shade-2: #93c9a4;
+  --dash-shade-3: #5aa877;
+  --dash-shade-4: #26804b;
+  --dash-shade-5: #055b25;
+  /* Redesign 3: the usual range as a soft neutral band, the usual count as a dark line. */
+  --dash-band: rgb(31 42 55 / 0.065);
+  --dash-uline: #1f2a37;
+  --dash-guide: var(--tanaw-border);
+  --dash-tip: #10241b;
+  --dash-tip-ink: #ffffff;
+  --dash-gold: var(--tanaw-gold-line);
+  --dash-gold-ink: var(--tanaw-gold-ink);
+  --dash-shadow-pop: 0 2px 4px rgb(16 36 27 / 0.06), 0 24px 56px rgb(16 36 27 / 0.18);
+  --dash-shadow-control: 0 1px 2px rgb(16 36 27 / 0.12), 0 1px 1px rgb(16 36 27 / 0.04);
+  --dash-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dash-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--tanaw-text);
+  width: 100%;
+}
+
+.dark .dash {
+  --dash-wash-top: var(--tanaw-wash-top);
+  --dash-wash: var(--tanaw-wash);
+  --dash-page: #0b141d;
+  --dash-line: rgb(174 188 201 / 0.12);
+  --dash-line-strong: rgb(174 188 201 / 0.24);
+  --dash-soft: rgb(110 231 183 / 0.08);
+  --dash-soft-strong: rgb(110 231 183 / 0.14);
+  --dash-alert: #f97066;
+  --dash-alert-soft: rgb(249 112 102 / 0.09);
+  /* On the dark page the busiest period reads brightest. */
+  --dash-shade-1: #1f4936;
+  --dash-shade-2: #286041;
+  --dash-shade-3: #317c4f;
+  --dash-shade-4: #3f9c60;
+  --dash-shade-5: #5cc483;
+  --dash-band: rgb(226 232 240 / 0.07);
+  --dash-uline: #e2e8f0;
+  --dash-guide: rgb(174 188 201 / 0.28);
+  --dash-tip: #f1f5f4;
+  --dash-tip-ink: #0b141d;
+  --dash-shadow-pop: 0 2px 4px rgb(0 0 0 / 0.3), 0 24px 56px rgb(0 0 0 / 0.55);
+  --dash-shadow-control: 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
+/* The page behind the dashboard: the wash fades into the page under the figures. */
+html .enterprise-shell .enterprise-content:has(.dash) {
+  background: var(--tanaw-surface);
+}
+html.dark .enterprise-shell .enterprise-content:has(.dash) {
+  background: #0b141d;
+}
+
+.dash .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.dash :focus-visible {
+  outline: 2px solid var(--tanaw-focus-ring);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+.dash-main {
+  gap: 0;
+}
+
+/* ---------- Header ---------- */
+
+/* The green-washed band runs edge to edge behind the title and figures. A spread shadow carries it
+   past the content width without widening the scroll area; the clip keeps it to the band's height. */
+/* The hero stacks above the sections after it, so the date picker that opens from it is never
+   painted under the chart, the camera list or any other layer that follows. */
+.dash-hero {
+  position: relative;
+  z-index: 3;
+  isolation: isolate;
+}
+.dash-hero::before {
+  position: absolute;
+  inset: -2.5rem 0 0;
+  z-index: -1;
+  /* A border-image outset paints edge to edge without widening the page or its scroll area. */
+  border-image: linear-gradient(180deg, var(--dash-wash-top) 0%, var(--dash-wash) 42%, var(--dash-wash) 60%, var(--dash-page) 100%) 0 fill / 0 / 0 100vw;
+  content: "";
+  pointer-events: none;
+}
+.dash-hero::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 1px;
+  background: var(--dash-line);
+  content: "";
+}
+
+.dash-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 2.75rem 0 2.5rem;
+}
+
+.dash-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 3.375rem;
+  line-height: 3.875rem;
+  letter-spacing: -0.02em;
+}
+
+/* Green, Seal Gold, green: the civic line signs the page title, flush with its first letter. */
+.dash-title::after {
+  display: block;
+  width: 4.5rem;
+  height: 0.25rem;
+  margin-top: 0.625rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0b5d2a 0%, #2f8a45 30%, var(--dash-gold) 50%, #2f8a45 70%, #0b5d2a 100%);
+  transform-origin: left center;
+  animation: dash-line-draw 700ms var(--dash-ease-out) 120ms both;
+  content: "";
+}
+.dark .dash-title::after {
+  background: linear-gradient(90deg, #1f7a43 0%, #4fb877 30%, #e2bd5c 50%, #4fb877 70%, #1f7a43 100%);
+}
+@keyframes dash-line-draw {
+  from {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+.dash-subtitle {
+  margin-top: 0.25rem;
+  font-size: 1.1875rem;
+  line-height: 1.625rem;
+  color: var(--tanaw-text-secondary);
+}
+
+.dash-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* ---------- Buttons ---------- */
+
+.dash-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2.75rem;
+  padding: 0 1.125rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-size: var(--tanaw-fs-control);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--dash-ease),
+    border-color 150ms var(--dash-ease),
+    color 150ms var(--dash-ease),
+    transform 120ms var(--dash-ease),
+    box-shadow 150ms var(--dash-ease);
+}
+.dash-button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.dash-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.dash-button-ghost {
+  height: 3.375rem;
+  background: transparent;
+  color: var(--tanaw-accent-ink);
+  font-size: var(--tanaw-fs-body);
+  padding: 0 1rem;
+  border-radius: 14px;
+}
+.dash-button-ghost:hover {
+  background: var(--dash-soft);
+}
+.dash-button-quiet {
+  border-color: var(--dash-line-strong);
+  background: var(--tanaw-surface);
+  color: var(--tanaw-text);
+}
+.dash-button-quiet:hover {
+  border-color: var(--tanaw-accent-ink);
+}
+.dash-button-primary {
+  background: var(--tanaw-action);
+  color: var(--tanaw-on-action);
+}
+.dash-button-primary:hover:not(:disabled) {
+  background: var(--tanaw-action-hover);
+}
+.dash-button-alert {
+  margin-top: 0.875rem;
+  height: 2.625rem;
+  border-color: var(--dash-alert);
+  background: var(--tanaw-surface);
+  color: var(--dash-alert);
+  font-size: var(--tanaw-fs-control);
+  padding: 0 1.125rem;
+  border-radius: 10px;
+}
+.dash-button-alert:hover {
+  background: var(--dash-alert);
+  color: #fff;
+}
+.dark .dash-button-alert {
+  background: transparent;
+}
+.dark .dash-button-alert:hover {
+  color: #0b141d;
+}
+
+/* ---------- Date range picker ---------- */
+
+.dash-date {
+  position: relative;
+}
+
+/* The date control reads as a heading-level choice, not a card: icon, dates and a chevron, with a
+   soft tint only while pointed at or open. */
+.dash-date-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
+  height: 2.75rem;
+  padding: 0 0.625rem 0 0.75rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-lead);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--dash-ease),
+    transform 120ms var(--dash-ease);
+}
+.dash-date-trigger:hover,
+.dash-date-trigger[aria-expanded="true"] {
+  background: var(--dash-soft);
+}
+.dash-date-trigger:active {
+  transform: scale(0.98);
+}
+.dash-date-trigger > svg:first-child {
+  color: var(--tanaw-accent-ink);
+}
+.dash-date-chevron {
+  color: var(--tanaw-text-muted);
+  transition: transform 200ms var(--dash-ease-out);
+}
+.dash-date-trigger[aria-expanded="true"] .dash-date-chevron {
+  transform: rotate(180deg);
+}
+
+/* One flat sheet: a hairline edge and a light shadow so it floats, no inner panels or raised cards. */
+.dash-date-popover {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 60;
+  width: 38.75rem;
+  max-width: calc(100vw - 3rem);
+  overflow: hidden;
+  border: 1px solid var(--dash-line-strong);
+  border-radius: 12px;
+  background: var(--tanaw-surface);
+  box-shadow: 0 1px 2px rgb(16 36 27 / 0.06), 0 14px 32px rgb(16 36 27 / 0.12);
+  transform-origin: top right;
+  animation: dash-pop 180ms var(--dash-ease-out);
+}
+.dark .dash-date-popover {
+  background: #121d28;
+  box-shadow: 0 14px 32px rgb(0 0 0 / 0.5);
+}
+
+.dash-date-body {
+  display: grid;
+  grid-template-columns: 10rem 1fr;
+}
+
+/* Quick ranges: a plain list; the chosen one is marked by a short green rule and green text. */
+.dash-date-presets {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0.75rem 0;
+  border-right: 1px solid var(--dash-line);
+}
+
+.dash-date-preset {
+  position: relative;
+  height: 2.5rem;
+  padding: 0 1.125rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--tanaw-text-secondary);
+  text-align: left;
+  font-size: var(--tanaw-fs-control);
+  cursor: pointer;
+  transition:
+    color 150ms var(--dash-ease),
+    background-color 150ms var(--dash-ease);
+}
+.dash-date-preset:hover {
+  color: var(--tanaw-text);
+  background: var(--dash-soft);
+}
+.dash .dash-date-preset:focus-visible {
+  outline-offset: -3px;
+  border-radius: 8px;
+}
+.dash-date-preset[aria-checked="true"] {
+  color: var(--tanaw-accent-ink);
+  font-weight: 600;
+}
+.dash-date-preset[aria-checked="true"]::before {
+  position: absolute;
+  top: 0.625rem;
+  bottom: 0.625rem;
+  left: 0;
+  width: 0.1875rem;
+  border-radius: 0 3px 3px 0;
+  background: var(--tanaw-action);
+  content: "";
+}
+.dark .dash-date-preset[aria-checked="true"]::before {
+  background: #6ee7b7;
+}
+
+.dash-calendar {
+  padding: 1rem 1.25rem 0.75rem;
+}
+
+.dash-calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.625rem;
+}
+
+.dash-calendar-title {
+  font-family: var(--font-display);
+  font-size: var(--tanaw-fs-lead);
+  font-weight: 600;
+}
+
+.dash-calendar-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--tanaw-text-secondary);
+  cursor: pointer;
+}
+.dash-calendar-nav:hover:not(:disabled) {
+  background: var(--dash-soft);
+}
+.dash-calendar-nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.dash-calendar-weekdays,
+.dash-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+
+.dash-calendar-weekdays abbr {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.75rem;
+  font-size: var(--tanaw-fs-caption);
+  font-weight: 600;
+  color: var(--tanaw-text-muted);
+  text-decoration: none;
+}
+
+.dash-day {
+  position: relative;
+  height: 2.875rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-control);
+  cursor: pointer;
+}
+.dash-day span {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.625rem;
+  height: 2.625rem;
+  border-radius: 50%;
+  transition:
+    background-color 120ms var(--dash-ease),
+    color 120ms var(--dash-ease),
+    transform 120ms var(--dash-ease);
+}
+.dash-day:hover:not(:disabled) span {
+  background: var(--dash-soft-strong);
+}
+.dash-day:active:not(:disabled) span {
+  transform: scale(0.94);
+}
+.dash-day:disabled {
+  color: var(--tanaw-text-muted);
+  opacity: 0.4;
+  cursor: default;
+}
+.dash-day-in {
+  background: var(--dash-soft);
+}
+.dash-day-start {
+  border-radius: 22px 0 0 22px;
+}
+.dash-day-end {
+  border-radius: 0 22px 22px 0;
+}
+.dash-day-start.dash-day-end {
+  border-radius: 22px;
+}
+.dash-day-start span,
+.dash-day-end span,
+.dash-day-start:hover:not(:disabled) span,
+.dash-day-end:hover:not(:disabled) span {
+  background: var(--tanaw-action);
+  color: #fff;
+  font-weight: 600;
+}
+.dash-day-today span::after {
+  position: absolute;
+  bottom: 0.3125rem;
+  left: 50%;
+  width: 0.25rem;
+  height: 0.25rem;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--tanaw-accent-ink);
+  content: "";
+}
+.dash-day-start.dash-day-today span::after,
+.dash-day-end.dash-day-today span::after {
+  background: #fff;
+}
+.dash-day-blank {
+  height: 2.875rem;
+}
+
+.dash-date-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.875rem 1.25rem;
+  border-top: 1px solid var(--dash-line);
+}
+.dash-date-draft {
+  font-size: var(--tanaw-fs-control);
+  font-weight: 600;
+}
+.dash-date-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+/* Cancel is a plain text action beside the one filled button. */
+.dash-date-actions .dash-button-quiet {
+  border-color: transparent;
+  background: transparent;
+  color: var(--tanaw-text-secondary);
+}
+.dash-date-actions .dash-button-quiet:hover {
+  border-color: transparent;
+  background: var(--dash-soft);
+  color: var(--tanaw-text);
+}
+
+/* ---------- Figures ---------- */
+
+.dash-figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 3.5rem;
+  padding: 0.5rem 0 3.5rem;
+}
+
+.dash-figure {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dash-figure-label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+}
+.dash-figure-label small {
+  display: block;
+  font-size: var(--tanaw-fs-meta);
+  line-height: 1.25rem;
+  font-weight: 400;
+  color: var(--tanaw-text-muted);
+}
+
+.dash-figure-value {
+  display: flex;
+  align-items: baseline;
+  height: 5rem;
+  margin-top: 1.375rem;
+  font-size: 4.75rem;
+  line-height: 5rem;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+.dash-figure-skeleton {
+  display: block;
+  width: 60%;
+  height: 4rem;
+  margin-top: 1.875rem;
+  border-radius: 12px;
+}
+
+.dash-figure-of {
+  margin-left: 0.75rem;
+  font-size: 1.75rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--tanaw-text-muted);
+}
+
+.dash-meter {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  flex-wrap: nowrap;
+  gap: 0.3125rem;
+  margin: 0 0 0 1.125rem;
+}
+.dash-meter i {
+  display: block;
+  flex: none;
+  width: 1.625rem;
+  height: 0.5rem;
+  border-radius: 999px;
+}
+.dash-meter-on {
+  background: var(--tanaw-live);
+}
+.dash-meter-off {
+  background: var(--dash-alert);
+}
+
+.dash-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.5625rem;
+  height: 0.5625rem;
+  border-radius: 50%;
+}
+.dash-dot-live {
+  background: var(--tanaw-live);
+  animation: dash-live 2.4s var(--dash-ease) infinite;
+}
+.dash-dot-alert {
+  background: var(--dash-alert);
+  box-shadow: 0 0 0 3px rgb(180 35 24 / 0.15);
+}
+.dash-dot-off {
+  background: var(--tanaw-text-muted);
+}
+
+/* ---------- Visitor Traffic and Monitored Locations ---------- */
+
+.dash-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 23.75rem;
+  gap: 3.5rem;
+  padding: 3.25rem 0 3.5rem;
+}
+
+.dash-section-head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.dash-section-title {
+  font-family: var(--font-sans);
+  font-size: 2rem;
+  line-height: 2.5rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.dash-section-sub {
+  margin-top: 0.375rem;
+  font-size: var(--tanaw-fs-lead);
+  line-height: 1.625rem;
+  color: var(--tanaw-text-muted);
+}
+.dash-section-sub b {
+  color: var(--tanaw-text);
+  font-weight: 600;
+}
+
+.dash-traffic {
+  min-width: 0;
+}
+
+.dash-plot {
+  position: relative;
+  padding-bottom: 2.5rem;
+  border-radius: 10px;
+}
+.dash-plot-area {
+  position: relative;
+}
+.dash-plot-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  overflow: visible;
+}
+
+.dash-grid {
+  stroke: var(--dash-line);
+  stroke-width: 1;
+}
+.dash-axis-base {
+  stroke: var(--dash-line-strong);
+  stroke-width: 1;
+}
+.dash-guide {
+  fill: var(--dash-guide);
+  opacity: 0.7;
+  transition: x 300ms var(--dash-ease-out);
+}
+
+/* Marks follow Dashboard Redesign 3. Bars with rounded tops and square bases; the usual range as a
+   soft band behind them; the usual count as a dark line over them, on a halo in the page color, with
+   white dots. Visitors inside have their own short lane under the bars, sharing the columns, with a
+   2px amber line, a faint area and dots ringed in the page color. */
+.dash-band {
+  fill: var(--dash-band);
+  opacity: 0.9;
+}
+.dash-uline {
+  fill: none;
+  stroke: var(--dash-uline);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.dash-uline-halo {
+  fill: none;
+  stroke: var(--dash-page);
+  stroke-width: 6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+.dash-udot {
+  fill: var(--dash-page);
+  stroke: var(--dash-uline);
+  stroke-width: 2.5;
+  transition:
+    cx 500ms var(--dash-ease-out),
+    cy 500ms var(--dash-ease-out),
+    r 200ms var(--dash-ease),
+    fill 200ms var(--dash-ease),
+    opacity 200ms var(--dash-ease);
+}
+.dash-udot-on {
+  fill: var(--dash-uline);
+  stroke: var(--dash-page);
+  stroke-width: 3;
+  filter: drop-shadow(0 1px 2px rgb(16 36 27 / 0.28));
+}
+.dark .dash-udot-on {
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.5));
+}
+
+.dash-bar {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition:
+    x 500ms var(--dash-ease-out),
+    y 500ms var(--dash-ease-out),
+    width 500ms var(--dash-ease-out),
+    height 500ms var(--dash-ease-out),
+    fill 250ms var(--dash-ease),
+    opacity 200ms var(--dash-ease);
+}
+.dash-stop-1 {
+  stop-color: var(--dash-shade-1);
+}
+.dash-stop-2 {
+  stop-color: var(--dash-shade-2);
+}
+.dash-stop-3 {
+  stop-color: var(--dash-shade-3);
+}
+.dash-stop-4 {
+  stop-color: var(--dash-shade-4);
+}
+.dash-stop-5 {
+  stop-color: var(--dash-shade-5);
+}
+.dash-stop-base {
+  stop-opacity: 0.74;
+}
+.dark .dash-stop-base {
+  stop-opacity: 0.62;
+}
+.dash-bar-shade-1 {
+  fill: var(--dash-shade-1);
+}
+.dash-bar-shade-2 {
+  fill: var(--dash-shade-2);
+}
+.dash-bar-shade-3 {
+  fill: var(--dash-shade-3);
+}
+.dash-bar-shade-4 {
+  fill: var(--dash-shade-4);
+}
+.dash-bar-shade-5 {
+  fill: var(--dash-shade-5);
+}
+/* The period still under way reads as unfinished. */
+.dash-bar-live {
+  fill-opacity: 0.6;
+}
+
+/* While a period is pointed at or keyed, every other bar and dot dims. */
+.dash-plot-active .dash-bar:not(.dash-bar-selected) {
+  opacity: 0.32;
+}
+.dash-plot-active .dash-udot:not(.dash-udot-on) {
+  opacity: 0.5;
+}
+
+/* The strips that catch the pointer; the chart reads on hover and has nothing to click. */
+.dash-hit {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.dash-peak-tag {
+  position: absolute;
+  transform: translateX(-50%);
+  padding: 1px 0.625rem;
+  border: 1px solid var(--dash-gold);
+  border-radius: 999px;
+  background: var(--dash-page);
+  color: var(--dash-gold-ink);
+  font-size: var(--tanaw-fs-caption);
+  line-height: 1.25rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.dash-y-labels {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 3.75rem;
+  height: 100%;
+  pointer-events: none;
+}
+.dash-y-labels span {
+  position: absolute;
+  right: 0;
+  white-space: nowrap;
+  font-size: var(--tanaw-fs-caption);
+  line-height: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--tanaw-text-muted);
+}
+
+.dash-x-labels {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 1.75rem;
+  pointer-events: none;
+}
+.dash-x-labels span {
+  position: absolute;
+  top: 0.375rem;
+  transform: translateX(-50%);
+  font-size: var(--tanaw-fs-control);
+  white-space: nowrap;
+  color: var(--tanaw-text-muted);
+}
+.dash-x-labels .dash-x-hidden {
+  visibility: hidden;
+}
+.dash-x-labels .dash-x-selected {
+  color: var(--tanaw-text);
+  font-weight: 600;
+}
+
+.dash-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.75rem;
+  margin-top: 1.375rem;
+  font-size: var(--tanaw-fs-control);
+  color: var(--tanaw-text-secondary);
+}
+.dash-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.dash-key {
+  display: inline-block;
+  flex: none;
+}
+/* The entries key: one square in a mid shade, or the five shades as a short ramp. */
+.dash-key-shade {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 3px;
+  background: var(--dash-shade-4);
+}
+.dash-key-ramp {
+  display: inline-flex;
+  gap: 2px;
+}
+.dash-key-ramp i {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 3px;
+}
+.dash-key-step-1 {
+  background: var(--dash-shade-1);
+}
+.dash-key-step-2 {
+  background: var(--dash-shade-2);
+}
+.dash-key-step-3 {
+  background: var(--dash-shade-3);
+}
+.dash-key-step-4 {
+  background: var(--dash-shade-4);
+}
+.dash-key-step-5 {
+  background: var(--dash-shade-5);
+}
+.dash-legend-ends {
+  color: var(--tanaw-text-muted);
+}
+.dash-key-uline {
+  position: relative;
+  width: 1.5rem;
+  height: 0.1875rem;
+  border-radius: 2px;
+  background: var(--dash-uline);
+}
+.dash-key-uline i {
+  position: absolute;
+  top: -0.1875rem;
+  left: 0.5rem;
+  width: 0.5625rem;
+  height: 0.5625rem;
+  border: 2px solid var(--dash-uline);
+  border-radius: 50%;
+  background: var(--dash-page);
+}
+.dash-key-band {
+  width: 1.375rem;
+  height: 0.75rem;
+  border-radius: 5px;
+  background: var(--dash-band);
+}
+
+.dash-footnote {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  font-size: var(--tanaw-fs-meta);
+  color: var(--tanaw-text-muted);
+}
+.dash-footnote svg {
+  flex: none;
+  margin-top: 0.1875rem;
+}
+
+.dash-chart-skeleton {
+  height: 32.5rem;
+  margin-top: 1.75rem;
+  border-radius: 14px;
+}
+.dash-chart-empty {
+  display: grid;
+  place-items: center;
+  min-height: 22.5rem;
+  margin-top: 1.75rem;
+  border-radius: 14px;
+  background: var(--dash-soft);
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-body);
+  text-align: center;
+}
+
+.dash-locations {
+  min-width: 0;
+}
+.dash-locations-empty {
+  margin-top: 1.75rem;
+  color: var(--tanaw-text-muted);
+  font-size: var(--tanaw-fs-body);
+}
+.dash-location-list {
+  display: flex;
+  flex-direction: column;
+  margin-top: 1.75rem;
+}
+.dash-location {
+  display: flex;
+  gap: 1rem;
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--dash-line);
+}
+.dash-location:first-child {
+  padding-top: 0.25rem;
+  border-top: 0;
+}
+.dash-location-down {
+  margin-top: 0.375rem;
+  padding: 1.25rem;
+  border: 0;
+  border-radius: 14px;
+  background: var(--dash-alert-soft);
+  animation: dash-fade 300ms var(--dash-ease-out);
+}
+.dash-location-down + .dash-location {
+  border-top: 0;
+}
+.dash-location-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.875rem;
+  height: 2.875rem;
+  border-radius: 12px;
+  background: var(--dash-soft);
+  color: var(--tanaw-accent-ink);
+}
+.dash-location-down .dash-location-icon {
+  background: rgb(180 35 24 / 0.1);
+  color: var(--dash-alert);
+}
+.dash-location-body {
+  flex: 1;
+  min-width: 0;
+}
+.dash-location-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.dash-location-name {
+  overflow: hidden;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash-location-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--tanaw-fs-control);
+  font-weight: 600;
+  color: var(--tanaw-accent-ink);
+}
+.dash-location-state-down {
+  color: var(--dash-alert);
+}
+.dash-location-meta {
+  margin-top: 0.25rem;
+  font-size: var(--tanaw-fs-control);
+  line-height: 1.375rem;
+  color: var(--tanaw-text-muted);
+}
+.dash-location-down .dash-location-meta {
+  color: var(--tanaw-text-secondary);
+}
+
+/* ---------- Recent Reports ---------- */
+
+.dash-reports {
+  padding: 3.25rem 0 4rem;
+  border-top: 1px solid var(--dash-line);
+}
+
+.dash-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0;
+  color: var(--tanaw-accent-ink);
+  font-size: var(--tanaw-fs-lead);
+  font-weight: 600;
+  text-decoration: none;
+}
+.dash-link svg {
+  transition: transform 150ms var(--dash-ease);
+}
+.dash-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dash-link:hover svg {
+  transform: translateX(3px);
+}
+
+.dash-report-columns,
+.dash-report-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 10rem 9.375rem 13.75rem;
+  align-items: center;
+  gap: 1rem;
+}
+.dash-report-columns {
+  margin-top: 1.5rem;
+  padding: 0 0 0.875rem;
+  border-bottom: 1px solid var(--dash-line-strong);
+  font-size: var(--tanaw-fs-meta);
+  font-weight: 600;
+  color: var(--tanaw-text-muted);
+}
+.dash-report-columns span:last-child {
+  text-align: right;
+}
+
+.dash-report-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow-y: auto;
+}
+
+.dash-report-row {
+  width: 100%;
+  padding: 1.25rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--dash-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--tanaw-text-secondary);
+  text-align: left;
+  font-size: var(--tanaw-fs-lead);
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--dash-ease),
+    transform 120ms var(--dash-ease);
+}
+.dash-report-row:hover {
+  background: var(--dash-soft);
+}
+.dash-report-row:active {
+  transform: scale(0.995);
+}
+.dash-report-name {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  min-width: 0;
+}
+.dash-report-name > span:last-child {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.dash-report-name strong {
+  overflow: hidden;
+  color: var(--tanaw-text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash-report-name small {
+  overflow: hidden;
+  font-size: var(--tanaw-fs-caption);
+  color: var(--tanaw-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dash-report-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 12px;
+  background: var(--dash-soft);
+  color: var(--tanaw-accent-ink);
+}
+.dash-report-status {
+  text-align: right;
+}
+.dash-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 2.125rem;
+  padding: 0 0.875rem;
+  border-radius: 999px;
+  background: var(--tanaw-success-bg);
+  color: var(--tanaw-success-text);
+  font-size: var(--tanaw-fs-control);
+  font-weight: 600;
+}
+.dark .dash-badge {
+  background: rgb(110 231 183 / 0.12);
+  color: #6ee7b7;
+}
+/* The Reports History tints: Consolidated keeps the green above. */
+:is(.dash-badge, .dark .dash-badge)[data-tone="submitted"] {
+  background: var(--tanaw-submitted-bg);
+  color: var(--tanaw-submitted-text);
+}
+:is(.dash-badge, .dark .dash-badge)[data-tone="pending"] {
+  background: var(--tanaw-warning-bg);
+  color: var(--tanaw-warning-text);
+}
+:is(.dash-badge, .dark .dash-badge)[data-tone="missing"] {
+  background: var(--tanaw-danger-bg);
+  color: var(--tanaw-danger-text);
+}
+
+.dash-report-empty {
+  margin-top: 1.5rem;
+  color: var(--tanaw-text-muted);
+  font-size: var(--tanaw-fs-body);
+}
+
+/* ---------- Motion ---------- */
+
+.dash-figure {
+  animation: dash-rise 600ms var(--dash-ease-out) backwards;
+}
+.dash-figure:nth-child(2) {
+  animation-delay: 60ms;
+}
+.dash-figure:nth-child(3) {
+  animation-delay: 120ms;
+}
+.dash-figure:nth-child(4) {
+  animation-delay: 180ms;
+}
+
+.dash-intro .dash-bar {
+  animation: dash-grow 700ms var(--dash-ease-out) both;
+}
+.dash-intro .dash-band {
+  animation: dash-fade 600ms var(--dash-ease-out) 300ms both;
+}
+.dash-intro :is(.dash-uline, .dash-uline-halo) {
+  stroke-dasharray: 1;
+  animation: dash-draw 1s var(--dash-ease-out) 450ms both;
+}
+.dash-intro .dash-udot {
+  animation: dash-fade 300ms var(--dash-ease-out) 1.1s both;
+}
+.dash-intro .dash-peak-tag {
+  animation: dash-fade 300ms var(--dash-ease-out) 1s both;
+}
+
+@keyframes dash-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes dash-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes dash-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes dash-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dash-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+@keyframes dash-live {
+  0% {
+    box-shadow: 0 0 0 0 rgb(69 165 73 / 0.45);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 7px rgb(69 165 73 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Skeletons keep their own reduced path: a still tint that still waits before it shows. */
+  .dash *:not(.design-skeleton, .tanaw-skeleton),
+  .dash *::before,
+  .dash *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- Narrower space ----------
+ * Container queries, so the layout follows the room it has: a narrow window and an open
+ * TANAW Insights panel both shrink the dashboard.
+ */
+
+.dash-main {
+  container: dash / inline-size;
+}
+
+@container dash (max-width: 77.5rem) {
+  .dash-figures {
+    gap: 2.25rem;
+  }
+  .dash-figure-value {
+    height: 4.25rem;
+    font-size: 3.75rem;
+    line-height: 4.25rem;
+  }
+  .dash-split {
+    grid-template-columns: minmax(0, 1fr) 20rem;
+    gap: 2.5rem;
+  }
+}
+
+@container dash (max-width: 61.25rem) {
+  .dash-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 2.25rem;
+  }
+  .dash-split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.5rem;
+  }
+  .dash-report-columns,
+  .dash-report-row {
+    grid-template-columns: minmax(0, 1fr) 6.875rem 8.125rem 10.625rem;
+  }
+}
+
+@container dash (max-width: 40rem) {
+  .dash-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 1.75rem 0 1.75rem;
+  }
+  .dash-head-actions {
+    flex-wrap: wrap;
+  }
+  .dash-title {
+    font-size: 2.5rem;
+    line-height: 3rem;
+  }
+  .dash-figure-value {
+    height: 3.5rem;
+    font-size: 3rem;
+    line-height: 3.5rem;
+  }
+  .dash-legend {
+    gap: 0.75rem 1.125rem;
+  }
+  .dash-report-columns {
+    display: none;
+  }
+  .dash-report-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .dash-report-row .dash-report-cell {
+    display: none;
+  }
+}
+
+@container dash (max-width: 27.5rem) {
+  .dash-figures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .dash-date-popover {
+    position: fixed;
+    top: auto;
+    right: 1rem;
+    bottom: 1rem;
+    left: 1rem;
+    width: auto;
+  }
+  .dash-date-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dash-date-presets {
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-right: 0;
+    border-bottom: 1px solid var(--dash-line);
+  }
+}
+
+/* ---------- Sparse days and sample data ---------- */
+
+/* Sample data: a compact note beside the date control, so it costs the page no height. */
+.dash-sample-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 32.5rem;
+  min-height: 2.375rem;
+  margin: 0;
+  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+  border: 1px dashed var(--dash-gold);
+  border-radius: 10px;
+  background: rgb(215 179 90 / 0.1);
+  color: #6f540c;
+  font-size: var(--tanaw-fs-caption);
+  line-height: 1.125rem;
+  font-weight: 500;
+}
+.dark .dash-sample-note {
+  color: var(--dash-gold-ink);
+}
+.dash-sample-note svg {
+  flex: none;
+}
+.dash-sample-note strong {
+  margin-right: 0.25rem;
+  font-weight: 700;
+}
+.dash-sample-note span {
+  flex: 1;
+}
+.dash-sample-note button {
+  flex: none;
+  height: 1.75rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--dash-gold);
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dash-sample-note button:hover {
+  background: rgb(215 179 90 / 0.18);
+}
+
+/* ---------- Loading ----------
+ * Skeletons hold the exact shape of what is coming, so nothing jumps when the counts arrive. The
+ * tint, the shimmer, the wait before they show and the fade of the content that replaces them are
+ * the app-wide ones (src/ui-kit/components/Skeleton.css, useSkeletonReveal).
+ */
+.dash .design-skeleton {
+  display: block;
+}
+.dash .dash-figure-skeleton {
+  width: 58%;
+}
+.dash .dash-line-skeleton {
+  width: 100%;
+  height: 1rem;
+  margin-top: 0.5rem;
+}
+.dash .dash-line-skeleton-sm {
+  height: 0.75rem;
+}
+/* The bars stand on the plot's baseline, with the room the period labels take kept under it. */
+.dash-chart-loading .dash-chart-skeleton {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-around;
+  gap: 1.5rem;
+  height: 27.125rem;
+  margin: 0 0 1.875rem;
+  padding: 0 4.375rem 0 1.5rem;
+  border-bottom: 1px solid var(--dash-line);
+  border-radius: 0;
+  background: none;
+}
+.dash-chart-loading .dash-chart-skeleton span {
+  width: 3.75rem;
+  border-radius: 10px 10px 0 0;
+}
+.dash-report-loading .dash-report-row-skeleton {
+  cursor: default;
+}
+.dash-report-loading .dash-report-row-skeleton:hover {
+  background: transparent;
+}
+.dash .dash-report-loading .dash-report-icon {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.dash-badge {
+  white-space: nowrap;
+}
+
+/* Figure titles stand on their own: no icon, a strong display name over a quiet caption. */
+.dash-figure-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.dash-figure-name {
+  font-family: var(--font-display);
+  font-size: var(--tanaw-fs-heading-lg);
+  line-height: 1.875rem;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  color: var(--tanaw-text);
+}
+.dash-figure-alert .dash-figure-name {
+  color: var(--tanaw-text);
+}
+.dash-figure-label small {
+  font-size: var(--tanaw-fs-control);
+  line-height: 1.375rem;
+  font-weight: 500;
+  color: var(--tanaw-text-muted);
+}
+.dash-figure-value {
+  margin-top: 1.125rem;
+}
+.dash-figure-alert .dash-figure-value {
+  color: var(--dash-alert);
+}
+.dash-figure-alert .dash-figure-of {
+  color: var(--tanaw-text-muted);
+}
+
+/* TANAW Insights floats over the page from the shell (../tanaw-assistant.css), so the dashboard
+   keeps a single column under it. */
+.overview-layout.dash {
+  grid-template-columns: minmax(0, 1fr);
+  column-gap: 0;
+}
+
+/* ---------- Fit to the window ----------
+ * The dashboard takes exactly the room under the topbar, edge to edge: the header and figures keep
+ * their size, Visitor Traffic and the side column take the height that is left, and Recent Reports
+ * keeps a short share at the bottom. Lists scroll on their own; the page does not. On a short or
+ * narrow window the page scrolls instead of squeezing the chart past readability.
+ */
+html .enterprise-shell .enterprise-content:has(.dash) {
+  padding: 1rem 2rem 1.125rem;
+}
+.enterprise-content:has(> div > .dash) > div {
+  height: 100%;
+}
+.overview-layout.dash {
+  display: flex;
+  flex-direction: column;
+  /* The main column is a size container, so it must be stretched to the width, not shrink-wrapped. */
+  align-items: stretch;
+  height: 100%;
+  max-width: none;
+  /* The dashboard's own side margin, on top of the page padding: about 40px at 1366 wide, growing
+     to about 95px at 1920, never past 120px. */
+  padding-inline: clamp(1rem, calc(2.5rem + (100vw - 1366px) * 0.1), 7.5rem);
+}
+.dash-main.overview-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 37.5rem;
+}
+
+/* ---- Header: the subtitle sits beside the title; notices share the row with the date control. */
+.dash-hero {
+  flex: none;
+}
+.dash-head {
+  padding: 0.25rem 0 1rem;
+}
+.dash-head-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.875rem;
+}
+.dash-title {
+  font-size: 2.5rem;
+  line-height: 2.875rem;
+}
+.dash-title::after {
+  width: 4rem;
+  margin-top: 0.5rem;
+}
+.dash-subtitle {
+  margin-top: 0;
+  font-size: var(--tanaw-fs-body);
+  line-height: 1.375rem;
+}
+.dash-head-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.dash-button-ghost {
+  height: 2.75rem;
+  font-size: var(--tanaw-fs-control);
+}
+.dash-date-trigger {
+  height: 2.875rem;
+  font-size: var(--tanaw-fs-body);
+}
+
+/* ---- Figures */
+.dash-figures {
+  gap: 2.5rem;
+  padding: 0 0 1.5rem;
+}
+.dash-figure-name {
+  font-size: var(--tanaw-fs-heading);
+  line-height: 1.625rem;
+}
+.dash-figure-label small {
+  font-size: var(--tanaw-fs-meta);
+  line-height: 1.25rem;
+}
+.dash-figure-value {
+  height: 3.5rem;
+  margin-top: 0.625rem;
+  font-size: 3.25rem;
+  line-height: 3.5rem;
+}
+.dash .dash-figure-skeleton {
+  height: 3.125rem;
+  margin-top: 1rem;
+}
+.dash-figure-of {
+  margin-left: 0.625rem;
+  font-size: 1.375rem;
+}
+.dash-meter {
+  margin: 0 0 0 1rem;
+}
+
+/* ---- Visitor Traffic on the left, Monitored Locations on the right. At least as tall as the chart
+   needs to stay readable; a window shorter than that scrolls instead. */
+.dash-split {
+  flex: 1 1 0;
+  min-height: min-content;
+  grid-template-columns: minmax(0, 1fr) clamp(21.25rem, 25%, 27.5rem);
+  gap: clamp(2.5rem, 3.5vw, 4.5rem);
+  padding: 1.125rem 0 0;
+}
+.dash-section-title {
+  font-size: 1.3125rem;
+  line-height: 1.75rem;
+}
+.dash-section-sub {
+  margin-top: 2px;
+  font-size: var(--tanaw-fs-control);
+  line-height: 1.375rem;
+}
+
+.dash-traffic {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.dash-traffic-head {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+.dash-traffic-head .dash-section-head {
+  min-width: 0;
+}
+/* The plot starts right under the title and summary; the axis titles keep clear of the summary. */
+.dash-chart-body,
+.dash-chart-loading {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 1rem;
+}
+/* The plot never shrinks under its hour labels; past that the page scrolls instead. */
+.dash-plot {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 10.625rem;
+  padding-bottom: 1.875rem;
+}
+.dash-plot-area {
+  flex: 1 1 auto;
+  min-height: 8.75rem;
+}
+.dash-x-labels span {
+  font-size: var(--tanaw-fs-caption);
+}
+/* The key and the footnote share one row, and wrap onto two when the column is narrow. */
+.dash-chart-foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 1.75rem;
+  margin-top: 0.5rem;
+}
+.dash-legend {
+  gap: 1.25rem;
+  margin-top: 0;
+  font-size: var(--tanaw-fs-caption);
+}
+.dash-footnote {
+  margin-top: 0;
+  font-size: var(--tanaw-fs-caption);
+}
+.dash-chart-loading .dash-chart-skeleton {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 8.75rem;
+}
+.dash-chart-empty {
+  flex: 1 1 auto;
+  min-height: 10rem;
+  margin-top: 0.75rem;
+}
+
+.dash-side {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  min-height: 0;
+  contain: size;
+}
+/* Monitored Locations takes the whole side column; its list scrolls once the cameras outgrow it. */
+.dash-locations {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.dash-location-list,
+.dash-report-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+/* While rows sit below the fold, the list's bottom edge fades to say there is more. */
+.dash-location-list[data-more="true"],
+.dash-report-list[data-more="true"] {
+  mask-image: linear-gradient(180deg, #000 calc(100% - 32px), transparent);
+}
+/* Rows keep a 12px lane clear of the scrollbar, and the lane is reserved so rows never shift. */
+.dash-location-list {
+  margin-top: 0.75rem;
+  padding-inline-end: 0.75rem;
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--dash-line-strong) transparent;
+}
+.dash-locations-empty {
+  margin-top: 0.75rem;
+  font-size: var(--tanaw-fs-control);
+}
+.dash-location {
+  gap: 0.875rem;
+  padding: 0.75rem 0;
+}
+.dash-location:first-child {
+  padding-top: 2px;
+}
+.dash-location.dash-location-down {
+  margin-top: 0.25rem;
+  padding: 1rem;
+}
+/* Monitored Locations reads as a quiet list: smaller, simpler type than the figures above it. */
+.dash-location-icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 10px;
+}
+.dash-location-icon svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.dash-location-name {
+  font-size: var(--tanaw-fs-control);
+  line-height: 1.3125rem;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+.dash-location-state {
+  font-size: var(--tanaw-fs-caption);
+  font-weight: 600;
+}
+.dash-location-meta {
+  margin-top: 2px;
+  font-size: var(--tanaw-fs-caption);
+  line-height: 1.1875rem;
+}
+.dash-button-alert {
+  height: 2.25rem;
+  margin-top: 0.625rem;
+  padding: 0 0.875rem;
+  font-size: var(--tanaw-fs-meta);
+}
+
+/* ---- Recent Reports: full width under both, with a short share of the height. */
+/* One report only: the section is as tall as its single row and never scrolls. */
+.dash-reports {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  margin-top: 1rem;
+  padding: 0.875rem 0 0;
+  border-top: 1px solid var(--dash-line);
+}
+.dash-link {
+  flex: none;
+  padding: 2px 0;
+  font-size: var(--tanaw-fs-control);
+  white-space: nowrap;
+}
+.dash-report-columns,
+.dash-report-row {
+  grid-template-columns: minmax(0, 1fr) 12.5rem 12.5rem 13.75rem;
+}
+.dash-report-columns {
+  flex: none;
+  margin-top: 0.625rem;
+  padding: 0 0 0.5rem;
+  font-size: var(--tanaw-fs-caption);
+}
+.dash-report-list {
+  flex: 0 1 auto;
+}
+.dash-report-row {
+  padding: 0.4375rem 0;
+  font-size: var(--tanaw-fs-control);
+}
+.dash-report-name {
+  gap: 0.75rem;
+}
+.dash-report-name strong {
+  font-size: var(--tanaw-fs-control);
+  line-height: 1.25rem;
+}
+.dash-report-icon,
+.dash .dash-report-loading .dash-report-icon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9px;
+}
+.dash-badge {
+  gap: 0.3125rem;
+  height: 1.75rem;
+  padding: 0 0.625rem;
+  font-size: var(--tanaw-fs-caption);
+}
+.dash-report-empty {
+  margin-top: 0.75rem;
+  font-size: var(--tanaw-fs-control);
+}
+
+/* A shorter screen, such as a 1366 x 768 laptop, tightens the type so the chart keeps its room. */
+@media (max-height: 860px) {
+  .dash-head {
+    padding: 2px 0 0.75rem;
+  }
+  .dash-title {
+    font-size: 2rem;
+    line-height: 2.375rem;
+  }
+  .dash-title::after {
+    width: 3.5rem;
+    height: 0.1875rem;
+    margin-top: 0.375rem;
+  }
+  .dash-subtitle {
+    font-size: var(--tanaw-fs-control);
+    line-height: 1.25rem;
+  }
+  .dash-button-ghost,
+  .dash-date-trigger {
+    height: 2.5rem;
+  }
+  .dash-figures {
+    padding-bottom: 1.125rem;
+  }
+  .dash-figure-name {
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+  }
+  .dash-figure-label small {
+    font-size: var(--tanaw-fs-caption);
+    line-height: 1.125rem;
+  }
+  .dash-figure-value {
+    height: 3.125rem;
+    margin-top: 0.375rem;
+    font-size: 2.875rem;
+    line-height: 3.125rem;
+  }
+  .dash-split {
+    padding-top: 0.875rem;
+  }
+  .dash-section-title {
+    font-size: 1.3125rem;
+    line-height: 1.625rem;
+  }
+  .dash-section-sub {
+    font-size: var(--tanaw-fs-meta);
+    line-height: 1.25rem;
+  }
+  .dash-reports {
+    max-height: 12.5rem;
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+  }
+}
+@media (max-height: 760px) {
+  .dash-sample-note {
+    min-height: 2.125rem;
+    font-size: var(--tanaw-fs-caption);
+  }
+  .dash-sample-note button {
+    height: 1.5rem;
+  }
+  .dash-footnote {
+    font-size: var(--tanaw-fs-caption);
+  }
+}
+@media (max-height: 700px) {
+  .dash-title {
+    font-size: 1.75rem;
+    line-height: 2.125rem;
+  }
+  .dash-figure-value {
+    height: 2.625rem;
+    font-size: 2.375rem;
+    line-height: 2.625rem;
+  }
+}
+
+/* Narrower rooms: the figures wrap to two rows and the page scrolls again. */
+@container dash (max-width: 77.5rem) {
+  .dash-figures {
+    gap: 1.75rem;
+  }
+  .dash-figure-value {
+    height: 3.25rem;
+    font-size: 3rem;
+    line-height: 3.25rem;
+  }
+  .dash-split {
+    grid-template-columns: minmax(0, 1fr) 21.25rem;
+    gap: 2rem;
+  }
+  .dash-report-columns,
+  .dash-report-row {
+    grid-template-columns: minmax(0, 1fr) 8.75rem 9.375rem 12.5rem;
+  }
+}
+@container dash (max-width: 61.25rem) {
+  .dash-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 1.5rem;
+  }
+  .dash-split {
+    flex: none;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+  }
+  .dash-plot-area {
+    flex: none;
+    height: 18.75rem;
+  }
+  .dash-chart-loading .dash-chart-skeleton {
+    flex: none;
+    height: 18.75rem;
+  }
+  .dash-locations {
+    min-height: 0;
+  }
+  /* Stacked, the camera list takes the height of its cameras again. */
+  .dash-side {
+    contain: none;
+  }
+  .dash-reports {
+    flex: none;
+    max-height: none;
+    padding-bottom: 1.5rem;
+  }
+  .dash-report-list {
+    max-height: 22.5rem;
+  }
+  .dash-report-columns,
+  .dash-report-row {
+    grid-template-columns: minmax(0, 1fr) 6.875rem 8.125rem 10.625rem;
+  }
+}
+@container dash (max-width: 40rem) {
+  .dash-title {
+    font-size: 2rem;
+    line-height: 2.375rem;
+  }
+  .dash-figure-value {
+    height: 2.875rem;
+    font-size: 2.625rem;
+    line-height: 2.875rem;
+  }
+  .dash-traffic-head {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .dash-legend {
+    gap: 0.625rem 1.125rem;
+  }
+  .dash-report-columns {
+    display: none;
+  }
+  .dash-report-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .dash-report-row .dash-report-cell {
+    display: none;
+  }
+}
+@media (max-width: 1044px) {
+  .enterprise-content:has(> div > .dash) > div,
+  .overview-layout.dash {
+    height: auto;
+  }
+  .dash-main.overview-main {
+    min-height: 0;
+  }
+}
+
+/* ---------- Visitor Traffic: entries and occupancy, live today ---------- */
+
+/* "Live" beside the title while today is shown: a small green pulse, no pill. */
+.dash-traffic-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.dash-live-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--tanaw-accent-ink);
+  font-size: var(--tanaw-fs-caption);
+  font-weight: 600;
+  line-height: 1.25rem;
+}
+.dash-live-pulse {
+  position: relative;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--tanaw-live);
+}
+.dash-live-pulse::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--tanaw-live);
+  animation: dash-live-ring 2s var(--dash-ease-out) infinite;
+  content: "";
+}
+@keyframes dash-live-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+/* The occupancy line's shape glides to each new reading instead of jumping. */
+.dash-uline,
+.dash-uline-halo {
+  transition: d 500ms var(--dash-ease-out);
+}
+
+/* The period in progress today: a Civic Green dot with a slow ring, the reading right now. */
+.dash-udot-now {
+  fill: var(--tanaw-live);
+  stroke: var(--dash-page);
+  stroke-width: 3;
+}
+.dash-udot-pulse {
+  fill: var(--tanaw-live);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dash-live-ring 2s var(--dash-ease-out) infinite;
+  pointer-events: none;
+  transition:
+    cx 500ms var(--dash-ease-out),
+    cy 500ms var(--dash-ease-out);
+}
+
+/*
+ * Pointing at a period shows its two figures beside it: keyed text with a halo in the page colour,
+ * no box. It appears only while pointing or moving with the arrow keys.
+ */
+.dash-hover {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-caption);
+  line-height: 1.25rem;
+  white-space: nowrap;
+  text-shadow:
+    0 0 2px var(--dash-page),
+    0 0 4px var(--dash-page),
+    0 0 8px var(--dash-page),
+    0 0 12px var(--dash-page);
+  pointer-events: none;
+  animation: dash-fade 160ms var(--dash-ease) both;
+  transition:
+    left 220ms var(--dash-ease-out),
+    top 220ms var(--dash-ease-out);
+}
+.dash-hover > span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.dash-hover-left > span {
+  justify-content: flex-end;
+}
+.dash-hover b {
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-control);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.dash-hover .dash-key-shade {
+  width: 0.625rem;
+  height: 0.625rem;
+}
+/* The label's first line names the period. */
+.dash-hover .dash-hover-when {
+  color: var(--tanaw-text);
+  font-weight: 600;
+}
+.dash-hover-when em {
+  color: var(--dash-gold-ink);
+  font-style: normal;
+  font-weight: 600;
+}
+
+/* Today gains a period as each one starts: the axis labels and the Busiest tag glide to their new
+   places with the bars, and the new period's bar grows up from the baseline. */
+.dash-x-labels span {
+  transition: left 500ms var(--dash-ease-out);
+}
+.dash-peak-tag {
+  transition:
+    left 500ms var(--dash-ease-out),
+    top 500ms var(--dash-ease-out);
+}
+.dash-bar-live {
+  animation: dash-grow 500ms var(--dash-ease-out) both;
+}
+
+/* Entries, with its three shades, reads as one legend group. */
+.dash-legend .dash-legend-group {
+  gap: 1rem;
+}
+.dash-legend-group strong {
+  color: var(--tanaw-text);
+  font-weight: 600;
+}
+.dash-legend-group > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-live-pulse::after,
+  .dash-udot-pulse {
+    animation: none;
+    opacity: 0;
+  }
+  .dash-uline,
+  .dash-uline-halo,
+  .dash-hover {
+    transition: none;
+  }
+  .dash-hover {
+    animation: none;
+  }
+}
+
+/* The occupancy scale sits on the left in the line's ink, so it reads as the line's axis. Each
+   scale is titled above its numbers. */
+.dash-y-labels-occupancy {
+  right: auto;
+  left: 0;
+}
+.dash-y-labels-occupancy span {
+  color: var(--dash-uline);
+  opacity: 0.78;
+}
+.dash-y-labels .dash-y-title {
+  font-size: var(--tanaw-fs-caption);
+  font-weight: 600;
+  color: var(--tanaw-text-secondary);
+  opacity: 1;
+}

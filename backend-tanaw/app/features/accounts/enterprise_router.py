@@ -23,6 +23,7 @@ from app.features.accounts.location_validation import (
     is_inside_san_pedro,
 )
 from app.features.accounts.models import Account, AccountRole, AccountStatus, EnterpriseProfile
+from app.features.accounts.opening_hours import dump_opening_hours
 from app.features.accounts.schemas import (
     AccountSummary,
     EnterpriseAccountCreate,
@@ -34,6 +35,7 @@ from app.features.accounts.service import (
     generate_enterprise_id,
     get_account_by_email,
     get_account_by_id,
+    get_enterprise_account_by_reference,
     list_accounts_by_roles,
     to_account_summaries_with_requests,
     to_account_summary_with_requests,
@@ -82,11 +84,25 @@ async def search_enterprise_locations(
 
 @router.get("/enterprises", response_model=list[AccountSummary])
 async def list_enterprise_accounts(
-    _: EnterpriseReadAccount,
+    actor: EnterpriseReadAccount,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> list[AccountSummary]:
     accounts = await list_accounts_by_roles(db, [AccountRole.ENTERPRISE])
-    return await to_account_summaries_with_requests(db, accounts)
+    return await to_account_summaries_with_requests(db, accounts, viewer=actor)
+
+
+@router.get("/enterprises/{account_or_enterprise_id}", response_model=AccountSummary)
+async def get_enterprise_account(
+    account_or_enterprise_id: str,
+    actor: EnterpriseReadAccount,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> AccountSummary:
+    account = await get_enterprise_account_by_reference(db, account_or_enterprise_id)
+    if account is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Enterprise account not found."
+        )
+    return await to_account_summary_with_requests(db, account, viewer=actor)
 
 
 @router.post("/enterprises", response_model=AccountSummary, status_code=status.HTTP_201_CREATED)
@@ -135,6 +151,7 @@ async def create_enterprise_account(
             enterprise_id=enterprise_id,
             gateway_status="Not Linked",
             building_capacity=payload.buildingCapacity,
+            opening_hours_json=dump_opening_hours(payload.openingHours),
         ),
     )
     profile = account.enterprise_profile
@@ -142,13 +159,16 @@ async def create_enterprise_account(
         raise RuntimeError("Enterprise account was created without a profile.")
     await record_account_log(
         db,
-        category="IT Activity",
+        group="Enterprises",
         severity="Success",
         actor=actor.display_name,
         actor_role="IT Personnel",
         action="Create Enterprise Account",
         target=profile.enterprise_name,
-        summary=f"{actor.display_name} registered enterprise account {profile.enterprise_name}.",
+        summary=(
+            f"{actor.display_name} registered enterprise account {profile.enterprise_name} "
+            "and sent the activation email."
+        ),
         source_id=account.id,
         metadata={
             "enterpriseId": profile.enterprise_id,
@@ -156,18 +176,7 @@ async def create_enterprise_account(
             "buildingCapacity": profile.building_capacity,
         },
     )
-    await record_account_log(
-        db,
-        category="System",
-        severity="Info",
-        actor="TANAW System",
-        actor_role="System",
-        action="Activation Email Queued",
-        target=account.email,
-        summary=f"The system queued an account activation email for enterprise {profile.enterprise_name}.",
-        source_id=account.id,
-    )
-    return await to_account_summary_with_requests(db, account)
+    return await to_account_summary_with_requests(db, account, viewer=actor)
 
 
 @router.patch("/enterprises/{account_id}", response_model=AccountSummary)
@@ -236,6 +245,8 @@ async def update_enterprise_account(
     profile.barangay = payload.barangay
     profile.address = payload.address
     profile.building_capacity = payload.buildingCapacity
+    if payload.openingHours is not None:
+        profile.opening_hours_json = dump_opening_hours(payload.openingHours)
     if payload.latitude is not None and payload.longitude is not None:
         profile.latitude = payload.latitude
         profile.longitude = payload.longitude
@@ -267,7 +278,7 @@ async def update_enterprise_account(
 
     await record_account_log(
         db,
-        category="IT Activity",
+        group="Enterprises",
         severity="Success",
         actor=actor.display_name,
         actor_role="IT Personnel",
@@ -288,4 +299,4 @@ async def update_enterprise_account(
             "requestedEmail": requested_email if email_change_requested else None,
         },
     )
-    return await to_account_summary_with_requests(db, account)
+    return await to_account_summary_with_requests(db, account, viewer=actor)

@@ -1,1 +1,1 @@
-export { useTechnicalIssuesPage } from "./useTechnicalIssuesPage";
+export { useAdminRequests, useRequestDetail, useRequestReadMarks } from "./useAdminRequests";

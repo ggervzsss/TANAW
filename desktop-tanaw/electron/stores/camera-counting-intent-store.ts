@@ -2,18 +2,14 @@ import { app } from "electron";
 import path from "node:path";
 import { readSecureJson, writeSecureJson } from "./secure-json-store";
 
+import type { CameraPerformanceOverrides } from "../../src/shared/camera-start-request";
+
 const STORE_FILE = "camera-counting-intents.json";
 
-/** A camera the operator started and has not stopped, with the request that started it. */
-export type CameraCountingIntent = {
-  cameraId: string;
-  /** The camera-credential scope the start used; credentials are looked up again on resume. */
-  scope: string;
-  /** The start request without its username and password. */
-  payload: Record<string, unknown>;
-};
+type IntentRecord = { scope: string; overrides: CameraPerformanceOverrides };
 
-type IntentRecord = { scope: string; payload: Record<string, unknown> };
+/** A camera the operator started and has not stopped. Resume looks up its profile and credentials. */
+export type CameraCountingIntent = IntentRecord & { cameraId: string };
 type IntentStore = Record<string, Record<string, IntentRecord>>;
 
 let cache: IntentStore | null = null;
@@ -27,10 +23,7 @@ let cache: IntentStore | null = null;
  */
 export function rememberCountingStart(enterpriseId: string, scope: string, cameraId: string, payload: Record<string, unknown>) {
   const store = load();
-  const stored = { ...payload };
-  delete stored.username;
-  delete stored.password;
-  store[enterpriseId] = { ...store[enterpriseId], [cameraId]: { scope, payload: stored } };
+  store[enterpriseId] = { ...store[enterpriseId], [cameraId]: { scope, overrides: performanceOverrides(payload) } };
   save(store);
 }
 
@@ -49,33 +42,17 @@ export function forgetAllCounting(enterpriseId: string) {
   save(store);
 }
 
-/** Drop cameras that no longer exist in the enterprise's camera list. */
-export function keepCountingCameras(enterpriseId: string, cameraIds: ReadonlySet<string>) {
-  const store = load();
-  const cameras = store[enterpriseId];
-  if (!cameras) return;
-  const removed = Object.keys(cameras).filter((cameraId) => !cameraIds.has(cameraId));
-  if (!removed.length) return;
-  for (const cameraId of removed) delete cameras[cameraId];
-  if (Object.keys(cameras).length === 0) delete store[enterpriseId];
-  save(store);
-}
-
 /** A new performance profile applies to every remembered camera, as it does to running ones. */
 export function updateCountingPerformance(enterpriseId: string, settings: Record<string, unknown>) {
   const store = load();
   const cameras = store[enterpriseId];
   if (!cameras) return;
-  for (const record of Object.values(cameras)) {
-    for (const key of ["processing_profile", "reid_mode"]) {
-      if (typeof settings[key] === "string") record.payload[key] = settings[key];
-    }
-  }
+  for (const record of Object.values(cameras)) Object.assign(record.overrides, performanceOverrides(settings));
   save(store);
 }
 
 export function listCountingIntents(enterpriseId: string): CameraCountingIntent[] {
-  return Object.entries(load()[enterpriseId] ?? {}).map(([cameraId, record]) => ({ cameraId, scope: record.scope, payload: { ...record.payload } }));
+  return Object.entries(load()[enterpriseId] ?? {}).map(([cameraId, record]) => ({ cameraId, scope: record.scope, overrides: { ...record.overrides } }));
 }
 
 /** For tests: forget the in-memory copy so the next call reads the file again. */
@@ -115,11 +92,21 @@ function normalize(value: unknown): IntentStore {
   for (const [enterpriseId, cameras] of Object.entries(value)) {
     if (!isRecord(cameras)) continue;
     for (const [cameraId, record] of Object.entries(cameras)) {
-      if (!/^\d+$/.test(cameraId) || !isRecord(record) || typeof record.scope !== "string" || !isRecord(record.payload)) continue;
-      store[enterpriseId] = { ...store[enterpriseId], [cameraId]: { scope: record.scope, payload: record.payload } };
+      if (!/^\d+$/.test(cameraId) || !isRecord(record) || typeof record.scope !== "string") continue;
+      // Existing intents stored the entire start payload. Only carry over the device settings.
+      const settings = record.overrides ?? record.payload;
+      if (!isRecord(settings)) continue;
+      store[enterpriseId] = { ...store[enterpriseId], [cameraId]: { scope: record.scope, overrides: performanceOverrides(settings) } };
     }
   }
   return store;
+}
+
+function performanceOverrides(settings: Record<string, unknown>): CameraPerformanceOverrides {
+  const overrides: CameraPerformanceOverrides = {};
+  if (typeof settings.processing_profile === "string") overrides.processing_profile = settings.processing_profile;
+  if (typeof settings.reid_mode === "string") overrides.reid_mode = settings.reid_mode;
+  return overrides;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

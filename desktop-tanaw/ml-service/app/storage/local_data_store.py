@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
-from app.config.report_config import reporting_period_key
+from app.config.report_config import one_report_per_month_error, reporting_period_key
 from app.storage.local_data_serialization import (
     _camera_breakdown_row,
     _format_day_label,
@@ -74,8 +74,11 @@ class LocalDataStore:
     def update_count_event_identity(self, event_id: str, fields: dict[str, Any]) -> bool:
         return self._occupancy_events.update_identity(event_id, fields)
 
-    def finalize_pending_entries(self, camera_id: int | None = None) -> None:
-        self._occupancy_events.finalize_pending(camera_id)
+    def is_entry_pending(self, event_id: str) -> bool:
+        return self._occupancy_events.is_entry_pending(event_id)
+
+    def finalize_pending_entries(self, camera_id: int | None = None) -> int:
+        return self._occupancy_events.finalize_pending(camera_id)
 
     def runtime_metrics(self, camera_id: int | None = None) -> dict[str, Any]:
         """Only identity totals are needed on the live path, never report/peak reconstruction."""
@@ -489,30 +492,15 @@ class LocalDataStore:
         submitted_at = _utc_now()
         submission_id = str(uuid4())
         summary = self.metrics_summary(include_submitted=False)
-        existing_submission = self._report_submission(report_id)
-        existing_period_submission = self._report_submission_for_period(period)
-        if (
-            existing_period_submission is not None
-            and existing_period_submission["report_id"] != report_id
-        ):
-            raise ValueError(f"A report for {period} has already been submitted.")
-        if existing_submission is not None and metrics is None:
-            summary = {
-                **summary,
-                "entries": existing_submission["entries"],
-                "exits": existing_submission["exits"],
-                "peak_occupancy": existing_submission["peak_occupancy"],
-                "current_occupancy": max(
-                    0, existing_submission["entries"] - existing_submission["exits"]
-                ),
-                "unique_count": existing_submission["unique_count"],
-            }
+        # A month holds one live report; a refused report reopened for fixing gives way to the fix.
+        latest = self._report_submission_for_period(period)
+        if latest is not None and latest["reopened_at"] is None:
+            raise ValueError(one_report_per_month_error(period))
+        if self._report_submission(report_id) is not None:
+            raise ValueError(f"Report {report_id} has already been submitted.")
         if metrics is not None:
             summary = _summary_with_report_metrics(summary, metrics)
         report_payload = payload or {}
-        payload_status = (
-            report_payload.get("status") if isinstance(report_payload.get("status"), str) else None
-        )
         open_period = summary.get("period")
         open_period_key = (
             reporting_period_key(open_period) if isinstance(open_period, str) else None
@@ -521,15 +509,9 @@ class LocalDataStore:
         open_period_matches_submission = not isinstance(open_period, str) or (
             open_period_key is not None and open_period_key == submission_period_key
         )
-        should_consume_open_events = (
-            existing_submission is None
-            and payload_status != "Resubmitted"
-            and open_period_matches_submission
-        )
+        should_consume_open_events = open_period_matches_submission
         camera_breakdown = (
-            self._camera_breakdown_for_open_events()
-            if should_consume_open_events
-            else self._report_camera_breakdown(report_id)
+            self._camera_breakdown_for_open_events() if should_consume_open_events else []
         )
         with self._connection() as connection:
             connection.execute(
@@ -548,18 +530,6 @@ class LocalDataStore:
                     sync_status
                 )
                 values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                on conflict(report_id) do update set
-                    submission_id = excluded.submission_id,
-                    period = excluded.period,
-                    submitted_at = excluded.submitted_at,
-                    entries = excluded.entries,
-                    exits = excluded.exits,
-                    peak_occupancy = excluded.peak_occupancy,
-                    unique_count = excluded.unique_count,
-                    notes = excluded.notes,
-                    payload_json = excluded.payload_json,
-                    sync_status = excluded.sync_status,
-                    synced_at = null
                 """,
                 (
                     report_id,
@@ -675,18 +645,51 @@ class LocalDataStore:
             )
         return result.rowcount > 0
 
-    def mark_report_upload_rejected(self, report_id: str, submission_id: str) -> bool:
-        """The backend refused this submission, so it is not uploaded again; a resubmission is."""
+    def mark_report_upload_rejected(
+        self, report_id: str, submission_id: str, reason: str | None = None
+    ) -> bool:
+        """The backend refused this submission, so it is kept here and not uploaded again.
+
+        The backend's reason is kept so the person can see what to fix.
+        """
+        reason = (reason or "").strip()[:2000] or None
         with self._connection() as connection:
             result = connection.execute(
                 """
                 update report_submissions
-                set sync_status = 'upload_rejected'
+                set sync_status = 'upload_rejected',
+                    rejection_reason = coalesce(?, rejection_reason)
                 where report_id = ? and submission_id = ? and sync_status != 'synced'
                 """,
-                (report_id, submission_id),
+                (reason, report_id, submission_id),
             )
         return result.rowcount > 0
+
+    def reopen_report_submission(self, report_id: str) -> dict[str, Any]:
+        """Reopen a report TANAW refused, so the month's report can be fixed and sent again.
+
+        Only a report whose upload TANAW refused can be reopened: a report TANAW accepted is
+        final. The refused report stays saved as history; reopening it again changes nothing.
+        """
+        with self._database.transaction() as connection:
+            row = connection.execute(
+                "select sync_status, reopened_at from report_submissions where report_id = ?",
+                (report_id,),
+            ).fetchone()
+            if row is None:
+                raise LookupError(f"Report {report_id} is not saved on this computer.")
+            if row["reopened_at"] is None:
+                if row["sync_status"] != "upload_rejected":
+                    raise ValueError(
+                        "Only a report TANAW did not accept can be fixed and sent again."
+                    )
+                connection.execute(
+                    "update report_submissions set reopened_at = ? where report_id = ?",
+                    (_utc_now(), report_id),
+                )
+        reopened = self._report_submission(report_id)
+        assert reopened is not None
+        return reopened
 
     def purge_report_raw_events(self, report_id: str) -> dict[str, int | str | None]:
         purged_at = _utc_now()
@@ -723,15 +726,6 @@ class LocalDataStore:
             "raw_purged_at": next_purged_at,
         }
 
-    def mark_events_synced(self, synced_at: str | None = None) -> int:
-        synced_at = synced_at or _utc_now()
-        with self._connection() as connection:
-            result = connection.execute(
-                "update count_events set synced_at = ? where synced_at is null",
-                (synced_at,),
-            )
-        return result.rowcount
-
     def _report_submission(self, report_id: str) -> dict[str, Any] | None:
         with self._connection() as connection:
             row = connection.execute(
@@ -749,7 +743,9 @@ class LocalDataStore:
                     payload_json,
                     sync_status,
                     synced_at,
-                    raw_purged_at
+                    raw_purged_at,
+                    rejection_reason,
+                    reopened_at
                 from report_submissions
                 where report_id = ?
                 """,
@@ -758,10 +754,7 @@ class LocalDataStore:
 
         if row is None:
             return None
-        return {
-            **_report_submission_row(row),
-            "camera_breakdown": self._report_camera_breakdown(str(row["report_id"])),
-        }
+        return self._report_record(row)
 
     def _report_submission_for_period(self, period: str) -> dict[str, Any] | None:
         with self._connection() as connection:
@@ -780,20 +773,19 @@ class LocalDataStore:
                     payload_json,
                     sync_status,
                     synced_at,
-                    raw_purged_at
+                    raw_purged_at,
+                    rejection_reason,
+                    reopened_at
                 from report_submissions
                 where period = ?
-                order by submitted_at desc
+                order by reopened_at is null desc, submitted_at desc
                 limit 1
                 """,
                 (period,),
             ).fetchone()
         if row is None:
             return None
-        return {
-            **_report_submission_row(row),
-            "camera_breakdown": self._report_camera_breakdown(str(row["report_id"])),
-        }
+        return self._report_record(row)
 
     def list_report_submissions(self, limit: int = 100) -> list[dict[str, Any]]:
         limit = max(1, min(limit, 500))
@@ -813,7 +805,9 @@ class LocalDataStore:
                     payload_json,
                     sync_status,
                     synced_at,
-                    raw_purged_at
+                    raw_purged_at,
+                    rejection_reason,
+                    reopened_at
                 from report_submissions
                 order by submitted_at desc
                 limit ?
@@ -821,13 +815,40 @@ class LocalDataStore:
                 (limit,),
             ).fetchall()
 
-        return [
-            {
-                **_report_submission_row(row),
-                "camera_breakdown": self._report_camera_breakdown(str(row["report_id"])),
+        return [self._report_record(row) for row in rows]
+
+    def list_pending_report_submissions(self, limit: int, after: str) -> dict[str, Any]:
+        """Page on the stable report key even when the caller removes rows from the outbox."""
+        limit = max(1, min(limit, 500))
+        with self._connection() as connection:
+            if not self._database.in_transaction:
+                connection.execute("begin")
+            rows = connection.execute(
+                "select * from report_submissions "
+                "where sync_status = 'pending_cloud_sync' and report_id > ? "
+                "order by report_id limit ?",
+                (after, limit + 1),
+            ).fetchall()
+            return {
+                "next_after": str(rows[limit - 1]["report_id"]) if len(rows) > limit else None,
+                "submissions": [self._report_record(row) for row in rows[:limit]],
             }
-            for row in rows
-        ]
+
+    def get_report_submission(self, report_id: str, submission_id: str) -> dict[str, Any] | None:
+        with self._connection() as connection:
+            if not self._database.in_transaction:
+                connection.execute("begin")
+            row = connection.execute(
+                "select * from report_submissions where report_id = ? and submission_id = ?",
+                (report_id, submission_id),
+            ).fetchone()
+            return self._report_record(row) if row is not None else None
+
+    def _report_record(self, row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            **_report_submission_row(row),
+            "camera_breakdown": self._report_camera_breakdown(str(row["report_id"])),
+        }
 
     def get_report_draft(self, draft_key: str) -> dict[str, Any] | None:
         return self._report_drafts.get(draft_key)

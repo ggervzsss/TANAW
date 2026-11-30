@@ -37,11 +37,11 @@ export function PasswordRequirements({ status, minLength, maxLength, className =
   return (
     <section
       aria-label="Password requirements"
-      className={cn("tanaw-password-requirements rounded-tanaw-lg border border-(--tanaw-success-line) bg-(--tanaw-success-surface) px-4 py-3", className)}
+      className={cn("tanaw-password-requirements rounded-tanaw-md bg-(--tanaw-success-surface) px-4 py-3", className)}
     >
       <div className="tanaw-password-requirements__header mb-2 flex items-center justify-between gap-3">
-        <p className="text-xs font-bold tracking-label text-(--tanaw-label) uppercase">Password requirements</p>
-        <span className="tanaw-password-requirements__count text-xs font-semibold text-(--tanaw-accent-ink) tabular-nums">
+        <p className="text-(length:--tanaw-fs-meta) font-semibold text-(--tanaw-label)">Password requirements</p>
+        <span className="tanaw-password-requirements__count text-(length:--tanaw-fs-caption) font-semibold text-(--tanaw-accent-ink) tabular-nums">
           {status.characterCount} {status.characterCount === 1 ? "character" : "characters"}
         </span>
       </div>
@@ -51,7 +51,7 @@ export function PasswordRequirements({ status, minLength, maxLength, className =
         ))}
       </ul>
       {showTip && (
-        <p className="mt-2 flex items-start gap-2 text-xs leading-5 font-medium text-(--tanaw-text-muted)">
+        <p className="mt-2 flex items-start gap-2 text-(length:--tanaw-fs-meta) leading-5 font-medium text-(--tanaw-text-muted)">
           <Info className="mt-0.5 h-3.5 w-3.5 flex-none" aria-hidden="true" />
           <span>Passwords, spaces, Unicode, and password managers are supported. No special-character mix is required.</span>
         </p>
@@ -92,7 +92,7 @@ function RequirementItem({ label, state }: { label: string; state: RequirementSt
   const colorClass = state === "met" ? "text-(--tanaw-accent-ink)" : state === "unmet" ? "text-(--tanaw-error)" : "text-(--tanaw-text-muted)";
 
   return (
-    <li className={`flex items-start gap-2 text-xs leading-5 font-semibold ${colorClass}`} data-state={state} aria-label={`${label}: ${stateLabel}`}>
+    <li className={`flex items-start gap-2 text-(length:--tanaw-fs-meta) leading-5 font-semibold ${colorClass}`} data-state={state} aria-label={`${label}: ${stateLabel}`}>
       <Icon className="mt-0.5 h-3.5 w-3.5 flex-none" aria-hidden="true" />
       <span>{label}</span>
     </li>
