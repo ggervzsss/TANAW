@@ -34,7 +34,6 @@ class RealtimeEventType(StrEnum):
     REPORT_ARCHIVED = "report.archived"
     REPORT_FAILED = "report.failed"
     EMAIL_DELIVERY_UPDATED = "email_delivery.updated"
-    DEV_LOG_CREATED = "dev_log.created"
     TELEMETRY_UPDATED = "telemetry.updated"
     SYSTEM_SETTING_UPDATED = "system_setting.updated"
 

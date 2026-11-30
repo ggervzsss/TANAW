@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState, type FormEvent } from "react";
 import toast from "react-hot-toast/headless";
-import { devDeliveriesQueryKey } from "@/features/dev-log";
 import { emailDeliveriesQueryKey } from "@/features/email-deliveries";
 import { OpeningHoursField } from "@/features/enterprise-accounts/components/OpeningHoursField";
 import {
@@ -48,7 +47,6 @@ export function RegisterEnterpriseDialog({ onClose }: { onClose: () => void }) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: enterpriseAccountsQueryKey }),
         queryClient.invalidateQueries({ queryKey: enterpriseHealthQueryKey }),
-        queryClient.invalidateQueries({ queryKey: devDeliveriesQueryKey }),
         queryClient.invalidateQueries({ queryKey: emailDeliveriesQueryKey }),
       ]);
       toast.success(

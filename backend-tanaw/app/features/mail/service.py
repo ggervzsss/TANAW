@@ -9,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.features.mail.models import EmailOutbox, EmailOutboxStatus, EmailTemplateName
 
-REDACTED_EMAIL_BODY = "[Sensitive email content is not retained in production delivery logs.]"
 BREVO_IDEMPOTENCY_WINDOW = timedelta(minutes=30)
 MANUAL_RETRY_SAFETY_MARGIN = timedelta(minutes=2)
 

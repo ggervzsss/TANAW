@@ -83,8 +83,8 @@ export function routeRealtimeEvent(queryClient: QueryClient, event: RealtimeEnve
       queryClient.invalidateQueries({ queryKey: ["operational", "summary"], ...active }),
     ]);
   }
-  if (eventType === "email_delivery.updated" || eventType === "dev_log.created") {
-    return Promise.all([queryClient.invalidateQueries({ queryKey: ["email-deliveries"], ...active }), queryClient.invalidateQueries({ queryKey: queryKeys.devDeliveries, ...active })]);
+  if (eventType === "email_delivery.updated") {
+    return queryClient.invalidateQueries({ queryKey: ["email-deliveries"], ...active });
   }
   if (eventType === "telemetry.updated") {
     return Promise.all([
@@ -109,6 +109,5 @@ export function resynchronizeActiveRealtimeQueries(queryClient: QueryClient) {
     queryClient.invalidateQueries({ queryKey: queryKeys.enterpriseAccounts, ...active }),
     queryClient.invalidateQueries({ queryKey: queryKeys.lguAccounts, ...active }),
     queryClient.invalidateQueries({ queryKey: ["email-deliveries"], ...active }),
-    queryClient.invalidateQueries({ queryKey: queryKeys.devDeliveries, ...active }),
   ]);
 }

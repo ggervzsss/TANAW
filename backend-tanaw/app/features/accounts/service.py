@@ -24,7 +24,6 @@ from app.features.accounts.schemas import (
     AccountProfileChangeRequest,
     AccountSummary,
     AuthUser,
-    DeliverySummary,
     ProfileChangeRequestType,
 )
 from app.features.auth.account_activation import issue_account_activation
@@ -33,7 +32,6 @@ from app.features.auth.email_change import (
     ACTIVE_EMAIL_CHANGE_STATUSES,
 )
 from app.features.auth.models import AccountActivationToken
-from app.features.mail.dev_log import DevDeliveryEvent
 
 DISPLAY_IMAGE_DATA_URL_KEY = "displayImageDataUrl"
 PENDING_BUSINESS_EMAIL_CHANGE_KEY = "pendingBusinessEmailChange"
@@ -356,18 +354,6 @@ async def to_account_summary_with_requests(
     viewer: Account | None = None,
 ) -> AccountSummary:
     return (await to_account_summaries_with_requests(db, [account], viewer=viewer))[0]
-
-
-def to_delivery_summary(delivery: DevDeliveryEvent) -> DeliverySummary:
-    return DeliverySummary(
-        id=delivery.id,
-        accountId=delivery.account_id,
-        recipient=delivery.recipient,
-        subject=delivery.subject,
-        body=delivery.body,
-        status=delivery.status,
-        createdAt=delivery.created_at,
-    )
 
 
 def is_protected_startup_account(account: Account) -> bool:

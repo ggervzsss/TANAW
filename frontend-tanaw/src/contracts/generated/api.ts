@@ -820,40 +820,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/dev/deliveries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Dev Deliveries */
-        get: operations["get_dev_deliveries_dev_deliveries_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/dev/deliveries/{delivery_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Dev Delivery */
-        get: operations["get_dev_delivery_dev_deliveries__delivery_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/health": {
         parameters: {
             query?: never;
@@ -2075,26 +2041,6 @@ export interface components {
             mode: "closed" | "open24h" | "hours";
             /** Periods */
             periods?: components["schemas"]["OpeningPeriod"][];
-        };
-        /** DeliverySummary */
-        DeliverySummary: {
-            /** Accountid */
-            accountId: string;
-            /** Body */
-            body: string;
-            /**
-             * Createdat
-             * Format: date-time
-             */
-            createdAt: string;
-            /** Id */
-            id: string;
-            /** Recipient */
-            recipient: string;
-            /** Status */
-            status: string;
-            /** Subject */
-            subject: string;
         };
         /**
          * DesktopAppSummary
@@ -5576,57 +5522,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TwoFactorSetupResponse"];
-                };
-            };
-        };
-    };
-    get_dev_deliveries_dev_deliveries_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeliverySummary"][];
-                };
-            };
-        };
-    };
-    get_dev_delivery_dev_deliveries__delivery_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                delivery_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DeliverySummary"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

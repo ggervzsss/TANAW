@@ -2,7 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type ReactElement } from "react";
 import toast from "react-hot-toast/headless";
 import { useAuthStore } from "@/app/store/authStore";
-import { devDeliveriesQueryKey } from "@/features/dev-log";
 import { emailDeliveriesQueryKey } from "@/features/email-deliveries";
 import { lguAccountsQueryKey, listLguAccounts } from "@/features/lgu-accounts/services";
 import { resendAccountActivation, resolveAccountEmailChangeRequest, updateAccountStatus } from "@/shared/services/accountService";
@@ -40,7 +39,7 @@ export function usePersonnelPage() {
   const refreshAccounts = (withEmail = false) =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: lguAccountsQueryKey }),
-      ...(withEmail ? [queryClient.invalidateQueries({ queryKey: devDeliveriesQueryKey }), queryClient.invalidateQueries({ queryKey: emailDeliveriesQueryKey })] : []),
+      ...(withEmail ? [queryClient.invalidateQueries({ queryKey: emailDeliveriesQueryKey })] : []),
     ]);
 
   const resendMutation = useMutation({

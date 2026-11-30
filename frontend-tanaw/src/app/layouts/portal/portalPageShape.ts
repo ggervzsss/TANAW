@@ -16,7 +16,6 @@ const shapes: Record<string, PageShape> = {
   "it/personnel": { variant: "page", lede: 2, action: "button", filters: 2, rows: 8 },
   "it/system": { variant: "page", tabs: 3, rows: 8 },
   "it/notifications": { variant: "list" },
-  "it/dev-log": { variant: "page", lede: 2, filters: 1, filterLabels: false, rows: 4 },
   "staff/reports": { variant: "page", action: "field", filters: 4, rows: 10 },
   "staff/consolidated-reports": { variant: "page", action: "field", tabs: 2, rows: 12 },
   "staff/notifications": { variant: "list" },

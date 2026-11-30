@@ -7,7 +7,7 @@ from pydantic import SecretStr
 from app.core.config import Settings
 from app.features.accounts.models import AccountRole
 from app.features.mail.models import EmailOutboxStatus, EmailTemplateName
-from app.features.mail.service import REDACTED_EMAIL_BODY, enqueue_email
+from app.features.mail.service import enqueue_email
 from app.features.mail.templates import (
     EmailRecipient,
     account_activation_email,
@@ -81,9 +81,6 @@ async def test_brevo_outbox_snapshots_sender_and_redacts_future_delivery_logs(
 
     assert outbox.provider == "brevo"
     assert outbox.sender == "TANAW System <no-reply@example.com>"
-    assert REDACTED_EMAIL_BODY == (
-        "[Sensitive email content is not retained in production delivery logs.]"
-    )
 
 
 def test_transactional_email_html_escapes_user_controlled_values() -> None:

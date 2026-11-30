@@ -25,7 +25,6 @@ from app.features.auth.models import AccountActivationToken, PasswordResetChalle
 from app.features.mail import service as mail_service
 from app.features.mail import worker as mail_worker
 from app.features.mail.client import BrevoAPIError, SentEmail
-from app.features.mail.dev_log import clear_dev_deliveries, list_dev_deliveries
 from app.features.mail.models import (
     EmailDeliveryAttempt,
     EmailOutbox,
@@ -35,7 +34,6 @@ from app.features.mail.models import (
 from app.features.mail.service import (
     BREVO_IDEMPOTENCY_WINDOW,
     MANUAL_RETRY_SAFETY_MARGIN,
-    REDACTED_EMAIL_BODY,
     enqueue_email,
 )
 from tests.support.postgres import PostgresRuntime, open_postgres_runtime
@@ -187,7 +185,6 @@ async def postgres_runtime(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Pos
 
 async def _clean_outbox_state(runtime: PostgresRuntime) -> None:
     await _clean_postgres_rows(runtime.sessions)
-    clear_dev_deliveries()
 
 
 async def _clean_postgres_rows(sessions: async_sessionmaker[AsyncSession]) -> None:
@@ -669,11 +666,6 @@ async def test_raw_activation_token_and_password_reset_code_are_never_persisted(
                 select(EmailOutbox).where(EmailOutbox.source_id.in_((activation_id, challenge_id)))
             )
         )
-    deliveries = [
-        delivery
-        for delivery in list_dev_deliveries()
-        if delivery.account_id in (pending_account.id, active_account.id)
-    ]
 
     assert stored_activation is not None
     assert stored_challenge is not None
@@ -687,6 +679,3 @@ async def test_raw_activation_token_and_password_reset_code_are_never_persisted(
         assert all(raw_activation_token not in value for value in payload.values())
         assert all(raw_reset_code not in value for value in payload.values())
         assert outbox.status == EmailOutboxStatus.ACCEPTED.value
-    assert len(deliveries) == 2
-    assert all(delivery.status == "accepted" for delivery in deliveries)
-    assert all(delivery.body == REDACTED_EMAIL_BODY for delivery in deliveries)

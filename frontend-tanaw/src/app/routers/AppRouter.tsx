@@ -17,7 +17,6 @@ import {
   AdminRequestsPage,
   EnterpriseAccessPage,
   EnterpriseDetailsPage,
-  ITDevLogPage,
   ITEnterpriseManagePage,
   ITEnterprisesPage,
   ITPersonnelPage,
@@ -70,7 +69,6 @@ export function AppRouter() {
           {legacyPortalRedirects.it.map(([path, target]) => (
             <Route key={path} path={path} element={<LegacyRedirect to={target} />} />
           ))}
-          {import.meta.env.DEV && ITDevLogPage ? <Route path="dev-log" element={<ITDevLogPage />} /> : null}
           <Route path="settings/:section?" element={<GeneralSettingsPage role="it" />} />
           <Route path="profile" element={<Navigate to={routes.it.profile} replace />} />
           <Route path="security" element={<Navigate to={routes.it.security} replace />} />

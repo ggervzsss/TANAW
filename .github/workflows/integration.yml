@@ -121,6 +121,8 @@ jobs:
           TANAW_E2E_API_URL: ${{ env.API_URL }}
           TANAW_E2E_WEB_URL: ${{ env.WEB_URL }}
           TANAW_E2E_IT_USERNAME: ci-it@example.test
+          # Log mode prints the activation email here; the test reads its link.
+          TANAW_E2E_BACKEND_LOG: ${{ github.workspace }}/backend-tanaw/backend.log
         run: TANAW_E2E_IT_PASSWORD="$E2E_IT_PASSWORD" npx playwright test tests/e2e/account-activation.spec.ts --grep "real backend" --reporter=list,html
 
       - name: Keep failure reports, traces and logs

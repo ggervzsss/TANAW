@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# Remove TANAW's generated development dataset from the local backend and the desktop app.
+# See docs/mock-data.md.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+DESKTOP_ROOT="$REPO_ROOT/desktop-tanaw"
+ML_PORT="${TANAW_ML_SERVICE_PORT:-8765}"
+
+if [ "$#" -ne 0 ]; then
+  echo "Usage: ./scripts/mockdata-off"
+  echo "Removes the generated TANAW dataset from the backend and deletes the desktop"
+  echo "enterprise's local data on this computer. Close the TANAW desktop app first."
+  case "$1" in -h | --help) exit 0 ;; esac
+  exit 2
+fi
+
+refuse_if_desktop_running() {
+  if pgrep -af "electron.*$DESKTOP_ROOT" >/dev/null 2>&1; then
+    echo "TANAW is still running. Use the tray menu to Quit TANAW and stop npm run dev with Ctrl+C, then run this again." >&2
+    exit 1
+  fi
+  local listener_pid=""
+  if command -v lsof >/dev/null 2>&1; then
+    listener_pid="$(lsof -nP -iTCP:"$ML_PORT" -sTCP:LISTEN -t 2>/dev/null | head -n 1 || true)"
+  elif command -v ss >/dev/null 2>&1; then
+    if [ -n "$(ss -Hltn "sport = :$ML_PORT" 2>/dev/null || true)" ]; then
+      listener_pid="unknown"
+    fi
+  fi
+  if [ -z "$listener_pid" ]; then
+    return 0
+  fi
+  local listener_command=""
+  if [ "$listener_pid" != "unknown" ]; then
+    listener_command="$(ps -p "$listener_pid" -o command= 2>/dev/null || true)"
+  fi
+  if [[ "$listener_command" == *"$DESKTOP_ROOT/ml-service"* ]]; then
+    echo "The TANAW ML service is still running (PID $listener_pid on port $ML_PORT). Quit TANAW from its tray menu and stop npm run dev, then run this again." >&2
+  else
+    echo "Port $ML_PORT is in use (PID $listener_pid). Stop that process, or quit TANAW, before removing desktop data." >&2
+  fi
+  exit 1
+}
+
+if command -v python3 >/dev/null 2>&1; then
+  PYTHON=(python3)
+else
+  PYTHON=(uv run --no-project --quiet python)
+fi
+
+# Reads the JSON document that `mock-data off` printed (skipping any lines before it) from stdin.
+#   get KEY   print one top-level value (empty when missing)
+#   removed   print what was removed
+read -r -d '' JSON_TOOL <<'PY' || true
+import json
+import sys
+
+lines = sys.stdin.read().splitlines(keepends=True)
+start = next((i for i, line in enumerate(lines) if line.startswith("{")), None)
+if start is None:
+    sys.exit("No JSON summary was printed.")
+data, _ = json.JSONDecoder().raw_decode("".join(lines[start:]))
+if sys.argv[1] == "get":
+    value = data.get(sys.argv[2])
+    print("" if value is None else value)
+else:
+    for key, count in sorted((data.get("removed") or {}).items()):
+        if count:
+            print(f"  {key}: {count}")
+PY
+
+json_tool() {
+  "${PYTHON[@]}" -c "$JSON_TOOL" "$@"
+}
+
+refuse_if_desktop_running
+cd "$REPO_ROOT"
+
+if ! BACKEND_OUTPUT="$(docker compose exec -T backend uv run mock-data off)"; then
+  echo "[FAILED] mockdata-off: The backend dataset was not removed. Nothing was changed on the desktop." >&2
+  exit 1
+fi
+
+STATUS="$(json_tool get status <<<"$BACKEND_OUTPUT")"
+if [ "$STATUS" != "removed" ]; then
+  echo "[SUCCESS] mockdata-off: No generated dataset was found in the backend. Desktop data was left as it is."
+  exit 0
+fi
+
+echo "Removed from the backend:"
+json_tool removed <<<"$BACKEND_OUTPUT"
+
+ENTERPRISE_ID="$(json_tool get desktopEnterpriseId <<<"$BACKEND_OUTPUT")"
+if [ -n "$ENTERPRISE_ID" ]; then
+  echo "Deleting the local data of $ENTERPRISE_ID on this computer..."
+  if ! npm --prefix "$DESKTOP_ROOT" run local-data -- clear --enterprise "$ENTERPRISE_ID" --yes; then
+    echo "[FAILED] mockdata-off: The backend dataset was removed, but the desktop data was not. Run: npm --prefix desktop-tanaw run local-data -- clear --enterprise $ENTERPRISE_ID --yes" >&2
+    exit 1
+  fi
+fi
+
+echo "[SUCCESS] mockdata-off: Generated data removed. Live check-ins stop within 30 seconds."
