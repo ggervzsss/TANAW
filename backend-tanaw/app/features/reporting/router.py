@@ -4,12 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
 from app.db.session import get_db
 from app.features.accounts.attractions import attraction_category
 from app.features.accounts.dependencies import get_current_operational_account, require_roles
 from app.features.accounts.enterprise import (
-    enterprise_identifier,
     enterprise_name,
     require_enterprise_profile,
 )
@@ -40,7 +38,6 @@ from app.features.reporting.intake import (
     list_intake_reports,
     update_report_status,
 )
-from app.features.reporting.models import EnterpriseReportSubmission
 from app.features.reporting.schemas import (
     DesktopReportSubmissionIngest,
     FinalReportCreate,
@@ -48,10 +45,7 @@ from app.features.reporting.schemas import (
     FinalReportSummary,
     IntakeReportSummary,
     ReportStatusUpdate,
-    SamplePreparationCounts,
-    SamplePreparationSummary,
 )
-from app.features.sample_data.dataset import prepared_counts, sample_dataset_marker_email
 
 router = APIRouter(prefix="/operational", tags=["reporting"])
 
@@ -116,44 +110,6 @@ async def list_desktop_report_submissions(
     """The calling enterprise's own reports, newest first: whether each waits for staff review,
     was accepted, or is in a consolidated report."""
     return await list_intake_reports(db, account, period=period)
-
-
-@router.get("/desktop/sample-preparation", response_model=SamplePreparationSummary | None)
-async def get_desktop_sample_preparation(
-    account: EnterpriseAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
-) -> SamplePreparationSummary | None:
-    if get_settings().is_production:
-        return None
-    marker = await db.scalar(
-        select(Account.id).where(Account.email == sample_dataset_marker_email())
-    )
-    if marker is None:
-        return None
-    enterprise_id = enterprise_identifier(account)
-    candidates = prepared_counts(enterprise_id)
-    candidate_periods = [str(candidate["period"]) for candidate in candidates]
-    submitted_periods = set(
-        (
-            await db.scalars(
-                select(EnterpriseReportSubmission.period).where(
-                    EnterpriseReportSubmission.enterprise_profile_id == account.id,
-                    EnterpriseReportSubmission.period.in_(candidate_periods),
-                )
-            )
-        ).all()
-    )
-    pending_counts = [
-        SamplePreparationCounts.model_validate(candidate)
-        for candidate in candidates
-        if candidate["period"] not in submitted_periods
-    ]
-    return SamplePreparationSummary(
-        enterpriseId=enterprise_id,
-        enterpriseName=enterprise_name(account),
-        counts=pending_counts[0] if pending_counts else None,
-        pendingCounts=pending_counts,
-    )
 
 
 @router.get("/reports/intake", response_model=list[IntakeReportSummary])

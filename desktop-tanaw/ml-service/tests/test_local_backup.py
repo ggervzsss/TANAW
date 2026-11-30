@@ -10,6 +10,7 @@ from unittest.mock import patch
 import pytest
 from fastapi.testclient import TestClient
 from support.cameras import FakePipeline
+from support.period_ledger import record_period
 
 from app.analytics.restored_day import (
     DEDUP_RESTARTED_KEY,
@@ -24,7 +25,6 @@ from app.storage.backup_camera_policy import backup_camera_profile
 from app.storage.local_data_store import LocalDataStore
 from app.storage.repositories import local_backup_repository
 from app.storage.repositories.camera_repository import CameraRepository
-from app.storage.repositories.establishment_sample_repository import prepare_sample_period
 from app.storage.repositories.local_backup_repository import (
     BackupStateChangedError,
     backup_state,
@@ -43,7 +43,7 @@ COUNTS = {"entries": 120, "exits": 108, "unique_count": 90}
 
 
 def prepare(service: EstablishmentRegistry, period: str, now: datetime = NOW) -> None:
-    prepare_sample_period(
+    record_period(
         service.repository, report_id=f"SAMPLE-{period}", period=period, now=now, **COUNTS
     )
 

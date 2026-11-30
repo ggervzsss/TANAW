@@ -17,8 +17,8 @@ import { isSingleDay, rangeBounds } from "../utils/dashboard-range";
 
 type Snapshot = { key: string; summary: EstablishmentSummary; live: EstablishmentLive; hourly: EstablishmentHourly | null };
 
-/** Live and period counts from the local service. `enabled` is false while sample data is showing. */
-export function useEstablishmentAnalytics(cameras: Camera[], range: DashboardRange, enabled = true) {
+/** Live and period counts from the local service. */
+export function useEstablishmentAnalytics(cameras: Camera[], range: DashboardRange) {
   const enterpriseId = useAuthStore((state) => state.user?.enterpriseId);
   const bounds = rangeBounds(range);
   const single = isSingleDay(range);
@@ -28,7 +28,6 @@ export function useEstablishmentAnalytics(cameras: Camera[], range: DashboardRan
   usePersistentIssue({ id: "dashboard-visitor-counts", message: error, title: "Establishment counts unavailable", tone: "error" });
 
   useEffect(() => {
-    if (!enabled) return undefined;
     let disposed = false;
     let busy = false;
     const [expectedEnterprise, selectedRange, oneDay] = JSON.parse(key) as [string | undefined, { start: string; end: string }, boolean];
@@ -66,7 +65,7 @@ export function useEstablishmentAnalytics(cameras: Camera[], range: DashboardRan
       disposed = true;
       window.clearInterval(timer);
     };
-  }, [key, enabled]);
+  }, [key]);
 
   const current = snapshot?.key === key ? snapshot : null;
   return {

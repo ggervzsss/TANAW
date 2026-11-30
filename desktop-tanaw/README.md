@@ -23,10 +23,8 @@ place on the enterprise computer.
 ## Dashboard and Reports data
 
 Dashboard and Reports always read real data from the local camera service and
-the central API. To populate them for development or demonstrations, generate
-backend sample data with the repository scripts (`scripts/mockdata-on`,
-`scripts/mockdata-status`, `scripts/mockdata-reset`, `scripts/mockdata-off`, or
-their `.ps1` equivalents).
+the central API. TANAW has no sample data at the moment, so they fill only as a
+camera records visitors.
 
 ## How It Works
 

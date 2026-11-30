@@ -34,7 +34,6 @@ vi.mock("../../../../../../src/features/camera/services/ml-service", () => ({
 
 vi.mock("../../../../../../src/features/sync/services/cloud-sync", () => ({
   DESKTOP_REPORT_SYNC_EVENT: "tanaw:desktop-report-submitted",
-  DESKTOP_SAMPLE_PREPARED_EVENT: "tanaw:desktop-sample-prepared",
   getDesktopDeviceId: (enterpriseId: string) => `desktop-for-${enterpriseId}`,
 }));
 
@@ -390,8 +389,7 @@ describe("desktop local backup", () => {
 
   it("keeps the server copy after a failed restore followed by a local edit, then merges before uploading", async () => {
     const onRestored = vi.fn();
-    const onReconciled = vi.fn();
-    const runner = createDesktopBackupRunner(session(), { onRestored, onReconciled });
+    const runner = createDesktopBackupRunner(session(), { onRestored });
     // A fresh computer: the restore check cannot reach the server.
     vi.mocked(exportLocalBackup).mockResolvedValue(localBackup({ state: { reconciled: false, server_revision: null }, days: [], drafts: [], submissions: [], cameras: [] }));
     vi.mocked(staffApi.get).mockRejectedValue(new AxiosError("Network Error", "ERR_NETWORK"));
@@ -415,13 +413,12 @@ describe("desktop local backup", () => {
 
     expect(restoreLocalBackup).toHaveBeenCalledWith(BASE_URL, expect.objectContaining({ expected_revision: null, server_revision: 4 }));
     expect(onRestored).toHaveBeenCalledWith(RESTORED);
-    expect(onReconciled).toHaveBeenCalledOnce();
     expect(vi.mocked(staffApi.put).mock.calls[0][1]).toMatchObject({ baseRevision: 4 });
     expect(runner.reconciled).toBe(true);
   });
 
   it("reconciles again after another computer saved first", async () => {
-    const runner = createDesktopBackupRunner(session(), { onRestored: vi.fn(), onReconciled: vi.fn() });
+    const runner = createDesktopBackupRunner(session(), { onRestored: vi.fn() });
     vi.mocked(exportLocalBackup).mockResolvedValue(localBackup({
       days: [{ business_date: "2026-11-16", finalized: false, metrics: { entries: 15 } }],
     }));
@@ -510,7 +507,7 @@ describe("desktop local backup", () => {
     await expect(uploadDesktopBackup(session(), null, CAPTURED_AT)).rejects.toThrow("Lost PUT response");
     const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
-      await createDesktopBackupRunner(session(), { onRestored: vi.fn(), onReconciled: vi.fn() }).run();
+      await createDesktopBackupRunner(session(), { onRestored: vi.fn() }).run();
       expect(warning).not.toHaveBeenCalled();
       expect(restoreLocalBackup).not.toHaveBeenCalled();
       expect(staffApi.put).toHaveBeenCalledOnce();
@@ -535,7 +532,7 @@ describe("desktop local backup", () => {
     await expect(uploadDesktopBackup(session(), null, CAPTURED_AT)).rejects.toThrow("Lost acknowledgement");
     expect(ledger.read().pending_upload === null).toBe(committed);
 
-    await createDesktopBackupRunner(session(), { onRestored: vi.fn(), onReconciled: vi.fn() }).run();
+    await createDesktopBackupRunner(session(), { onRestored: vi.fn() }).run();
     expect(ledger.read()).toMatchObject({ state: { server_revision: 4 }, pending_upload: null });
     expect(recordLocalBackupRevision).toHaveBeenCalledTimes(committed ? 1 : 2);
     expect(restoreLocalBackup).not.toHaveBeenCalled();
@@ -652,7 +649,7 @@ describe("desktop local backup", () => {
   });
 
   it("stops a runner whose account signed out", async () => {
-    const runner = createDesktopBackupRunner(session(), { onRestored: vi.fn(), onReconciled: vi.fn() });
+    const runner = createDesktopBackupRunner(session(), { onRestored: vi.fn() });
     signIn("token-museum", OTHER_ENTERPRISE_ID);
 
     await runner.run();

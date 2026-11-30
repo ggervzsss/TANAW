@@ -5,7 +5,7 @@ module lets them sleep while idle: every ORM session in this process records
 which tables a transaction wrote, and once that transaction commits, each
 subscriber interested in one of those tables is woken. Wake-ups are hints only.
 Workers still poll on a bounded backoff, so rows written by another process
-(such as the sample-data CLI) or by raw SQL are picked up by the fallback poll.
+(such as a maintenance script) or by raw SQL are picked up by the fallback poll.
 """
 
 from __future__ import annotations

@@ -199,112 +199,6 @@ chooses the video stream itself. Use **Edit Configuration** to place the Entry /
 Exit lines (red outside, green inside) or draw an Open Space area. The computer
 must be able to reach the camera.
 
-## 6. Try the report workflow without a camera
-
-From the repository root, load sample records for your active, activated
-enterprise. Replace lolouweng with your account seed or Enterprise ID.
-
-Linux:
-
-```shell
-./scripts/mockdata-on lolouweng
-```
-
-PowerShell:
-
-```powershell
-.\scripts\mockdata-on.ps1 lolouweng
-```
-
-No target is selected automatically. A seed must match one enterprise; if
-several match, use the numbered or full ID shown in the account details.
-An exact account ID, email, or enterprise name also works.
-
-If no enterprise matches a plain name such as lolouweng, for example on a
-freshly reset database, the script creates an active, activated enterprise
-account for it and prints its sign-in details under `target.signIn`:
-
-| Sign in with | Example                           |
-| ------------ | --------------------------------- |
-| Username     | lolouweng@tanaw.test              |
-| or           | lolouweng_001@tanaw.sanpedro      |
-| Password     | Visitor sample access phrase 2026 |
-
-Set TANAW_MOCK_TARGET_PASSWORD for a different password and
-TANAW_MOCK_TARGET_NAME (or --target-name) for its enterprise name; the name
-defaults to the target written as words, such as Lolouweng. Numbered or full
-enterprise IDs, emails and account IDs are never created, and
---no-create-target turns creation off.
-
-```shell
-TANAW_MOCK_TARGET_PASSWORD="Lolo Uweng desktop phrase 2026" ./scripts/mockdata-on lolouweng --target-name "Lolo Uweng Shrine"
-```
-
-The target account is preserved, including one the script created: mockdata-off
-removes the sample data but keeps that account, and later runs reuse it. The
-script creates supporting records and prepared counts that the desktop imports
-after that enterprise signs in.
-Supporting sample accounts use **Visitor sample access phrase 2026**:
-
-| Role         | Username                 |
-| ------------ | ------------------------ |
-| LGU Staff    | reports.staff@tanaw.test |
-| Admin        | system.admin@tanaw.test  |
-| IT Personnel | it.operations@tanaw.test |
-
-Within about a minute of signing in, the desktop records the prepared counts
-in its local ledger: four completed months to report, plus the current month up
-to now. Sample visits happen between 7:00 AM and 8:00 PM, so **Today** on the
-Dashboard stays empty before opening time; the 7-day and 30-day ranges show the
-earlier days. Today keeps updating every minute while the desktop is open.
-Dashboard shows the counts as the **Sample data** source, and
-**Reports & Submissions** lists each completed month as an overdue period.
-Open a month, confirm each day's visitor origins in the date picker (red badges
-mark days still to do), and submit; repeat for the others.
-A day where a camera records keeps only the camera's counts.
-
-The supporting data fills the portal screens with nine more enterprises around
-the city. Their monthly reports arrive after each month closes, between the 2nd
-and the 13th of the next month, so a few are late (reports are due on the
-10th). The month just closed has a mix: reports waiting for review, accepted
-reports, and one enterprise that has not sent its report. Earlier months are consolidated into finalized monthly
-reports. Each enterprise reports two or three named cameras; one has a camera
-that stopped reporting and one has lost its connection. Requests and Recent
-Activity include open and resolved requests from the last few days, sign-ins
-and account changes.
-
-In the portal, sign in as the sample LGU Staff account. Under **Reports**,
-review the month's reports, accept them, and generate the consolidated report;
-the new month then appears under **Consolidated Reports**. Sign in as the sample
-Admin account to see the same reports under **Reports**, the map and rankings on
-the **Dashboard**, and the enterprises under **Enterprise**.
-
-## Load or remove data on the hosted demo
-
-After the workflows reach the default branch, open the repository's **Actions**
-tab. Select **Load Demo Data** or **Remove Demo Data**, leave the branch on
-the default, and click **Run workflow**. Wait for the green check and then
-refresh the Vercel demo site. Loading requires an activated demo enterprise
-and stops if a sample dataset already exists. Removing clears the generated
-data and preserves the original demo enterprise account.
-
-For one-time setup, point the Vercel demo at the Render API backed by the
-demo-only Supabase project. In GitHub, create the **tanaw-demo** environment
-under **Settings → Environments** and allow deployments from the default branch.
-Add these values to that environment.
-
-| Setting | Kind | Value |
-| ------- | ---- | ----- |
-| `DEMO_SUPABASE_PROJECT_REF` | Variable | Project reference from the demo Supabase dashboard. |
-| `DEMO_ENTERPRISE_ID` | Variable | Full Enterprise ID of an existing, activated demo account. |
-| `DEMO_DATABASE_URL` | Secret | The demo project's **Connect → Session pooler** URL on port `5432`, with the database password filled in. Percent-encode reserved characters in the password and use the URL without query options. |
-| `DEMO_SAMPLE_ACCOUNT_PASSWORD` | Secret | A private password for the generated demo accounts. Share it privately with the demo team. |
-
-The workflow checks the Supabase project reference before connecting and uses
-the database schema already deployed by Render. The demo account password is
-only needed for loading. Use the sample usernames listed above with that
-password when signing in to the hosted demo.
-
 ## Everyday commands
 
 From the repository root:
@@ -318,36 +212,6 @@ From the repository root:
 | Restart after backend dependency changes  | docker compose restart backend          |
 | Restart after frontend dependency changes | docker compose restart frontend         |
 | Stop and preserve database records        | docker compose down                     |
-
-Sample-data scripts also run from the repository root:
-
-| Task                          | Linux                           | PowerShell                          |
-| ----------------------------- | ------------------------------- | ----------------------------------- |
-| Create sample data            | ./scripts/mockdata-on TARGET    | .\scripts\mockdata-on.ps1 TARGET    |
-| Check sample-data status      | ./scripts/mockdata-status       | .\scripts\mockdata-status.ps1       |
-| Replace the sample dataset    | ./scripts/mockdata-reset TARGET | .\scripts\mockdata-reset.ps1 TARGET |
-| Remove central sample data    | ./scripts/mockdata-off          | .\scripts\mockdata-off.ps1          |
-| Remove all local desktop data | ./scripts/local-mockdata-off    | .\scripts\local-mockdata-off.ps1    |
-
-Only one central sample dataset is supported. Reset validates the target before
-replacing the dataset. Defaults are 18m (a year and a half) and full-workflow; other
-ranges are 30d, 6m and 12m, and other scenarios are peak-traffic and camera-health.
-
-For example:
-
-```shell
-./scripts/mockdata-reset lolouweng --range 12m --scenario peak-traffic
-```
-
-The PowerShell equivalent uses .\scripts\mockdata-reset.ps1 with the same
-arguments. TANAW_MOCK_TARGET_ENTERPRISE, TANAW_MOCK_RANGE, and
-TANAW_MOCK_SCENARIO provide defaults when needed; an explicit target overrides
-its environment value. The --seed option changes random sample values, not
-account selection.
-
-Generated data uses reserved identifiers. Do not reuse those identifiers for
-ordinary records. Central sample cleanup does not delete desktop records; use
-local-mockdata-off to remove sample days from the desktop.
 
 From desktop-tanaw:
 
@@ -437,8 +301,7 @@ Close the app before any local-data clear operation:
 | Full device                        | npm run local-data -- clear --full-device --yes                   | Local databases, saved cameras and credentials, authentication, preferences, and caches. |
 
 Use the Enterprise ID shown in Profile, rather than the login email.
-Local resets do not remove central records. The root local-mockdata-off
-script performs a full-device reset and refuses to run while the app is open.
+Local resets do not remove central records.
 
 While TANAW remains pre-production, PostgreSQL 0001 and SQLite 001 are the
 canonical baselines. Update those directly for schema changes and recreate
@@ -464,6 +327,4 @@ It does not clear desktop data.
 - **Dependency paths are too long:** move the checkout to a shorter path outside synchronized folders.
 - **The backend cannot connect:** keep DATABASE_URL on db:5432 and match its password to POSTGRES_PASSWORD.
 - **A service port is occupied:** inspect docker compose ps and stop an older instance before starting another.
-- **Prepared counts do not appear:** sign in as the exact sample-data target and allow up to a minute. Days that already had local counts keep them.
 - **API checks against the local ML service fail:** Electron authenticates that service; use the desktop or local-data inspection rather than unauthenticated requests.
-- **A sample dataset already exists:** use mockdata-reset with the target or remove the current sample dataset first.

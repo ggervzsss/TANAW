@@ -65,22 +65,6 @@ class DesktopReportSubmissionIngest(BaseModel):
         return self
 
 
-class SamplePreparationCounts(BaseModel):
-    entries: int = Field(ge=0)
-    exits: int = Field(ge=0)
-    uniqueCount: int = Field(ge=0)
-    peakOccupancy: int = Field(ge=0)
-    period: str
-    reportId: str = Field(min_length=3, max_length=80)
-
-
-class SamplePreparationSummary(BaseModel):
-    enterpriseId: str
-    enterpriseName: str
-    counts: SamplePreparationCounts | None = None
-    pendingCounts: list[SamplePreparationCounts] = Field(default_factory=list)
-
-
 ReportReviewStatus = Literal["Pending Review", "Ready to Consolidate", "Consolidated"]
 
 

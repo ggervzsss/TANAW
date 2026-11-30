@@ -28,8 +28,8 @@ describe("Enterprise Help Center search", () => {
   });
 
   it("shows the sentence that matched as the snippet", () => {
-    const result = searchHelpArticles(helpArticles, "Ctrl+Shift+M").find((item) => item.article.id === "developer-settings");
-    expect(result?.snippet).toContain("Ctrl+Shift+M");
+    const result = searchHelpArticles(helpArticles, "plain box").find((item) => item.article.id === "developer-settings");
+    expect(result?.snippet).toContain("plain box");
   });
 
   it("returns no results for unrelated text", () => {

@@ -31,8 +31,6 @@ import {
   type MlServiceStatus,
   type MlSession,
   type PendingLocalReportPage,
-  type SamplePreparationRequest,
-  type SamplePreparationResult,
   type TelemetryWatermark,
 } from "./ml-service.types";
 
@@ -337,25 +335,6 @@ export async function recordLocalBackupPendingUpload(baseUrl: string, payload: L
 /** Records that local data is reconciled with a server backup revision; refused if the state moved on. */
 export async function recordLocalBackupRevision(baseUrl: string, payload: LocalBackupRevisionRequest): Promise<LocalBackupState> {
   return requestJson<LocalBackupState>(`${baseUrl}/backup/local/ledger/revision`, { method: "POST", body: JSON.stringify(payload) }, 10_000);
-}
-
-export async function prepareLocalSampleCounts(baseUrl: string, payload: SamplePreparationRequest): Promise<SamplePreparationResult> {
-  return requestJson<SamplePreparationResult>(
-    `${baseUrl}/sample/prepare`,
-    {
-      method: "POST",
-      body: JSON.stringify({
-        enterprise_id: payload.enterpriseId,
-        enterprise_name: payload.enterpriseName,
-        entries: payload.entries,
-        exits: payload.exits,
-        unique_count: payload.uniqueCount,
-        period: payload.period,
-        report_id: payload.reportId,
-      }),
-    },
-    15_000,
-  );
 }
 
 export async function testCameraConnection(baseUrl: string, camera: Camera, credentialScope?: string, options: { draft?: boolean } = {}): Promise<CameraTestResult> {

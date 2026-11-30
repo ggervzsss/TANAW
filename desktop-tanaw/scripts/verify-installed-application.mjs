@@ -180,35 +180,14 @@ try {
         },
       ],
     });
-    await request(page, "/sample/prepare", "POST", {
-      report_id: "PACKAGING-LOCAL-2026-10",
-      enterprise_id: "packaging-verification-local",
-      entries: 3,
-      exits: 1,
-      unique_count: 2,
-      peak_occupancy: 2,
-      period: "October 2026",
-    });
-    await request(page, "/reports/local-submit", "POST", {
-      report_id: "PACKAGING-LOCAL-2026-10",
-      period: "October 2026",
-      notes: "Local packaging fixture only",
-      payload: { demo: { thisProvMale: 1, thisProvFemale: 1, otherProvMale: 0, otherProvFemale: 0, foreignMale: 0, foreignFemale: 0 } },
-    });
   }
   const cameras = await request(page, "/cameras");
   assert.equal(cameras.length, 1);
   assert.equal(cameras[0].id, 901);
-  const reports = await request(page, "/reports/local");
-  assert.equal(reports.length, 1);
-  assert.equal(reports[0].report_id, "PACKAGING-LOCAL-2026-10");
-  assert.notEqual(reports[0].sync_status, "synced");
-  assert.equal(reports[0].entries, 3);
-  result.localRecords = { cameras: cameras.length, pendingReports: reports.length, submissionId: reports[0].submission_id };
-  if (phase === "check") {
-    const previous = JSON.parse(await readFile(path.join(verificationDirectory, "seed.json"), "utf8"));
-    assert.equal(result.localRecords.submissionId, previous.localRecords.submissionId);
-  }
+  // A pending local report used to be seeded here (3 entries, 1 exit, 2 unique) and checked to survive
+  // the upgrade. Recording visitor counts without a camera was removed with the mock data (it used the ML service's /sample/prepare).
+  // The device refuses a report without recorded counts, so that check waits for the new mock-data design.
+  result.localRecords = { cameras: cameras.length, pendingReportCheck: "skipped: no way to record counts without a camera" };
   // Exercise OS-backed credential storage without using real credentials.
   await page.evaluate(() => window.tanawAuthSession.save({ token: "packaging-fixture-not-a-real-token", user: { enterpriseId: "packaging-verification-local" } }, false));
   if (phase === "seed") {

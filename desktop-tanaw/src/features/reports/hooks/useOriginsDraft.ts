@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { DailyOrigins, ReportRecord, SystemLogPeriod } from "../../../types/enterprise";
 import { DEFAULT_ML_SERVICE_BASE_URL, getLocalReportDraft, getMlServiceStatus } from "../../camera/services/ml-service";
-import { DESKTOP_SAMPLE_PREPARED_EVENT } from "../../sync/services/cloud-sync";
+import { DESKTOP_BACKUP_RESTORED_EVENT } from "../../sync/services/local-backup";
 import { mergeMissingOriginDays, originsFromPayload } from "../model/daily-origins";
 import { correctionSource } from "../model/report-lifecycle";
 import { clearLegacyBrowserDemographicDrafts, persistOriginsDraft } from "../services/report-workspace";
@@ -72,7 +72,7 @@ export function useOriginsDraft({ activeReportId, draftKey, isReadOnly, period, 
     };
   }, [activeReportId, draftKey, isReadOnly, period]);
 
-  // Sample preparation confirms origins in the local draft, possibly after this report loaded.
+  // A backup restore adds origins to the local draft, possibly after this report loaded.
   // Days it added are merged in; days already here keep what is shown.
   useEffect(() => {
     if (isReadOnly || hydratedKey !== draftKey) return;
@@ -85,14 +85,14 @@ export function useOriginsDraft({ activeReportId, draftKey, isReadOnly, period, 
         if (cancelled || !stored) return;
         setOrigins((current) => mergeMissingOriginDays(current, stored));
       } catch {
-        // The next preparation run retries.
+        // The stored draft is read again on the next restore.
       }
     };
-    const handlePrepared = () => void mergeStoredDays();
-    window.addEventListener(DESKTOP_SAMPLE_PREPARED_EVENT, handlePrepared);
+    const handleRestored = () => void mergeStoredDays();
+    window.addEventListener(DESKTOP_BACKUP_RESTORED_EVENT, handleRestored);
     return () => {
       cancelled = true;
-      window.removeEventListener(DESKTOP_SAMPLE_PREPARED_EVENT, handlePrepared);
+      window.removeEventListener(DESKTOP_BACKUP_RESTORED_EVENT, handleRestored);
     };
   }, [draftKey, hydratedKey, isReadOnly]);
 

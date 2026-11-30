@@ -154,7 +154,7 @@ describe("Technical detail", () => {
   });
 
   it("lists the IDs that trace a record and links to the IT screens", () => {
-    const request = log({ id: "log-1", group: "Requests", action: "Reply to Request", sourceId: "sample:activity:request:req-9", metadata: { requestCode: "REQ-000149" } });
+    const request = log({ id: "log-1", group: "Requests", action: "Reply to Request", sourceId: "req-9", metadata: { requestCode: "REQ-000149" } });
     expect(activityIdFields(request)).toEqual([
       { label: "Request", value: "REQ-000149", mono: true },
       { label: "Source ID", value: "req-9", mono: true },

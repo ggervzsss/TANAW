@@ -279,9 +279,9 @@ export function activityEmptyMessage({ type, query, rangeText, noneBusyNow = fal
   return `No ${type === "all" ? "activity" : activityTypeLabel(type).toLowerCase()} ${matching}for ${rangeText}.`;
 }
 
-/** Sample data prefixes source IDs, for example `sample:activity:alert:<id>`. */
+/** The ID of the record an activity is about, such as a request. */
 export function activitySourceId(log: SystemLog) {
-  return log.sourceId ? log.sourceId.replace(/^sample:activity:[a-z-]+:/, "") : null;
+  return log.sourceId || null;
 }
 
 /** The request a Requests activity belongs to, for the Requests deep link. */

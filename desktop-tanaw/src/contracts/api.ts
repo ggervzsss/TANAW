@@ -9,7 +9,6 @@ export const apiPaths = {
   authSession: "/auth/session",
   desktopBackup: "/operational/desktop/backup",
   desktopReportSubmissions: "/operational/desktop/report-submissions",
-  desktopSamplePreparation: "/operational/desktop/sample-preparation",
   desktopTelemetry: "/operational/desktop/telemetry",
   finalReports: "/operational/reports/final",
   supportTickets: "/operational/requests",

@@ -1,4 +1,3 @@
-import { FlaskConical } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Camera, DemoBreakdown, Metrics, ReportRecord, SystemLogPeriod } from "../../../types/enterprise";
 import { useNavigate } from "react-router-dom";
@@ -11,8 +10,6 @@ import { getDemographicAllocationStatus } from "../../reports/utils/demographics
 import { usePersistentIssue } from "../../toasts/services/persistent-issue";
 import { useAuthStore } from "../../login/stores/auth-store";
 import { useSystemDisplayPreferences } from "../../preferences/system-display-preferences";
-import { SAMPLE_DASHBOARD_SHORTCUT, isSampleDashboardShortcut, toggleSampleDashboard, updateDeveloperSettings, useDeveloperSettings } from "../../preferences/developer-settings";
-import { sampleDashboard } from "../sample/sample-dashboard";
 import { useEstablishmentAnalytics } from "../hooks/useEstablishmentAnalytics";
 import { useUsualBaseline } from "../hooks/useUsualBaseline";
 import { useCameraStatusTimes } from "../hooks/useCameraStatusTimes";
@@ -52,45 +49,23 @@ function useMinuteClock() {
   return now;
 }
 
-export function DashboardView({ enterpriseName, cameras: liveCameras = [] }: { enterpriseName: string; cameras?: Camera[] }) {
+export function DashboardView({ enterpriseName, cameras = [] }: { enterpriseName: string; cameras?: Camera[] }) {
   const now = useMinuteClock();
   const today = businessDate(new Date(now));
   const [chosen, setChosen] = useState<DashboardRange>(() => presetRange("today", today));
   // Quick ranges follow the calendar; a range picked by hand stays as chosen.
   const range = useMemo(() => (chosen.preset === "custom" ? chosen : presetRange(chosen.preset, today)), [chosen, today]);
   const single = isSingleDay(range);
-  const showSample = useDeveloperSettings().sampleDashboard;
-  // The sample data switch from Settings > Developer, also on a shortcut while the Dashboard is open.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.repeat || !isSampleDashboardShortcut(event)) return;
-      event.preventDefault();
-      toggleSampleDashboard();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-  const real = useEstablishmentAnalytics(liveCameras, range, !showSample);
-  const realUsual = useUsualBaseline(range, !showSample);
-  const elapsedToday = (now - dayStartMs(today)) / 3_600_000;
-  // Settings > Developer can fill the dashboard with made-up counts to preview the layout.
-  const sample = useMemo(() => (showSample ? sampleDashboard(range, today, elapsedToday) : null), [showSample, range, today, elapsedToday]);
-  const cameras = sample?.cameras ?? liveCameras;
-  const live = sample ? sample.live : real.live;
-  const summary = sample ? sample.summary : real.summary;
-  const hourly = sample ? sample.hourly : real.hourly;
-  const usualHours = sample ? sample.usualHours : realUsual.usualHours;
-  const usualDays = sample ? sample.usualDays : realUsual.usualDays;
-  const error = sample ? null : real.error;
-  const loading = sample ? false : real.loading;
+  const { live, summary, hourly, error, loading } = useEstablishmentAnalytics(cameras, range);
+  const { usualHours, usualDays } = useUsualBaseline(range);
   const { timeFormat } = useSystemDisplayPreferences();
   const setAssistantDashboard = useAssistantStore((state) => state.setDashboard);
   const enterpriseId = useAuthStore((state) => state.user?.enterpriseId);
   const [ledger, setLedger] = useState<{ enterpriseId: typeof enterpriseId; reports: ReportRecord[] } | null>(null);
   const ledgerReports = ledger && ledger.enterpriseId === enterpriseId ? ledger.reports : [];
-  const reports = sample?.reports ?? ledgerReports;
+  const reports = ledgerReports;
   const [ledgerError, setLedgerError] = useState<string | null>(null);
-  const reportsLoading = !sample && ledger === null && ledgerError === null;
+  const reportsLoading = ledger === null && ledgerError === null;
   const [preview, setPreview] = useState<DotPreviewState | null>(null);
   const navigate = useNavigate();
   usePersistentIssue({ id: "dashboard-report-previews", message: ledgerError, title: "Report previews unavailable", tone: "warning" });
@@ -146,7 +121,7 @@ export function DashboardView({ enterpriseName, cameras: liveCameras = [] }: { e
   const entriesShown = summary && summary.movement_state !== "unavailable";
   const chartSummary = entriesShown ? `${summary.entries.toLocaleString("en-US")} entries ${rangePhrase(range, today)}${changeText ? `, ${changeText.charAt(0).toLowerCase()}${changeText.slice(1)}` : ""}.` : null;
   const inProgressKey = isToday && elapsedHours !== null ? `h${Math.floor(elapsedHours / BUCKET_HOURS) * BUCKET_HOURS}` : null;
-  const marks = useCameraStatusTimes(cameras, live, sample?.marks);
+  const marks = useCameraStatusTimes(cameras, live);
   const todayStart = dayStartMs(today);
   const timeOf = (at: number) => formatPhilippineDateTime(at, timeFormat, { timeStyle: "short" });
   const formatSince = (at: number) => (at >= todayStart ? timeOf(at) : formatPhilippineDateTime(at, timeFormat, { dateStyle: "medium" }));
@@ -184,19 +159,6 @@ export function DashboardView({ enterpriseName, cameras: liveCameras = [] }: { e
             range={range}
             today={today}
             onRangeChange={setChosen}
-            notice={
-              showSample && (
-                <p className="dash-sample-note" role="status">
-                  <FlaskConical size={15} aria-hidden="true" />
-                  <span>
-                    <strong>Sample data</strong> Not saved or reported. {SAMPLE_DASHBOARD_SHORTCUT} turns it off.
-                  </span>
-                  <button type="button" aria-keyshortcuts="Control+Shift+M" onClick={() => updateDeveloperSettings({ sampleDashboard: false })}>
-                    Turn off
-                  </button>
-                </p>
-              )
-            }
           />
           <EstablishmentMetrics
             key={`${range.from}:${range.to}`}

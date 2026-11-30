@@ -9,7 +9,6 @@ const ALLOWED_PATH_PREFIXES = [
   "/metrics/",
   "/occupancy/",
   "/reports/",
-  "/sample/",
 ];
 const ALLOWED_METHODS = new Set(["DELETE", "GET", "PATCH", "POST", "PUT"]);
 
