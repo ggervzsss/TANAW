@@ -113,7 +113,8 @@ test("recovers camera hydration after service startup and restores live updates 
   await emit({ type: "disconnected" });
   await expect.poll(() => runtimeReads).toBeGreaterThan(readsAfterLive);
   await emit({ type: "service.error", code: "local_database_reset_required", message: "Close TANAW and reset the local database.", retryable: false });
-  await expect(page.locator(".camera-preview-feedback")).toContainText("Close TANAW and reset the local database.");
+  // Camera issues show as a compact notice inside the preview stage.
+  await expect(page.locator(".camera-preview-issue")).toContainText("Close TANAW and reset the local database.");
   const readsAfterReset = runtimeReads;
   // Deliberate quiet window: a reset-required error must stop polling for a whole poll interval.
   await page.waitForTimeout(2700);

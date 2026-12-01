@@ -37,7 +37,7 @@ export function NotificationRow({ notification, onOpen, compact = false }: { not
       type="button"
       onClick={() => onOpen(notification)}
       className={cn(
-        "group flex w-full gap-3 rounded-tanaw-md text-left transition-colors duration-200 ease-tanaw-out hover:bg-(--tanaw-control-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) active:bg-(--tanaw-selected-bg)",
+        "group flex w-full gap-3 rounded-concentric text-left transition-colors duration-200 ease-tanaw-out hover:bg-(--tanaw-control-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) active:bg-(--tanaw-selected-bg)",
         compact ? "px-3 py-3" : "px-4 py-4",
       )}
     >

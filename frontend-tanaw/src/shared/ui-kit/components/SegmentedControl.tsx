@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "../lib/cn";
-import { easeOut } from "../lib/motion";
+import { glide } from "../lib/motion";
 import { useScrollFade } from "../lib/scroll-fade";
 
 function nextIndex(key: string, index: number, count: number): number | null {
@@ -65,7 +65,7 @@ export function SegmentedControl({ options, value, onChange, ariaLabel, size = "
             onClick={() => onChange(option.value)}
             onKeyDown={onKeyDown}
             className={cn(
-              "relative isolate inline-flex items-center gap-2 rounded-full font-semibold whitespace-nowrap transition-[color,background-color,scale] duration-200 ease-tanaw-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 motion-reduce:transition-none",
+              "relative isolate inline-flex items-center gap-2 rounded-full font-semibold whitespace-nowrap transition-[color,background-color,scale] duration-200 ease-tanaw-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) active:scale-(--tanaw-press-scale) active:duration-(--tanaw-duration-press) disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 motion-reduce:transition-none",
               size === "sm" ? "px-3.5 py-1.5 text-(length:--tanaw-fs-meta) pointer-coarse:min-h-11" : "px-4 py-2 text-[0.9375rem] pointer-coarse:min-h-11",
               "shrink-0",
               selected ? "text-(--tanaw-accent-ink)" : "text-(--tanaw-text-secondary) hover:bg-(--tanaw-control-bg) hover:text-(--tanaw-text)",
@@ -77,7 +77,7 @@ export function SegmentedControl({ options, value, onChange, ariaLabel, size = "
                 layoutId={`${indicatorId}-segment`}
                 data-segment-indicator
                 className="absolute inset-0 -z-10 rounded-full bg-(--tanaw-selected-bg)"
-                transition={{ duration: 0.24, ease: easeOut }}
+                transition={glide}
               />
             )}
             {option.label}

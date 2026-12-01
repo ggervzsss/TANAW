@@ -122,7 +122,7 @@ function resolveToastIcon(item: Toast): ReactNode {
   if (item.icon) return item.icon;
   if (item.type === "success") return <Check strokeWidth={2.6} />;
   if (item.type === "error") return <CircleAlert strokeWidth={2.2} />;
-  if (item.type === "loading") return <LoaderCircle className="animate-spin" strokeWidth={2.2} />;
+  if (item.type === "loading") return <LoaderCircle className="animate-spin motion-reduce:animate-none" strokeWidth={2.2} />;
   if (item.className?.includes("tanaw-toast--warning")) return <AlertTriangle strokeWidth={2.2} />;
   return <Info strokeWidth={2.2} />;
 }

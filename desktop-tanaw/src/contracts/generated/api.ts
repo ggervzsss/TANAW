@@ -104,6 +104,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/accounts/enterprises/{account_or_enterprise_id}/display-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Enterprise Display Image */
+        get: operations["get_enterprise_display_image_accounts_enterprises__account_or_enterprise_id__display_image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/accounts/lgu": {
         parameters: {
             query?: never;
@@ -1739,6 +1756,11 @@ export interface components {
             deactivatedAt?: string | null;
             /** Deactivatedbyname */
             deactivatedByName?: string | null;
+            /**
+             * Displayimageversion
+             * @description A short hash of the stored profile logo that changes with every new upload; null when there is no logo.
+             */
+            displayImageVersion?: string | null;
             /** Displayname */
             displayName: string;
             /** Email */
@@ -1751,6 +1773,12 @@ export interface components {
             firstName: string | null;
             /** Gatewaystatus */
             gatewayStatus: string | null;
+            /**
+             * Hasdisplayimage
+             * @description Whether the account has a profile logo on record. The image itself is served separately, never in the summary.
+             * @default false
+             */
+            hasDisplayImage: boolean;
             /** Id */
             id: string;
             invitation?: components["schemas"]["AccountInvitation"] | null;
@@ -4212,6 +4240,49 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AccountSummary"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_enterprise_display_image_accounts_enterprises__account_or_enterprise_id__display_image_get: {
+        parameters: {
+            query?: {
+                /** @description The displayImageVersion from the account summary. It gives each upload its own address so a cached older logo is never reused; the current logo is returned. */
+                v?: string | null;
+            };
+            header?: never;
+            path: {
+                account_or_enterprise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The enterprise's profile logo. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                    "image/png": unknown;
+                    "image/webp": unknown;
+                };
+            };
+            /** @description No such enterprise, or it has no logo. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

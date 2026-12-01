@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AlertCircle, ImageIcon, MessageSquare, Paperclip, RefreshCw, Send, X } from "lucide-react";
 import { ModalPortal } from "../../../components/ModalPortal";
-import { Skeleton, useDialogFocus } from "../../../ui-kit";
+import { Skeleton, Textarea, useDialogFocus } from "../../../ui-kit";
 import { notifyError, notifySuccess } from "../../toasts/services/toast-service";
 import type { SystemTimeFormat } from "../../../utils/date-time";
 import { canReopenSupportTicket, canReplyToSupportTicket, reopenSupportTicket, replyToSupportTicket, type SupportTicketAttachment, type SupportTicketDetail } from "../services/tickets";
@@ -242,7 +242,7 @@ export function TicketDetailModal({ covered = false, error, isLoading, onClose, 
                           onClick={() => void handleReopen()}
                           className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-tanaw-md border border-(--tanaw-control-border) bg-(--tanaw-control-bg) px-4 text-sm font-semibold text-(--tanaw-accent-ink) transition-[background-color,border-color,translate,scale] duration-150 ease-tanaw-out hover:border-(--tanaw-control-border-hover) hover:bg-(--tanaw-control-hover) focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring) active:scale-[0.99] disabled:opacity-70"
                         >
-                          {isReopening ? <RefreshCw size={15} className="animate-spin" /> : null}
+                          {isReopening ? <RefreshCw size={15} className="animate-spin motion-reduce:animate-none" /> : null}
                           Reopen request
                         </button>
                       )}
@@ -251,14 +251,15 @@ export function TicketDetailModal({ covered = false, error, isLoading, onClose, 
                     <form className="mt-4 space-y-3 border-t border-(--tanaw-border-soft) pt-4" onSubmit={handleReply}>
                       <label className="block">
                         <span className="mb-1.5 block text-sm font-semibold text-(--tanaw-text-secondary)">Reply in TANAW</span>
-                        <textarea
+                        <Textarea
                           value={reply}
+                          rows={3}
                           maxLength={2000}
                           onChange={(event) => {
                             setReply(event.target.value);
                             if (replyError) setReplyError("");
                           }}
-                          className="min-h-24 w-full resize-y rounded-tanaw-md border border-(--tanaw-control-border) bg-(--tanaw-control-bg) px-3.5 py-3 text-sm text-(--tanaw-text) transition-[border-color,box-shadow] duration-150 ease-tanaw-out outline-none placeholder:text-(--tanaw-text-placeholder) hover:border-(--tanaw-control-border-hover) focus:border-(--tanaw-accent-ink) focus:ring-4 focus:ring-emerald-600/15"
+                          className="text-sm"
                           placeholder="Add information or respond to IT"
                         />
                       </label>
@@ -268,7 +269,7 @@ export function TicketDetailModal({ covered = false, error, isLoading, onClose, 
                         disabled={isReplying}
                         className="inline-flex h-10.5 w-full items-center justify-center gap-2 rounded-tanaw-md bg-(--tanaw-action) px-4 text-sm font-semibold text-(--tanaw-on-action) shadow-tanaw-resting transition-[background-color,box-shadow,translate,scale] duration-150 ease-tanaw-out hover:bg-(--tanaw-action-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-70"
                       >
-                        {isReplying ? <RefreshCw size={15} className="animate-spin" /> : <Send size={15} />}
+                        {isReplying ? <RefreshCw size={15} className="animate-spin motion-reduce:animate-none" /> : <Send size={15} />}
                         {isReplying ? "Sending..." : "Send Reply"}
                       </button>
                     </form>

@@ -1,7 +1,7 @@
 import { BookOpen, ChevronDown, ChevronRight, LogOut, Monitor, Moon, Pencil, Settings, Sun } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { matchPath, NavLink } from "react-router-dom";
 import { preloadPortalRoute } from "@/app/routers/routeModules";
 import { prefetchPortalRouteData } from "@/app/routers/portalDataPrefetch";
@@ -109,16 +109,18 @@ export function DesktopPortalNavigation({ entries, isDark, openMenuId, pathname,
               <span className="relative z-10 flex items-center gap-2">
                 <Icon size={17} />
                 <span data-topbar-label>{entry.label}</span>
-                <ChevronDown size={14} className={`ml-1 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                <ChevronDown size={14} className={`ml-1 transition-transform duration-200 ease-tanaw-out ${isOpen ? "rotate-180" : ""}`} />
               </span>
             </button>
             <AnimatePresence>
               {isOpen && (
                 <motion.div
-                  initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                  initial={{ opacity: 0, y: 6, scale: 0.97 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                  exit={{ opacity: 0, y: 4, scale: 0.97 }}
                   transition={{ duration: 0.18, ease: easeOut }}
+                  // Rows are concentric with the menu: its radius less its padding and 1px edge.
+                  style={{ "--tanaw-radius-outer": "var(--radius-tanaw-lg)", "--tanaw-inset": "calc(0.5rem + 1px)" } as CSSProperties}
                   className="absolute top-full left-0 z-1001 mt-3.5 w-68 origin-top-left overflow-hidden rounded-tanaw-lg border border-(--tanaw-border-soft) bg-(--tanaw-surface-raised) p-2 text-(--tanaw-text) shadow-tanaw-dialog"
                 >
                   {entry.children.map((child) => {
@@ -130,7 +132,7 @@ export function DesktopPortalNavigation({ entries, isDark, openMenuId, pathname,
                         onClick={() => onMenuChange(null)}
                         {...routeIntentHandlers(queryClient, child.path)}
                         className={({ isActive }) =>
-                          `flex min-h-11 items-center gap-3 rounded-tanaw-md px-3.5 py-2 text-[0.9375rem] font-semibold transition-colors duration-150 ${isActive ? "bg-(--tanaw-selected-bg) text-(--tanaw-accent-ink)" : "text-(--tanaw-text-secondary) hover:bg-(--tanaw-control-hover) hover:text-(--tanaw-text)"}`
+                          `flex min-h-11 items-center gap-3 rounded-concentric px-3.5 py-2 text-[0.9375rem] font-semibold transition-colors duration-150 ease-tanaw-out ${isActive ? "bg-(--tanaw-selected-bg) text-(--tanaw-accent-ink)" : "text-(--tanaw-text-secondary) hover:bg-(--tanaw-control-hover) hover:text-(--tanaw-text)"}`
                         }
                       >
                         <ChildIcon size={16} />

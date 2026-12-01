@@ -86,7 +86,7 @@ export function MonthPicker({ value, onChange, label, hideLabel = false, min, ma
         aria-labelledby={`${labelId} ${valueId}`}
         onClick={() => (open ? close() : openPanel())}
         className={cn(
-          "tanaw-picker-trigger inline-flex h-11 w-full items-center gap-2 rounded-tanaw-md border border-(--tanaw-control-border) bg-(--tanaw-control-bg) px-3.5 text-(length:--tanaw-fs-body) font-medium text-(--tanaw-text) outline-none transition-[border-color,background-color,box-shadow,scale] duration-200 ease-tanaw-out hover:border-(--tanaw-control-border-hover) hover:bg-(--tanaw-control-bg-hover) focus-visible:border-(--tanaw-accent-ink) focus-visible:shadow-(--tanaw-field-ring) active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
+          "tanaw-picker-trigger inline-flex h-11 w-full items-center gap-2 rounded-tanaw-md border border-(--tanaw-control-border) bg-(--tanaw-control-bg) px-3.5 text-(length:--tanaw-fs-body) font-medium text-(--tanaw-text) outline-hidden transition-[border-color,background-color,box-shadow,scale] duration-200 ease-tanaw-out hover:border-(--tanaw-control-border-hover) hover:bg-(--tanaw-control-bg-hover) focus-visible:border-(--tanaw-accent-ink) focus-visible:shadow-(--tanaw-field-ring) active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
           open && "border-(--tanaw-accent-ink) bg-(--tanaw-control-bg-focus) shadow-(--tanaw-field-ring)",
         )}
       >
@@ -136,7 +136,7 @@ export function MonthPicker({ value, onChange, label, hideLabel = false, min, ma
                   title={marked ? highlightLabel : undefined}
                   onClick={() => choose(month)}
                   className={cn(
-                    "relative h-11 rounded-lg text-[0.9375rem] font-semibold transition-colors pointer-coarse:h-12 disabled:cursor-not-allowed disabled:text-(--tanaw-interactive-disabled-text) disabled:opacity-60",
+                    "relative h-11 rounded-tanaw-sm text-[0.9375rem] font-semibold transition-colors duration-150 ease-tanaw-out pointer-coarse:h-12 disabled:cursor-not-allowed disabled:text-(--tanaw-interactive-disabled-text) disabled:opacity-60",
                     selected ? "bg-(--tanaw-action) text-(--tanaw-on-action)" : "hover:bg-(--tanaw-control-hover) disabled:hover:bg-transparent",
                   )}
                 >
@@ -158,5 +158,6 @@ export function MonthPicker({ value, onChange, label, hideLabel = false, min, ma
   );
 }
 
+/* Previous and next month: quiet tinted squares like the kit's other quiet controls, not bordered boxes. */
 const navButtonClass =
-  "grid size-9 place-items-center rounded-[10px] pointer-coarse:size-11 border border-(--tanaw-border) text-(--tanaw-text-secondary) hover:bg-(--tanaw-control-hover) disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
+  "grid size-9 place-items-center rounded-tanaw-sm pointer-coarse:size-11 bg-(--tanaw-control-bg) text-(--tanaw-text-secondary) transition-[background-color,color,scale] duration-150 ease-tanaw-out hover:bg-(--tanaw-control-bg-hover) hover:text-(--tanaw-text) active:scale-(--tanaw-press-scale) disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-(--tanaw-control-bg) disabled:active:scale-100 motion-reduce:transition-none";

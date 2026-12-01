@@ -1317,37 +1317,37 @@ h3.help-section-title {
   padding-bottom: 0;
 }
 
-/* On this page: the section being read takes a green edge. */
+/* On this page: the section being read takes the soft green tint chosen rows have across the
+   app, with no edge down its side. */
 .help-toc ol {
+  display: grid;
+  gap: 2px;
   margin: 0;
   padding: 0;
-  border-left: 1px solid var(--help-line);
   list-style: none;
 }
 .help-toc button {
   display: block;
   width: 100%;
-  margin-left: -1px;
   padding: 0.4375rem 0.75rem;
-  border-left: 2px solid transparent;
+  border-radius: var(--radius-tanaw-sm);
   color: var(--tanaw-text-secondary);
   font-size: var(--tanaw-fs-meta);
   line-height: 1.45;
   text-align: left;
   transition:
     color var(--tanaw-duration-fast) var(--help-ease),
-    border-color var(--tanaw-duration-base) var(--help-ease);
+    background-color var(--tanaw-duration-fast) var(--help-ease);
 }
 .help-toc button:hover {
+  background: var(--tanaw-control-hover);
   color: var(--tanaw-text);
 }
-.help-toc button[aria-current] {
-  border-left-color: var(--tanaw-action);
+.help-toc button[aria-current],
+.help-toc button[aria-current]:hover {
+  background: var(--tanaw-selected-bg);
   color: var(--tanaw-accent-ink);
   font-weight: 600;
-}
-.dark .help-toc button[aria-current] {
-  border-left-color: var(--tanaw-accent-ink);
 }
 .help-page .help-toc button:focus-visible {
   outline-offset: -2px;
@@ -1369,7 +1369,8 @@ h3.help-section-title {
     border: 1px solid CanvasText;
   }
   .help-toc button[aria-current] {
-    border-left-color: Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }
 

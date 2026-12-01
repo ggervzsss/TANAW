@@ -91,7 +91,7 @@ export function ReplyComposer({ request, draft, onDraftChange, pending, onSend }
           placeholder="Write what you found or what they should do next."
           aria-describedby={hintId}
           onChange={(event) => onDraftChange(event.target.value)}
-          className="mt-1.5 min-h-24 max-[980px]:mt-2.5 max-[980px]:field-sizing-content max-[980px]:max-h-36 max-[980px]:min-h-12 max-[980px]:text-(length:--tanaw-fs-body,1rem)"
+          className="mt-1.5 max-[980px]:mt-2.5 max-[980px]:text-(length:--tanaw-fs-body,1rem)"
         />
         <div className="mt-2.5 flex flex-wrap items-center gap-3 max-sm:gap-2 max-sm:*:flex-auto">
           <Button

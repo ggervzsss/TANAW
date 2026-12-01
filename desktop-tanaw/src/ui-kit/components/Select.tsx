@@ -1,9 +1,9 @@
 import { Check, ChevronDown, Search } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { cn } from "../lib/cn";
 import { getNextDropdownIndex, shouldShowDropdownSearch, type DropdownKey } from "../lib/dropdown";
-import { popIn } from "../lib/motion";
+import { popIn, popInUp } from "../lib/motion";
 import { useExclusivePopupDismissal } from "../lib/popup-dismissal";
 import { ModalPortal } from "./ModalPortal";
 
@@ -12,6 +12,11 @@ export type SelectOption = string | readonly [string, string] | { value: string;
 
 type NormalizedOption = { value: string; label: string; meta?: string; searchText?: string; disabled?: boolean };
 type MenuPosition = { bottom?: number; left: number; maxHeight: number; top?: number; width: number };
+
+/* Concentric corners: an option's radius is the menu's radius less the space around the list (its
+   padding and the menu's 1px edge), and the search field's likewise, so the curves share a centre. */
+const listCorners = { "--tanaw-radius-outer": "var(--radius-tanaw-lg)", "--tanaw-inset": "calc(0.375rem + 1px)" } as CSSProperties;
+const searchCorners = { "--tanaw-radius-outer": "var(--radius-tanaw-lg)", "--tanaw-inset": "calc(0.5rem + 1px)" } as CSSProperties;
 
 export type SelectProps = {
   value: string;
@@ -251,19 +256,20 @@ export function Select({
             <motion.div
               ref={menuRef}
               tabIndex={-1}
-              {...popIn}
-              style={menuPosition}
+              {...(menuPosition.bottom === undefined ? popIn : popInUp)}
+              // The menu grows out of the edge that faces its trigger.
+              style={{ ...menuPosition, transformOrigin: menuPosition.bottom === undefined ? "top center" : "bottom center" }}
               onKeyDown={handleKeyDown}
               onPointerDown={(event) => event.stopPropagation()}
               className={cn(
-                "tanaw-dropdown-menu fixed z-1501 flex flex-col overflow-hidden rounded-tanaw-md shadow-tanaw-raised outline-none",
+                "tanaw-dropdown-menu fixed z-1501 flex flex-col overflow-hidden rounded-tanaw-lg shadow-tanaw-raised outline-none",
                 isDirectory ? "tanaw-directory-select-menu border backdrop-blur-md" : "border border-(--tanaw-border-soft) bg-(--tanaw-surface-raised)",
                 menuClassName,
               )}
             >
               {searchEnabled && (
-                <div className={cn("shrink-0 border-b p-2", isDirectory ? "tanaw-directory-select-search-shell" : "border-(--tanaw-border-soft)")}>
-                  <label className={cn("relative flex items-center rounded-tanaw-sm border", isDirectory ? "tanaw-directory-select-search" : "border-(--tanaw-border-soft) bg-(--tanaw-surface-inset)")}>
+                <div style={searchCorners} className={cn("shrink-0 border-b p-2", isDirectory ? "tanaw-directory-select-search-shell" : "border-(--tanaw-border-soft)")}>
+                  <label className={cn("relative flex items-center rounded-concentric border", isDirectory ? "tanaw-directory-select-search" : "border-(--tanaw-border-soft) bg-(--tanaw-surface-inset)")}>
                     <Search size={14} aria-hidden="true" className={cn("absolute left-3", isDirectory ? "tanaw-directory-select-chevron" : "text-(--tanaw-text-muted)")} />
                     <input
                       autoFocus
@@ -285,7 +291,7 @@ export function Select({
                   </label>
                 </div>
               )}
-              <div id={listboxId} role="listbox" aria-label={ariaLabel ?? label ?? "Options"} className="min-h-0 flex-1 overflow-y-auto p-1.5">
+              <div id={listboxId} role="listbox" aria-label={ariaLabel ?? label ?? "Options"} style={listCorners} className="min-h-0 flex-1 overflow-y-auto p-1.5">
                 {filteredOptions.map((option, index) => {
                   const selected = option.value === value;
                   const active = index === safeActiveIndex;
@@ -302,7 +308,7 @@ export function Select({
                       onClick={() => selectOption(option)}
                       onMouseEnter={() => setActiveIndex(index)}
                       className={cn(
-                        "flex w-full items-center justify-between gap-3 rounded-tanaw-sm px-3 py-2 text-left text-sm transition-colors duration-150",
+                        "flex w-full items-center justify-between gap-3 rounded-concentric px-3 py-2 text-left text-sm transition-colors duration-150",
                         option.disabled && "cursor-not-allowed opacity-50",
                         isDirectory
                           ? active || selected

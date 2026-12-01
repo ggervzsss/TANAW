@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast/headless";
 import { useSearchParams } from "react-router-dom";
 import { retryEmailDelivery } from "@/features/email-deliveries/services/emailDeliveryService";
@@ -9,8 +9,11 @@ import { PortalPageHeader, Tabs } from "@/shared/ui-kit";
 import { getApiErrorMessage } from "@/shared/utils/apiErrors";
 import { ActivityTab } from "../components/ActivityTab";
 import { EmailLogTab } from "../components/EmailLogTab";
+import { LiquidGlassFilter } from "../components/LiquidGlass";
+import { GLASS_MIRROR_SOURCE_ID, useGlassMirror, useLiquidGlass } from "../components/liquidGlassMap";
 import { SettingsTab } from "../components/SettingsTab";
 import {
+  changedCategories,
   changedSettingsPayload,
   emailKindLabel,
   failedEmailCount,
@@ -62,6 +65,18 @@ export function ITSystemPage() {
   const saved = useMemo(() => (settingsValues ? settingsFormFromValues(settingsValues) : null), [settingsValues]);
   const [edits, setEdits] = useState<SystemSettingsForm | null>(null);
   const draft = edits ?? saved;
+  const settingsDirty = Boolean(saved && draft && changedCategories(saved, draft).length > 0);
+  // The right end of the tabs row, where Settings puts Save settings while there are changes.
+  // Save settings and Discard: one element at the right end of the tabs row that stays in reach
+  // under the topbar as the page scrolls (it is "stuck" once the row passes under it).
+  const [settingsActions, setSettingsActions] = useState<HTMLDivElement | null>(null);
+  const [tabsRow, setTabsRow] = useState<HTMLDivElement | null>(null);
+  const actionsStuck = useStuckPast(tabsRow);
+  // The floating strip's glass bends what is behind it (liquidGlassMap.ts): through its backdrop in
+  // Chromium-based browsers, through a live mirror of the settings in Firefox.
+  const glass = useLiquidGlass(settingsActions);
+  const glassMirror = useRef<HTMLSpanElement>(null);
+  useGlassMirror(glassMirror, glass?.mode === "mirror" && actionsStuck);
 
   const changeTab = (value: string) =>
     setSearchParams((previous) => {
@@ -148,6 +163,13 @@ export function ITSystemPage() {
           </span>
           <span className="sr-only">, {failedCount} not delivered</span>
         </>
+      ) : item.value === "settings" && settingsDirty ? (
+        // A quiet gold dot keeps unsaved settings in mind from the other tabs too.
+        <>
+          {item.label}
+          <span aria-hidden="true" className="it-system__tab-dot" />
+          <span className="sr-only">, unsaved changes</span>
+        </>
       ) : (
         item.label
       ),
@@ -165,7 +187,24 @@ export function ITSystemPage() {
     <div className="it-system pb-14">
       <PortalPageHeader title="System" description="What happened in TANAW, which emails went out, and the rules every account follows." />
 
-      <Tabs items={tabs} value={tab} onChange={changeTab} ariaLabel="System sections" idPrefix={TAB_PREFIX} />
+      {/* Save settings sits over the right end of the tabs row and takes no room, so the tabs never
+          move. It is one sticky element: as the page scrolls it stays just under the topbar, and its
+          frosted surface fades in only while it floats over the settings. */}
+      <div className="it-system__pinned" data-stuck={actionsStuck || undefined}>
+        {glass?.mode === "mirror" && (
+          <span
+            ref={glassMirror}
+            aria-hidden="true"
+            className="it-system__glass-mirror"
+            style={{ width: glass.width, height: glass.height, backgroundImage: `-moz-element(#${GLASS_MIRROR_SOURCE_ID})` }}
+          />
+        )}
+        <div ref={setSettingsActions} className="it-system__pinned-actions" data-refraction={glass?.mode} />
+        {glass && <LiquidGlassFilter glass={glass} />}
+      </div>
+      <div ref={setTabsRow} className="it-system__tabs-row">
+        <Tabs items={tabs} value={tab} onChange={changeTab} ariaLabel="System sections" idPrefix={TAB_PREFIX} />
+      </div>
 
       <div {...panel("activity")}>
         <ActivityTab
@@ -218,9 +257,35 @@ export function ITSystemPage() {
           section={section}
           onSectionChange={changeSection}
           visible={tab === "settings"}
+          actionsSlot={settingsActions}
         />
       </div>
     </div>
   );
 }
 
+/**
+ * True once the top of `element` has scrolled up past the line where the sticky actions hold (just
+ * under the topbar, whichever element scrolls: the page area, or the window on narrow screens), and
+ * false again as soon as it comes back below it.
+ */
+function useStuckPast(element: HTMLElement | null) {
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    if (!element || typeof IntersectionObserver === "undefined") return undefined;
+    const topbar = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--tanaw-topbar-height")) || 4.25;
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry) return;
+        const line = entry.rootBounds?.top ?? 0;
+        setStuck(entry.boundingClientRect.top < line - 0.5);
+      },
+      // The hold line: the topbar plus the 0.875rem the actions keep below it (itSystem.css).
+      { rootMargin: `-${Math.round((topbar + 0.875) * rem)}px 0px 0px 0px`, threshold: [0, 1] },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return stuck;
+}

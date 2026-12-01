@@ -9,11 +9,11 @@
 }
 
 .it-personnel__table thead th:first-child {
-  border-radius: 10px 0 0 10px;
+  border-radius: var(--radius-tanaw-md) 0 0 var(--radius-tanaw-md);
 }
 
 .it-personnel__table thead th:last-child {
-  border-radius: 0 10px 10px 0;
+  border-radius: 0 var(--radius-tanaw-md) var(--radius-tanaw-md) 0;
 }
 
 .it-personnel__table tbody :is(th, td) {

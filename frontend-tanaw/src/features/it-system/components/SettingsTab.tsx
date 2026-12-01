@@ -1,11 +1,14 @@
 import { CalendarClock, Cctv, Check, Database, FileClock, Globe2, LoaderCircle, ShieldCheck, Trash2, Wrench, type LucideIcon } from "lucide-react";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { getRoleSettingsPath } from "@/app/routers/roleRoutes";
 import { MaintenanceBanner } from "@/features/system-notice";
 import { useSettingsDraft } from "@/shared/ui-kit/lib/settingsDraft";
-import { Alert, Button, ConfirmDialog, Input, SegmentedControl, Select, Skeleton, Switch, Textarea } from "@/shared/ui-kit";
+import { useSkeletonReveal } from "@/shared/ui-kit/lib/skeleton";
+import { GLASS_MIRROR_SOURCE_ID } from "./liquidGlassMap";
+import { Alert, Button, ConfirmDialog, easeOut, Input, SegmentedControl, Select, Skeleton, Switch, Textarea } from "@/shared/ui-kit";
 import type { SystemDateFormat, SystemTimeFormat } from "@/shared/utils/dateTime";
 import { ordinalDay, philippineInputToIso } from "@/shared/utils/systemSettings";
 import {
@@ -73,8 +76,10 @@ type SettingsTabProps = {
   section: SettingsCategoryId | null;
   /** Keeps the section chosen in the list in the address. */
   onSectionChange: (section: SettingsCategoryId) => void;
-  /** Whether the Settings tab is on show: the save bar sits at the foot of the window only then. */
+  /** Whether the Settings tab is on show: Save settings sits in the tabs row only then. */
   visible: boolean;
+  /** The right end of the System tabs row, where Save settings appears while there are changes. */
+  actionsSlot: HTMLElement | null;
 };
 
 const sectionId = (id: SettingsCategoryId) => `settings-${id}`;
@@ -89,14 +94,12 @@ function scrollToSection(id: SettingsCategoryId) {
 
 /**
  * The rules every account follows, on one page: the sections run top to bottom, a list on the left
- * jumps between them and follows the one in view, and the save bar stays at the foot of the window
- * for every section, saving all changes at once.
+ * jumps between them and follows the one in view. While anything is unsaved, Save settings waits at
+ * the right end of the tabs row and saves every change at once.
  */
 export function SettingsTab(props: SettingsTabProps) {
-  const { saved, draft, onDraftChange, onDiscard, onSave, isSaving, isLoading, isError, onReload, updatedAt, updatedBy, now, dateFormat, timeFormat, section, onSectionChange, visible } = props;
+  const { saved, draft, onDraftChange, onDiscard, onSave, isSaving, isLoading, isError, onReload, updatedAt, updatedBy, now, dateFormat, timeFormat, section, onSectionChange, visible, actionsSlot } = props;
   const formId = useId();
-  const contentRef = useRef<HTMLDivElement>(null);
-  const [barHeight, setBarHeight] = useState(0);
   const [confirm, setConfirm] = useState<"lockout" | "remove" | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const changed = saved && draft ? changedCategories(saved, draft) : [];
@@ -104,6 +107,10 @@ export function SettingsTab(props: SettingsTabProps) {
   const draftMarker = useSettingsDraft(dirty);
   const ready = !isLoading && !isError && Boolean(saved && draft);
   const [active, setActive] = useActiveSection(ready, section ?? "security");
+  const justSaved = useJustSaved(isSaving ? "saving" : dirty ? "dirty" : "saved");
+  // The settings fade up in place of the skeleton when it was on screen long enough to be seen.
+  const formRef = useRef<HTMLFormElement>(null);
+  useSkeletonReveal(formRef, isLoading);
 
   // A link that names a section opens Settings there.
   const openedAt = useRef<SettingsCategoryId | null>(null);
@@ -161,7 +168,7 @@ export function SettingsTab(props: SettingsTabProps) {
   const status = isSaving ? "saving" : dirty ? "dirty" : "saved";
 
   return (
-    <form id={formId} onSubmit={submit} data-settings-draft={draftMarker} className="it-settings" aria-label="System settings" noValidate>
+    <form ref={formRef} id={formId} onSubmit={submit} data-settings-draft={draftMarker} className="it-settings" aria-label="System settings" noValidate>
       <div className="it-settings__layout">
         <aside className="it-settings__aside">
           <nav className="it-settings__rail" aria-label="Settings sections">
@@ -192,6 +199,7 @@ export function SettingsTab(props: SettingsTabProps) {
               );
             })}
           </nav>
+          <p className="it-settings__last-changed">{lastChangedText(updatedAt, updatedBy, dateFormat)}</p>
           <p className="it-settings__personal">
             These rules apply to every account. Appearance and text size are personal: each person sets them in their own{" "}
             <Link to={getRoleSettingsPath("it")} className={linkButton}>
@@ -201,7 +209,7 @@ export function SettingsTab(props: SettingsTabProps) {
           </p>
         </aside>
 
-        <div ref={contentRef} className="it-settings__content">
+        <div id={GLASS_MIRROR_SOURCE_ID} className="it-settings__content">
           <SettingGroup id="security">
             <SettingRow title="Sign-in lockout" description="Stops password guessing." appliesTo="Every account, including enterprises">
               <div className={sentence}>
@@ -363,46 +371,14 @@ export function SettingsTab(props: SettingsTabProps) {
             <MaintenanceRow draft={draft} now={now} errors={shownErrors} onChange={(patch) => onDraftChange({ ...draft, ...patch })} />
           </SettingGroup>
 
-          {/* Room under the last setting for the save bar, so it never covers a setting. */}
-          <div aria-hidden="true" style={{ height: barHeight }} />
         </div>
       </div>
 
       {visible &&
+        actionsSlot &&
         createPortal(
-          <SaveBar anchor={contentRef} onHeight={setBarHeight}>
-            <footer className="it-settings__footer" data-status={status}>
-              <p className="it-settings__footer-status" role="status">
-                {status === "saving" ? (
-                  <>
-                    <LoaderCircle size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                    Saving settings...
-                  </>
-                ) : status === "dirty" ? (
-                  <>
-                    <span className="it-settings__footer-dot" aria-hidden="true" />
-                    {unsavedChangesText(changed)}
-                  </>
-                ) : (
-                  <>
-                    <Check size={16} className="shrink-0 text-(--tanaw-accent-ink)" aria-hidden="true" />
-                    {lastChangedText(updatedAt, updatedBy, dateFormat)}
-                  </>
-                )}
-              </p>
-              <div className="it-settings__footer-actions">
-                {dirty && (
-                  <Button type="button" variant="ghost" onClick={discard} disabled={isSaving}>
-                    Discard
-                  </Button>
-                )}
-                <Button type="submit" form={formId} variant="primary" disabled={!dirty} loading={isSaving}>
-                  Save settings
-                </Button>
-              </div>
-            </footer>
-          </SaveBar>,
-          document.body,
+          <SettingsActions formId={formId} status={status} justSaved={justSaved} changedText={unsavedChangesText(changed) ?? ""} isSaving={isSaving} onDiscard={discard} />,
+          actionsSlot,
         )}
 
       {confirm === "lockout" && (
@@ -441,47 +417,89 @@ export function SettingsTab(props: SettingsTabProps) {
 }
 
 /**
- * The save bar, fixed to the foot of the window whatever the scroll. Its band spans the page area
- * (not the sidebar or a scrollbar) and its contents line up with the settings column; it reports
- * its height so the page keeps that much room under the last setting.
+ * Save settings at the right end of the System tabs row. It shows only while something is unsaved:
+ * a gold dot with what changed, Discard and Save settings, sliding in from the right. Once a save
+ * goes through the buttons leave and a green check says so for a moment, then that fades too.
+ * The status line stays mounted as a live region, so screen readers hear each change.
  */
-function SaveBar({ anchor, onHeight, children }: { anchor: RefObject<HTMLElement | null>; onHeight: (height: number) => void; children: ReactNode }) {
-  const barRef = useRef<HTMLDivElement>(null);
-  const [frame, setFrame] = useState<{ left: number; width: number; padLeft: number; padRight: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const content = anchor.current;
-    const bar = barRef.current;
-    if (!content || !bar) return undefined;
-    const page = content.closest<HTMLElement>("[data-page-scroller]");
-    const measure = () => {
-      const box = content.getBoundingClientRect();
-      // The page area's own width leaves out its scrollbar, so the bar never covers it.
-      const left = Math.max(0, page?.getBoundingClientRect().left ?? 0);
-      const width = page?.clientWidth ?? document.documentElement.clientWidth;
-      setFrame({ left, width, padLeft: Math.max(0, box.left - left), padRight: Math.max(0, left + width - box.right) });
-    };
-    measure();
-    const observer = new ResizeObserver(() => {
-      measure();
-      onHeight(bar.getBoundingClientRect().height);
-    });
-    observer.observe(content);
-    observer.observe(bar);
-    if (page) observer.observe(page);
-    window.addEventListener("resize", measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-      onHeight(0);
-    };
-  }, [anchor, onHeight]);
-
+function SettingsActions({
+  formId,
+  status,
+  justSaved,
+  changedText,
+  isSaving,
+  onDiscard,
+}: {
+  formId: string;
+  status: "saving" | "dirty" | "saved";
+  justSaved: boolean;
+  changedText: string;
+  isSaving: boolean;
+  onDiscard: () => void;
+}) {
+  const line = status === "saving" ? "Saving settings..." : status === "dirty" ? changedText : justSaved ? "Settings saved." : "";
+  const state = status === "saved" && justSaved ? "done" : status;
   return (
-    <div ref={barRef} className="it-settings__bar" style={frame ? { left: frame.left, width: frame.width, paddingLeft: frame.padLeft, paddingRight: frame.padRight } : { visibility: "hidden" }}>
-      {children}
+    <div className="it-settings__actions" data-status={state}>
+      <p role="status" className="it-settings__actions-status">
+        <AnimatePresence initial={false} mode="popLayout">
+          {line && (
+            <motion.span
+              key={state}
+              className="it-settings__actions-line"
+              title={line}
+              initial={{ opacity: 0, y: 4, filter: "blur(2px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.2, ease: easeOut }, transitionEnd: { filter: "none" } }}
+              exit={{ opacity: 0, y: -4, filter: "blur(2px)", transition: { duration: 0.14, ease: easeOut } }}
+            >
+              <span className="it-settings__actions-mark" aria-hidden="true">
+                {state === "saving" ? <LoaderCircle size={14} className="animate-spin motion-reduce:animate-none" /> : state === "done" ? <Check size={14} strokeWidth={2.75} /> : <span className="it-settings__actions-dot" />}
+              </span>
+              <span className="it-settings__actions-text">{line}</span>
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </p>
+      <AnimatePresence initial={false}>
+        {status !== "saved" && (
+          <motion.div
+            key="buttons"
+            className="it-settings__actions-buttons"
+            initial={{ opacity: 0, x: 8, scale: 0.97 }}
+            animate={{ opacity: 1, x: 0, scale: 1, transition: { duration: 0.22, ease: easeOut } }}
+            exit={{ opacity: 0, x: 8, scale: 0.97, transition: { duration: 0.16, ease: easeOut } }}
+          >
+            <Button type="button" variant="ghost" size="sm" onClick={onDiscard} disabled={isSaving}>
+              Discard
+            </Button>
+            <Button type="submit" form={formId} size="sm" loading={isSaving}>
+              Save settings
+            </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
+}
+
+/**
+ * True for a moment after a save goes through (saving, then nothing left to save), so the tabs-row
+ * actions can mark the finish with a green check before they leave. A failed save goes back
+ * to unsaved changes and shows nothing.
+ */
+function useJustSaved(status: "saving" | "dirty" | "saved") {
+  const [previous, setPrevious] = useState(status);
+  const [justSaved, setJustSaved] = useState(false);
+  if (previous !== status) {
+    setPrevious(status);
+    setJustSaved(previous === "saving" && status === "saved");
+  }
+  useEffect(() => {
+    if (!justSaved) return undefined;
+    const timer = window.setTimeout(() => setJustSaved(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [justSaved]);
+  return justSaved;
 }
 
 /** The section nearest the top of the window, for the list; it follows the page as it scrolls. */
@@ -582,7 +600,7 @@ function MaintenanceRow({ draft, now, errors, onChange }: { draft: SystemSetting
           <Field label="Message" htmlFor="maintenance-message" error={errors.maintenanceMessage} hint={`${draft.maintenanceMessage.trim().length} of ${MAINTENANCE_MESSAGE_MAX_LENGTH} characters`}>
             <Textarea
               id="maintenance-message"
-              rows={5}
+              rows={3}
               maxLength={MAINTENANCE_MESSAGE_MAX_LENGTH + 20}
               value={draft.maintenanceMessage}
               invalid={Boolean(errors.maintenanceMessage)}

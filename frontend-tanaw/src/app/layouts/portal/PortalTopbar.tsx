@@ -294,7 +294,7 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
                 setOpenMenuId(null);
                 setShowMobileNav((current) => !current);
               }}
-              className={`tanaw-topbar-compact-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full border shadow-sm backdrop-blur-md transition hover:-translate-y-0.5 hover:shadow-lg ${navFits ? "xl:hidden" : ""} ${topbarIconButton}`}
+              className={`tanaw-topbar-compact-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full border shadow-sm backdrop-blur-md transition hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 hover:shadow-lg ${navFits ? "xl:hidden" : ""} ${topbarIconButton}`}
             >
               {showMobileNav ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
             </button>

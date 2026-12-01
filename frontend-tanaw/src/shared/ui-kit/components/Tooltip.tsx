@@ -18,6 +18,16 @@ const HOVER_DELAY_MS = 500;
 const FOCUS_DELAY_MS = 450;
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
+/*
+ * Once a tooltip has been read, the next one opens at once and without its entrance, for a short
+ * while after the last one closes: moving along a row of icons is not slowed by a delay and a fade
+ * on each.
+ */
+const SKIP_DELAY_MS = 400;
+let openTooltips = 0;
+let lastClosedAt = Number.NEGATIVE_INFINITY;
+const skipsDelay = () => openTooltips > 0 || Date.now() - lastClosedAt < SKIP_DELAY_MS;
+
 type TooltipPosition = {
   left: number;
   placement: "bottom" | "top";
@@ -32,6 +42,7 @@ export function Tooltip({ align = "right", ariaLabel = "More information", child
   const tooltipRef = useRef<HTMLSpanElement>(null);
   const openTimerRef = useRef<number | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [instant, setInstant] = useState(false);
   const [isPositioned, setIsPositioned] = useState(false);
   const [position, setPosition] = useState<TooltipPosition>({ left: 0, placement: "top", top: 0, width: 224 });
 
@@ -73,6 +84,12 @@ export function Tooltip({ align = "right", ariaLabel = "More information", child
     (delayMs: number) => {
       if (typeof window === "undefined") return;
       clearOpenTimer();
+      if (skipsDelay()) {
+        setInstant(true);
+        setIsOpen(true);
+        return;
+      }
+      setInstant(false);
       openTimerRef.current = window.setTimeout(() => {
         openTimerRef.current = null;
         setIsOpen(true);
@@ -101,6 +118,15 @@ export function Tooltip({ align = "right", ariaLabel = "More information", child
 
   useEffect(() => clearOpenTimer, [clearOpenTimer]);
 
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    openTooltips += 1;
+    return () => {
+      openTooltips -= 1;
+      lastClosedAt = Date.now();
+    };
+  }, [isOpen]);
+
   const tooltipStyle = {
     "--tooltip-enter-y": position.placement === "top" ? "4px" : "-4px",
     left: position.left,
@@ -117,6 +143,7 @@ export function Tooltip({ align = "right", ariaLabel = "More information", child
             ref={tooltipRef}
             id={tooltipId}
             role="tooltip"
+            data-instant={instant || undefined}
             style={tooltipStyle}
             className="tanaw-info-tooltip pointer-events-none fixed z-1300 rounded-tanaw-md border border-(--tanaw-border-soft) bg-(--tanaw-surface-raised) px-3.5 py-2.5 text-left text-(length:--tanaw-fs-meta) leading-relaxed font-medium text-(--tanaw-text-secondary) shadow-tanaw-raised"
           >
@@ -162,6 +189,7 @@ export function Tooltip({ align = "right", ariaLabel = "More information", child
         aria-expanded={isOpen}
         onClick={() => {
           clearOpenTimer();
+          setInstant(skipsDelay());
           setIsOpen((current) => !current);
         }}
         onKeyDown={(event) => {

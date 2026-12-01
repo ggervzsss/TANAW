@@ -21,7 +21,7 @@ export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "childre
 };
 
 const base =
-  "tanaw-button inline-flex shrink-0 items-center justify-center gap-2 rounded-tanaw-md font-semibold whitespace-nowrap transition-[background-color,border-color,color,box-shadow,translate,scale,opacity] duration-150 ease-tanaw-out select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 motion-reduce:transition-none motion-reduce:active:scale-100";
+  "tanaw-button inline-flex shrink-0 items-center justify-center gap-2 rounded-tanaw-md font-semibold whitespace-nowrap transition-[background-color,border-color,color,box-shadow,translate,scale,opacity] duration-150 ease-tanaw-out select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring) active:scale-(--tanaw-press-scale) active:duration-(--tanaw-duration-press) disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 motion-reduce:transition-none motion-reduce:active:scale-100";
 
 const variants: Record<ButtonVariant, string> = {
   primary:

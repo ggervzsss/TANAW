@@ -43,8 +43,8 @@ test("opens Settings from the old addresses and keeps the edits when a save fail
     await expect(page).toHaveURL(/\/it\/system\?tab=settings$/);
     await expect(page.getByRole("tab", { name: "Settings" })).toHaveAttribute("aria-selected", "true");
   }
-  // The save bar keeps its place; Save settings waits, disabled, until something changes.
-  await expect(page.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  // Save settings shows in the tabs row only once something changes.
+  await expect(page.getByRole("button", { name: "Save settings" })).toHaveCount(0);
 
   // Edits in two sections are saved together.
   const time = page.getByRole("combobox", { name: "Time", exact: true });
@@ -65,6 +65,6 @@ test("opens Settings from the old addresses and keeps the edits when a save fail
   await page.getByRole("button", { name: "Save settings" }).click();
   const expected = { "display.timeFormat": "24-hour", "monitoring.cameraWaitMinutes": 30 };
   await expect.poll(() => patches).toEqual([expected, expected]);
-  await expect(page.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save settings" })).toHaveCount(0);
   await expect(time).toContainText("24-hour");
 });

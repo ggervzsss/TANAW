@@ -64,7 +64,7 @@ export function TicketConversation({ isItResponder, isReplyPending, onReplyChang
         <div className="mt-4 border-t border-(--tanaw-border-soft) pt-4">
           <label className="block">
             <span className="mb-1.5 block text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-text-secondary)">IT Response</span>
-            <Textarea value={reply} onChange={(event) => onReplyChange(event.target.value)} rows={4} placeholder="Write a response for the requester..." className="resize-none" />
+            <Textarea value={reply} onChange={(event) => onReplyChange(event.target.value)} rows={4} placeholder="Write a response for the requester..." />
           </label>
           {replyError && <p className="mt-2 text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-error)">{replyError}</p>}
           <Button onClick={onReplySubmit} loading={isReplyPending} leadingIcon={<Send size={15} aria-hidden="true" />} className="mt-3">

@@ -268,13 +268,13 @@ test("saves the settings in one form, asks before a lockout change, and removes 
   await page.getByRole("tab", { name: "Settings" }).click();
   await expect(page).toHaveURL(/tab=settings/);
 
-  // Every section is on one page; the list on the left marks the one in view, and the save bar
-  // is there from the start, waiting for a change.
+  // Every section is on one page; the list on the left marks the one in view, and Save settings
+  // only shows in the tabs row once something changes.
   await expect(sections(page).getByRole("link", { name: "Security" })).toHaveAttribute("aria-current", "location");
   await expect(page.getByRole("heading", { level: 2, name: "Maintenance" })).toBeAttached();
   await expect(page.getByText("Last changed Nov 12, 2026 by Carlo Mendoza. Every change is recorded in Activity.")).toBeVisible();
   await expect(page.getByText("Last cleanup Nov 26, 2026 at 2:00 AM removed 312 entries.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save settings" })).toHaveCount(0);
 
   // Retention and date format change together, and only they are sent.
   await page.getByRole("radiogroup", { name: "Keep activity for" }).getByRole("radio", { name: "1 year" }).click();
@@ -283,7 +283,7 @@ test("saves the settings in one form, asks before a lockout change, and removes 
   await expect(page.getByText("Unsaved changes in Activity and data and Date and time")).toBeVisible();
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect.poll(() => mocks.patches).toEqual([{ "logs.retentionDays": 365, "display.dateFormat": "yyyy-MM-dd" }]);
-  await expect(page.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save settings" })).toHaveCount(0);
   await expect(page.getByText("Last changed 2026-11-26 by Ana Reyes.")).toBeVisible();
 
   // A lockout change asks first.
@@ -352,7 +352,7 @@ test("discards settings edits and fits a phone in dark mode", async ({ page }) =
   await page.getByRole("option", { name: "30" }).click();
   await expect(page.getByRole("button", { name: "Save settings" })).toBeEnabled();
   await page.getByRole("button", { name: "Discard" }).click();
-  await expect(page.getByRole("button", { name: "Save settings" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Save settings" })).toHaveCount(0);
   await expect(page.getByRole("combobox", { name: "Minutes without data before a camera is flagged" })).toContainText("15");
 
   await page.getByRole("tab", { name: "Activity", exact: true }).click();
