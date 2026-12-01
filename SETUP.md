@@ -263,8 +263,8 @@ On Windows, use `scripts\mockdata-on.ps1`. The script:
    30 seconds each generated place reports its counts through the real check-in path.
 
 It prints the sign-in details. Every generated account, enterprise or LGU, uses the password
-`Tanaw enterprise desk 2026` (or `TANAW_MOCK_ACCOUNT_PASSWORD` from the backend's
-environment). Running it again replaces the dataset as of the new time. It stops without
+`tanawsanpedro0)` (or `TANAW_MOCK_ACCOUNT_PASSWORD` from the backend's environment, which must
+meet TANAW's password rule). The development accounts in `.env` keep their own passwords. Running it again replaces the dataset as of the new time. It stops without
 changing anything when one of its names or email addresses belongs to an account you
 created, or when Staff already have a consolidated report open for one of its months.
 
@@ -281,8 +281,8 @@ into one of the generated months; reset the database instead (`docker compose do
   visitors only from each place's opening time up to now; after that the feeder, or the real
   desktop app, carries on. Past days come from fixed seeds and are the same on every run.
 - **Enterprises:** nine San Pedro places with their own hours, cameras and visitor
-  patterns: Balon ni Lolo Uweng (the desktop enterprise), San Pedro Apostol Parish, Lolo Uweng
-  Pilgrim Church, Tricia's Bar & Lounge, Hallow Ridge Filipinas Golf Inc., Pacita Complex
+  patterns: Balon ni Lolo Uweng, San Pedro Apostol Parish, Lolo Uweng Pilgrim Church (the
+  desktop enterprise), Tricia's Bar & Lounge, Hallow Ridge Filipinas Golf Inc., Pacita Complex
   Mall, San Pedro Public Market, Sampaguita Gardens and Riverside Sports Center. Two more
   accounts sit outside reporting: Cuyab River Eco Park (invited) and Estrella Events
   Pavilion (deactivated). Email addresses use the reserved `.example` domain, so nothing can
@@ -291,13 +291,14 @@ into one of the generated months; reset the database instead (`docker compose do
   all nine places and Finalized; M−2 and M−1 are Drafts with eight of nine (the desktop
   enterprise is missing); M is a Draft with five, plus two reports accepted after the Draft
   and one late report Pending Review. Until its due date, the month just closed only holds
-  the reports sent so far. On the desktop, Balon ni Lolo Uweng shows the three latest
+  the reports sent so far. On the desktop, Lolo Uweng Pilgrim Church shows the three latest
   overdue months as Missing and the months after them as Pending. Annual reports (VAR3M)
   come from the Finalized months.
 - **Desktop enterprise:** its last 181 days of per-visitor counting history, its sent
   reports, and report drafts with visitor origins filled in except for today and the three
-  days before it. Its two cameras are configured but cannot connect, so they show as
-  stopped until you point them at real cameras.
+  days before it. Its two cameras, the Front Entrance door and the Garden Shrine open space,
+  are configured but cannot connect, so they show as stopped until you point them at real
+  cameras. Garden Shrine sees about four in ten visitors, whom the door already counted.
 - **Monitoring:** check-ins for the last 42 days. Every place shows as connected, including
   closed ones (their desktop app stays on). One problem is set up: San Pedro Public
   Market's Wet Section Entrance camera stopped returning frames 50 minutes before the run,
@@ -328,7 +329,7 @@ into one of the generated months; reset the database instead (`docker compose do
 - VAR2M "This Municipality" cells are blank, as for reports sent by the real desktop today.
 - A backend restart stops the live check-ins; run `mockdata-on` again or start
   `docker compose exec -d backend uv run mock-data feed`.
-- Balon ni Lolo Uweng's figures for today stop at the run time; once its desktop app signs
+- Lolo Uweng Pilgrim Church's figures for today stop at the run time; once its desktop app signs
   in and checks in, the feeder leaves it to the app, and its cameras then show as stopped.
 - The desktop keeps which cameras were started, and their saved passwords, outside the
   enterprise folder, so cameras you started before a re-run try to start again.

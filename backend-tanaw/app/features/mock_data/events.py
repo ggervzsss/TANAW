@@ -2,7 +2,9 @@
 
 Each day is a list of visits (visitor, sex, entry camera and time, exit camera and time or none).
 Repeat visits reuse the visitor and re-enter 10-20 minutes after their previous exit; missed
-exits leave the visitor's last visit without an exit. The day figures are then derived exactly
+exits leave the visitor's last visit without an exit. Open-space cameras see a share of the
+visitors once during their first visit; the doors already counted them, so a sighting adds to
+its camera's figures and to none of the day's. The day figures are then derived exactly
 as the desktop's ml-service derives them from its observations, so the backend reports, the
 telemetry and the desktop ledger all agree.
 """
@@ -53,6 +55,18 @@ class Visit(NamedTuple):
         return None if self.out_ts is None else datetime.fromtimestamp(self.out_ts, UTC)
 
 
+class Sighting(NamedTuple):
+    """An open-space camera seeing a visitor the doors already counted."""
+
+    visitor: str
+    camera: int
+    at_ts: int
+
+    @property
+    def at(self) -> datetime:
+        return datetime.fromtimestamp(self.at_ts, UTC)
+
+
 @dataclass(frozen=True)
 class EventDay:
     key: str
@@ -61,6 +75,7 @@ class EventDay:
     visits: tuple[Visit, ...]
     cover_from_ts: int
     cover_to_ts: int
+    sightings: tuple[Sighting, ...] = ()
 
     @property
     def cover_from(self) -> datetime:
@@ -126,7 +141,34 @@ def event_day(spec: EnterpriseSpec, day: date) -> EventDay | None:
     visits.sort(key=lambda visit: (visit.in_ts, visit.visitor, visit.repeat))
     cover_from = midnight + windows[0][0] * 60
     cover_to = midnight + max(end for _, end in windows) * 60
-    return EventDay(spec.key, day, plan, tuple(visits), cover_from, cover_to)
+    sightings = _area_sightings(spec, day, visits, cover_to)
+    return EventDay(spec.key, day, plan, tuple(visits), cover_from, cover_to, sightings)
+
+
+def _area_sightings(
+    spec: EnterpriseSpec, day: date, visits: Sequence[Visit], cover_to: int
+) -> tuple[Sighting, ...]:
+    """Each open-space camera sees its share of the visitors once, during their first visit,
+    as the bin model counts its visits. A separate seed keeps the visits themselves unchanged."""
+    if not spec.area_cameras:
+        return ()
+    rng = seeded_random(spec.key, day.isoformat(), "areas")
+    sightings: list[Sighting] = []
+    for visit in visits:
+        if visit.repeat:
+            continue
+        end = visit.out_ts if visit.out_ts is not None else visit.in_ts + spec.dwell_minutes[0] * 60
+        end = min(end, cover_to)
+        for camera in spec.area_cameras:
+            if rng.random() < camera.share:
+                inside = max(1, end - visit.in_ts - 60)
+                sightings.append(
+                    Sighting(
+                        visit.visitor, camera.id, visit.in_ts + 30 + int(rng.random() * inside)
+                    )
+                )
+    sightings.sort(key=lambda sighting: (sighting.at_ts, sighting.visitor, sighting.camera))
+    return tuple(sightings)
 
 
 def _between(rng: random.Random, low: int, high: int) -> int:
@@ -222,7 +264,10 @@ def truncate(day: EventDay, until: datetime) -> EventDay:
         for visit in day.visits
         if visit.in_ts <= stop
     )
-    return replace(day, visits=visits, cover_to_ts=max(day.cover_from_ts, stop))
+    sightings = tuple(sighting for sighting in day.sightings if sighting.at_ts <= stop)
+    return replace(
+        day, visits=visits, sightings=sightings, cover_to_ts=max(day.cover_from_ts, stop)
+    )
 
 
 def replay_movements(visits: Sequence[Visit]) -> tuple[int, int, int]:
@@ -307,11 +352,13 @@ def event_figures(spec: EnterpriseSpec, day: EventDay) -> DayFigures:
         cover_to=day.cover_to,
         first_event_at=datetime.fromtimestamp(first, UTC) if first is not None else None,
         last_event_at=datetime.fromtimestamp(last, UTC) if visits else None,
-        cameras=_camera_days(spec, visits),
+        cameras=_camera_days(spec, visits, day.sightings),
     )
 
 
-def _camera_days(spec: EnterpriseSpec, visits: Sequence[Visit]) -> tuple[CameraDay, ...]:
+def _camera_days(
+    spec: EnterpriseSpec, visits: Sequence[Visit], sightings: Sequence[Sighting] = ()
+) -> tuple[CameraDay, ...]:
     entries = Counter(visit.in_camera for visit in visits)
     exits = Counter(visit.out_camera for visit in visits if visit.out_camera is not None)
     new = Counter(visit.in_camera for visit in visits if not visit.repeat)
@@ -337,6 +384,25 @@ def _camera_days(spec: EnterpriseSpec, visits: Sequence[Visit]) -> tuple[CameraD
                 observations=observations,
                 new=new[camera.id],
                 matched=observations - new[camera.id],
+            )
+        )
+    # Every sighting matches a visitor the doors already counted.
+    area_visits = Counter(sighting.camera for sighting in sightings)
+    area_unique = Counter(camera_id for camera_id, _ in {(s.camera, s.visitor) for s in sightings})
+    for camera in spec.area_cameras:
+        if area_visits[camera.id] == 0:
+            continue
+        result.append(
+            CameraDay(
+                camera_id=camera.id,
+                camera_name=camera.name,
+                mode=camera.mode,
+                entries=None,
+                exits=None,
+                unique=area_unique[camera.id],
+                observations=area_visits[camera.id],
+                new=0,
+                matched=area_visits[camera.id],
             )
         )
     return tuple(result)

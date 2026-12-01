@@ -19,12 +19,12 @@ from app.features.accounts.opening_hours import (
     Weekday,
 )
 
-DESKTOP_KEY = "balon"
+DESKTOP_KEY = "pilgrim"
 FAULT_KEY = "market"
 FAULT_CAMERA_ID = 2
 FAULT_ERROR = "Camera stream stopped returning frames."
 RANGE_START = date(2024, 1, 1)
-DEFAULT_ACCOUNT_PASSWORD = "Tanaw enterprise desk 2026"
+DEFAULT_ACCOUNT_PASSWORD = "tanawsanpedro0)"
 CITY_ADDRESS = "San Pedro, Laguna 4023"
 
 CameraMode = Literal["entrance_exit", "open_space"]

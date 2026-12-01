@@ -6,7 +6,8 @@ The bundle is written by the backend's ``mock-data on`` command (format
 ``tanaw-desktop-ledger/1``). It describes the enterprise's cameras, every counted visit of the
 retained days, the expected daily figures, the report drafts, and the months already delivered
 to the LGU. This tool builds a fresh database in a staging folder, stores the visits as the
-camera pipeline stores them (doorway observations plus occupancy intervals), rebuilds every day
+camera pipeline stores them (doorway observations, open-space area visits and occupancy
+intervals), rebuilds every day
 with the desktop's own rules, and checks each rebuilt day against the bundle's expected figures.
 Only then does it swap the staging folder in for the enterprise's local folder. It replaces
 only a folder it created itself (marked by ``GENERATED_MARKER``), so an enterprise folder with
@@ -145,6 +146,15 @@ class BundleVisit:
 
 
 @dataclass(frozen=True)
+class BundleSighting:
+    """An open-space camera seeing a visitor the doors already counted."""
+
+    visitor: str
+    camera: int
+    seen_at: datetime
+
+
+@dataclass(frozen=True)
 class BundleDay:
     business_date: str
     finalized: bool
@@ -152,6 +162,7 @@ class BundleDay:
     cover_to: datetime
     visits: tuple[BundleVisit, ...]
     expected: dict[str, int]
+    sightings: tuple[BundleSighting, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -278,7 +289,8 @@ def parse_bundle(raw: Mapping[str, Any]) -> DesktopBundle:
     if not cameras or len(camera_ids) != len(set(camera_ids)):
         raise MockDataError("bundle cameras must be present with unique ids")
     doorways = {camera.id for camera in cameras if camera.mode == "entrance_exit"}
-    days = tuple(_day(item, doorways, now) for item in _list(raw, "days", "bundle"))
+    areas = {camera.id for camera in cameras if camera.mode == "open_space"}
+    days = tuple(_day(item, doorways, areas, now) for item in _list(raw, "days", "bundle"))
     dates = [day.business_date for day in days]
     if len(dates) != len(set(dates)):
         raise MockDataError("bundle days must not repeat a date")
@@ -412,7 +424,9 @@ def _write_ledger(database: LocalDatabase, bundle: DesktopBundle) -> dict[str, A
 def _observation_rows(
     enterprise_id: str, day: BundleDay
 ) -> tuple[list[tuple[Any, ...]], dict[str, bool]]:
-    """Doorway observations as the pipeline stores them: one physical track per crossing."""
+    """Observations as the pipeline stores them: one physical track per doorway crossing, and
+    one area visit per open-space sighting. Area visits carry no arrival or departure, so they
+    add to their camera's figures and leave the day's movements and visitors unchanged."""
     rng = _rng(enterprise_id, day.business_date, "observations")
     visitor_ids: dict[str, str] = {}
     sexes: dict[str, bool] = {}
@@ -428,7 +442,13 @@ def _observation_rows(
         return f"{camera_id}:{scope}:physical:{tracks[camera_id]}"
 
     def row(
-        kind: str, camera_id: int, at: datetime, visitor_id: str, decision: str, female: bool
+        kind: str,
+        camera_id: int,
+        at: datetime,
+        visitor_id: str,
+        decision: str,
+        female: bool,
+        mode: str = "entrance_exit",
     ) -> tuple[Any, ...]:
         moment = timestamp(at)
         score = (
@@ -440,7 +460,7 @@ def _observation_rows(
             _hex(rng),
             day.business_date,
             camera_id,
-            "entrance_exit",
+            mode,
             kind,
             track_key(camera_id),
             None,
@@ -452,7 +472,7 @@ def _observation_rows(
             1,
             moment,
             moment,
-            moment if kind == "exit" else None,
+            None if kind == "entry" else moment,
             0,
             0,
             "{}",
@@ -491,6 +511,18 @@ def _observation_rows(
                     visit.female,
                 )
             )
+    for sighting in day.sightings:
+        rows.append(
+            row(
+                "area_visit",
+                sighting.camera,
+                sighting.seen_at,
+                visitor_ids[sighting.visitor],
+                "matched_existing",
+                sexes[sighting.visitor],
+                "open_space",
+            )
+        )
     return rows, sexes
 
 
@@ -731,7 +763,7 @@ def _camera(raw: Any) -> BundleCamera:
     )
 
 
-def _day(raw: Any, doorways: set[int], now: datetime) -> BundleDay:
+def _day(raw: Any, doorways: set[int], areas: set[int], now: datetime) -> BundleDay:
     if not isinstance(raw, dict):
         raise MockDataError("each bundle day must be an object")
     business_date = _text(raw, "date", "bundle day")
@@ -760,6 +792,15 @@ def _day(raw: Any, doorways: set[int], now: datetime) -> BundleDay:
         _visit(item, label, business_date, doorways, cover_from, cover_to, now)
         for item in _list(raw, "visits", label)
     )
+    first_entries: dict[str, datetime] = {}
+    for visit in visits:
+        known = first_entries.get(visit.visitor)
+        if known is None or visit.entered_at < known:
+            first_entries[visit.visitor] = visit.entered_at
+    sightings = tuple(
+        _sighting(item, label, business_date, areas, first_entries, cover_from, cover_to, now)
+        for item in _list(raw, "sightings", label, required=False)
+    )
     finalized = raw.get("finalized")
     if not isinstance(finalized, bool):
         raise MockDataError(f"{label}: finalized must be true or false")
@@ -770,7 +811,39 @@ def _day(raw: Any, doorways: set[int], now: datetime) -> BundleDay:
         cover_to=cover_to,
         visits=visits,
         expected=expected,
+        sightings=sightings,
     )
+
+
+def _sighting(
+    raw: Any,
+    label: str,
+    business_date: str,
+    areas: set[int],
+    first_entries: Mapping[str, datetime],
+    cover_from: datetime,
+    cover_to: datetime,
+    now: datetime,
+) -> BundleSighting:
+    """An open-space sighting of a visitor who already entered through a door that day."""
+    if not isinstance(raw, dict):
+        raise MockDataError(f"{label}: each sighting must be an object")
+    visitor = _text(raw, "visitor", f"{label} sighting")
+    where = f"{label} sighting of {visitor}"
+    camera = raw.get("camera")
+    if isinstance(camera, bool) or not isinstance(camera, int) or camera not in areas:
+        raise MockDataError(
+            f"{where}: camera must be one of the open-space cameras {sorted(areas)}"
+        )
+    seen_at = _instant(raw.get("at"), f"{where} at")
+    entered = first_entries.get(visitor)
+    if entered is None:
+        raise MockDataError(f"{where}: the visitor has no visit that day")
+    if business_date_for(seen_at) != business_date or not cover_from <= seen_at <= cover_to:
+        raise MockDataError(f"{where}: {seen_at.isoformat()} is outside the covered hours")
+    if seen_at < entered or seen_at > now:
+        raise MockDataError(f"{where}: {seen_at.isoformat()} is before entering or after now")
+    return BundleSighting(visitor=visitor, camera=camera, seen_at=seen_at)
 
 
 def _visit(

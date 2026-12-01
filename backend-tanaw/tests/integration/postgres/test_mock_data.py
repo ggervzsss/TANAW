@@ -40,7 +40,7 @@ from app.features.requests.models import Request, RequestMessage
 from tests.support.postgres import PostgresRuntime, open_postgres_runtime
 
 NOW = datetime(2026, 11, 30, 18, 0, tzinfo=MANILA)
-PASSWORD = "Tanaw enterprise desk 2026"
+PASSWORD = "tanawsanpedro0)"
 STAFF_EMAIL_PATTERN = "tanaw-devaccount-pg-%@example.com"
 FORBIDDEN = re.compile(r"sample|mock|demo", re.IGNORECASE)
 MAX_GAP = timedelta(seconds=600)
@@ -233,10 +233,10 @@ async def test_on_status_feed_off_round_trip(
 
     assert summary["status"] == "created" and summary["replaced"] is None
     assert summary["desktopSignIn"] == {
-        "email": "info@balonnilolouweng.example",
+        "email": "pilgrim.office@lolouwengchurch.example",
         "enterpriseId": summary["desktopSignIn"]["enterpriseId"],
         "password": PASSWORD,
-        "enterpriseName": "Balon ni Lolo Uweng",
+        "enterpriseName": "Lolo Uweng Pilgrim Church",
     }
     assert summary["desktopMonths"] == {
         "pending": ["November 2026"],
