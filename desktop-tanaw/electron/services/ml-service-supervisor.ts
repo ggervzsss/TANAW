@@ -69,6 +69,9 @@ let boundEnterpriseContext: EnterpriseContext | null = null;
 // The tray can still stop the service's cameras after the renderer signs out.
 let serviceEnterpriseId: string | null = null;
 let contextGeneration = 0;
+// The enterprise the latest bind changed to. A repeated bind for it while the first is still in
+// flight (React StrictMode mounts the shell twice in development) joins it instead of cancelling it.
+let requestedEnterpriseId: string | null = null;
 let cameraGenerations = new Map<string, number>();
 let cameraCommands = new CameraCommandQueue();
 
@@ -87,7 +90,7 @@ let shuttingDown = false;
 let resumeTimer: ReturnType<typeof setInterval> | null = null;
 let resuming: { scope: typeof cameraGenerations; operation: Promise<void> } | null = null;
 
-setAuthSessionIdentityChangeListener(changeEnterpriseContext);
+setAuthSessionIdentityChangeListener(() => changeEnterpriseContext(null));
 
 const countingPowerGuard = createCountingPowerGuard(async () => {
   if (!isMlServiceRunning()) return false;
@@ -239,8 +242,9 @@ async function startMlServiceUnlocked() {
   }
 }
 
-function changeEnterpriseContext() {
+function changeEnterpriseContext(enterpriseId: string | null) {
   contextGeneration += 1;
+  requestedEnterpriseId = enterpriseId;
   lastEnterpriseContext = null;
   invalidateCameraScope();
   return contextGeneration;
@@ -493,8 +497,9 @@ export async function proxyMlServiceJsonRequest(requestInput: unknown) {
 function bindEnterpriseContext(request: ValidatedMlServiceRequest) {
   const id = requestBody(request)?.enterprise_id;
   const context = { id: typeof id === "string" ? id.trim() : null, request };
-  const sameEnterprise = context.id === (boundEnterpriseContext ?? lastEnterpriseContext)?.id;
-  const generation = sameEnterprise ? contextGeneration : changeEnterpriseContext();
+  const current = boundEnterpriseContext ?? lastEnterpriseContext;
+  const sameEnterprise = context.id === current?.id || (!current && context.id !== null && context.id === requestedEnterpriseId);
+  const generation = sameEnterprise ? contextGeneration : changeEnterpriseContext(context.id);
   // The first sign-in may arrive before the native service is ready.
   return lifecycleOperations.run(async () => {
     if (generation !== contextGeneration || shuttingDown) return serviceUnavailable();

@@ -550,6 +550,20 @@ describe("ML service recovery", () => {
     expect(mocks.secure.has(INTENTS_PATH)).toBe(false);
   });
 
+  it("lets a repeated bind for the new enterprise join the one in flight instead of cancelling it", async () => {
+    // React StrictMode mounts the shell twice in development, so a sign-in can bind twice.
+    const { auth, service, binds } = await setup();
+    auth.saveAuthSession({ token: "signed-in-again", user: { id: "lake-operator", enterpriseId: "lake" } });
+    const first = bind(service, "lake");
+    const second = bind(service, "lake");
+    await vi.advanceTimersByTimeAsync(10);
+
+    expect(await first).toMatchObject({ ok: true });
+    expect(await second).toMatchObject({ ok: true });
+    expect(binds().map(({ body }) => body.enterprise_id)).toEqual(["park", "lake", "lake"]);
+    expect(await bind(service, "park")).toMatchObject({ ok: true });
+  });
+
   it("resumes on the timer despite a stale error on a compatible, bound service", async () => {
     const { service, state, starts } = await setup();
     await start(service);
