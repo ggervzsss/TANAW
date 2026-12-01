@@ -7,6 +7,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.db.session import get_db
 from app.features.accounts.dependencies import (
     bearer_scheme,
@@ -67,6 +68,8 @@ from app.features.auth.two_factor import (
     recovery_code_hashes,
     verify_two_factor_code,
 )
+from app.features.mock_data.catalog import DESKTOP_KEY, DESKTOP_LOGIN_ALIAS
+from app.features.mock_data.marker import load_marker
 
 logger = logging.getLogger(__name__)
 
@@ -161,6 +164,17 @@ async def login(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> LoginResponse | TwoFactorChallengeResponse:
     candidate = await get_account_by_login_identifier(db, payload.username, for_update=True)
+    if (
+        candidate is None
+        and payload.loginScope == "enterprise"
+        and payload.username.strip().lower() == DESKTOP_LOGIN_ALIAS
+        and not get_settings().is_production
+    ):
+        marker = await load_marker(db)
+        if marker is not None and (account_id := marker.desktop.get("accountId")):
+            if marker.enterprise_keys.get(account_id) == DESKTOP_KEY:
+                candidate = await db.get(Account, account_id, with_for_update=True)
+
     lockout_candidate = (
         candidate
         if candidate is not None

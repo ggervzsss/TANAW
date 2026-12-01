@@ -20,6 +20,7 @@ from app.features.accounts.opening_hours import (
 )
 
 DESKTOP_KEY = "pilgrim"
+DESKTOP_LOGIN_ALIAS = "desktop@email.com"
 FAULT_KEY = "market"
 FAULT_CAMERA_ID = 2
 FAULT_ERROR = "Camera stream stopped returning frames."

@@ -233,6 +233,7 @@ async def test_on_status_feed_off_round_trip(
 
     assert summary["status"] == "created" and summary["replaced"] is None
     assert summary["desktopSignIn"] == {
+        "username": "desktop@email.com",
         "email": "pilgrim.office@lolouwengchurch.example",
         "enterpriseId": summary["desktopSignIn"]["enterpriseId"],
         "password": PASSWORD,
