@@ -24,6 +24,7 @@ import {
   lastChangedText,
   parseSettingsSection,
   parseSystemActivityFilter,
+  reportDueDayExample,
   SETTINGS_CATEGORIES,
   parseSystemTab,
   settingsFormFromValues,
@@ -37,6 +38,13 @@ import {
   type EmailLogEntry,
   type SystemActivityLog,
 } from "../../../../src/features/it-system/model";
+
+describe("report due day example", () => {
+  it("uses the chosen day and the Philippine calendar month", () => {
+    expect(reportDueDayExample(new Date("2026-11-26T06:30:00Z"), 15, "MMM d, yyyy")).toBe("October 2026 reports are due Nov 15, 2026.");
+    expect(reportDueDayExample(new Date("2026-12-31T16:00:00Z"), 20, "yyyy-MM-dd")).toBe("December 2026 reports are due 2027-01-20.");
+  });
+});
 
 function log(overrides: Partial<SystemActivityLog> & Pick<SystemActivityLog, "id">): SystemActivityLog {
   return {

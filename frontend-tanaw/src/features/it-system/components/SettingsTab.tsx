@@ -4,10 +4,9 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { getRoleSettingsPath } from "@/app/routers/roleRoutes";
 import { MaintenanceBanner } from "@/features/system-notice";
-import { MONTH_NAMES, reportDueDate } from "@/features/reports/model/reportStatuses";
 import { useSettingsDraft } from "@/shared/ui-kit/lib/settingsDraft";
 import { Alert, Button, ConfirmDialog, Input, SegmentedControl, Select, Skeleton, Switch, Textarea } from "@/shared/ui-kit";
-import { formatPhilippineDate, type SystemDateFormat, type SystemTimeFormat } from "@/shared/utils/dateTime";
+import type { SystemDateFormat, SystemTimeFormat } from "@/shared/utils/dateTime";
 import { ordinalDay, philippineInputToIso } from "@/shared/utils/systemSettings";
 import {
   BUSY_ALERT_PERCENT_OPTIONS,
@@ -25,6 +24,7 @@ import {
   LOGIN_LOCK_MINUTE_OPTIONS,
   MAINTENANCE_MESSAGE_MAX_LENGTH,
   REPORT_DUE_DAY_OPTIONS,
+  reportDueDayExample,
   RETENTION_DAY_OPTIONS,
   retentionLabel,
   SETTINGS_CATEGORIES,
@@ -532,10 +532,6 @@ function SettingGroup({ id, children }: { id: SettingsCategoryId; children: Reac
 }
 
 function ReportDueDayRow({ draft, now, dateFormat, onChange }: { draft: SystemSettingsForm; now: Date; dateFormat: SystemDateFormat; onChange: (day: number) => void }) {
-  // Last month's reports with the chosen due day, as an example under the setting.
-  const exampleMonth = MONTH_NAMES[(now.getMonth() + 11) % 12];
-  const exampleYear = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
-  const exampleDue = formatPhilippineDate(reportDueDate(exampleMonth, exampleYear, draft.reportDueDay), dateFormat);
   return (
     <SettingRow
       title="Report due day"
@@ -553,9 +549,7 @@ function ReportDueDayRow({ draft, now, dateFormat, onChange }: { draft: SystemSe
         />
         <span aria-hidden="true">of the following month</span>
       </div>
-      <p className="it-settings__hint">
-        {exampleMonth} {exampleYear} reports are due {exampleDue}.
-      </p>
+      <p className="it-settings__hint">{reportDueDayExample(now, draft.reportDueDay, dateFormat)}</p>
     </SettingRow>
   );
 }

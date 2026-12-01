@@ -1,3 +1,4 @@
+import { MONTH_NAMES } from "@/features/reports/model/reportStatuses";
 import type { SystemSettingValue } from "@/shared/services/systemSettingsService";
 import { formatPhilippineDate, formatPhilippineTime, SYSTEM_DATE_FORMATS, type SystemDateFormat, type SystemTimeFormat } from "@/shared/utils/dateTime";
 import {
@@ -32,6 +33,14 @@ export const CAMERA_WAIT_MINUTE_OPTIONS = [5, 15, 30, 60] as const;
 export const RETENTION_DAY_OPTIONS = [90, 180, 365] as const;
 export const TIME_FORMATS: readonly SystemTimeFormat[] = ["12-hour", "24-hour"];
 export { BUSY_ALERT_PERCENT_OPTIONS, CAMERA_ALERT_RECIPIENT_OPTIONS, IDLE_SIGN_OUT_MINUTE_OPTIONS, MAINTENANCE_MESSAGE_MAX_LENGTH, REPORT_DUE_DAY_OPTIONS };
+
+export function reportDueDayExample(now: Date, dueDay: number, dateFormat: SystemDateFormat) {
+  const [year, month] = isoToPhilippineInput(now.toISOString()).split("-", 2).map(Number);
+  const reportingMonth = new Date(Date.UTC(year, month - 2, 1));
+  // Midnight UTC is still the same calendar day in Manila.
+  const dueDate = new Date(Date.UTC(year, month - 1, dueDay));
+  return `${MONTH_NAMES[reportingMonth.getUTCMonth()]} ${reportingMonth.getUTCFullYear()} reports are due ${formatPhilippineDate(dueDate, dateFormat)}.`;
+}
 
 export type SystemSettingsForm = {
   loginAttemptLimit: number;

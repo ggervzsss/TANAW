@@ -7,14 +7,13 @@ export const CAMERA_START_SETTLE_TIMEOUT_MS = 90_000;
 export const CAMERA_START_SETTLE_TIMEOUT_MESSAGE = "Camera startup did not reach a running state within 90 seconds.";
 
 type CameraStartDeadlineMonitorOptions = {
-  cameraActionsRef: MutableRefObject<Record<number, CameraAction | undefined>>;
   cameraStartDeadlinesRef: MutableRefObject<Record<number, number>>;
   setCameraActions: Dispatch<SetStateAction<Record<number, CameraAction | undefined>>>;
   setCameraErrors: Dispatch<SetStateAction<Record<number, string | null>>>;
   setCameras: Dispatch<SetStateAction<Camera[]>>;
 };
 
-export function useCameraStartDeadlineMonitor({ cameraActionsRef, cameraStartDeadlinesRef, setCameraActions, setCameraErrors, setCameras }: CameraStartDeadlineMonitorOptions) {
+export function useCameraStartDeadlineMonitor({ cameraStartDeadlinesRef, setCameraActions, setCameraErrors, setCameras }: CameraStartDeadlineMonitorOptions) {
   useEffect(() => {
     const intervalId = window.setInterval(() => {
       const now = Date.now();
@@ -31,7 +30,6 @@ export function useCameraStartDeadlineMonitor({ cameraActionsRef, cameraStartDea
       setCameraActions((current) => {
         const next = { ...current };
         for (const cameraId of expiredIds) delete next[cameraId];
-        cameraActionsRef.current = next;
         return next;
       });
       setCameraErrors((current) => {
@@ -43,5 +41,5 @@ export function useCameraStartDeadlineMonitor({ cameraActionsRef, cameraStartDea
     }, 1000);
 
     return () => window.clearInterval(intervalId);
-  }, [cameraActionsRef, cameraStartDeadlinesRef, setCameraActions, setCameraErrors, setCameras]);
+  }, [cameraStartDeadlinesRef, setCameraActions, setCameraErrors, setCameras]);
 }
