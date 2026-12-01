@@ -269,5 +269,5 @@ test("activates and signs in an LGU account through a real backend and PostgreSQ
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill("Real browser activation passphrase 2026");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/staff\/analytics$/);
+  await expect(page).toHaveURL(/\/staff\/reports$/);
 });
