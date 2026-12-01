@@ -22,11 +22,29 @@ from app.features.auth.system_settings import (
     resolve_choice,
 )
 from app.features.mock_data.catalog import ENTERPRISES, EnterpriseSpec
+from app.features.mock_data.it_people import (
+    CUYAB_MISTYPED_EMAIL,
+    EXTRA_ENTERPRISES,
+    JOANNA_NEW_EMAIL,
+    LGU_PEOPLE,
+)
 from app.features.monitoring.alerts import resolve_camera_wait_minutes
 
 SYSTEM_SETTINGS_ID = "default"
 ENTERPRISE_TITLE = "Enterprise Account"
 CONNECTED = "Connected"
+
+
+# Addresses the IT side gives to accounts (personnel, extra places, asked-for email changes).
+IT_EMAILS: tuple[str, ...] = (
+    *(person.email for person in LGU_PEOPLE),
+    JOANNA_NEW_EMAIL,
+    *(spec.email for spec in EXTRA_ENTERPRISES),
+    CUYAB_MISTYPED_EMAIL,
+    "hello@sampaguitagardens.example",
+    "admin@riversidesports.example",
+    "palengke.sanpedro@sanpedromarket.example",
+)
 
 
 class MockDataError(RuntimeError):
@@ -77,8 +95,10 @@ async def find_preparer(db: AsyncSession) -> Account:
 
 async def find_collisions(db: AsyncSession, seeded_account_ids: set[str]) -> list[str]:
     """Catalog emails and enterprise names already used by accounts this dataset did not make."""
-    emails = {spec.email.lower(): spec for spec in ENTERPRISES}
-    names = {spec.name.lower(): spec for spec in ENTERPRISES}
+    emails = {spec.email.lower() for spec in ENTERPRISES} | set(IT_EMAILS)
+    names = {spec.name.lower() for spec in ENTERPRISES} | {
+        spec.name.lower() for spec in EXTRA_ENTERPRISES
+    }
     problems: list[str] = []
     email_rows = await db.execute(
         select(Account.id, Account.email).where(func.lower(Account.email).in_(list(emails)))

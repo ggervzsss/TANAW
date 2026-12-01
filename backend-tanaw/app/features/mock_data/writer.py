@@ -53,6 +53,7 @@ from app.features.mock_data.history import (
     insert_snapshots,
     raise_fault_alert,
 )
+from app.features.mock_data.it_writer import write_it_data
 from app.features.mock_data.marker import DatasetMarker, marker_row
 from app.features.mock_data.records import (
     acceptance_log,
@@ -351,12 +352,13 @@ async def write_mock_data(
         )
         for spec in ENTERPRISES
     }
+    password_hash = hash_password(password)
     accounts = {
         spec.key: enterprise_account(
             spec,
             account_id=account_ids[spec.key],
             enterprise_id=enterprise_ids[spec.key],
-            password_hash=hash_password(password),
+            password_hash=password_hash,
             device=devices[spec.key],
             last_check_in_at=histories[spec.key].latest_received,
         )
@@ -384,12 +386,23 @@ async def write_mock_data(
         wait_minutes=settings.camera_wait_minutes,
     )
 
+    it = await write_it_data(
+        db,
+        now=local_now,
+        log_cutoff=cutoff,
+        enterprises=accounts,
+        password_hash=password_hash,
+        due_day=settings.due_day,
+        fault_since=fault.since if alert is not None else None,
+    )
+
     desktop = accounts[DESKTOP_KEY]
     marker = DatasetMarker(
         dataset_id=str(uuid4()),
         generated_at=local_now.isoformat(),
         staff_account_id=staff.id,
-        enterprise_account_ids=[accounts[spec.key].id for spec in ENTERPRISES],
+        enterprise_account_ids=[accounts[spec.key].id for spec in ENTERPRISES]
+        + it.extra_enterprise_ids,
         enterprise_keys={accounts[spec.key].id: spec.key for spec in ENTERPRISES},
         desktop={
             "accountId": desktop.id,
@@ -411,16 +424,26 @@ async def write_mock_data(
         final_report_ids=[final.id for final in written.finals],
         final_report_codes=[final.report_code for final in written.finals],
         intake_report_ids=[row.id for row in written.rows.values()],
-        activity_log_ids=[log.id for log in written.logs] + alert_log_ids,
-        notification_ids=[notification.id for notification in written.notifications],
+        activity_log_ids=[log.id for log in written.logs] + alert_log_ids + it.activity_log_ids,
+        notification_ids=[notification.id for notification in written.notifications]
+        + it.notification_ids,
         alert_ids=[alert.id] if alert is not None else [],
+        lgu_account_ids=it.lgu_account_ids,
+        request_ids=it.request_ids,
+        outbox_ids=it.outbox_ids,
+        token_ids=it.token_ids,
+        email_change_ids=it.email_change_ids,
+        closure_ids=it.closure_ids,
+        settings_restore=it.settings_restore,
     )
     db.add(marker_row(marker))
     await db.flush()
     cleared = await db.execute(CLEAR_OWN_REALTIME_EVENTS)
 
     other_active = sorted(
-        (await active_enterprise_ids(db)) - {account.id for account in accounts.values()}
+        (await active_enterprise_ids(db))
+        - {account.id for account in accounts.values()}
+        - set(it.extra_enterprise_ids)
     )
     summary = dataset_summary(
         marker=marker,
@@ -440,11 +463,17 @@ async def write_mock_data(
             "activityLogs": len(written.logs) + len(alert_log_ids),
             "operationalAlerts": 1 if alert is not None else 0,
             "clearedRealtimeEvents": int(getattr(cleared, "rowcount", 0) or 0),
+            "requests": len(it.request_ids),
+            "lguAccounts": len(it.lgu_account_ids),
+            "emails": len(it.outbox_ids),
+            "itActivityLogs": len(it.activity_log_ids),
+            "itNotifications": len(it.notification_ids),
         },
         alert=alert,
         staff=staff,
         other_active_enterprises=len(other_active),
     )
+    summary["it"] = it.summary
     return SeedResult(
         marker=marker,
         summary=summary,

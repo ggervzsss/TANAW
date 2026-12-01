@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Load TANAW's generated development dataset into the local backend and the desktop app.
-# See docs/mock-data.md for what it creates.
+# See "Load the development dataset" in SETUP.md for what it creates.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -112,6 +112,14 @@ elif mode == "on-summary":
     if fault:
         print(f"Camera fault: {fault.get('enterprise')}, {fault.get('camera')} ({fault.get('alertCode')}, {fault.get('status')}).")
     print(f"Reports are reviewed and consolidated as {data.get('preparedBy')}.")
+    it = data.get("it") or {}
+    if it:
+        print(
+            f"IT requests: {it.get('requests')} ({it.get('openRequests')} open, "
+            f"{it.get('notPickedUp')} not picked up yet)."
+        )
+        people = ", ".join(f"{name} ({state.replace('_', ' ')})" for name, state in (it.get("lguAccounts") or {}).items())
+        print(f"LGU colleagues (@lgu-sanpedro.example, same password): {people}.")
     print("Portal: sign in with the existing development accounts (by default it@email.com, admin@email.com and staff@email.com).")
     for warning in data.get("warnings") or []:
         print(f"Warning: {warning}")

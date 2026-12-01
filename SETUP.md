@@ -240,19 +240,98 @@ root. Its header lists the prerequisites.
 
 ## Load the development dataset
 
-To review the portal and desktop with a realistic history (nine enterprises
-from January 2024 to now, their reports, final reports, check-ins and one
-camera fault), keep the Docker stack running with the development accounts
-enabled, quit the desktop app, and run from the repository root:
+`scripts/mockdata-on` fills the local setup with a realistic history, so the portal and the
+desktop app can be reviewed with real-looking data. Every record follows TANAW's own formats
+and workflows (Enterprise IDs, `REP-`, `CON-`, `ALT-` and `REQ-` codes, report reviews,
+request conversations), and nothing in it is labelled as sample data.
+
+Keep the Docker stack running with the development accounts enabled
+(`TANAW_SEED_DEVELOPMENT_ACCOUNTS=true`), quit the desktop app (tray menu, then stop
+`npm run dev`), and run from the repository root:
 
 ```shell
 ./scripts/mockdata-on
 ```
 
-On Windows, use scripts\mockdata-on.ps1. The script prints the desktop
-sign-in details and keeps the generated places checking in. Remove the
-dataset with ./scripts/mockdata-off (or scripts\mockdata-off.ps1). See
-docs/mock-data.md for what it contains.
+On Windows, use `scripts\mockdata-on.ps1`. The script:
+
+1. replaces any earlier dataset in PostgreSQL in one transaction
+   (`docker compose exec -T backend uv run mock-data on`);
+2. rebuilds the desktop enterprise's local data from
+   `backend-tanaw/.mock-data/desktop-bundle.json` and checks every day against the backend;
+3. starts live check-ins (`docker compose exec -d backend uv run mock-data feed`): every
+   30 seconds each generated place reports its counts through the real check-in path.
+
+It prints the sign-in details. Every generated account, enterprise or LGU, uses the password
+`Tanaw enterprise desk 2026` (or `TANAW_MOCK_ACCOUNT_PASSWORD` from the backend's
+environment). Running it again replaces the dataset as of the new time. It stops without
+changing anything when one of its names or email addresses belongs to an account you
+created, or when Staff already have a consolidated report open for one of its months.
+
+Remove it with `./scripts/mockdata-off` (or `scripts\mockdata-off.ps1`). This deletes
+everything the dataset created, including requests, reports and alerts that belong to its
+enterprises, deletes the desktop enterprise's local data, and stops the live check-ins
+within 30 seconds. It refuses when Staff consolidated a report of an enterprise you created
+into one of the generated months; reset the database instead (`docker compose down -v`).
+`docker compose exec backend uv run mock-data status` shows whether a dataset is loaded.
+
+**What it contains**
+
+- **Time range:** January 1, 2024 up to the moment of the run (Philippine time). Today has
+  visitors only from each place's opening time up to now; after that the feeder, or the real
+  desktop app, carries on. Past days come from fixed seeds and are the same on every run.
+- **Enterprises:** nine San Pedro places with their own hours, cameras and visitor
+  patterns: Balon ni Lolo Uweng (the desktop enterprise), San Pedro Apostol Parish, Lolo Uweng
+  Pilgrim Church, Tricia's Bar & Lounge, Hallow Ridge Filipinas Golf Inc., Pacita Complex
+  Mall, San Pedro Public Market, Sampaguita Gardens and Riverside Sports Center. Two more
+  accounts sit outside reporting: Cuyab River Eco Park (invited) and Estrella Events
+  Pavilion (deactivated). Email addresses use the reserved `.example` domain, so nothing can
+  be delivered to them, even with Brevo.
+- **Reports:** M is the latest month past its due date. Months before M−2 are reported by
+  all nine places and Finalized; M−2 and M−1 are Drafts with eight of nine (the desktop
+  enterprise is missing); M is a Draft with five, plus two reports accepted after the Draft
+  and one late report Pending Review. Until its due date, the month just closed only holds
+  the reports sent so far. On the desktop, Balon ni Lolo Uweng shows the three latest
+  overdue months as Missing and the months after them as Pending. Annual reports (VAR3M)
+  come from the Finalized months.
+- **Desktop enterprise:** its last 181 days of per-visitor counting history, its sent
+  reports, and report drafts with visitor origins filled in except for today and the three
+  days before it. Its two cameras are configured but cannot connect, so they show as
+  stopped until you point them at real cameras.
+- **Monitoring:** check-ins for the last 42 days. Every place shows as connected, including
+  closed ones (their desktop app stays on). One problem is set up: San Pedro Public
+  Market's Wet Section Entrance camera stopped returning frames 50 minutes before the run,
+  with an active Camera Not Counting alert, until the dataset is replaced or removed.
+  Tricia's Bar & Lounge still runs an older desktop app, so the portal shows that an update
+  is available. Hallow Ridge was closed for Severe Tropical Storm Kristine in October 2024,
+  and Sampaguita Gardens has a garden renovation closure coming up.
+- **IT requests:** every request type in every state. The groups are Desktop app or camera
+  problem (with and without a camera), Report problem, Other, Sign-in help (from a linked
+  enterprise, an LGU staff member, and people without an account) and Account change
+  (business email waiting for verification and verified, contact number, enterprise name,
+  approved and declined). The states are not picked up, being handled, resolved, reopened
+  and moved, with Admin notes, photos, and New/Updated marks for `it@email.com` and
+  `admin@email.com`. The open camera request is the market's fault itself, and the desktop
+  enterprise's open request explains its missing months. Two to four resolved requests a
+  month go back to 2024.
+- **LGU colleagues:** Mark Anthony Reyes and Joanna Villareal (IT), Ma. Cristina Bautista
+  (Admin), Angelica Ramos (Staff) are active; Paolo Mendoza's invitation is pending, Jerome
+  Castillo's lapsed and Rhea Santiago left. Joanna has an email change only another IT
+  account can approve. Their addresses end in `@lgu-sanpedro.example`.
+- **Around them:** the activity log (with sign-ins), the email log (finished emails only, so
+  the mail worker never sends them), and bell notifications, each written as TANAW writes
+  them. Reports are reviewed by the existing development Staff account; no system setting
+  value is changed.
+
+**Known limits**
+
+- VAR2M "This Municipality" cells are blank, as for reports sent by the real desktop today.
+- A backend restart stops the live check-ins; run `mockdata-on` again or start
+  `docker compose exec -d backend uv run mock-data feed`.
+- Balon ni Lolo Uweng's figures for today stop at the run time; once its desktop app signs
+  in and checks in, the feeder leaves it to the app, and its cameras then show as stopped.
+- The desktop keeps which cameras were started, and their saved passwords, outside the
+  enterprise folder, so cameras you started before a re-run try to start again.
 
 ## Check changes before committing
 

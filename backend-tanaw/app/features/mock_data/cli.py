@@ -135,7 +135,11 @@ async def turn_on(
     staged = bundle.with_name(f".{bundle.name}.partial")
     async with sessions() as db:
         previous = await load_marker(db)
-        seeded = set(previous.enterprise_account_ids) if previous else set()
+        seeded = (
+            set(previous.enterprise_account_ids) | set(previous.lgu_account_ids)
+            if previous
+            else set()
+        )
         problems = await find_collisions(db, seeded)
         if problems:
             raise MockDataError(" ".join(problems))
