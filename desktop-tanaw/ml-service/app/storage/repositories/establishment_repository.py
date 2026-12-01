@@ -246,10 +246,16 @@ class EstablishmentRepository:
         with self.database.connection() as db:
             if not self.database.in_transaction:
                 db.execute("begin")
+            # A doorway entry is saved the moment it is crossed, before its visitor is known;
+            # the ledger marks it pending until identification settles it (within seconds).
             rows = db.execute(
-                "select camera_id,analysis_mode,kind,arrival_observed,departure_observed,"
-                "first_at,coalesce(ended_at,last_at),visitor_id,track_key,identity_confidence "
-                "from establishment_observations where business_date=? and qualified=1",
+                "select o.camera_id,o.analysis_mode,o.kind,o.arrival_observed,"
+                "o.departure_observed,o.first_at,coalesce(o.ended_at,o.last_at),o.visitor_id,"
+                "o.track_key,o.identity_confidence,"
+                "coalesce(e.reid_decision='pending' and e.submitted_report_id is null,0) "
+                "from establishment_observations o "
+                "left join count_events e on e.event_id=o.observation_id "
+                "where o.business_date=? and o.qualified=1",
                 (business_date,),
             ).fetchall()
             restored = db.execute(
@@ -259,7 +265,19 @@ class EstablishmentRepository:
             ).fetchone()
         day_confirmed = {row[7] for row in rows if row[7] is not None and row[9] == "high"}
         tallies: dict[tuple[int, str], dict[str, Any]] = {}
-        for camera, mode, kind, arrived, departed, first_at, left_at, visitor, track, _ in rows:
+        for (
+            camera,
+            mode,
+            kind,
+            arrived,
+            departed,
+            first_at,
+            left_at,
+            visitor,
+            track,
+            _,
+            waiting,
+        ) in rows:
             tally = tallies.setdefault(
                 (int(camera), str(mode)),
                 {
@@ -280,7 +298,11 @@ class EstablishmentRepository:
             if kind == "exit":
                 continue
             tally["identifiable"] += 1
-            if visitor is None:
+            if visitor is None and waiting:
+                # Not yet identified, rather than never: counting its track now would show one
+                # visitor too many until the entry is matched to someone already counted.
+                tally["pending"] += 1
+            elif visitor is None:
                 tally["degraded"].add(track)
             elif visitor in day_confirmed:
                 tally["confirmed"].add(visitor)
@@ -586,7 +608,24 @@ class EstablishmentRepository:
             # People seen without any identity still visited: each unidentified physical track
             # counts once as a degraded estimate rather than as nobody. Identification later
             # replaces it with a matched visitor.
-            units = {row["observation_id"]: _visitor_unit(row, identities) for row in identifiable}
+            # A doorway entry is saved the moment it is crossed, before its visitor is known,
+            # and the ledger marks it pending until identification settles it (within seconds,
+            # or by recovery when the enterprise is bound or a camera starts). Settling marks
+            # the day changed, so the entry counts as soon as it is decided.
+            identifying = {
+                str(row[0])
+                for row in db.execute(
+                    "select o.observation_id from establishment_observations o "
+                    "join count_events e on e.event_id=o.observation_id "
+                    "where o.business_date=? and o.visitor_id is null "
+                    "and e.reid_decision='pending' and e.submitted_report_id is null",
+                    (business_date,),
+                )
+            }
+            units = {
+                row["observation_id"]: _visitor_unit(row, identities, identifying)
+                for row in identifiable
+            }
             degraded = {
                 unit for unit in units.values() if unit is not None and unit not in identities
             }
@@ -1091,10 +1130,17 @@ def _restored_sources(restored: Any) -> list[dict[str, Any]]:
     return [item for item in baseline.get("source_breakdown") or [] if isinstance(item, dict)]
 
 
-def _visitor_unit(row: dict[str, Any], identities: set[str]) -> str | None:
-    """Who an identifiable observation counts as: a confirmed visitor or a degraded unit."""
+def _visitor_unit(
+    row: dict[str, Any], identities: set[str], identifying: set[str] | frozenset[str] = frozenset()
+) -> str | None:
+    """Who an identifiable observation counts as: a confirmed visitor or a degraded unit.
+
+    ``identifying`` holds the doorway entries still being identified: they count once decided.
+    """
     visitor = row["visitor_id"]
     if visitor is None:
+        if row["observation_id"] in identifying:
+            return None
         return f"track:{row['track_key']}"
     if visitor in identities or row["identity_confidence"] == "high":
         return str(visitor)
