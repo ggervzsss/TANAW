@@ -175,7 +175,7 @@ def check_in(
             "deviceId": device,
             "capturedAt": local,
             "app": {
-                "version": app_version or DEFAULT_APP_VERSION,
+                "version": spec.app_version or app_version or DEFAULT_APP_VERSION,
                 "computerName": spec.computer_name,
             },
             "metrics": metrics,

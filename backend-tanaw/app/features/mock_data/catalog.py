@@ -91,6 +91,13 @@ class EnterpriseSpec:
     registered_at: datetime
     # Parks, gardens and the heritage well draw more visitors in April and May.
     summer_peak: bool = False
+    # The desktop app build the place still runs, when it is behind the latest one.
+    app_version: str | None = None
+    # Past temporary closures (first day, last day, reason), recorded in TANAW.
+    closures: tuple[tuple[date, date, str], ...] = ()
+
+    def closed_on(self, day: date) -> bool:
+        return any(first <= day <= last for first, last, _reason in self.closures)
 
     @property
     def address(self) -> str:
@@ -348,6 +355,8 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         origin_shares=BAR_ORIGINS,
         computer_name="TRICIAS-COUNTER",
         registered_at=_registered(5, 16, 30),
+        # The front counter computer has not installed the latest desktop app yet.
+        app_version="0.1.2",
     ),
     EnterpriseSpec(
         key="hallow",
@@ -372,6 +381,14 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         origin_shares=GOLF_ORIGINS,
         computer_name="CLUBHOUSE-PC",
         registered_at=_registered(8, 8, 45),
+        # Severe Tropical Storm Kristine (Trami) suspended work across Laguna.
+        closures=(
+            (
+                date(2024, 10, 24),
+                date(2024, 10, 25),
+                "Severe Tropical Storm Kristine",
+            ),
+        ),
     ),
     EnterpriseSpec(
         key="pacita",

@@ -17,10 +17,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.features.accounts.models import Account, AccountRole, AccountStatus
 from app.features.activity_logs.models import ActivityLog
+from app.features.mail.models import EmailOutbox
 from app.features.mock_data.calendar import MANILA, opening_time, to_manila
 from app.features.mock_data.catalog import DESKTOP_KEY, ENTERPRISES_BY_KEY
 from app.features.mock_data.cli import dataset_status, turn_off, turn_on
 from app.features.mock_data.feeder import FeedState, feed_once
+from app.features.mock_data.it_people import LGU_DOMAIN
 from app.features.mock_data.marker import load_marker, load_marker_row
 from app.features.mock_data.removal import remove_mock_data
 from app.features.mock_data.telemetry import check_in
@@ -34,11 +36,12 @@ from app.features.reporting.models import (
     FinalReport,
     FinalReportSource,
 )
+from app.features.requests.models import Request, RequestMessage
 from tests.support.postgres import PostgresRuntime, open_postgres_runtime
 
 NOW = datetime(2026, 11, 30, 18, 0, tzinfo=MANILA)
 PASSWORD = "Tanaw enterprise desk 2026"
-STAFF_EMAIL_PATTERN = "tanaw-mockdata-pg-%@example.com"
+STAFF_EMAIL_PATTERN = "tanaw-devaccount-pg-%@example.com"
 FORBIDDEN = re.compile(r"sample|mock|demo", re.IGNORECASE)
 MAX_GAP = timedelta(seconds=600)
 
@@ -69,21 +72,27 @@ async def _clean_rows(runtime: PostgresRuntime) -> None:
 
 
 async def _create_staff(runtime: PostgresRuntime) -> None:
+    """The development Staff, IT and Admin accounts the dataset builds on."""
     created = datetime(2020, 1, 1, tzinfo=UTC)
     async with runtime.sessions() as db:
-        db.add(
-            Account(
-                id=str(uuid4()),
-                email=f"tanaw-mockdata-pg-{uuid4().hex[:8]}@example.com",
-                password_hash="unused",
-                role=AccountRole.STAFF,
-                display_name="Maria Santos",
-                title="LGU Staff",
-                status=AccountStatus.ACTIVE,
-                activated_at=created,
-                created_at=created,
+        for role, name, title in (
+            (AccountRole.STAFF, "Maria Santos", "LGU Staff"),
+            (AccountRole.IT, "Jose Dela Paz", "IT Personnel"),
+            (AccountRole.ADMIN, "Liza Manalo", "Admin"),
+        ):
+            db.add(
+                Account(
+                    id=str(uuid4()),
+                    email=f"tanaw-devaccount-pg-{uuid4().hex[:8]}@example.com",
+                    password_hash="unused",
+                    role=role,
+                    display_name=name,
+                    title=title,
+                    status=AccountStatus.ACTIVE,
+                    activated_at=created,
+                    created_at=created,
+                )
             )
-        )
         await db.commit()
 
 
@@ -124,6 +133,11 @@ async def _seeded_text(db: AsyncSession, accounts: list[str]) -> list[str]:
         texts += _strings(log.metadata_json or "{}")
     for notice in await db.scalars(select(UserNotification)):
         texts += [notice.title, notice.message, notice.created_by_name or ""]
+    for request in await db.scalars(select(Request)):
+        texts += [request.title, request.description, request.requester_name]
+        texts += [request.affected_area or "", request.camera or ""]
+    for message in await db.scalars(select(RequestMessage)):
+        texts += [message.message, message.author_name]
     for alert in await db.scalars(select(OperationalAlert)):
         texts += [alert.alert_code, alert.summary, alert.detail or "", alert.camera or ""]
     payloads = await db.scalars(
@@ -135,6 +149,76 @@ async def _seeded_text(db: AsyncSession, accounts: list[str]) -> list[str]:
     for payload in payloads:
         texts += _strings(payload or "{}")
     return texts
+
+
+async def _check_it_side(db: AsyncSession, marker: Any) -> None:
+    """Every request type and state, personnel in every state, finished emails only."""
+    requests = list(await db.scalars(select(Request).where(Request.id.in_(marker.request_ids))))
+    assert {request.request_group for request in requests} == {
+        "Desktop app or camera problem",
+        "Report problem",
+        "Other",
+        "Sign-in help",
+        "Account change",
+    }
+    assert {request.status for request in requests} == {"In Progress", "Resolved", "Approved"}
+    codes = [request.request_code for request in sorted(requests, key=lambda r: r.created_at)]
+    assert all(re.fullmatch(r"REQ-\d{6}", code) for code in codes)
+    assert codes == sorted(codes)
+    open_requests = [request for request in requests if request.status == "In Progress"]
+    assert any(request.handled_by_account_id is None for request in open_requests)
+    assert any(request.handled_by_account_id is not None for request in open_requests)
+    assert any(request.enterprise_profile_id is None for request in requests)
+    assert {request.change_field for request in requests if request.change_field} == {
+        "businessEmail",
+        "contactNumber",
+        "enterpriseName",
+    }
+    assert any(request.attachments_json for request in requests)
+    kinds = set(
+        await db.scalars(
+            select(RequestMessage.kind).where(RequestMessage.request_id.in_(marker.request_ids))
+        )
+    )
+    assert kinds == {"message", "note", "status"}
+    statuses = set(
+        await db.scalars(
+            select(RequestMessage.message).where(
+                RequestMessage.request_id.in_(marker.request_ids), RequestMessage.kind == "status"
+            )
+        )
+    )
+    assert {"Resolved", "Approved", "Reopened"} <= statuses
+    assert any(text.endswith(" started on it.") for text in statuses)
+    people = list(await db.scalars(select(Account).where(Account.id.in_(marker.lgu_account_ids))))
+    assert len(people) == 7
+    assert {person.status for person in people} == {AccountStatus.ACTIVE, AccountStatus.INACTIVE}
+    assert any(person.activated_at is None for person in people)
+    outbox = list(await db.scalars(select(EmailOutbox.status)))
+    assert outbox and set(outbox) <= {"accepted", "recorded", "expired"}
+    actions = set(
+        await db.scalars(
+            select(ActivityLog.action).where(ActivityLog.id.in_(marker.activity_log_ids))
+        )
+    )
+    assert {
+        "Send Request",
+        "Reply to Request",
+        "Start Request",
+        "Reopen Request",
+        "Move Request",
+        "Add Note for IT",
+        "Request Resolved",
+        "Request Account Change",
+        "Approve Account Change",
+        "Decline Account Change",
+        "Account Locked",
+        "Send Password Reset",
+        "Create LGU Account",
+        "Update Account Status",
+        "Mark Temporarily Closed",
+        "Login",
+    } <= actions
 
 
 @pytest.mark.asyncio
@@ -160,7 +244,8 @@ async def test_on_status_feed_off_round_trip(
     }
     status = await dataset_status(sessions)
     assert status["status"] == "present"
-    assert status["enterpriseAccounts"] == 9
+    # The nine reporting places, plus one invited and one deactivated enterprise account.
+    assert status["enterpriseAccounts"] == 11
     assert status["intakeReports"] == summary["counts"]["intakeReports"] == 8 * 34 + 31
     assert status["finalReports"] == 34
     assert status["alerts"] == {"Active": 1}
@@ -171,6 +256,8 @@ async def test_on_status_feed_off_round_trip(
         accounts = marker.enterprise_account_ids
         desktop_account = marker.desktop["accountId"]
         other_active = (await active_enterprise_ids(db)) - set(accounts)
+
+        await _check_it_side(db, marker)
 
         # Reports: one open consolidated report per month, Finalized only when all nine are in.
         finals = list(
@@ -228,10 +315,13 @@ async def test_on_status_feed_off_round_trip(
         unread = list(
             await db.scalars(select(UserNotification).where(UserNotification.read_at.is_(None)))
         )
-        assert unread and {notice.source_type for notice in unread} == {"enterprise.report"}
+        staff_unread = {notice.source_type for notice in unread if notice.recipient_role == "staff"}
+        assert staff_unread == {"enterprise.report"}
+        it_unread = {notice.source_type for notice in unread if notice.recipient_role == "it"}
+        assert {"request", "enterprise.profile.email"} <= it_unread
 
         # Check-ins today: from opening to the run time, never more than ten minutes apart.
-        for account_id in accounts:
+        for account_id in marker.enterprise_keys:
             spec = ENTERPRISES_BY_KEY[marker.enterprise_keys[account_id]]
             captured = [
                 to_manila(moment)
@@ -327,7 +417,9 @@ async def test_on_status_feed_off_round_trip(
 
     removed = await turn_off(sessions)
     assert removed["status"] == "removed"
-    assert removed["removed"]["enterpriseAccounts"] == 9
+    assert removed["removed"]["enterpriseAccounts"] == 11
+    assert removed["removed"]["lguAccounts"] == 7
+    assert removed["removed"]["requests"] == summary["counts"]["requests"]
     assert removed["removed"]["intakeReports"] == 8 * 34 + 31
     assert await dataset_status(sessions) == {"status": "absent"}
     assert await turn_off(sessions) == {"status": "absent"}
@@ -335,3 +427,7 @@ async def test_on_status_feed_off_round_trip(
         emails = [spec.email for spec in ENTERPRISES_BY_KEY.values()]
         assert await db.scalar(select(func.count(Account.id)).where(Account.email.in_(emails))) == 0
         assert await load_marker(db) is None
+        assert await db.scalar(select(func.count(Request.id))) == 0
+        assert await db.scalar(select(func.count(EmailOutbox.id))) == 0
+        lgu = Account.email.like(f"%@{LGU_DOMAIN}")
+        assert await db.scalar(select(func.count(Account.id)).where(lgu)) == 0

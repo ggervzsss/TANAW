@@ -34,6 +34,15 @@ class DatasetMarker:
     activity_log_ids: list[str] = field(default_factory=list)
     notification_ids: list[str] = field(default_factory=list)
     alert_ids: list[str] = field(default_factory=list)
+    # The IT side: LGU personnel, requests (including sign-in help from outside), emails,
+    # activation links, email changes, closures, and the settings' "last changed" to restore.
+    lgu_account_ids: list[str] = field(default_factory=list)
+    request_ids: list[str] = field(default_factory=list)
+    outbox_ids: list[str] = field(default_factory=list)
+    token_ids: list[str] = field(default_factory=list)
+    email_change_ids: list[str] = field(default_factory=list)
+    closure_ids: list[str] = field(default_factory=list)
+    settings_restore: dict[str, Any] | None = None
 
     @property
     def generated_at_time(self) -> datetime:
@@ -56,6 +65,13 @@ class DatasetMarker:
             "activityLogIds": self.activity_log_ids,
             "notificationIds": self.notification_ids,
             "alertIds": self.alert_ids,
+            "lguAccountIds": self.lgu_account_ids,
+            "requestIds": self.request_ids,
+            "outboxIds": self.outbox_ids,
+            "tokenIds": self.token_ids,
+            "emailChangeIds": self.email_change_ids,
+            "closureIds": self.closure_ids,
+            "settingsRestore": self.settings_restore,
         }
 
     @classmethod
@@ -77,6 +93,13 @@ class DatasetMarker:
             activity_log_ids=[str(item) for item in values.get("activityLogIds", [])],
             notification_ids=[str(item) for item in values.get("notificationIds", [])],
             alert_ids=[str(item) for item in values.get("alertIds", [])],
+            lgu_account_ids=[str(item) for item in values.get("lguAccountIds", [])],
+            request_ids=[str(item) for item in values.get("requestIds", [])],
+            outbox_ids=[str(item) for item in values.get("outboxIds", [])],
+            token_ids=[str(item) for item in values.get("tokenIds", [])],
+            email_change_ids=[str(item) for item in values.get("emailChangeIds", [])],
+            closure_ids=[str(item) for item in values.get("closureIds", [])],
+            settings_restore=values.get("settingsRestore"),
         )
 
 

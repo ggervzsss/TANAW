@@ -1,5 +1,5 @@
 # Remove TANAW's generated development dataset from the local backend and the desktop app.
-# See docs/mock-data.md.
+# See "Load the development dataset" in SETUP.md.
 $ErrorActionPreference = "Stop"
 
 if ($args.Count -ne 0) {

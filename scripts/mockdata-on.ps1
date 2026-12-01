@@ -1,5 +1,5 @@
 # Load TANAW's generated development dataset into the local backend and the desktop app.
-# See docs/mock-data.md for what it creates.
+# See "Load the development dataset" in SETUP.md for what it creates.
 $ErrorActionPreference = "Stop"
 
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -143,6 +143,11 @@ if ($backend.fault) {
     Write-Host "Camera fault: $($backend.fault.enterprise), $($backend.fault.camera) ($($backend.fault.alertCode), $($backend.fault.status))."
 }
 Write-Host "Reports are reviewed and consolidated as $($backend.preparedBy)."
+if ($backend.it) {
+    Write-Host "IT requests: $($backend.it.requests) ($($backend.it.openRequests) open, $($backend.it.notPickedUp) not picked up yet)."
+    $people = @($backend.it.lguAccounts.PSObject.Properties | ForEach-Object { "$($_.Name) ($($_.Value.Replace('_', ' ')))" }) -join ", "
+    Write-Host "LGU colleagues (@lgu-sanpedro.example, same password): $people."
+}
 Write-Host "Portal: sign in with the existing development accounts (by default it@email.com, admin@email.com and staff@email.com)."
 foreach ($warning in @($backend.warnings)) {
     if ($warning) {

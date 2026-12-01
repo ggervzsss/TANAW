@@ -342,7 +342,7 @@ def _office_window(day: date, after: datetime, now: datetime) -> tuple[datetime,
 def open_windows(spec: EnterpriseSpec, day: date) -> list[tuple[int, int]]:
     """Open periods of the day as minutes after local midnight; "24:00" is 1440."""
     hours = spec.hours.for_day(WEEKDAYS[day.weekday()])
-    if hours.mode == "closed":
+    if hours.mode == "closed" or spec.closed_on(day):
         return []
     if hours.mode == "open24h":
         return [(0, DAY_MINUTES)]
