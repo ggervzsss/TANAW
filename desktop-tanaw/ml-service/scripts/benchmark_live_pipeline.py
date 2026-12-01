@@ -11,6 +11,9 @@ Run from ``desktop-tanaw/ml-service`` with no other heavy work on the computer:
         --clips evaluation/clips/cctv-dense-doorway-60s.mp4 \
         --cameras 1 2 4 --duration 120 --warmup 30 --output /tmp/live.json
 
+It runs on Linux only: CPU and memory come from ``resource`` and ``/proc``. On Windows the
+module stops at import, and type checkers skip the rest of it there.
+
 Nothing is written to the operator's data: every run uses a temporary app-data directory.
 Use ``--workloads doorway open-space queue-pressure`` with a crowded clip to also measure
 Open Space with normal and deliberately slowed ReID workers.
@@ -20,6 +23,7 @@ import argparse
 import json
 import os
 import resource
+import sys
 import tempfile
 import threading
 import time
@@ -38,6 +42,9 @@ from app.config.open_space_config import OpenSpaceConfig, ZonePoint
 from app.detection.yolo_detector import YoloPersonTracker
 from app.evaluation.live_replay import interval_summary
 from app.reid.async_worker import AsyncReIdWorker, ReIdTask
+
+# At module level, so mypy and pyright skip the Unix-only calls below when checking on Windows.
+assert sys.platform != "win32", "benchmark_live_pipeline reads Linux CPU counters"
 
 Workload = Literal["doorway", "open-space", "queue-pressure"]
 AREA_POLL_SECONDS = 0.1

@@ -191,7 +191,10 @@ def _crossing_ledger(
     repository: EstablishmentRepository,
 ) -> tuple[OccupancyEventRepository, Callable[..., None], Callable[[], tuple[int, int]]]:
     """A doorway ledger, a crossing saved as cameras save it, and the two live visitor figures."""
-    ledger = OccupancyEventRepository(repository.database)
+    # The service's local data store opens the same file through its own LocalDatabase.
+    database = repository.database
+    ledger = OccupancyEventRepository(LocalDatabase(str(database.root.parents[2]), "enterprise-a"))
+    assert ledger._database.path == database.path
 
     def cross(event_id: str, at: datetime, visitor: str | None = None) -> None:
         # Saved the moment it is crossed, before identification, as the visitor registry saves
@@ -215,8 +218,11 @@ def _crossing_ledger(
             repository.mark_day_changed(TODAY, at)
 
     def visitors() -> tuple[int, int]:
-        """(camera Live Metrics, Dashboard) visitors for today, as each live view reads them."""
-        repository.invalidate_camera_figures()
+        """(camera Live Metrics, Dashboard) visitors for today, as each live view reads them.
+
+        Read straight away, inside the camera figures' cache window: a settled entry must
+        refresh them at once rather than up to ``CAMERA_FIGURES_MAX_AGE_SECONDS`` later.
+        """
         camera = repository.camera_visitor_estimate(1, TODAY)["estimated_unique_count"]
         dashboard = repository.summary(DAY_START, DAY_START + timedelta(days=1), fresh=False)
         return camera, dashboard["unique_count"]
@@ -318,9 +324,9 @@ def test_figures_refresh_as_soon_as_an_observation_change_commits(tmp_path: Path
     with repository.database.transaction():
         repository.save_observation(_record("door-in", at=MORNING))
         repository.mark_day_changed(TODAY, MORNING)
-        before_commit = repository._observation_version
+        before_commit = repository.database.observation_version
 
-    assert repository._observation_version == before_commit + 1
+    assert repository.database.observation_version == before_commit + 1
     assert repository.camera_day_movements(1, TODAY) == (1, 0)
 
 
@@ -332,7 +338,7 @@ def test_an_after_commit_callback_does_not_run_for_a_rolled_back_change(tmp_path
             raise RuntimeError("write failed")
     except RuntimeError:
         pass
-    assert repository._observation_version == 0
+    assert repository.database.observation_version == 0
 
 
 def test_doorway_tiles_are_unavailable_until_the_camera_has_evidence(tmp_path: Path) -> None:
