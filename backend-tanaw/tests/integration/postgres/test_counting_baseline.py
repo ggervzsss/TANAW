@@ -83,9 +83,9 @@ async def test_fresh_baseline_accepts_unavailable_report_measurements(migration_
     await connection.execute(
         """INSERT INTO final_reports
         (id,report_code,title,period,prepared_by,prepared_role,status,
-         total_entry,total_exit,total_unique,enterprise_count)
+         total_entry,total_exit,total_unique,enterprise_count,enterprise_total)
         VALUES ('unavailable','UNAVAILABLE','Report','October 2026',
-                'Staff','Staff','Draft',NULL,NULL,6,1)"""
+                'Staff','Staff','Draft',NULL,NULL,6,1,1)"""
     )
     row = await connection.fetchrow("SELECT * FROM final_reports WHERE id='unavailable'")
     assert row["total_entry"] is None

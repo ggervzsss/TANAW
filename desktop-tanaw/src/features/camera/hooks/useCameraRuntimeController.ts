@@ -40,7 +40,7 @@ export function useCameraRuntimeController({ activeCam, cameras, setCameras, sto
   const enterpriseId = useAuthStore((state) => state.user?.enterpriseId || state.user?.id);
   const [cameraStates, setCameraStates] = useState<Record<number, MlCameraLiveState>>({});
   const [cameraErrors, setCameraErrors] = useState<Record<number, string | null>>({});
-  const [cameraActions, setCameraActions] = useState<Record<number, CameraAction | undefined>>({});
+  const [cameraActions, setCameraActionsState] = useState<Record<number, CameraAction | undefined>>({});
   const cameraActionsRef = useRef(cameraActions);
   const cameraStartDeadlinesRef = useRef<Record<number, number>>({});
   const cameraPreviewReadyRef = useRef<Record<number, boolean>>({});
@@ -58,9 +58,6 @@ export function useCameraRuntimeController({ activeCam, cameras, setCameras, sto
   const mlBaseUrl = serviceStatus?.baseUrl ?? DEFAULT_ML_SERVICE_BASE_URL;
 
   useEffect(() => {
-    cameraActionsRef.current = cameraActions;
-  }, [cameraActions]);
-  useEffect(() => {
     activeCameraIdsRef.current = activeCameraIds;
   }, [activeCameraIds]);
 
@@ -75,13 +72,17 @@ export function useCameraRuntimeController({ activeCam, cameras, setCameras, sto
     setCameraErrors((current) => ({ ...current, [cameraId]: error }));
   }, []);
 
-  const setCameraAction = useCallback((cameraId: number, action?: CameraAction) => {
-    setCameraActions((current) => {
-      const next = { ...current, [cameraId]: action };
-      cameraActionsRef.current = next;
-      return next;
-    });
+  const setCameraActions = useCallback((update: SetStateAction<Record<number, CameraAction | undefined>>) => {
+    // A runtime update can arrive before React commits the accepted start action.
+    const next = typeof update === "function" ? update(cameraActionsRef.current) : update;
+    cameraActionsRef.current = next;
+    setCameraActionsState(next);
   }, []);
+
+  const setCameraAction = useCallback(
+    (cameraId: number, action?: CameraAction) => setCameraActions((current) => ({ ...current, [cameraId]: action })),
+    [setCameraActions],
+  );
 
   const bumpStreamVersion = useCallback((cameraId: number) => {
     setStreamVersions((current) => ({ ...current, [cameraId]: (current[cameraId] ?? 0) + 1 }));
@@ -173,7 +174,6 @@ export function useCameraRuntimeController({ activeCam, cameras, setCameras, sto
             changed = true;
           }
         }
-        if (changed) cameraActionsRef.current = next;
         return changed ? next : current;
       });
       setCameras((current) =>
@@ -190,20 +190,22 @@ export function useCameraRuntimeController({ activeCam, cameras, setCameras, sto
         }),
       );
     },
-    [enterpriseId, setCameras],
+    [enterpriseId, setCameraActions, setCameras],
   );
 
-  const resetRuntimeState = useCallback((clearCameraErrors = true) => {
-    runtimeEpochRef.current += 1;
-    terminalServiceErrorRef.current = null;
-    setCameraStates({});
-    if (clearCameraErrors) setCameraErrors({});
-    setCameraActions({});
-    cameraActionsRef.current = {};
-    cameraStartDeadlinesRef.current = {};
-    cameraPreviewReadyRef.current = {};
-    setPendingCameraIds(new Set());
-  }, []);
+  const resetRuntimeState = useCallback(
+    (clearCameraErrors = true) => {
+      runtimeEpochRef.current += 1;
+      terminalServiceErrorRef.current = null;
+      setCameraStates({});
+      if (clearCameraErrors) setCameraErrors({});
+      setCameraActions({});
+      cameraStartDeadlinesRef.current = {};
+      cameraPreviewReadyRef.current = {};
+      setPendingCameraIds(new Set());
+    },
+    [setCameraActions],
+  );
 
   const adoptServiceStatus = useCallback((status: MlServiceStatus) => {
     servicePidRef.current = status.pid;
@@ -250,7 +252,7 @@ export function useCameraRuntimeController({ activeCam, cameras, setCameras, sto
   }, []);
 
   useCameraRuntimeUpdates({ applyCameraStates, baseUrl: mlBaseUrl, refreshCameraStates, refreshServiceStatus: refreshMlStatus, onServiceError: handleLiveServiceError });
-  useCameraStartDeadlineMonitor({ cameraActionsRef, cameraStartDeadlinesRef, setCameraActions, setCameraErrors, setCameras });
+  useCameraStartDeadlineMonitor({ cameraStartDeadlinesRef, setCameraActions, setCameraErrors, setCameras });
 
   const handleTestConnection = useCallback(async () => {
     if (!activeCam) return;
