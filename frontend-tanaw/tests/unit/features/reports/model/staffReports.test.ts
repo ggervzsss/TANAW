@@ -68,9 +68,9 @@ describe("staff report rows", () => {
     expect(rows.map((row) => [row.name, row.submission, row.review, row.action])).toEqual([
       ["Daisy Resort", "Missing", "Waiting", "remind"],
       ["Balon ni Lolo", "Submitted", "Reviewing", "review"],
+      ["City Plaza", "Submitted", "Accepted", "view"],
+      ["Echo Mall", "Submitted", "Accepted", "view"],
       ["Acacia Park", "Submitted", "Consolidated", "view"],
-      ["City Plaza", "Submitted", "Consolidated", "view"],
-      ["Echo Mall", "Submitted", "Consolidated", "view"],
     ]);
     expect(rows[0]).toMatchObject({ sent: null, note: "14 days overdue", report: undefined });
     expect(rows[1]).toMatchObject({ sent: "Nov 13", note: null, report: { id: "r-b" } });
@@ -129,7 +129,8 @@ describe("staff report filters", () => {
     expect(names({ submission: "Missing" })).toEqual(["Daisy Resort", "Echo Mall"]);
     expect(names({ review: "Waiting" })).toEqual(["Daisy Resort", "Echo Mall"]);
     expect(names({ review: "Reviewing" })).toEqual(["Acacia Park", "Balon ni Lolo"]);
-    expect(names({ review: "Consolidated" })).toEqual(["City Plaza"]);
+    expect(names({ review: "Accepted" })).toEqual(["City Plaza"]);
+    expect(names({ review: "Consolidated" })).toEqual([]);
     expect(names({ submission: "Missing", barangay: "Landayan" })).toEqual(["Daisy Resort"]);
   });
 
@@ -141,7 +142,7 @@ describe("staff report filters", () => {
       { value: "Pending", label: "Pending" },
       { value: "Submitted", label: "Submitted" },
     ]);
-    expect(options.review.map(({ label }) => label)).toEqual(["All reviews", "Waiting", "Reviewing", "Consolidated"]);
+    expect(options.review.map(({ label }) => label)).toEqual(["All reviews", "Waiting", "Reviewing", "Accepted", "Consolidated"]);
     expect(options.barangay.map(({ value, label }) => [value, label])).toEqual([
       ["all", "All barangays"],
       ["Landayan", "Landayan"],
@@ -195,7 +196,7 @@ describe("generating the consolidated report", () => {
   it("counts the month's progress and is incomplete while any report is missing or being reviewed", () => {
     const rows = staffReportRows(enterprises, [report("a", "Pending Review"), report("b", "Pending Review"), report("c", "Ready to Consolidate")], october, afterDue);
     const progress = staffReportsProgress(rows);
-    expect(progress).toMatchObject({ enterprises: 5, received: 3, consolidated: 1, reviewing: 2, waiting: 2, readyReportIds: ["r-c"], complete: false });
+    expect(progress).toMatchObject({ enterprises: 5, received: 3, consolidated: 0, reviewing: 2, waiting: 2, readyReportIds: ["r-c"], complete: false });
   });
 
   it("is complete once every enterprise sent a report and every report is accepted", () => {
@@ -227,11 +228,13 @@ describe("generating the consolidated report", () => {
 
     const two = [enterprise("a", "Acacia Park"), enterprise("b", "Balon ni Lolo")];
     const complete = staffReportsProgress(staffReportRows(two, [report("a", "Consolidated"), report("b", "Ready to Consolidate")], october, afterDue));
-    expect(consolidateButton(complete, draft, "October 2026")).toEqual({ label: "Generate consolidated report", enabled: true, incomplete: false, reason: null });
+    expect(consolidateButton(complete, draft, "October 2026")).toEqual({ label: "Finalize consolidated report", enabled: true, incomplete: false, reason: null });
+    // Without a draft, a complete month is generated as the final report straight away.
+    expect(consolidateButton(complete, undefined, "October 2026")).toMatchObject({ label: "Generate consolidated report", enabled: true, incomplete: false });
 
     // An enterprise that never reported was deactivated: the draft is finalized with nothing new.
     const allIn = staffReportsProgress(staffReportRows([enterprise("a", "Acacia Park")], [report("a", "Consolidated")], october, afterDue));
-    expect(consolidateButton(allIn, draft, "October 2026")).toMatchObject({ label: "Generate consolidated report", enabled: true, incomplete: false });
+    expect(consolidateButton(allIn, draft, "October 2026")).toMatchObject({ label: "Finalize consolidated report", enabled: true, incomplete: false });
   });
 
   it("cannot generate again once the month's report is final", () => {
@@ -277,15 +280,16 @@ describe("the consolidation confirmations", () => {
   it("says whether the result is a new draft, an updated draft or the final report", () => {
     expect(consolidatedMessage("October 2026", "Draft", false)).toBe("A draft of the October 2026 consolidated report was saved.");
     expect(consolidatedMessage("October 2026", "Draft", true)).toBe("The October 2026 draft consolidated report was updated.");
-    expect(consolidatedMessage("October 2026", "Finalized", true)).toBe("The October 2026 consolidated report was generated.");
+    expect(consolidatedMessage("October 2026", "Finalized", true)).toBe("The October 2026 consolidated report was finalized.");
+    expect(consolidatedMessage("October 2026", "Finalized", false)).toBe("The October 2026 consolidated report was generated.");
   });
 });
 
 describe("the three report statuses", () => {
-  it("uses only Missing, Pending and Submitted, and Waiting, Reviewing and Consolidated", () => {
+  it("uses only Missing, Pending and Submitted, and Waiting, Reviewing, Accepted and Consolidated", () => {
     const rows = staffReportRows(enterprises, [report("a", "Pending Review"), report("b", "Ready to Consolidate"), report("c", "Consolidated")], october, afterDue);
     expect(new Set(rows.map((row) => row.submission))).toEqual(new Set(["Missing", "Submitted"]));
-    expect(new Set(rows.map((row) => row.review))).toEqual(new Set(["Waiting", "Reviewing", "Consolidated"]));
+    expect(new Set(rows.map((row) => row.review))).toEqual(new Set(["Waiting", "Reviewing", "Accepted", "Consolidated"]));
     const before = staffReportRows(enterprises, [], october, beforeDue);
     expect(new Set(before.map((row) => row.submission))).toEqual(new Set(["Pending"]));
   });

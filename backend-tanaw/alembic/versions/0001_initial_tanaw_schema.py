@@ -658,6 +658,8 @@ def upgrade() -> None:
         sa.Column("severity", sa.String(length=20), nullable=False),
         sa.Column("source_type", sa.String(length=80), nullable=True),
         sa.Column("source_id", sa.String(length=120), nullable=True),
+        sa.Column("target_id", sa.String(length=120), nullable=True),
+        sa.Column("target_period", sa.String(length=40), nullable=True),
         sa.Column("created_by_account_id", sa.String(length=36), nullable=True),
         sa.Column("created_by_name", sa.String(length=120), nullable=True),
         sa.Column("read_at", sa.DateTime(timezone=True), nullable=True),

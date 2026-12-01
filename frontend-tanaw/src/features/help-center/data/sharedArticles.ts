@@ -595,7 +595,7 @@ export const sharedArticles: HelpArticle[] = [
             result: "Until it is sent, the report is Pending. Once sent, it is Submitted, and waits for Staff as Reviewing.",
           },
           { text: "The due date passes without a report.", result: "The report becomes Missing. Staff can still remind the enterprise, and a late report can still be sent." },
-          { text: "Staff open each sent report and accept it.", result: "The report becomes Consolidated: ready for the city's monthly report." },
+          { text: "Staff open each sent report and accept it.", result: "The report becomes Accepted: ready for the city's monthly report." },
           {
             text: "Staff generate the consolidated report for the month (the DOT form VAR 2M).",
             result: "If any enterprise has not sent its report yet, it is a Draft that Staff update as more reports are accepted. Once every report is in and accepted, it becomes final.",

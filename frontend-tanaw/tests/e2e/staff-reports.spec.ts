@@ -27,7 +27,10 @@ function intakeReport(overrides: Record<string, unknown> = {}) {
   };
 }
 
-async function mockReports(page: Page, options: { theme?: PortalTheme; now: string; intake?: Record<string, unknown>[]; final?: Record<string, unknown>[] }) {
+async function mockReports(
+  page: Page,
+  options: { theme?: PortalTheme; now: string; intake?: Record<string, unknown>[]; final?: Record<string, unknown>[]; notifications?: Record<string, unknown>[] },
+) {
   const state = { intake: options.intake ?? [intakeReport()], updates: [] as unknown[] };
   await page.clock.setFixedTime(new Date(options.now));
   await mockPortalSession(page, portalUser("staff"), { theme: options.theme });
@@ -43,6 +46,9 @@ async function mockReports(page: Page, options: { theme?: PortalTheme; now: stri
     }
     if (path.endsWith("/reports/intake")) return route.fulfill(json(state.intake));
     if (path.endsWith("/reports/final")) return route.fulfill(json(options.final ?? []));
+    if (path.endsWith("/notifications")) return route.fulfill(json(options.notifications ?? []));
+    const read = /\/notifications\/([^/]+)$/.exec(path);
+    if (read && request.method() === "PATCH") return route.fulfill(json({ ...options.notifications?.find((item) => item.id === read[1]), readAt: options.now }));
     return route.fulfill(json([]));
   });
   return state;
@@ -80,7 +86,7 @@ test("A submitted report is Reviewing and can only be accepted; an enterprise ye
 
   // Waiting lists the enterprise that has not sent a report; the filter is kept in the address.
   await page.getByRole("combobox", { name: "Staff review" }).click();
-  await expect(page.getByRole("option")).toHaveText(["All reviews", "Waiting", "Reviewing", "Consolidated"]);
+  await expect(page.getByRole("option")).toHaveText(["All reviews", "Waiting", "Reviewing", "Accepted", "Consolidated"]);
   await page.getByRole("option", { name: "Waiting", exact: true }).click();
   await expect(page).toHaveURL(/review=waiting/);
   await expect(resort).toBeVisible();
@@ -98,7 +104,8 @@ test("A submitted report is Reviewing and can only be accepted; an enterprise ye
   await expect(page).not.toHaveURL(/report=/);
 
   await page.getByRole("button", { name: "Clear filters" }).click();
-  await expect(plaza.getByText("Consolidated", { exact: true })).toBeVisible();
+  // Accepted until it is in the month's consolidated report.
+  await expect(plaza.getByText("Accepted", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "View the report from City Plaza Shops" }).click();
   await expect(dialog.getByRole("button", { name: "Accept report" })).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Download PDF" })).toHaveCount(0);
@@ -130,6 +137,72 @@ test("Before the due date an enterprise without a report is Pending, not Missing
   const row = page.getByRole("row", { name: /Laguna Lakeside Resort/ });
   await expect(row.getByText("Due Nov 10")).toBeVisible();
   await expect(row.getByText("Pending", { exact: true })).toBeVisible();
+});
+
+test("A report-submitted notification opens that report in its own month", async ({ page }) => {
+  const notification = {
+    id: "n-1",
+    recipientAccountId: "staff-1",
+    title: "Enterprise Report Submitted",
+    message: "City Plaza Shops submitted RPT-2026-10-003 for October 2026.",
+    type: "Enterprise Report Submitted",
+    severity: "Info",
+    sourceType: "enterprise.report",
+    sourceId: "plaza-oct",
+    targetId: "plaza-oct",
+    targetPeriod: "October 2026",
+    createdBy: "City Plaza Shops",
+    recipientRole: "staff",
+    recipientEnterpriseId: null,
+    createdAt: "2026-12-01T05:22:00Z",
+    readAt: null,
+  };
+  // December 1: the page opens on November, the month before.
+  await mockReports(page, { now: "2026-12-01T13:30:00+08:00", notifications: [notification] });
+  await page.goto("/staff/reports");
+  await expect(page.getByRole("button", { name: /November 2026/ }).first()).toBeVisible();
+
+  await page.getByRole("button", { name: "1 unread notifications" }).click();
+  await page.getByRole("button", { name: /City Plaza Shops submitted RPT-2026-10-003/ }).click();
+
+  await expect(page).toHaveURL(/\/staff\/reports\?month=2026-10&report=plaza-oct$/);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("City Plaza Shops");
+  await expect(dialog.getByRole("button", { name: "Accept report" })).toBeVisible();
+});
+
+test("A draft whose month is now complete is finalized, not generated again", async ({ page }) => {
+  const draft = {
+    id: "CON-OCT-2026-0002",
+    title: "Citywide Tourism Aggregation",
+    period: "October 2026",
+    generatedOn: "2026-11-12",
+    preparedBy: "LGU Staff",
+    preparedRole: "Staff Processing Division",
+    status: "Draft",
+    enterpriseCount: 1,
+    enterpriseTotal: 2,
+    generatedAt: "2026-11-12T08:00:00+08:00",
+    updatedAt: "2026-11-12T08:00:00+08:00",
+    totalEntry: null,
+    totalExit: null,
+    totalUnique: 50,
+    sources: [{ id: "x", enterpriseProfileId: "resort", attractionCode: "301", enterprise: "Laguna Lakeside Resort", code: "RPT-2026-10-011", unique: 50, entry: null, exit: null }],
+  };
+  const intake = [
+    intakeReport({ status: "Ready to Consolidate" }),
+    intakeReport({ id: "x", enterpriseId: "resort", enterprise: "Laguna Lakeside Resort", status: "Consolidated", code: "RPT-2026-10-011" }),
+  ];
+  await mockReports(page, { now: "2026-11-24T10:00:00+08:00", final: [draft], intake });
+  await page.goto("/staff/reports?month=2026-10");
+
+  await expect(page.getByRole("row", { name: /City Plaza Shops/ }).getByText("Accepted", { exact: true })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Laguna Lakeside Resort/ }).getByText("Consolidated", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Update draft consolidated report" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Finalize consolidated report" }).click();
+  const confirm = page.getByRole("dialog", { name: "Finalize consolidated report?" });
+  await expect(confirm).toContainText("Add the 1 accepted report to the October 2026 draft and finalize the monthly report (VAR 2M).");
+  await expect(confirm.getByRole("button", { name: "Finalize report" })).toBeVisible();
 });
 
 for (const theme of ["light", "dark"] as const) {

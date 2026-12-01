@@ -140,7 +140,7 @@ test("Staff reviews, accepts and consolidates the frozen Open Space establishmen
   await expect.poll(() => intake.status).toBe("Ready to Consolidate");
   await expect(intakeDialog).toBeHidden();
   await expect(page).not.toHaveURL(/report=/);
-  await expect(page.getByRole("row", { name: /Park/ }).getByText("Consolidated", { exact: true })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Park/ }).getByText("Accepted", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "View the report from Park" }).click();
   await expect(intakeDialog.getByRole("button", { name: "Accept report" })).toHaveCount(0);

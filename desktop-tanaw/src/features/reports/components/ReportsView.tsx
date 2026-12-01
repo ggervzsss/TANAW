@@ -16,6 +16,7 @@ import { rejectedUploadTicketDraft, reportReference } from "../model/report-life
 import { previewActions } from "../model/report-preview";
 import { isSameReportingMonth } from "../utils/reporting-period";
 import { useNotificationFocus } from "../../notifications/hooks/useNotificationFocus";
+import { notifyWarning } from "../../toasts/services/toast-service";
 
 type ReportsViewProps = {
   cameras?: Camera[];
@@ -125,24 +126,30 @@ function ReportsWorkspace({ workspace, reportsHistory }: { workspace: ReturnType
     if (next === "create") setPreviewedLedgerKey(null);
     setTab(next);
   };
-  // A notification opens its month in Create Reports, or its report previewed in Reports History,
-  // once the month or report has loaded.
-  useNotificationFocus("reports", (focus, first) => {
-    if (first) selectTab(focus.tab);
-    if (focus.tab === "history") {
-      if (!focus.reportId) return true;
-      const row = ledgerRows.find((item) => item.report.id === focus.reportId || item.report.reference === focus.reportId);
-      if (!row) return false;
-      setPreviewedLedgerKey(row.key);
-      handlePreviewReport(row.report);
+  // A notification opens its month in Create Reports, or a report previewed in Reports History: the
+  // report it names, or the form of the month a reminder names (Submit Form sends it), once loaded.
+  useNotificationFocus(
+    "reports",
+    (focus, first) => {
+      if (first) selectTab(focus.tab);
+      if (focus.tab === "history") {
+        if (!focus.reportId && !focus.period) return true;
+        const row = focus.reportId
+          ? ledgerRows.find((item) => item.report.id === focus.reportId || item.report.reference === focus.reportId)
+          : ledgerRows.find((item) => focus.period && isSameReportingMonth(item.report.period ?? item.report.date, focus.period));
+        if (!row) return false;
+        setPreviewedLedgerKey(row.key);
+        handlePreviewReport(row.report);
+        return true;
+      }
+      const target = focus.period;
+      if (!target) return true;
+      if (!months.some((month) => isSameReportingMonth(month, target))) return false;
+      handleSelectPeriod(target);
       return true;
-    }
-    const target = focus.period;
-    if (!target) return true;
-    if (!months.some((month) => isSameReportingMonth(month, target))) return false;
-    handleSelectPeriod(target);
-    return true;
-  });
+    },
+    (focus) => notifyWarning(focus.period ? `The ${focus.period} report could not be opened. This computer has no counts for that month.` : "That report could not be found on this computer."),
+  );
 
   return (
     <div className="tanaw-reports-workspace" data-reports-surface="var1-workspace">

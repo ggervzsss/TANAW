@@ -70,6 +70,7 @@ async def notify_enterprise_account_change(
     message: str,
     notification_type: str,
     source_type: str,
+    request_id: str,
 ) -> None:
     if account.role != AccountRole.ENTERPRISE:
         return
@@ -84,6 +85,7 @@ async def notify_enterprise_account_change(
         actor=account,
         source_type=source_type,
         source_id=account.id,
+        target_id=request_id,
         replace_existing_for_source=True,
     )
 
@@ -283,6 +285,7 @@ async def request_business_email_change(
                     "address must be verified before IT can approve it."
                 ),
                 notification_type="Enterprise Profile Change Request",
+                request_id=change.id,
                 source_type="enterprise.profile.email",
             )
     except Exception:
@@ -403,6 +406,7 @@ async def request_contact_number_change(
         title=f"{enterprise} requested a contact number change.",
         message=f"{enterprise} requested a contact number change to {payload.phone}. IT review is required.",
         notification_type="Enterprise Profile Change Request",
+        request_id=change.id,
         source_type="enterprise.profile.contact",
     )
     return AccountChangeRequestResponse(
@@ -450,6 +454,7 @@ async def request_enterprise_name_change(
         title=f"{enterprise} asked to change its enterprise name.",
         message=f"{enterprise} asked to change its name to {name}. IT approval is required.",
         notification_type="Enterprise Profile Change Request",
+        request_id=change.id,
         source_type="enterprise.profile.name",
     )
     return AccountChangeRequestResponse(

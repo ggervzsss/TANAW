@@ -23,6 +23,10 @@ export type EnterpriseNotificationPayload = {
   severity?: "Info" | "Warning" | "Critical" | "Success";
   sourceType?: string;
   sourceId?: string;
+  /** The item the notification opens, such as a report ID. */
+  targetId?: string;
+  /** The reporting month it is about, such as "October 2026". */
+  targetPeriod?: string;
 };
 
 export async function notifyEnterprise(payload: EnterpriseNotificationPayload) {

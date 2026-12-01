@@ -171,7 +171,7 @@ export const helpFaqs: HelpFaq[] = [
   {
     id: "faq-admin-accept-report",
     question: "Can I accept or change an enterprise's report?",
-    answer: ["No. Staff review the reports. Enterprise Reports shows you where each one is: Waiting, Reviewing or Consolidated, and who reviewed it. A report cannot be replaced once it is sent."],
+    answer: ["No. Staff review the reports. Enterprise Reports shows you where each one is: Waiting, Reviewing, Accepted or Consolidated, and who reviewed it. A report cannot be replaced once it is sent."],
     roles: ["admin"],
     category: "Report management",
     keywords: ["accept", "approve", "review", "edit report", "change report"],
@@ -561,7 +561,7 @@ export const helpFaqs: HelpFaq[] = [
     id: "faq-staff-finalize",
     question: "How do I finalize a monthly report?",
     answer: [
-      "There is no separate button. Once every expected enterprise has sent its report and you have accepted them all, select Generate consolidated report and confirm: TANAW makes the month final.",
+      "Once every expected enterprise has sent its report and you have accepted them all, the button reads Finalize consolidated report when the month has a draft, or Generate consolidated report when it has none. Select it and confirm: TANAW makes the month final.",
     ],
     roles: ["staff"],
     category: "Report management",

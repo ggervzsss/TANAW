@@ -129,6 +129,7 @@ async def notify_offline_whole_day(
         actor=None,
         source_type=OFFLINE_DAY_SOURCE_TYPE,
         source_id=source_id,
+        target_id=profile.enterprise_id,
     )
 
 

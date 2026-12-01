@@ -394,7 +394,7 @@ export const adminArticles: HelpArticle[] = [
         terms: [
           { term: "Sent on", definition: "When the enterprise sent the report, or Not sent." },
           { term: "Submission", definition: "Submitted, Pending (not sent, and not due yet) or Missing (not sent by the due date), with the due date or how many days overdue." },
-          { term: "Staff review", definition: "Waiting (no report yet), Reviewing (sent, waiting for Staff) or Consolidated (accepted by Staff)." },
+          { term: "Staff review", definition: "Waiting (no report yet), Reviewing (sent, waiting for Staff) Accepted (accepted by Staff, not yet in the monthly report) or Consolidated (in the monthly report)." },
           { term: "Reviewed by", definition: "The Staff member who reviewed it, or Not reviewed." },
         ],
       },
@@ -807,7 +807,7 @@ export const adminArticles: HelpArticle[] = [
   {
     id: "admin-report-statuses",
     title: "Report statuses and consolidated reports",
-    summary: "What Submitted, Pending, Missing, Waiting, Reviewing and Consolidated mean, and how monthly reports become the city's VAR 2M and VAR 3M.",
+    summary: "What Submitted, Pending, Missing, Waiting, Reviewing, Accepted and Consolidated mean, and how monthly reports become the city's VAR 2M and VAR 3M.",
     roles: ["admin"],
     category: "Report management",
     kind: "explainer",
@@ -826,7 +826,8 @@ export const adminArticles: HelpArticle[] = [
         terms: [
           { term: "Waiting", definition: "There is no report to review yet." },
           { term: "Reviewing", definition: "The report was sent and waits for Staff." },
-          { term: "Consolidated", definition: "Staff accepted it, ready for or already in the city's monthly report." },
+          { term: "Accepted", definition: "Staff accepted it, ready for the city's monthly report." },
+          { term: "Consolidated", definition: "It is in the city's monthly report, a draft or the final one." },
         ],
       },
       {

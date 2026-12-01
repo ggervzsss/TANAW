@@ -33,6 +33,8 @@ def to_user_notification_summary(
         severity=notification.severity,  # type: ignore[arg-type]
         sourceType=notification.source_type,
         sourceId=notification.source_id,
+        targetId=notification.target_id,
+        targetPeriod=notification.target_period,
         createdBy=notification.created_by_name,
         recipientRole=notification.recipient_role,
         recipientEnterpriseId=profile.enterprise_id if profile else None,
@@ -90,6 +92,8 @@ async def create_user_notification(
     actor: Account | None = None,
     source_type: str | None = None,
     source_id: str | None = None,
+    target_id: str | None = None,
+    target_period: str | None = None,
 ) -> UserNotificationSummary:
     notification = UserNotification(
         recipient_account_id=recipient.id,
@@ -100,6 +104,8 @@ async def create_user_notification(
         severity=severity,
         source_type=source_type,
         source_id=source_id,
+        target_id=target_id,
+        target_period=target_period,
         created_by_account_id=actor.id if actor else None,
         created_by_name=actor.display_name if actor else None,
     )
@@ -120,6 +126,8 @@ async def create_role_notifications(
     actor: Account | None = None,
     source_type: str | None = None,
     source_id: str | None = None,
+    target_id: str | None = None,
+    target_period: str | None = None,
     replace_existing_for_source: bool = False,
 ) -> list[UserNotificationSummary]:
     recipients = (
@@ -155,6 +163,8 @@ async def create_role_notifications(
                 severity=severity,
                 source_type=source_type,
                 source_id=source_id,
+                target_id=target_id,
+                target_period=target_period,
                 created_by_account_id=actor.id if actor else None,
                 created_by_name=actor.display_name if actor else None,
             )
@@ -164,6 +174,8 @@ async def create_role_notifications(
             notification.message = message
             notification.notification_type = notification_type
             notification.severity = severity
+            notification.target_id = target_id
+            notification.target_period = target_period
             notification.created_by_account_id = actor.id if actor else None
             notification.created_by_name = actor.display_name if actor else None
             notification.read_at = None

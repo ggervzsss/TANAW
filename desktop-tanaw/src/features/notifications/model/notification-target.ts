@@ -9,7 +9,8 @@ import type { NotificationTarget } from "../../../types/enterprise";
  * | Request Update (`request`): IT replied, changed, reopened   | Settings › Requests with that request open         |
  * | Account Email / Enterprise Profile Change Request           | Settings › Profile Information                     |
  * | Password or security notices                                | Settings › Password & Security                     |
- * | Monthly report reminder and other staff follow-ups          | Reports › Create Reports on the month it names     |
+ * | Monthly report reminder (month in `targetPeriod` or text)   | Reports History with that month's form open        |
+ * | Other staff follow-ups, without a month                     | Reports › Create Reports                           |
  * | A submitted report (`enterprise.report`)                    | Reports › Reports History with that report open    |
  * | Camera notices (`camera…`, counting, gateway, thresholds)   | Camera Setup with that camera selected             |
  * | IT Notice                                                   | Settings › Requests, to answer IT                  |
@@ -17,11 +18,12 @@ import type { NotificationTarget } from "../../../types/enterprise";
  *
  * Report alerts this computer raises itself use `reportNotificationTarget`.
  */
-export function notificationTarget(notification: Pick<BackendNotification, "type" | "sourceType" | "sourceId" | "title" | "message">): NotificationTarget {
+export function notificationTarget(notification: Pick<BackendNotification, "type" | "sourceType" | "sourceId" | "title" | "message" | "targetId" | "targetPeriod">): NotificationTarget {
   // A notification from an older or newer server may lack a field; it still opens somewhere.
   const type = String(notification.type ?? "").trim().toLowerCase();
   const source = String(notification.sourceType ?? "").trim().toLowerCase();
   const sourceId = notification.sourceId ? String(notification.sourceId).trim() || undefined : undefined;
+  const targetId = notification.targetId ? String(notification.targetId).trim() || undefined : undefined;
   const text = `${type} ${source} ${notification.title ?? ""}`.toLowerCase();
 
   if (source === "request" || type === "request update" || type === "request" || text.includes("support") || text.includes("ticket")) {
@@ -34,15 +36,17 @@ export function notificationTarget(notification: Pick<BackendNotification, "type
     return { view: "security", params: {} };
   }
   if (source === "enterprise.report") {
-    return { view: "reports", params: sourceId ? { tab: "history", reportId: sourceId } : { tab: "history" } };
+    const reportId = targetId ?? sourceId;
+    return { view: "reports", params: reportId ? { tab: "history", reportId } : { tab: "history" } };
   }
   if (source.startsWith("camera") || /\b(camera|cameras|gateway|threshold|counting)\b/.test(text)) {
     const cameraId = source.startsWith("camera") ? cameraIdFrom(sourceId) : undefined;
     return { view: "cameras", params: cameraId === undefined ? {} : { cameraId } };
   }
   if (source === "reports" || type === "staff follow-up" || text.includes("report")) {
-    const period = reportingPeriodIn(`${notification.title ?? ""} ${notification.message ?? ""}`);
-    return { view: "reports", params: period ? { tab: "create", period } : { tab: "create" } };
+    // A reminder opens that month's report form, where Submit Form sends it.
+    const period = reportingPeriodIn(notification.targetPeriod ?? "") ?? reportingPeriodIn(`${notification.title ?? ""} ${notification.message ?? ""}`);
+    return { view: "reports", params: period ? { tab: "history", period } : { tab: "create" } };
   }
   if (type === "it notice") {
     return { view: "tickets", params: {} };
@@ -70,7 +74,7 @@ export function reportNotificationTarget(report: { id: string; period?: string; 
 export function notificationTargetLabel(target: NotificationTarget): string {
   switch (target.view) {
     case "reports":
-      if (target.params.tab === "history") return target.params.reportId ? "View report" : "Open Reports History";
+      if (target.params.tab === "history") return target.params.reportId ? "View report" : target.params.period ? `Open ${target.params.period} report` : "Open Reports History";
       return target.params.period ? `Open ${target.params.period} report` : "Open Create Reports";
     case "cameras":
       return target.params.cameraId === undefined ? "Open Camera Setup" : "Open camera";
@@ -135,7 +139,16 @@ function parseNotificationFocus(state: unknown): NotificationTarget | null {
   const params = focus.params;
   if (focus.view === "reports") {
     if (params.tab === "create") return { view: "reports", params: typeof params.period === "string" ? { tab: "create", period: params.period } : { tab: "create" } };
-    if (params.tab === "history") return { view: "reports", params: typeof params.reportId === "string" ? { tab: "history", reportId: params.reportId } : { tab: "history" } };
+    if (params.tab === "history") {
+      return {
+        view: "reports",
+        params: {
+          tab: "history",
+          ...(typeof params.reportId === "string" ? { reportId: params.reportId } : {}),
+          ...(typeof params.period === "string" ? { period: params.period } : {}),
+        },
+      };
+    }
     return null;
   }
   if (focus.view === "cameras") {
@@ -165,7 +178,7 @@ export function focusAttempt(previous: FocusAttempt | null, key: string, now: nu
   return { attempt, first, tryOpen: !attempt.settled };
 }
 
-/** Whether the request is finished: its item opened, or it did not appear in time. */
+/** Whether the request is finished: its item opened, or it did not appear in time (it gave up). */
 export function focusSettles(attempt: FocusAttempt, opened: boolean, now: number) {
   return opened || now - attempt.startedAt > FOCUS_WINDOW_MS;
 }

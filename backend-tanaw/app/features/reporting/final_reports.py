@@ -184,10 +184,14 @@ async def create_final_report(
     report.total_unique = sum(source.unique_count for source in sources)
     report.enterprise_count = len({source.enterprise_profile_id for source in sources})
     report.enterprise_total = len(expected)
+    was_draft = report.status == FINAL_REPORT_DRAFT_STATUS
     report.status = final_report_consolidation_status(
         expected_enterprise_ids=expected,
         period_reports=await period_report_statuses(db, period),
     )
+    # A draft that becomes final is generated now: its date is the final report's, not the draft's.
+    if was_draft and report.status != FINAL_REPORT_DRAFT_STATUS:
+        report.generated_on = now
     report.updated_at = now
     await db.flush()
     await db.refresh(report)

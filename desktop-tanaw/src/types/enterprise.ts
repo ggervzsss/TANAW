@@ -143,7 +143,7 @@ export type EnterpriseView = "dashboard" | "cameras" | "reports" | "profile" | "
  * (a reporting month, a report, a camera, a request). See `notificationTarget`.
  */
 export type NotificationTarget =
-  | { view: "reports"; params: { tab: "create"; period?: string } | { tab: "history"; reportId?: string } }
+  | { view: "reports"; params: { tab: "create"; period?: string } | { tab: "history"; reportId?: string; period?: string } }
   | { view: "cameras"; params: { cameraId?: number } }
   | { view: "tickets"; params: { requestId?: string } }
   | { view: "dashboard" | "profile" | "security" | "notifications"; params: Record<string, never> };
