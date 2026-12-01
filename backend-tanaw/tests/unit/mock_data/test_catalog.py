@@ -45,14 +45,17 @@ def test_opening_hours_round_trip_through_the_real_model() -> None:
 
 
 def test_desktop_and_fault_enterprises() -> None:
-    assert DESKTOP_ENTERPRISE.key == DESKTOP_KEY == "balon"
-    assert DESKTOP_ENTERPRISE.name == "Balon ni Lolo Uweng"
+    assert DESKTOP_ENTERPRISE.key == DESKTOP_KEY == "pilgrim"
+    assert DESKTOP_ENTERPRISE.name == "Lolo Uweng Pilgrim Church"
+    # Garden Shrine gives the desktop an open-space camera next to the door.
+    assert [camera.mode for camera in DESKTOP_ENTERPRISE.cameras] == ["entrance_exit", "open_space"]
     assert FAULT_ENTERPRISE.key == FAULT_KEY
     assert all(day.mode == "open24h" for day in FAULT_ENTERPRISE.hours.days)
     assert FAULT_ENTERPRISE.camera(FAULT_CAMERA_ID).name == "Wet Section Entrance"
 
 
 def test_default_password_meets_the_policy() -> None:
+    assert DEFAULT_ACCOUNT_PASSWORD == "tanawsanpedro0)"
     assert validate_password_policy(DEFAULT_ACCOUNT_PASSWORD) == DEFAULT_ACCOUNT_PASSWORD
 
 

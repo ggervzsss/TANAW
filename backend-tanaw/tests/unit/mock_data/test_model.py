@@ -213,7 +213,7 @@ def test_today_is_truncated_at_the_run_time() -> None:
     assert now_figures is not None
     assert _derived(now_figures) == _reference(cut.visits)
     assert now_figures.cover_to == NOW.astimezone(UTC)
-    before_opening = figures_at(spec, datetime(2026, 11, 30, 6, 0, tzinfo=MANILA))
+    before_opening = figures_at(spec, datetime(2026, 11, 30, 4, 30, tzinfo=MANILA))
     assert before_opening is not None and before_opening.unique == 0
     for key in ("pacita", "riverside"):
         live = figures_at(ENTERPRISES_BY_KEY[key], NOW)

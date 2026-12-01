@@ -252,7 +252,7 @@ def test_cli_arguments_and_production_refusal(monkeypatch: pytest.MonkeyPatch) -
     with pytest.raises(argparse.ArgumentTypeError):
         cli.parse_now("2026-11-30T18:00:00")
     monkeypatch.delenv(cli.PASSWORD_ENV, raising=False)
-    assert cli.account_password() == "Tanaw enterprise desk 2026"
+    assert cli.account_password() == "tanawsanpedro0)"
     monkeypatch.setattr(
         cli,
         "get_settings",

@@ -1,7 +1,7 @@
 """The desktop ledger bundle the backend hands to the desktop's ml-service importer.
 
 It carries the desktop enterprise's cameras, the per-visitor timeline of every day the desktop
-still keeps (181 days), the open report drafts with their recorded visitor origins, and the
+still keeps (181 days) with the open-space cameras' sightings, the open report drafts with their recorded visitor origins, and the
 monthly submissions TANAW already holds for it.
 """
 
@@ -20,7 +20,7 @@ from app.features.mock_data.calendar import (
 )
 from app.features.mock_data.catalog import DESKTOP_ENTERPRISE, RANGE_START, EnterpriseSpec
 from app.features.mock_data.daily import DayOrigins, day_origins, utc_iso
-from app.features.mock_data.events import Visit, event_day, event_figures, truncate
+from app.features.mock_data.events import Sighting, Visit, event_day, event_figures, truncate
 from app.features.mock_data.model import day_figures
 from app.features.mock_data.snapshots import ReportPlan
 
@@ -39,6 +39,10 @@ def _visit(visit: Visit) -> dict[str, Any]:
         "out": utc_iso(visit.out_at) if visit.out_at is not None else None,
         "repeat": visit.repeat,
     }
+
+
+def _sighting(sighting: Sighting) -> dict[str, Any]:
+    return {"visitor": sighting.visitor, "camera": sighting.camera, "at": utc_iso(sighting.at)}
 
 
 def bundle_days(spec: EnterpriseSpec, now: datetime) -> list[dict[str, Any]]:
@@ -60,6 +64,7 @@ def bundle_days(spec: EnterpriseSpec, now: datetime) -> list[dict[str, Any]]:
                     "coverFrom": utc_iso(timeline.cover_from),
                     "coverTo": utc_iso(timeline.cover_to),
                     "visits": [_visit(visit) for visit in timeline.visits],
+                    "sightings": [_sighting(sighting) for sighting in timeline.sightings],
                     "expected": {
                         "entries": figures.entries,
                         "exits": figures.exits,

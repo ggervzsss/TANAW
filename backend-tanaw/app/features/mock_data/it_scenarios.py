@@ -18,6 +18,7 @@ from datetime import datetime, timedelta
 from typing import Literal
 
 from app.features.mock_data.calendar import Month, desktop_missing_months, to_manila
+from app.features.mock_data.catalog import DESKTOP_ENTERPRISE
 from app.features.mock_data.it_people import ANGELICA, CUYAB
 from app.features.reporting.policies import duplicate_report_period_message
 
@@ -269,7 +270,7 @@ def featured_scenarios(
         # Report problem --------------------------------------------------------------------
         Scenario(
             key="R7",
-            enterprise="balon",
+            enterprise=DESKTOP_ENTERPRISE.key,
             ago=_d(6) + _h(5),
             group="Report problem",
             title=f"Cannot send the {oldest_missing.period} report",
@@ -278,7 +279,7 @@ def featured_scenarios(
                 "The Reports page keeps saying it is still connecting to your establishment's "
                 "account, and the Send button stays disabled."
             ),
-            area="Front desk",
+            area="Shrine office",
             steps=(
                 Step("sender", "send"),
                 Step("it", "reply", _h(20), "Restart the app"),
@@ -551,12 +552,12 @@ def featured_scenarios(
         ),
         Scenario(
             key="R19",
-            enterprise="balon",
+            enterprise=DESKTOP_ENTERPRISE.key,
             ago=_d(2) + _h(1),
             group="Account change",
             change_field="contactNumber",
             change_value="+639178452210",
-            previous_value="+639171110001",
+            previous_value=DESKTOP_ENTERPRISE.phone,
             steps=(Step("sender", "ask_change"),),
             tags=frozenset({"account-change", "contact", "open", "desktop-enterprise"}),
         ),
