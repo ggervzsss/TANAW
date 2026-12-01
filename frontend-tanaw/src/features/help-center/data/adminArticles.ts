@@ -401,7 +401,7 @@ export const adminArticles: HelpArticle[] = [
       {
         heading: "Open a report's details",
         steps: [
-          { text: "Select an enterprise's row.", result: "Its details open: the month's status, Cameras and Registered, and the contact person, email and phone once that month's report is sent." },
+          { text: "Select an enterprise's row.", result: "Its report page opens: the month's status, Cameras monitoring (such as 3/3) and Registered, and the contact person, email and phone once that month's report is sent. Select Enterprise Reports above the name to go back." },
           { text: "Read Report Submission History below.", result: "Every month of the year, with its status. See Read a report's history." },
           { text: "Close the details with the close button or Escape.", result: "You are back on the list, where you left it." },
         ],
@@ -423,8 +423,8 @@ export const adminArticles: HelpArticle[] = [
       {
         heading: "Open the history",
         steps: [
-          { text: "In Enterprise Reports, select an enterprise's row.", result: "Its details open, with Report Submission History below." },
-          { text: "Choose a Year if there are several.", result: "The figures show how many reports were Submitted, Pending and Missing that year." },
+          { text: "In Enterprise Reports, select an enterprise's row.", result: "Its report page opens, with Report Submission History below." },
+          { text: "To see another month, choose it from Reporting month at the right of Report Submission History.", result: "The page shows that month, and the figures show how many reports were submitted, pending and missing that year." },
           {
             text: "If only some months show, select Show all months of the year (such as Show all 10 months of 2026).",
             result: "Every reporting month of the year is listed, with its report ID, when it was sent, its statuses and who reviewed it.",

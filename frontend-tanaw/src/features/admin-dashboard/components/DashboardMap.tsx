@@ -109,7 +109,7 @@ export function DashboardMap({ enterprises, isEnterpriseError, onRetry }: Dashbo
   const openCount = openBarangay ? enterprisesInBarangay(pinned, openBarangay).length : 0;
 
   return (
-    <section aria-labelledby="dashboard-map" className="min-w-0">
+    <section aria-labelledby="dashboard-map" className="tanaw-dashboard__map min-w-0">
       <div className="mb-3 flex min-h-10 flex-wrap items-center justify-between gap-3">
         {openBarangay ? (
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">

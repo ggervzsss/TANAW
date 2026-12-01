@@ -75,7 +75,7 @@ export const itArticles: HelpArticle[] = [
       {
         heading: "Learn the pages",
         steps: [
-          { text: "On Requests, set Status to Not picked up.", result: "The requests nobody in IT has started yet. Start on it takes one." },
+          { text: "On Requests, look for the rows marked Not picked up yet.", result: "The requests nobody in IT has started yet. Start on it takes one." },
           { text: "Select Enterprises and read the three figures at the top.", result: "Registered enterprises, Desktop apps sending data and Cameras counting, each with a note on what needs a look." },
           { text: "Select LGU Personnel.", result: "The Admin, Staff and IT accounts, with each one's role, access and last sign-in." },
           { text: "Select System and choose the Email log tab.", result: "Every email TANAW sent in the last 7 days. The red count on the tab is how many were not delivered." },
@@ -106,7 +106,7 @@ export const itArticles: HelpArticle[] = [
             text: "Requests opens when you sign in. The amber count beside Requests in the top bar is how many open requests nobody in IT has picked up.",
             result: "The table lists open requests first, then the newest. Status starts on Open: every request that is not resolved or approved.",
           },
-          { text: "Under Status, choose Not picked up.", result: "Only the open requests nobody in IT has started stay. Their titles are in bold." },
+          { text: "Look for titles in bold marked Not picked up yet.", result: "These are the open requests nobody in IT has started. Open lists them with the requests in progress." },
           { text: "To find one request, type in Search: a place, request or reference number. Narrow it with Type.", result: "Select Clear filters to see the open requests again." },
         ],
         callouts: [{ tone: "tip", text: "On a phone, Type and Status fold behind the Filters button, which shows how many filters are set." }],
@@ -115,7 +115,7 @@ export const itArticles: HelpArticle[] = [
         heading: "Take a request",
         steps: [
           { text: "Select Start on it on the request's row, or in its details.", result: "TANAW confirms You are on, with the reference number. The sender can see that IT is working on it." },
-          { text: "Read the Status column.", result: "It shows In progress · You. Requests someone else started show their name instead." },
+          { text: "Read the Status column.", result: "It shows In progress. Who is on it shows under Handled by in the request's details." },
         ],
         callouts: [{ tone: "note", text: "Only IT starts, resolves, approves or moves a request. Admin can add notes to it, and the sender can reply or reopen it." }],
       },

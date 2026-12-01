@@ -133,7 +133,7 @@ const mapEnterprises = [
   },
 ];
 
-async function openEnterpriseReports(page: Page, path = "/admin/reports", theme: PortalTheme = "light") {
+async function openEnterpriseReports(page: Page, path = "/admin/reports", theme: PortalTheme = "light", heading = "Enterprise Reports") {
   // After the October due date (Nov 10), before the November one (Dec 10).
   await page.clock.setFixedTime(new Date("2026-11-24T10:00:00+08:00"));
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -149,7 +149,7 @@ async function openEnterpriseReports(page: Page, path = "/admin/reports", theme:
   await page.route("**/accounts/enterprises", (route) => route.fulfill(json(accounts)));
   await mockPortalSession(page, admin, { theme });
   await page.goto(path);
-  await expect(page.getByRole("heading", { level: 1, name: "Enterprise Reports" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
 }
 
 const reportRows = (page: Page) => page.getByRole("list", { name: "Enterprise reports" }).getByRole("button");
@@ -215,28 +215,34 @@ test("lists each enterprise's report for the reporting month, missing first, wit
   await expect(page.getByText("1 of 1 enterprise", { exact: true })).toBeVisible();
 });
 
-test("opens an enterprise's report details with its history and report log, and closes back to the list", async ({ page }, testInfo) => {
+test("opens an enterprise's report page with its history and report log, and goes back to the list", async ({ page }, testInfo) => {
   await openEnterpriseReports(page);
 
   const marketRow = reportRows(page).filter({ hasText: "San Pedro Public Market" });
   await marketRow.click();
   await expect(page).toHaveURL(/enterprise=market&month=October&year=2026/);
-  const dialog = page.getByRole("dialog", { name: "San Pedro Public Market" });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByText("Brgy. Poblacion, San Pedro, Laguna")).toBeVisible();
-  await expect(dialog.getByText("Edwin Ramos")).toBeVisible();
-  await expect(dialog.getByText("6, all monitoring")).toBeVisible();
-  await expect(dialog.getByText("Jan 2026")).toBeVisible();
-  await expect(dialog.getByText("October 2026 report")).toBeVisible();
-  // Registered this year, so there is no other year to choose.
-  await expect(dialog.getByRole("radiogroup", { name: "Year" })).toHaveCount(0);
-  await expect(dialog.getByText("9 of 10", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("November, due Dec 10")).toBeVisible();
-  await expect(dialog.getByText("July", { exact: true })).toBeVisible();
+  // The report details take the whole page, not a dialog over the list.
+  await expect(page.getByRole("heading", { level: 1, name: "San Pedro Public Market" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Enterprise reports" })).toHaveCount(0);
+  const detail = page.getByRole("main");
+  await expect(detail.getByText("Brgy. Poblacion, San Pedro, Laguna")).toBeVisible();
+  await expect(detail.getByText("Edwin Ramos")).toBeVisible();
+  await expect(detail.getByText("Cameras monitoring")).toBeVisible();
+  await expect(detail.getByText("6/6", { exact: true })).toBeVisible();
+  await expect(detail.getByText("Jan 2026")).toBeVisible();
+  await expect(detail.getByText("October 2026 report")).toBeVisible();
+  // The history's month is chosen from the month dropdown at its upper right, not year buttons.
+  await expect(detail.getByRole("radiogroup", { name: "Year" })).toHaveCount(0);
+  await expect(detail.getByRole("button", { name: "Reporting month October 2026" })).toBeVisible();
+  await expect(detail.getByText("Reports submitted")).toBeVisible();
+  await expect(detail.getByText("9 of 10", { exact: true })).toBeVisible();
+  await expect(detail.getByText("November, due Dec 10")).toBeVisible();
+  await expect(detail.getByText("July", { exact: true })).toBeVisible();
 
-  const october = dialog.getByRole("button", { name: /^October 2026/ });
+  const october = detail.getByRole("button", { name: /^October 2026/ });
   await expect(october).toHaveAttribute("aria-expanded", "true");
-  const log = dialog.getByRole("list", { name: "October 2026 report log" });
+  const log = detail.getByRole("list", { name: "October 2026 report log" });
   await expect(log.getByRole("listitem")).toHaveCount(3);
   await expect(log.getByRole("listitem").nth(0)).toContainText("Added to city summary");
   await expect(log.getByRole("listitem").nth(0)).toContainText("Included in CON-OCT-2026-0001, prepared by Jose Cruz.");
@@ -245,45 +251,54 @@ test("opens an enterprise's report details with its history and report log, and 
   await expect(log.getByRole("listitem").nth(2)).toContainText("Nov 1, 8:30 AM");
 
   // Six months show at first; the rest of the year is one click away.
-  await expect(dialog.getByRole("button", { name: /^(January|February|March|April|May) 2026/ })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Show all 11 months of 2026" }).click();
-  await expect(dialog.getByRole("button", { name: /^January 2026/ })).toBeVisible();
+  await expect(detail.getByRole("button", { name: /^(January|February|March|April|May) 2026/ })).toHaveCount(0);
+  await detail.getByRole("button", { name: "Show all 11 months of 2026" }).click();
+  await expect(detail.getByRole("button", { name: /^January 2026/ })).toBeVisible();
 
-  // Opening November closes October and shows its whole log. The header and contact details stay on
-  // the opened month (October), and the dialog has no second scroll box for the months.
-  await dialog.getByRole("button", { name: /^November 2026/ }).click();
+  // Opening November closes October and shows its whole log. The status line and contact details stay
+  // on the viewed month (October), and the page has no second scroll box for the months.
+  await detail.getByRole("button", { name: /^November 2026/ }).click();
   await expect(october).toHaveAttribute("aria-expanded", "false");
-  const novemberLog = dialog.getByRole("list", { name: "November 2026 report log" });
+  const novemberLog = detail.getByRole("list", { name: "November 2026 report log" });
   await expect(novemberLog).toContainText("Not sent yet");
   await expect(novemberLog).toBeInViewport();
-  await expect(dialog.getByText("Edwin Ramos")).toBeVisible();
-  await expect(dialog.getByText("October 2026 report")).toBeVisible();
-  await expect(dialog.getByRole("region", { name: /scrollable/ })).toHaveCount(0);
-  await testInfo.attach("enterprise-report-details-light", { body: await page.screenshot(), contentType: "image/png" });
+  await expect(detail.getByText("Edwin Ramos")).toBeVisible();
+  await expect(detail.getByText("October 2026 report")).toBeVisible();
+  await expect(detail.getByRole("region", { name: /scrollable/ })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("enterprise-report-details-light.png"), fullPage: true });
 
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
+  // Back to the list, on the same month, with focus on the row the page was opened from.
+  await page.getByRole("link", { name: "Back to Enterprise Reports" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Enterprise Reports" })).toBeVisible();
   await expect(page).not.toHaveURL(/enterprise=/);
+  await expect(page).toHaveURL(/month=October&year=2026/);
   await expect(marketRow).toBeFocused();
 });
 
-test("a link opens one enterprise's details on the linked month, in dark mode too", async ({ page }, testInfo) => {
-  await openEnterpriseReports(page, "/admin/reports?enterprise=resort&month=October&year=2026", "dark");
+test("a link opens one enterprise's report page on the linked month, and the month dropdown changes it, in dark mode too", async ({ page }, testInfo) => {
+  await openEnterpriseReports(page, "/admin/reports?enterprise=resort&month=October&year=2026", "dark", "Laguna Lakeside Resort");
 
-  const dialog = page.getByRole("dialog", { name: "Laguna Lakeside Resort" });
-  await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("list", { name: "October 2026 report log" })).toContainText("No report was received by Nov 10, 2026.");
-  await expect(dialog.getByText("Rosa Lim")).toHaveCount(0);
-  await expect(dialog.getByText("Shown once the October 2026 report is sent.")).toBeVisible();
+  const detail = page.getByRole("main");
+  await expect(detail.getByRole("list", { name: "October 2026 report log" })).toContainText("No report was received by Nov 10, 2026.");
+  await expect(detail.getByText("Rosa Lim")).toHaveCount(0);
+  await expect(detail.getByText("Shown once the October 2026 report is sent.")).toBeVisible();
 
-  await dialog.getByRole("radio", { name: "2025" }).click();
-  await expect(dialog.getByText("0 of 10", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("None in 2025")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: /^December 2025/ })).toHaveAttribute("aria-expanded", "false");
+  // Choosing December 2025 shows that month on the whole page: its status, its year's figures and its log.
+  await detail.getByRole("button", { name: "Reporting month October 2026" }).click();
+  const months = page.getByRole("dialog", { name: "Choose the reporting month" });
+  await expect(months.getByRole("button", { name: "December 2026" })).toBeDisabled();
+  await months.getByRole("button", { name: "Previous year" }).click();
+  await expect(months.getByRole("button", { name: "February 2025" })).toBeDisabled();
+  await months.getByRole("button", { name: "December 2025" }).click();
+  await expect(page).toHaveURL(/enterprise=resort&month=December&year=2025/);
+  await expect(detail.getByText("December 2025 report", { exact: true })).toBeVisible();
+  await expect(detail.getByText("0 of 10", { exact: true })).toBeVisible();
+  await expect(detail.getByText("None in 2025")).toBeVisible();
+  await expect(detail.getByRole("button", { name: /^December 2025/ })).toHaveAttribute("aria-expanded", "true");
 
   await waitForStillPage(page);
-  await testInfo.attach("enterprise-report-details-dark", { body: await page.screenshot(), contentType: "image/png" });
-  await dialog.getByRole("button", { name: "Close report details" }).click();
-  await expect(dialog).toHaveCount(0);
-  await expect(page).toHaveURL(/month=October&year=2026/);
+  await page.screenshot({ path: testInfo.outputPath("enterprise-report-details-dark.png"), fullPage: true });
+  await page.getByRole("link", { name: "Back to Enterprise Reports" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Enterprise Reports" })).toBeVisible();
+  await expect(page).toHaveURL(/month=December&year=2025/);
 });

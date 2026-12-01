@@ -5,16 +5,15 @@ import type { EnterpriseReportRow } from "../model/enterpriseReports";
 
 type EnterpriseReportListProps = {
   rows: readonly EnterpriseReportRow[];
-  openEnterpriseId: string | null;
   onOpen: (enterpriseId: string) => void;
 };
 
 /**
- * The flat list of enterprises for a reporting month. Each row opens that enterprise's report details.
+ * The flat list of enterprises for a reporting month. Each row opens that enterprise's report page.
  * On phones each row stacks (admin-reports.css): the name and chevron, the submission and review pills,
  * then when it was sent and who reviewed it, with no sideways scroll.
  */
-export function EnterpriseReportList({ rows, openEnterpriseId, onOpen }: EnterpriseReportListProps) {
+export function EnterpriseReportList({ rows, onOpen }: EnterpriseReportListProps) {
   return (
     <div className="mt-3.5 overflow-x-auto max-md:mt-2 max-[60rem]:overflow-x-visible">
       <div>
@@ -31,8 +30,7 @@ export function EnterpriseReportList({ rows, openEnterpriseId, onOpen }: Enterpr
             <li key={enterprise.id} className="tanaw-er-item">
               <button
                 type="button"
-                aria-haspopup="dialog"
-                aria-expanded={openEnterpriseId === enterprise.id}
+                data-enterprise-id={enterprise.id}
                 onClick={() => onOpen(enterprise.id)}
                 className="tanaw-er-row tanaw-er-cols"
               >

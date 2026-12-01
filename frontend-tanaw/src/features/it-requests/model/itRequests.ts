@@ -18,7 +18,8 @@ export const RETIRED_OWNER_PARAM = "owner";
 
 // Filters
 
-export type StatusFilter = "open" | "not-picked-up" | "in-progress" | "resolved" | "approved" | "all";
+/** Open covers the requests nobody has picked up and those in progress; the list marks the first in bold. */
+export type StatusFilter = "open" | "in-progress" | "resolved" | "approved" | "all";
 export type TypeFilter = "all" | RequestGroup;
 
 export type ItRequestFilters = { query: string; type: TypeFilter; status: StatusFilter };
@@ -27,7 +28,6 @@ export const defaultFilters: ItRequestFilters = { query: "", type: "all", status
 
 export const statusFilterOptions: ReadonlyArray<readonly [StatusFilter, string]> = [
   ["open", "Open"],
-  ["not-picked-up", "Not picked up"],
   ["in-progress", "In progress"],
   ["resolved", "Resolved"],
   ["approved", "Approved"],
@@ -120,10 +120,10 @@ export const stateDotClass: Record<RequestState, string> = {
   resolved: "bg-(--tanaw-text-secondary)",
 };
 
-/** A row's progress: "Not picked up yet", or the status and who has it ("In progress" and "You"). */
-export function requestProgress(request: Pick<Request, "status" | "handledBy">, viewer: Viewer): { state: RequestState; label: string; owner: string } {
+/** A row's progress: "Not picked up yet", or the status alone ("In progress"); who has it is in the details. */
+export function requestProgress(request: Pick<Request, "status" | "handledBy">): { state: RequestState; label: string } {
   const state = requestState(request);
-  return { state, label: state === "not-picked-up" ? "Not picked up yet" : stateLabels[state], owner: ownerShort(request, viewer) };
+  return { state, label: state === "not-picked-up" ? "Not picked up yet" : stateLabels[state] };
 }
 
 export function matchesStatus(request: Pick<Request, "status" | "handledBy">, status: StatusFilter) {
@@ -185,12 +185,6 @@ export type Viewer = { id: string | null; name: string | null };
 
 export function isMine(request: Pick<Request, "handledBy">, viewer: Viewer) {
   return Boolean(viewer.id && request.handledBy?.accountId === viewer.id);
-}
-
-/** In the list: "You" or the IT person's name, or nothing. */
-export function ownerShort(request: Pick<Request, "handledBy">, viewer: Viewer) {
-  if (!request.handledBy) return "";
-  return isMine(request, viewer) ? "You" : request.handledBy.name;
 }
 
 /** Handled by: "You (Ana Reyes)", "Carlo Mendoza", or "Not picked up yet". */

@@ -351,6 +351,25 @@ a.tanaw-rank-row:hover .tanaw-rank-bar > span {
   background: var(--dash-map);
 }
 
+/*
+ * Beside the insights column (wider than 1100px), the map fills its column to the end of Peak
+ * Occupancy, whatever the screen's width, instead of keeping a fixed shape that can end short of it.
+ * The frame resizes the map itself (useAdminLeafletMap watches it).
+ */
+@media (min-width: 1101px) {
+  .tanaw-dashboard__map {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .tanaw-dashboard__map .tanaw-dashboard-map {
+    flex: 1 1 auto;
+    aspect-ratio: auto;
+    min-height: 22rem;
+    max-height: none;
+  }
+}
+
 /* While the boundaries load, the empty frame carries the calm skeleton sweep. */
 .tanaw-dashboard-map[data-loading="true"] {
   background-color: var(--tanaw-skeleton-base);
