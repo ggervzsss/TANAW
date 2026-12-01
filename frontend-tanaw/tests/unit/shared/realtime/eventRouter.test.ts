@@ -27,6 +27,18 @@ describe("realtime query routing", () => {
     expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ["activity-logs"], refetchType: "active" });
   });
 
+  it("refreshes active email deliveries when delivery status changes", async () => {
+    const invalidateQueries = vi.fn().mockResolvedValue(undefined);
+    const queryClient = { invalidateQueries } as unknown as QueryClient;
+
+    await routeRealtimeEvent(queryClient, event("email_delivery.updated"));
+
+    expect(invalidateQueries).toHaveBeenCalledExactlyOnceWith({
+      queryKey: ["email-deliveries"],
+      refetchType: "active",
+    });
+  });
+
   it("updates live alerts, map pins, dashboard counters, and activity history", async () => {
     const invalidateQueries = vi.fn().mockResolvedValue(undefined);
     const queryClient = { invalidateQueries } as unknown as QueryClient;
