@@ -292,4 +292,6 @@ async def notify_staff_report_submission(
         actor=actor,
         source_type="enterprise.report",
         source_id=report.id,
+        target_id=report.id,
+        target_period=report.period,
     )

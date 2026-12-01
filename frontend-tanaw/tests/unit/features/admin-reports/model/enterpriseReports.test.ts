@@ -145,7 +145,7 @@ describe("buildReportRows", () => {
       ["Cuyab Museum", "Missing"],
       ["Bayside Park", "Submitted"],
     ]);
-    expect(rows[2].entry).toMatchObject({ reportCode: "RPT-sent-October", review: "Consolidated", reviewedBy: "Maria Santos" });
+    expect(rows[2].entry).toMatchObject({ reportCode: "RPT-sent-October", review: "Accepted", reviewedBy: "Maria Santos" });
     expect(rows[0].entry.submissionNote).toBe("14 days overdue");
   });
 

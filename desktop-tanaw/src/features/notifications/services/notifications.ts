@@ -11,6 +11,10 @@ export type BackendNotification = {
   severity: BackendNotificationSeverity;
   sourceType: string | null;
   sourceId: string | null;
+  /** The item a click opens, such as a report ID. */
+  targetId?: string | null;
+  /** The reporting month a report notice is about, such as "October 2026". */
+  targetPeriod?: string | null;
   createdBy: string | null;
   recipientRole: string;
   recipientEnterpriseId: string | null;

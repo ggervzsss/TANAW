@@ -97,6 +97,7 @@ class ItRecorder(ItRequests):
                 source_type=PROFILE_SOURCE_TYPES[field_name],
                 source_id=enterprise.id,
                 actor=enterprise,
+                target_id=request.id,
             )
             return request
         noun = "contact number" if field_name == "contactNumber" else "enterprise name"
@@ -126,6 +127,7 @@ class ItRecorder(ItRequests):
             source_type=PROFILE_SOURCE_TYPES[field_name],
             source_id=enterprise.id,
             actor=enterprise,
+            target_id=request.id,
         )
         return request
 

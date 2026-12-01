@@ -34,9 +34,9 @@ describe("staff review status", () => {
     expect(reviewStatus({ status: "Pending Review" })).not.toBe("Waiting");
   });
 
-  it("maps a sent report to Reviewing until it is accepted, then Consolidated", () => {
+  it("maps a sent report to Reviewing, Accepted once staff accept it, then Consolidated", () => {
     expect(reviewStatus({ status: "Pending Review" })).toBe("Reviewing");
-    expect(reviewStatus({ status: "Ready to Consolidate" })).toBe("Consolidated");
+    expect(reviewStatus({ status: "Ready to Consolidate" })).toBe("Accepted");
     expect(reviewStatus({ status: "Consolidated" })).toBe("Consolidated");
   });
 });

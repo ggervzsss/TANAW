@@ -293,6 +293,42 @@ def test_report_demographics_keep_the_city_split_for_var2m() -> None:
     assert demographics.thisCityUnspecified == 3
 
 
+def test_report_demographics_read_the_city_split_the_desktop_sends_under_var1() -> None:
+    demo = {
+        "foreignFemale": "2",
+        "foreignMale": "1",
+        "otherProvFemale": "3",
+        "otherProvMale": "2",
+        "thisProvFemale": "10",
+        "thisProvMale": "8",
+        "thisProvUnspecified": "4",
+    }
+    var1 = {"thisCityMale": "6", "thisCityFemale": "7", "thisCityUnspecified": "3"}
+
+    demographics = report_demographics_from_payload({"demo": demo, "var1": var1}, 30)
+
+    assert demographics is not None
+    assert (demographics.thisCityMale, demographics.thisCityFemale) == (6, 7)
+    assert demographics.thisCityUnspecified == 3
+
+
+def test_report_demographics_leave_the_city_blank_without_a_sex_estimate() -> None:
+    demo = {
+        "foreignFemale": "0",
+        "foreignMale": "0",
+        "otherProvFemale": "0",
+        "otherProvMale": "0",
+        "thisProvFemale": "5",
+        "thisProvMale": "5",
+    }
+    var1 = {"thisCityMale": "", "thisCityFemale": "", "thisCityUnspecified": "0"}
+
+    demographics = report_demographics_from_payload({"demo": demo, "var1": var1}, 10)
+
+    assert demographics is not None
+    assert demographics.thisCityMale is None
+
+
 def test_report_demographics_drop_a_city_split_larger_than_the_province() -> None:
     demo = {
         "foreignFemale": "0",

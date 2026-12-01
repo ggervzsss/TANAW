@@ -224,7 +224,10 @@ def report_demographics_from_payload(
     if sum(values.values()) != unique_count:
         return None
 
-    return ReportDemographicsSummary(**values, **city_demographics(demo, values))
+    # The desktop sends the This City/Municipality split under "var1", beside the province figures.
+    var1 = payload.get("var1") if payload else None
+    city_source = var1 if isinstance(var1, Mapping) else demo
+    return ReportDemographicsSummary(**values, **city_demographics(city_source, values))
 
 
 def city_demographics(demo: Mapping[str, object], province: Mapping[str, int]) -> dict[str, int]:

@@ -191,8 +191,9 @@ def test_activity_records_use_the_endpoint_wording() -> None:
     )
     source = final_report_source_snapshot("final-1", row)
     assert source.code == row.report_id and source.this_prov_male is not None
-    # Real desktop submissions carry no This City split in demo.
-    assert source.this_city_male is None
+    # Desktop submissions carry the This City split under var1, beside the province figures in demo.
+    assert source.this_city_male is not None
+    assert source.this_city_male <= source.this_prov_male
 
 
 def test_staff_notification_matches_the_submission_notice() -> None:

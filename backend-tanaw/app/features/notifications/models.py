@@ -26,6 +26,10 @@ class UserNotification(Base):
     severity: Mapped[str] = mapped_column(String(20), index=True, nullable=False, default="Info")
     source_type: Mapped[str | None] = mapped_column(String(80), nullable=True)
     source_id: Mapped[str | None] = mapped_column(String(120), index=True, nullable=True)
+    # What a click opens: the item's ID on its page (a report, request or enterprise) and, for
+    # report notices, the reporting month ("September 2026").
+    target_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    target_period: Mapped[str | None] = mapped_column(String(40), nullable=True)
     created_by_account_id: Mapped[str | None] = mapped_column(
         String(36),
         ForeignKey(

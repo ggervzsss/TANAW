@@ -12,6 +12,8 @@ function notification(overrides: Partial<BackendNotification>): BackendNotificat
     severity: "Warning",
     sourceType: null,
     sourceId: null,
+    targetId: null,
+    targetPeriod: null,
     createdBy: null,
     recipientRole: "admin",
     recipientEnterpriseId: null,
@@ -40,5 +42,31 @@ describe("IT notification destinations", () => {
     expect(getBackendNotificationTargetPath("it", notification({ sourceType: "enterprise.profile.contact", sourceId: "enterprise-1", recipientRole: "it" }))).toBe("/it/requests");
     expect(getBackendNotificationTargetPath("it", notification({ sourceType: "email.delivery", sourceId: "email-1", recipientRole: "it" }))).toBe("/it/system?tab=email");
     expect(getBackendNotificationTargetPath("it", notification({ sourceType: "enterprise.offline", sourceId: "e:2026-11-23", recipientRole: "it" }))).toBe("/it/enterprises");
+  });
+
+  it("opens the request an account change opened", () => {
+    expect(getBackendNotificationTargetPath("it", notification({ sourceType: "enterprise.profile.contact", sourceId: "account-1", targetId: "request-9", recipientRole: "it" }))).toBe(
+      "/it/requests?request=request-9",
+    );
+  });
+
+  it("opens an offline enterprise on its Connection tab", () => {
+    expect(getBackendNotificationTargetPath("it", notification({ sourceType: "enterprise.offline", sourceId: "account-1:2026-11-23", targetId: "ENT-001", recipientRole: "it" }))).toBe(
+      "/it/enterprises/ENT-001?tab=connection",
+    );
+  });
+});
+
+describe("Staff notification destinations", () => {
+  const submitted = { type: "Enterprise Report Submitted", title: "Enterprise Report Submitted", sourceType: "enterprise.report", sourceId: "intake-1", recipientRole: "staff" } as const;
+
+  it("opens the submitted report in its own month", () => {
+    expect(getBackendNotificationTargetPath("staff", notification({ ...submitted, targetId: "intake-1", targetPeriod: "September 2026" }))).toBe("/staff/reports?month=2026-09&report=intake-1");
+  });
+
+  it("reads the month from the message of an older notice", () => {
+    expect(getBackendNotificationTargetPath("staff", notification({ ...submitted, message: "Pilgrim Church submitted REP-1 for September 2026." }))).toBe(
+      "/staff/reports?month=2026-09&report=intake-1",
+    );
   });
 });

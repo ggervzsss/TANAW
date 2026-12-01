@@ -22,7 +22,7 @@ import { formatReportingMonth, intakeReportMonth, parseApiDate, parseReportingPe
  *   View           accepted, or already in a monthly report (read only).
  *   Remind         no report yet (Pending before the due date, Missing after it).
  *
- * Rows run Missing, Pending, then Submitted; within each, Waiting, Reviewing, then Consolidated;
+ * Rows run Missing, Pending, then Submitted; within each, Waiting, Reviewing, Accepted, then Consolidated;
  * then by enterprise name.
  */
 
@@ -51,9 +51,9 @@ function actionFor(report: IntakeReport | undefined): StaffReportAction {
 }
 
 const SUBMISSION_ORDER: Record<SubmissionStatus, number> = { Missing: 0, Pending: 1, Submitted: 2 };
-const REVIEW_ORDER: Record<ReviewStatus, number> = { Waiting: 0, Reviewing: 1, Consolidated: 2 };
+const REVIEW_ORDER: Record<ReviewStatus, number> = { Waiting: 0, Reviewing: 1, Accepted: 2, Consolidated: 3 };
 
-/** Missing, Pending, then Submitted; then Waiting, Reviewing, then Consolidated; then by name. */
+/** Missing, Pending, then Submitted; then Waiting, Reviewing, Accepted, then Consolidated; then by name. */
 export function compareStaffReportRows(a: StaffReportRow, b: StaffReportRow) {
   return SUBMISSION_ORDER[a.submission] - SUBMISSION_ORDER[b.submission] || REVIEW_ORDER[a.review] - REVIEW_ORDER[b.review] || a.name.localeCompare(b.name);
 }
@@ -101,7 +101,7 @@ export type StaffReportFilters = {
 export const EMPTY_STAFF_REPORT_FILTERS: StaffReportFilters = { query: "", submission: "all", review: "all", barangay: "all" };
 
 const SUBMISSION_STATUSES: readonly SubmissionStatus[] = ["Missing", "Pending", "Submitted"];
-const REVIEW_STATUSES: readonly ReviewStatus[] = ["Waiting", "Reviewing", "Consolidated"];
+const REVIEW_STATUSES: readonly ReviewStatus[] = ["Waiting", "Reviewing", "Accepted", "Consolidated"];
 
 /** A status as the address writes it, lowercase with dashes for spaces: "Reviewing" is `reviewing`. */
 function statusParam(status: string) {
@@ -252,9 +252,10 @@ export function openConsolidatedReport<T extends Pick<FinalReport, "period" | "s
 
 export const GENERATE_LABEL = "Generate consolidated report";
 export const UPDATE_DRAFT_LABEL = "Update draft consolidated report";
+export const FINALIZE_LABEL = "Finalize consolidated report";
 
 export type ConsolidateButton = {
-  label: typeof GENERATE_LABEL | typeof UPDATE_DRAFT_LABEL;
+  label: typeof GENERATE_LABEL | typeof UPDATE_DRAFT_LABEL | typeof FINALIZE_LABEL;
   enabled: boolean;
   /** The month is not complete, so pressing warns first and the result is a Draft. */
   incomplete: boolean;
@@ -265,12 +266,13 @@ export type ConsolidateButton = {
 /**
  * The Generate button. It works once at least one report is accepted, complete month or not: an
  * incomplete month gives a Draft that later accepted reports are added to, and the month's report
- * becomes final once every enterprise's report is in. A draft whose month is now complete (an
- * enterprise that never reported was deactivated) can be finalized with nothing new to add.
+ * becomes final once every enterprise's report is in. While the month is incomplete a draft is
+ * updated; once it is complete the draft is finalized, with any newly accepted reports added (also
+ * when an enterprise that never reported was deactivated, with nothing new to add).
  */
 export function consolidateButton(progress: Pick<StaffReportsProgress, "readyReportIds" | "complete" | "received">, existing: Pick<FinalReport, "status"> | undefined, monthLabel: string): ConsolidateButton {
   const draft = existing?.status === "Draft";
-  const label = draft && !progress.complete ? UPDATE_DRAFT_LABEL : GENERATE_LABEL;
+  const label = draft ? (progress.complete ? FINALIZE_LABEL : UPDATE_DRAFT_LABEL) : GENERATE_LABEL;
   const incomplete = !progress.complete;
   if (existing?.status === "Finalized") return { label: GENERATE_LABEL, enabled: false, incomplete, reason: `The ${monthLabel} consolidated report is final.` };
   if (progress.readyReportIds.length > 0 || (draft && progress.complete)) return { label, enabled: true, incomplete, reason: null };
@@ -320,6 +322,6 @@ export function generateConfirmMessage(monthLabel: string, progress: Pick<StaffR
 
 /** The toast after generating: a new draft, an updated draft, or the final report. */
 export function consolidatedMessage(period: string, status: FinalReport["status"], hadDraft: boolean) {
-  if (status !== "Draft") return `The ${period} consolidated report was generated.`;
+  if (status !== "Draft") return hadDraft ? `The ${period} consolidated report was finalized.` : `The ${period} consolidated report was generated.`;
   return hadDraft ? `The ${period} draft consolidated report was updated.` : `A draft of the ${period} consolidated report was saved.`;
 }

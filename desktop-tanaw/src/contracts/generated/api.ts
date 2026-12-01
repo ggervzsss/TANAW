@@ -2845,6 +2845,10 @@ export interface components {
             sourceId?: string | null;
             /** Sourcetype */
             sourceType?: string | null;
+            /** Targetid */
+            targetId?: string | null;
+            /** Targetperiod */
+            targetPeriod?: string | null;
             /** Title */
             title: string;
             /** Type */
@@ -3815,6 +3819,10 @@ export interface components {
             sourceId?: string | null;
             /** Sourcetype */
             sourceType?: string | null;
+            /** Targetid */
+            targetId?: string | null;
+            /** Targetperiod */
+            targetPeriod?: string | null;
             /** Title */
             title: string;
             /** Type */

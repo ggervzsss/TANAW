@@ -81,6 +81,8 @@ export function useStaffReports(month: ReportingMonth, today: Date) {
         severity: reminder.severity,
         sourceType: "Reports",
         sourceId: row.enterpriseId,
+        // The desktop opens this month's report from the reminder.
+        targetPeriod: monthLabel,
       });
     },
     // The month the reminder was for, in case the staff member changes month before it finishes.

@@ -165,6 +165,8 @@ def submission_notification(
         severity="Info",
         source_type=REPORT_SOURCE_TYPE,
         source_id=report.id,
+        target_id=report.id,
+        target_period=report.period,
         created_by_account_id=sender.id,
         created_by_name=sender.display_name,
         read_at=read_at,

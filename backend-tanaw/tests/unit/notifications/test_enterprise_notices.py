@@ -91,3 +91,14 @@ async def test_a_chosen_type_and_severity_are_kept(monkeypatch: pytest.MonkeyPat
     assert notify.await_args is not None
     assert notify.await_args.kwargs["notification_type"] == "Camera Check"
     assert notify.await_args.kwargs["severity"] == "Warning"
+
+
+@pytest.mark.asyncio
+async def test_a_reminder_carries_the_month_it_opens(monkeypatch: pytest.MonkeyPatch) -> None:
+    notify, _ = await send(
+        monkeypatch, account(AccountRole.STAFF), sourceType="Reports", targetPeriod="October 2026"
+    )
+
+    assert notify.await_args is not None
+    assert notify.await_args.kwargs["target_period"] == "October 2026"
+    assert notify.await_args.kwargs["target_id"] is None

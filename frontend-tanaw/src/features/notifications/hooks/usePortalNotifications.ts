@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
-import { routes } from "@/app/routers/routes";
+import { itEnterprisePath, routes } from "@/app/routers/routes";
+import { monthKey, parseReportingPeriod } from "@/features/reports/model/reportingMonth";
 import { useAuthStore } from "@/app/store/authStore";
 import { useOperationalNotifications } from "@/app/hooks/useOperationalSync";
 import { updateUserNotificationRead, type BackendNotification, type BackendNotificationSeverity } from "@/shared/services/operationalSync";
@@ -159,17 +160,37 @@ export function getBackendNotificationTargetPath(role: UserRole, notification: B
   if (role === "admin") return notification.sourceType === "request" ? requestPath(routes.admin.requests, notification.sourceId) : routes.admin.dashboard;
   if (role === "it") {
     if (notification.sourceType === "email.delivery") return `${routes.it.system}?tab=email`;
-    if (notification.sourceType === "request" || text.includes("enterprise.profile") || text.includes("profile change request")) return requestPath(routes.it.requests, notification.sourceType === "request" ? notification.sourceId : null);
-    if (notification.sourceType === "enterprise.offline") return routes.it.enterprises;
+    if (notification.sourceType === "request") return requestPath(routes.it.requests, notification.targetId ?? notification.sourceId);
+    // An account change opens its request; the target is the request the change opened.
+    if (text.includes("enterprise.profile") || text.includes("profile change request")) return requestPath(routes.it.requests, notification.targetId);
+    if (notification.sourceType === "enterprise.offline") return notification.targetId ? itEnterprisePath(notification.targetId, "connection") : routes.it.enterprises;
     return text.includes("security") || text.includes("password") || text.includes("startup") ? `${routes.it.system}?tab=activity` : routes.it.requests;
   }
   if (role === "staff") {
+    if (notification.sourceType === "enterprise.report") return staffReportPath(notification);
     if (text.includes("consolidated") || text.includes("final report")) return routes.staff.consolidatedReports;
     if (text.includes("report") || text.includes("batch")) return routes.staff.reports;
     if (text.includes("security") || text.includes("password")) return routes.staff.security;
     return routes.staff.notifications;
   }
   return undefined;
+}
+
+const PERIOD_IN_TEXT = /\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+(\d{4})\b/;
+
+/**
+ * A submitted report opens on Staff Reports in its own month with the report open:
+ * `/staff/reports?month=2026-09&report=<intake report id>`. Older notices without a stored month
+ * name it in the message ("… for September 2026.").
+ */
+function staffReportPath(notification: BackendNotification) {
+  const reportId = notification.targetId ?? notification.sourceId;
+  const period = parseReportingPeriod(notification.targetPeriod) ?? parseReportingPeriod(PERIOD_IN_TEXT.exec(notification.message)?.[0]);
+  const params = new URLSearchParams();
+  if (period) params.set("month", monthKey(period));
+  if (reportId) params.set("report", reportId);
+  const query = params.toString();
+  return query ? `${routes.staff.reports}?${query}` : routes.staff.reports;
 }
 
 /** Requests deep link: `?request=<id>` selects that request. */

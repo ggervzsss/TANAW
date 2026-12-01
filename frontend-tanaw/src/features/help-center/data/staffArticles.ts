@@ -66,7 +66,7 @@ export const staffArticles: HelpArticle[] = [
         steps: [
           { text: "Enterprises start sending last month's report. Each one sends you a notification: Enterprise Report Submitted.", result: "Selecting it opens Reports on the current reporting month." },
           { text: "Open each report that shows Reviewing and check it.", result: "The enterprise's figures on the VAR 2M form, and any submission notes." },
-          { text: "Select Accept report when it is right.", result: "The report shows Consolidated, ready for the city's monthly report." },
+          { text: "Select Accept report when it is right.", result: "The report shows Accepted, ready for the city's monthly report." },
         ],
       },
       {
@@ -128,7 +128,7 @@ export const staffArticles: HelpArticle[] = [
       {
         heading: "Accept the report",
         steps: [
-          { text: "Select Accept report.", result: "TANAW confirms the enterprise's report was accepted. It shows Consolidated, ready for the city's monthly report." },
+          { text: "Select Accept report.", result: "TANAW confirms the enterprise's report was accepted. It shows Accepted, ready for the city's monthly report." },
           { text: "Close the report with the close button or Escape.", result: "You are back on the list, where you left it." },
         ],
         callouts: [
@@ -192,14 +192,14 @@ export const staffArticles: HelpArticle[] = [
         steps: [
           { text: "Type in Search: an enterprise, barangay or report ID.", result: "The list narrows as you type. The line above it says how many match, such as Showing 4 of 12 enterprises." },
           { text: "Choose a Submission: Missing, Pending or Submitted.", result: "Only the enterprises with that submission status stay." },
-          { text: "Choose a Staff review: Waiting, Reviewing or Consolidated, and a Barangay if you need to.", result: "Only the enterprises that match every filter stay." },
+          { text: "Choose a Staff review: Waiting, Reviewing, Accepted or Consolidated, and a Barangay if you need to.", result: "Only the enterprises that match every filter stay." },
           { text: "Select Clear filters to see every enterprise again.", result: "The month's full list returns." },
         ],
         callouts: [{ tone: "tip", text: "On a phone, the filters are behind the Filters button, which says how many are set." }],
       },
       {
         heading: "How the list is ordered",
-        paragraphs: ["Missing reports come first, then Pending, then Submitted. Within those, Waiting comes before Reviewing and Consolidated, then the enterprises from A to Z."],
+        paragraphs: ["Missing reports come first, then Pending, then Submitted. Within those, Waiting comes before Reviewing, Accepted and Consolidated, then the enterprises from A to Z."],
       },
     ],
     relatedArticleIds: ["staff-submit-reports", "staff-report-statuses", "staff-remind"],
@@ -312,7 +312,7 @@ export const staffArticles: HelpArticle[] = [
           { text: "As late reports arrive, accept them in Reports.", result: "The line under the title says A draft consolidated report exists for the month, and when it was last updated." },
           { text: "Select Update draft consolidated report and confirm.", result: "TANAW confirms the draft was updated, with the newly accepted reports in it." },
           {
-            text: "Once every enterprise's report is in and accepted, generate it again.",
+            text: "Once every enterprise's report is in and accepted, select Finalize consolidated report and confirm.",
             result: "The report is final: Consolidated in Consolidated Reports, and counted in the annual VAR 3M.",
           },
         ],
@@ -401,7 +401,7 @@ export const staffArticles: HelpArticle[] = [
   {
     id: "staff-report-statuses",
     title: "Report statuses explained",
-    summary: "What Pending, Missing and Submitted, Waiting, Reviewing and Consolidated, and the consolidated report statuses mean.",
+    summary: "What Pending, Missing and Submitted, Waiting, Reviewing, Accepted and Consolidated, and the consolidated report statuses mean.",
     roles: ["staff"],
     category: "Report management",
     kind: "explainer",
@@ -421,7 +421,8 @@ export const staffArticles: HelpArticle[] = [
         terms: [
           { term: "Waiting", definition: "There is no report to review yet." },
           { term: "Reviewing", definition: "Sent, and waiting for you to accept it." },
-          { term: "Consolidated", definition: "You accepted it. It is ready for, or already in, the month's consolidated report." },
+          { term: "Accepted", definition: "You accepted it. It is not in the month's consolidated report yet: Generate, Update draft or Finalize adds it." },
+          { term: "Consolidated", definition: "It is in the month's consolidated report, a draft or the final one." },
         ],
       },
       {

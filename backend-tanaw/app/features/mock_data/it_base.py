@@ -207,6 +207,7 @@ class ItBase:
         source_id: str,
         actor: Account | None,
         severity: str = "Info",
+        target_id: str | None = None,
     ) -> None:
         """``create_role_notifications`` with replace-for-source: one entry per IT account."""
         for recipient in self.it_recipients:
@@ -225,6 +226,7 @@ class ItBase:
             entry.message = message
             entry.notification_type = notification_type
             entry.severity = severity
+            entry.target_id = target_id
             entry.created_by_account_id = actor.id if actor is not None else None
             entry.created_by_name = actor.display_name if actor is not None else None
             entry.read_at = None

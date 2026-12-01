@@ -34,7 +34,7 @@ const backend = (fields: Partial<BackendNotification>): BackendNotification => (
 });
 
 describe("notificationTarget: every notification the desktop app receives", () => {
-  it("opens the monthly report reminder on the month it names in Create Reports", () => {
+  it("opens the monthly report reminder on the form of the month it names", () => {
     const reminder = backend({
       type: "Staff Follow-up",
       title: "Monthly report reminder",
@@ -43,11 +43,16 @@ describe("notificationTarget: every notification the desktop app receives", () =
       sourceType: "Reports",
       sourceId: "ENT-001",
     });
-    expect(notificationTarget(reminder)).toEqual({ view: "reports", params: { tab: "create", period: "October 2026" } });
+    expect(notificationTarget(reminder)).toEqual({ view: "reports", params: { tab: "history", period: "October 2026" } });
     expect(notificationTarget({ ...reminder, message: "Please send your November 2026 monthly report by Dec 10, 2026." })).toEqual({
       view: "reports",
-      params: { tab: "create", period: "November 2026" },
+      params: { tab: "history", period: "November 2026" },
     });
+  });
+
+  it("prefers the month the reminder carries over the one in its text", () => {
+    const reminder = backend({ type: "Staff Follow-up", title: "Monthly report reminder", message: "Please send your report.", sourceType: "Reports", targetPeriod: "September 2026" });
+    expect(notificationTarget(reminder)).toEqual({ view: "reports", params: { tab: "history", period: "September 2026" } });
   });
 
   it("opens a staff follow-up without a month in Create Reports", () => {
@@ -140,6 +145,7 @@ describe("notificationTargetLabel", () => {
       [{ view: "reports", params: { tab: "create" } }, "Open Create Reports"],
       [{ view: "reports", params: { tab: "history", reportId: "REP-1" } }, "View report"],
       [{ view: "reports", params: { tab: "history" } }, "Open Reports History"],
+      [{ view: "reports", params: { tab: "history", period: "October 2026" } }, "Open October 2026 report"],
       [{ view: "cameras", params: { cameraId: 2 } }, "Open camera"],
       [{ view: "cameras", params: {} }, "Open Camera Setup"],
       [{ view: "tickets", params: { requestId: "request-42" } }, "Open request"],
@@ -166,6 +172,7 @@ describe("carrying the item to its page", () => {
     expect(readNotificationFocus(state, "tickets")).toEqual({ requestId: "request-42" });
     expect(readNotificationFocus(state, "reports")).toBeNull();
     expect(readNotificationFocus(notificationFocusState({ view: "reports", params: { tab: "create", period: "October 2026" } }), "reports")).toEqual({ tab: "create", period: "October 2026" });
+    expect(readNotificationFocus(notificationFocusState({ view: "reports", params: { tab: "history", period: "October 2026" } }), "reports")).toEqual({ tab: "history", period: "October 2026" });
     expect(readNotificationFocus(notificationFocusState({ view: "cameras", params: { cameraId: 4 } }), "cameras")).toEqual({ cameraId: 4 });
     expect(readNotificationFocus({ notificationFocus: { view: "reports", params: { tab: "elsewhere" } } }, "reports")).toBeNull();
     expect(readNotificationFocus({ notificationFocus: { view: "cameras", params: { cameraId: "4" } } }, "cameras")).toEqual({});

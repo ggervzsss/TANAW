@@ -14,11 +14,12 @@ import { getReportDueDay } from "@/shared/utils/reportDueDay";
  * Staff review (where the month's report is in the staff workflow):
  *   Waiting       no report yet: staff are waiting on the enterprise (Submission is Pending or Missing).
  *   Reviewing     a report was sent and awaits the staff decision (stored "Pending Review").
- *   Consolidated  "Ready to Consolidate" (accepted) or "Consolidated" (already in a monthly report).
+ *   Accepted      staff accepted it (stored "Ready to Consolidate"); it is not in a monthly report yet.
+ *   Consolidated  it is in the month's consolidated report (a draft or the final one).
  */
 
 export type SubmissionStatus = "Submitted" | "Pending" | "Missing";
-export type ReviewStatus = "Waiting" | "Reviewing" | "Consolidated";
+export type ReviewStatus = "Waiting" | "Reviewing" | "Accepted" | "Consolidated";
 
 /**
  * Reports for a month are due on this day of the following month unless IT chose another
@@ -30,7 +31,7 @@ export const MONTH_NAMES = ["January", "February", "March", "April", "May", "Jun
 const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export const submissionTone: Record<SubmissionStatus, RecordStatusTone> = { Submitted: "submitted", Pending: "pending", Missing: "missing" };
-export const reviewTone: Record<ReviewStatus, RecordStatusTone> = { Waiting: "waiting", Reviewing: "reviewing", Consolidated: "consolidated" };
+export const reviewTone: Record<ReviewStatus, RecordStatusTone> = { Waiting: "waiting", Reviewing: "reviewing", Accepted: "submitted", Consolidated: "consolidated" };
 
 export function monthIndexOf(month: string) {
   return MONTH_NAMES.findIndex((name) => name.toLowerCase() === month.trim().toLowerCase());
@@ -72,7 +73,8 @@ export function submissionStatus(report: IntakeReport | undefined, month: string
 
 export function reviewStatus(report: Pick<IntakeReport, "status"> | undefined): ReviewStatus {
   if (!report) return "Waiting";
-  if (report.status === "Ready to Consolidate" || report.status === "Consolidated") return "Consolidated";
+  if (report.status === "Ready to Consolidate") return "Accepted";
+  if (report.status === "Consolidated") return "Consolidated";
   return "Reviewing";
 }
 

@@ -83,6 +83,8 @@ async def create_enterprise_notification(
         actor=actor,
         source_type=payload.sourceType,
         source_id=payload.sourceId,
+        target_id=payload.targetId,
+        target_period=payload.targetPeriod,
     )
     await create_activity_log(
         db,

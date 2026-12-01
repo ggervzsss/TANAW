@@ -19,8 +19,9 @@ const ONE_REPORT_PER_MONTH = "A report for October 2026 has already been submitt
 /**
  * `submitted` starts with October 2026 already reported, both on this device and in TANAW.
  * `recoverBackup` starts from an empty device with a format-2 backup of today on the server.
+ * `notifications` are the ones TANAW sends this enterprise, such as a staff reminder.
  */
-async function setup(page: Page, mode: "open_space" | "entrance_exit" | "mixed", submitted = false, recoverBackup = false) {
+async function setup(page: Page, mode: "open_space" | "entrance_exit" | "mixed", submitted = false, recoverBackup = false, notifications: Record<string, unknown>[] = []) {
   let signedIn = false;
   const fixture = fixtures[mode.replaceAll("_", "-")];
   const counting = structuredClone(fixture.counting);
@@ -99,6 +100,9 @@ async function setup(page: Page, mode: "open_space" | "entrance_exit" | "mixed",
       return route.fulfill({ status: uploadAvailable ? 202 : 503, json: uploadAvailable ? {} : { detail: "Offline test" } });
     }
     if (submitted && path.endsWith("/reports/intake")) return route.fulfill({ json: [cloudReport] });
+    if (path.endsWith("/notifications")) return route.fulfill({ json: notifications });
+    const read = /\/notifications\/([^/]+)$/.exec(path);
+    if (read) return route.fulfill({ json: { ...notifications.find((item) => item.id === read[1]), readAt: "2026-11-02T02:05:00Z" } });
     return route.fulfill({ json: [] });
   });
   await mockMlRequest(page, "*", (request) => {
@@ -488,4 +492,57 @@ test("captures Reports for design review", { tag: "@design-capture" }, async ({ 
     await page.getByRole("tab", { name: "Create Reports", exact: true }).click();
     await page.screenshot({ path: `${folder}/reports-create-${theme}.png`, fullPage: true });
   }
+});
+
+/** A staff reminder, as the portal's Remind button sends it. */
+function staffReminder(period: string, due: string) {
+  return {
+    id: `reminder-${period}`,
+    recipientAccountId: user.id,
+    title: "Monthly report reminder",
+    message: `Please send your ${period} monthly report by ${due}.`,
+    type: "Staff Follow-up",
+    severity: "Info",
+    sourceType: "Reports",
+    sourceId: user.enterpriseId,
+    targetId: null,
+    targetPeriod: period,
+    createdBy: "LGU Staff",
+    recipientRole: "enterprise",
+    recipientEnterpriseId: user.enterpriseId,
+    createdAt: "2026-11-02T01:00:00Z",
+    readAt: null,
+  };
+}
+
+test("a staff reminder opens the month's report form, ready to send", async ({ page }, testInfo) => {
+  await setup(page, "mixed", false, false, [staffReminder("October 2026", "Nov 10, 2026")]);
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await expect(page).toHaveURL(/#\/enterprise\/dashboard$/);
+
+  await page.getByRole("button", { name: "Notifications", exact: true }).click();
+  const reminder = page.getByRole("list", { name: "Recent notifications" }).getByRole("button", { name: /Please send your October 2026 monthly report/ });
+  await expect(reminder).toContainText("Open October 2026 report");
+  await reminder.click();
+
+  await expect(page).toHaveURL(/#\/enterprise\/reports$/);
+  await expect(page.getByRole("tab", { name: "Reports History", exact: true })).toHaveAttribute("aria-selected", "true");
+  const form = page.getByRole("dialog", { name: "Review Report Form", exact: true });
+  await expect(form).toBeVisible();
+  await expect(form).toContainText("October 2026");
+  await expect(form.getByRole("button", { name: "Submit Form" })).toBeVisible();
+  for (const theme of ["light", "dark"] as const) {
+    await switchTheme(page, theme);
+    await page.screenshot({ path: testInfo.outputPath(`reminder-opens-form-${theme}.png`), animations: "disabled" });
+  }
+});
+
+test("a reminder for a month this computer has no counts for says so", async ({ page }) => {
+  await setup(page, "mixed", false, false, [staffReminder("August 2026", "Sep 10, 2026")]);
+  await page.getByRole("button", { name: "Notifications", exact: true }).click();
+  await page.getByRole("list", { name: "Recent notifications" }).getByRole("button", { name: /Please send your August 2026 monthly report/ }).click();
+  await expect(page).toHaveURL(/#\/enterprise\/reports$/);
+  await page.clock.fastForward(11_000);
+  await expect(page.getByText("The August 2026 report could not be opened. This computer has no counts for that month.")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Review Report Form", exact: true })).toHaveCount(0);
 });

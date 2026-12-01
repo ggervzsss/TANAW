@@ -175,7 +175,9 @@ export function StaffReportsPage() {
         <ReportActionConfirmDialog
           {...(button.incomplete
             ? { title: INCOMPLETE_SUBMISSIONS_TITLE, message: INCOMPLETE_SUBMISSIONS_MESSAGE, detail: incompleteSubmissionsDetail(progress), confirmLabel: "Proceed", pendingLabel: "Consolidating…" }
-            : { title: "Generate consolidated report?", message: generateConfirmMessage(monthLabel, progress, Boolean(draft)), confirmLabel: "Generate report", pendingLabel: "Generating…" })}
+            : draft
+              ? { title: "Finalize consolidated report?", message: generateConfirmMessage(monthLabel, progress, true), confirmLabel: "Finalize report", pendingLabel: "Finalizing…" }
+              : { title: "Generate consolidated report?", message: generateConfirmMessage(monthLabel, progress), confirmLabel: "Generate report", pendingLabel: "Generating…" })}
           isPending={data.generate.isPending}
           onCancel={() => setIsConfirmOpen(false)}
           onConfirm={() =>
