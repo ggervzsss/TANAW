@@ -97,7 +97,7 @@ elif mode == "on-summary":
     print(f"Data range: {data_range.get('start')} to {data_range.get('end')} (generated {data.get('generatedAt')})")
     print()
     print(f"Desktop sign-in ({sign_in.get('enterpriseName')})")
-    print(f"  Email:          {sign_in.get('email')}")
+    print(f"  Username:       {sign_in.get('username') or sign_in.get('email')}")
     print(f"  Enterprise ID:  {sign_in.get('enterpriseId')}")
     print(f"  Password:       {sign_in.get('password')}")
     print()

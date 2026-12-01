@@ -45,6 +45,7 @@ from app.features.mock_data.calendar import (
 )
 from app.features.mock_data.catalog import (
     DESKTOP_KEY,
+    DESKTOP_LOGIN_ALIAS,
     ENTERPRISES,
     RANGE_START,
 )
@@ -531,6 +532,7 @@ def dataset_summary(
         "generatedAt": marker.generated_at,
         "range": {"start": RANGE_START.isoformat(), "end": manila_today(now).isoformat()},
         "desktopSignIn": {
+            "username": DESKTOP_LOGIN_ALIAS,
             "email": desktop.email,
             "enterpriseId": enterprise_ids[DESKTOP_KEY],
             "password": password,

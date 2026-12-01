@@ -262,8 +262,9 @@ On Windows, use `scripts\mockdata-on.ps1`. The script:
 3. starts live check-ins (`docker compose exec -d backend uv run mock-data feed`): every
    30 seconds each generated place reports its counts through the real check-in path.
 
-It prints the sign-in details. Every generated account, enterprise or LGU, uses the password
-`tanawsanpedro0)` (or `TANAW_MOCK_ACCOUNT_PASSWORD` from the backend's environment, which must
+It prints the sign-in details. Enter `desktop@email.com` to sign in to the desktop app with the
+generated Lolo Uweng Pilgrim Church account. Every generated account, enterprise or LGU, uses
+the password `tanawsanpedro0)` (or `TANAW_MOCK_ACCOUNT_PASSWORD` from the backend's environment, which must
 meet TANAW's password rule). The development accounts in `.env` keep their own passwords. Running it again replaces the dataset as of the new time. It stops without
 changing anything when one of its names or email addresses belongs to an account you
 created, or when Staff already have a consolidated report open for one of its months.
