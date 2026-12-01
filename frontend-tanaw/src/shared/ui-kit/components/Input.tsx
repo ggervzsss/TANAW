@@ -1,4 +1,4 @@
-import { forwardRef, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { forwardRef, type InputHTMLAttributes, type ReactNode } from "react";
 import { cn } from "../lib/cn";
 
 /**
@@ -6,7 +6,7 @@ import { cn } from "../lib/cn";
  * Hover deepens the tint; focus lifts it to the surface colour with an accent edge and a soft halo.
  */
 export const controlClassName =
-  "tanaw-control w-full min-w-0 rounded-tanaw-md border border-(--tanaw-control-border) bg-(--tanaw-control-bg) text-(length:--tanaw-fs-body) text-(--tanaw-text) transition-[border-color,box-shadow,background-color] duration-200 ease-tanaw-out outline-none placeholder:text-(--tanaw-text-placeholder) hover:border-(--tanaw-control-border-hover) hover:bg-(--tanaw-control-bg-hover) focus:border-(--tanaw-accent-ink) focus:bg-(--tanaw-control-bg-focus) focus:shadow-(--tanaw-field-ring) disabled:cursor-not-allowed disabled:border-transparent disabled:bg-(--tanaw-control-disabled) disabled:text-(--tanaw-interactive-disabled-text) aria-invalid:border-(--tanaw-error) aria-invalid:focus:shadow-[0_0_0_4px_rgb(220_38_38/0.12)] motion-reduce:transition-none";
+  "tanaw-control w-full min-w-0 rounded-tanaw-md border border-(--tanaw-control-border) bg-(--tanaw-control-bg) text-(length:--tanaw-fs-body) text-(--tanaw-text) transition-[border-color,box-shadow,background-color] duration-200 ease-tanaw-out outline-hidden placeholder:text-(--tanaw-text-placeholder) hover:border-(--tanaw-control-border-hover) hover:bg-(--tanaw-control-bg-hover) focus:border-(--tanaw-accent-ink) focus:bg-(--tanaw-control-bg-focus) focus:shadow-(--tanaw-field-ring) disabled:cursor-not-allowed disabled:border-transparent disabled:bg-(--tanaw-control-disabled) disabled:text-(--tanaw-interactive-disabled-text) aria-invalid:border-(--tanaw-error) aria-invalid:focus:shadow-[0_0_0_4px_rgb(220_38_38/0.12)] motion-reduce:transition-none";
 
 export type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "size"> & {
   /** Marks the field invalid (red border); Field sets this from its error. */
@@ -36,11 +36,4 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input({ i
       {trailing && <span className="absolute right-2 flex items-center">{trailing}</span>}
     </span>
   );
-});
-
-export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean };
-
-/** A multi-line text field with the same shell as Input. */
-export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(function Textarea({ invalid = false, className, rows = 4, ...props }, ref) {
-  return <textarea ref={ref} rows={rows} aria-invalid={invalid || props["aria-invalid"] || undefined} className={cn(controlClassName, "min-h-20 resize-y px-3 py-2.5 leading-relaxed", className)} {...props} />;
 });

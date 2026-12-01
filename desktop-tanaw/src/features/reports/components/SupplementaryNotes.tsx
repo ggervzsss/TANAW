@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { Textarea } from "../../../ui-kit";
 
 type SupplementaryNotesProps = {
   isReadOnly: boolean;
@@ -15,13 +16,14 @@ export function SupplementaryNotes({ isReadOnly, notes, setNotes }: Supplementar
         <span className="sr-only">Report notes, </span>
         Optional
       </label>
-      <textarea
+      <Textarea
         id={id}
+        rows={3}
         value={notes}
         onChange={(event) => setNotes(event.target.value)}
         disabled={isReadOnly}
         placeholder="Add notes regarding events, closures, or demographic estimates..."
-      ></textarea>
+      />
     </div>
   );
 }

@@ -44,6 +44,10 @@ export type AccountSummary = {
   status: "active" | "inactive";
   isActivated: boolean;
   isProtectedDefault: boolean;
+  /** Whether a profile logo is on record; the image is fetched separately (GET /accounts/enterprises/{id}/display-image). */
+  hasDisplayImage?: boolean;
+  /** Changes with every new logo upload; null when there is none. */
+  displayImageVersion?: string | null;
   profileChangeRequests: AccountProfileChangeRequest[];
   createdAt: string;
   lastLoginAt: string | null;

@@ -683,7 +683,8 @@ a.tanaw-rank-row:hover .tanaw-rank-bar > span {
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border-radius: 12px;
+  /* Concentric with the popover: its 20px radius less its 10px padding and 1px edge. */
+  border-radius: 9px;
   transition: background-color 200ms var(--dash-ease);
 }
 
@@ -712,7 +713,7 @@ a.tanaw-rank-row:hover .tanaw-rank-bar > span {
   position: absolute;
   z-index: 0;
   inset: 0;
-  border-radius: 12px;
+  border-radius: inherit;
   background: var(--tanaw-control-bg-hover);
   pointer-events: none;
 }

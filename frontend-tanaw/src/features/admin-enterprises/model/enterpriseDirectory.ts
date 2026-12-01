@@ -25,6 +25,11 @@ export type EnterpriseRow = {
   portfolio: string | null;
   contact: string | null;
   registeredAt: string | null;
+  /** The enterprise account's id, for requests about the account itself (its logo, its closures). */
+  accountId: string | null;
+  /** Whether the account has a logo on record; the image is fetched on its own, by version. */
+  hasDisplayImage: boolean;
+  displayImageVersion: string | null;
   map: MapEnterprise | undefined;
   account: AccountSummary | undefined;
   camera: CameraStatus;
@@ -83,6 +88,9 @@ function toRow(map: MapEnterprise | undefined, account: AccountSummary | undefin
     portfolio: classification?.portfolioCategory ?? null,
     contact: account?.phone ?? map?.contact ?? account?.email ?? null,
     registeredAt: account?.createdAt ?? null,
+    accountId: account?.id ?? null,
+    hasDisplayImage: Boolean(account?.hasDisplayImage && account.displayImageVersion),
+    displayImageVersion: account?.hasDisplayImage ? (account.displayImageVersion ?? null) : null,
     map,
     account,
     camera: cameraStatusOf(map, now),

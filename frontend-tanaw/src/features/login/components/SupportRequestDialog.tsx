@@ -2,7 +2,7 @@ import type { FormEvent } from "react";
 import { useState } from "react";
 import { AlertCircle, CheckCircle2, Headphones } from "lucide-react";
 import { apiClient } from "@/shared/lib/apiClient";
-import { Spinner } from "@/shared/ui-kit";
+import { Spinner, Textarea } from "@/shared/ui-kit";
 import { getApiErrorMessage, validateRecoveryEmail } from "../utils/authDialog";
 import { AuthDialogShell } from "./AuthDialogShell";
 
@@ -103,8 +103,9 @@ export function SupportRequestDialog({ onClose }: { onClose: () => void }) {
             </label>
             <label className="block">
               <span className="sr-only">Describe the sign-in issue</span>
-              <textarea
+              <Textarea
                 value={message}
+                rows={3}
                 required
                 minLength={10}
                 onChange={(event) => {

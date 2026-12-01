@@ -13,13 +13,33 @@ export const fadeInDown = {
   visible: { opacity: 1, y: 0 },
 } as const;
 
-/** Popovers and menus: a short drop with a slight scale, gone faster than it came. */
+/**
+ * Popovers and menus: a short drop out of the trigger, growing from 97% (never from nothing), gone
+ * faster than it came. Set transform-origin on the panel to the edge that faces its trigger.
+ */
 export const popIn = {
-  initial: { opacity: 0, y: -4, scale: 0.98 },
+  initial: { opacity: 0, y: -4, scale: 0.97 },
   animate: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.18, ease: easeOut } },
-  exit: { opacity: 0, y: -4, scale: 0.98, transition: { duration: 0.12, ease: easeOut } },
+  exit: { opacity: 0, y: -4, scale: 0.97, transition: { duration: 0.12, ease: easeOut } },
   transition: { duration: 0.18, ease: easeOut },
 } as const;
+
+/** popIn for a panel that opens above its trigger: it rises from just below instead of dropping. */
+export const popInUp = {
+  ...popIn,
+  initial: { ...popIn.initial, y: 4 },
+  exit: { ...popIn.exit, y: 4 },
+} as const;
+
+/**
+ * Highlights that move between options (a tab underline, a segment tint, a menu row): a spring with
+ * no overshoot. A second move mid-glide carries the highlight's speed into the next one instead of
+ * stopping and restarting, so quick clicks feel continuous.
+ */
+export const glide = { type: "spring", stiffness: 520, damping: 46, mass: 0.9 } as const;
+
+/** Moves made from the keyboard are not animated: the highlight keeps up with the keys. */
+export const instant = { duration: 0 } as const;
 
 /**
  * Dialog panels: rise out of a soft blur and settle on a gentle spring, so the panel seems to come into

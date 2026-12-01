@@ -105,7 +105,7 @@ export function NoteForItComposer({ request, recipients }: NoteForItComposerProp
         onChange={(event) => changeDraft(event.target.value)}
         aria-describedby={error ? statusId : undefined}
         invalid={Boolean(error)}
-        className="mt-2 min-h-21"
+        className="mt-2"
       />
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Button

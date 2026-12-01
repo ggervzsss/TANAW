@@ -2,7 +2,7 @@ import type { FormEvent } from "react";
 import { useState } from "react";
 import { AlertCircle, CheckCircle2, Headphones } from "lucide-react";
 import { staffApi } from "../../../lib/axios";
-import { Spinner } from "../../../ui-kit";
+import { Spinner, Textarea } from "../../../ui-kit";
 import { getApiErrorMessage, validateRecoveryEmail } from "../utils/auth-dialog";
 import { AuthDialogShell } from "./AuthDialogShell";
 
@@ -87,8 +87,9 @@ export function SupportRequestDialog({ onClose }: { onClose: () => void }) {
               className="tanaw-auth-control"
               placeholder="Your email"
             />
-            <textarea
+            <Textarea
               value={message}
+              rows={3}
               onChange={(event) => {
                 setMessage(event.target.value);
                 clearError();

@@ -31,6 +31,8 @@ function account(id: string, overrides: Partial<Account>): Account {
     status: "active",
     isActivated: true,
     isProtectedDefault: false,
+    hasDisplayImage: false,
+    displayImageVersion: null,
     profileChangeRequests: [],
     createdAt: "2026-10-01T00:00:00Z",
     lastLoginAt: null,

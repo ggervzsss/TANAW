@@ -1,0 +1,304 @@
+/*
+ * Small motions the kit's controls share (DESIGN.md "Motion"): a shake for a field that turns
+ * invalid, tooltips that grow out of their trigger, icons and counts that change in place, larger
+ * press targets for small buttons and disclosures that open to their natural height. Durations and
+ * curves come from the tokens, so prefers-reduced-motion (which shortens them) keeps the state
+ * change and drops the movement; the animations below are also switched off outright there.
+ */
+
+/* ---------- Fields ---------- */
+
+/* A field that turns invalid gives one short shake, as a head shakes "no", and settles. The red
+   edge stays; the movement plays once each time the field becomes invalid. */
+:is(input, select, .tanaw-select-trigger, textarea:not(.tanaw-textarea__input))[aria-invalid="true"] {
+  animation: tanaw-shake 360ms var(--ease-tanaw-in-out);
+}
+
+@keyframes tanaw-shake {
+  20% {
+    translate: -4px 0;
+  }
+
+  40% {
+    translate: 3px 0;
+  }
+
+  60% {
+    translate: -2px 0;
+  }
+
+  80% {
+    translate: 1px 0;
+  }
+}
+
+/* ---------- Multi-line fields (Textarea) ---------- */
+
+/*
+ * The shell is the field: tint, hairline, focus halo and invalid edge, at 12px corners. The text
+ * area sits inside it, transparent, with corners concentric to the shell's (its radius less the
+ * inset and the 1px edge), so its scrollbar and its soft edge fades stay inside the field. The text
+ * area grows with its text (Textarea.tsx) up to a cap that keeps it inside the window, then
+ * scrolls. There is no drag handle, and the scrollbar lane is reserved so the text never re-wraps
+ * when the scrollbar appears.
+ */
+.tanaw-textarea {
+  --textarea-inset: 0.25rem;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  padding: var(--textarea-inset) 0.125rem var(--textarea-inset) var(--textarea-inset);
+  border: 1px solid var(--tanaw-control-border);
+  border-radius: var(--radius-tanaw-md);
+  background: var(--tanaw-control-bg);
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-control);
+  cursor: text;
+  transition:
+    border-color var(--tanaw-duration-base) var(--ease-tanaw-out),
+    background-color var(--tanaw-duration-base) var(--ease-tanaw-out),
+    box-shadow var(--tanaw-duration-base) var(--ease-tanaw-out);
+}
+
+@media (hover: hover) {
+  .tanaw-textarea:not([data-disabled]):hover {
+    border-color: var(--tanaw-control-border-hover);
+  }
+}
+
+.tanaw-textarea:focus-within {
+  border-color: var(--tanaw-accent-ink);
+  outline: 2px solid transparent;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 4px rgb(5 150 105 / 0.15);
+}
+
+.tanaw-textarea[data-invalid] {
+  border-color: var(--tanaw-error);
+}
+
+.tanaw-textarea[data-invalid]:focus-within {
+  box-shadow: 0 0 0 4px rgb(220 38 38 / 0.12);
+}
+
+.tanaw-textarea[data-disabled] {
+  border-color: transparent;
+  background: var(--tanaw-control-disabled);
+  color: var(--tanaw-interactive-disabled-text);
+  cursor: not-allowed;
+}
+
+.tanaw-textarea__input {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  max-height: min(18rem, 50dvh);
+  margin: 0;
+  padding: 0.375rem 0.5rem;
+  border: 0;
+  border-radius: max(0px, calc(var(--radius-tanaw-md) - var(--textarea-inset) - 1px));
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: 1.625;
+  resize: none;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  scroll-padding-block: 0.5rem;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--tanaw-control-border-hover) transparent;
+  transition: height var(--tanaw-duration-fast) var(--ease-tanaw-out);
+}
+
+.tanaw-textarea__input[data-scrolls="true"] {
+  overflow-y: auto;
+}
+
+.tanaw-textarea__input::placeholder {
+  color: var(--tanaw-text-placeholder);
+  transition: opacity var(--tanaw-duration-base) var(--ease-tanaw-out);
+}
+
+.tanaw-textarea:focus-within .tanaw-textarea__input::placeholder {
+  opacity: 0.6;
+}
+
+.tanaw-textarea__input:disabled {
+  cursor: not-allowed;
+}
+
+/* A slim, rounded scrollbar thumb, inset from the field's edge. */
+.tanaw-textarea__input::-webkit-scrollbar {
+  width: 0.625rem;
+}
+
+.tanaw-textarea__input::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.tanaw-textarea__input::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--tanaw-control-border-hover);
+  background-clip: padding-box;
+}
+
+.tanaw-textarea__input::-webkit-scrollbar-thumb:hover {
+  background: var(--tanaw-text-muted);
+  background-clip: padding-box;
+}
+
+/* Soft edges where more text waits past the top or the bottom; the scrollbar lane stays sharp. */
+.tanaw-textarea__input[data-fade-start] {
+  -webkit-mask:
+    linear-gradient(to bottom, transparent, #000 0.875rem) left / calc(100% - 0.625rem) 100% no-repeat,
+    linear-gradient(#000, #000) right / 0.625rem 100% no-repeat;
+  mask:
+    linear-gradient(to bottom, transparent, #000 0.875rem) left / calc(100% - 0.625rem) 100% no-repeat,
+    linear-gradient(#000, #000) right / 0.625rem 100% no-repeat;
+}
+
+.tanaw-textarea__input[data-fade-end] {
+  -webkit-mask:
+    linear-gradient(to top, transparent, #000 0.875rem) left / calc(100% - 0.625rem) 100% no-repeat,
+    linear-gradient(#000, #000) right / 0.625rem 100% no-repeat;
+  mask:
+    linear-gradient(to top, transparent, #000 0.875rem) left / calc(100% - 0.625rem) 100% no-repeat,
+    linear-gradient(#000, #000) right / 0.625rem 100% no-repeat;
+}
+
+.tanaw-textarea__input[data-fade-start][data-fade-end] {
+  -webkit-mask:
+    linear-gradient(to bottom, transparent, #000 0.875rem, #000 calc(100% - 0.875rem), transparent) left / calc(100% - 0.625rem) 100% no-repeat,
+    linear-gradient(#000, #000) right / 0.625rem 100% no-repeat;
+  mask:
+    linear-gradient(to bottom, transparent, #000 0.875rem, #000 calc(100% - 0.875rem), transparent) left / calc(100% - 0.625rem) 100% no-repeat,
+    linear-gradient(#000, #000) right / 0.625rem 100% no-repeat;
+}
+
+/* The dark theme paints every textarea as a field (theme.css); inside the shell the text area stays
+   clear, so the shell alone shows the field and its focus. */
+html.dark .tanaw-textarea .tanaw-textarea__input,
+html.dark .tanaw-textarea .tanaw-textarea__input:is(:focus, :disabled, [readonly]) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Turning invalid: the whole field gives one short shake (Fields, above). */
+.tanaw-textarea[data-invalid] {
+  animation: tanaw-shake 360ms var(--ease-tanaw-in-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tanaw-textarea[data-invalid] {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .tanaw-textarea__input {
+    -webkit-mask: none !important;
+    mask: none !important;
+  }
+}
+
+/* ---------- Tooltips ---------- */
+
+/* A tooltip grows out of its trigger (its transform-origin faces the trigger), from 97% and a few
+   pixels toward it. Once one is open the next shows at once, without this entrance. */
+.tanaw-info-tooltip {
+  animation: tanaw-tooltip-in var(--tanaw-duration-fast) var(--ease-tanaw-out) both;
+}
+
+.tanaw-info-tooltip[data-instant] {
+  animation: none;
+}
+
+@keyframes tanaw-tooltip-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--tooltip-enter-y, 4px);
+    scale: var(--tanaw-enter-scale);
+  }
+}
+
+/* ---------- Swaps in place ---------- */
+
+/*
+ * An icon that swaps for another in the same spot (show and hide password, light and dark) cross-
+ * fades through a soft blur rather than blinking. The icons named here swap by themselves; anything
+ * else can opt in with .tanaw-icon-swap on the element that is replaced.
+ */
+.tanaw-icon-swap,
+button > :is(.lucide-eye, .lucide-eye-off, .lucide-sun, .lucide-moon) {
+  animation: tanaw-icon-swap var(--tanaw-duration-base) var(--ease-tanaw-out);
+}
+
+@keyframes tanaw-icon-swap {
+  from {
+    opacity: 0;
+    scale: var(--tanaw-enter-scale);
+    filter: blur(3px);
+  }
+}
+
+/* A count that changes rolls the new figure up into place instead of swapping it in a blink. */
+.tanaw-roll {
+  display: inline-block;
+  animation: tanaw-roll-in var(--tanaw-duration-base) var(--ease-tanaw-out);
+}
+
+@keyframes tanaw-roll-in {
+  from {
+    opacity: 0;
+    translate: 0 0.35em;
+    filter: blur(2px);
+  }
+}
+
+/* ---------- Small targets ---------- */
+
+/* A small icon button keeps its look but takes presses from a 40px square around it, so it is
+   easy to hit (Fitts's law). The element must be positioned (relative or absolute); use it where
+   neighbours are at least that far apart. */
+.tanaw-hit-area::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 2.5rem);
+  height: max(100%, 2.5rem);
+  translate: -50% -50%;
+  content: "";
+}
+
+/* ---------- Disclosures ---------- */
+
+/* A <details> opens and closes to its natural height instead of jumping. */
+details {
+  interpolate-size: allow-keywords;
+}
+
+details::details-content {
+  block-size: 0;
+  overflow-y: clip;
+  transition:
+    block-size var(--tanaw-duration-base) var(--ease-tanaw-in-out),
+    content-visibility var(--tanaw-duration-base) allow-discrete;
+}
+
+details[open]::details-content {
+  block-size: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(input, select, .tanaw-select-trigger, textarea:not(.tanaw-textarea__input))[aria-invalid="true"],
+  .tanaw-info-tooltip,
+  .tanaw-icon-swap,
+  button > :is(.lucide-eye, .lucide-eye-off, .lucide-sun, .lucide-moon),
+  .tanaw-roll {
+    animation: none;
+  }
+}

@@ -151,32 +151,12 @@
   text-align: start;
   cursor: pointer;
 }
-.camera-list-item::before {
-  /* The selection mark: a short Civic Green bar that grows in on selection. */
-  position: absolute;
-  top: 0.875rem;
-  bottom: 0.875rem;
-  left: 0;
-  width: 0.1875rem;
-  border-radius: 3px;
-  background: var(--tanaw-action);
-  content: "";
-  opacity: 0;
-  transform: scaleY(0.4);
-  transition:
-    opacity 200ms ease,
-    transform 260ms var(--camera-ease);
-}
 /* Hover is read from the row, so pointing at the delete button keeps the row tinted. */
 .camera-list-row:hover .camera-list-item {
   background: var(--tanaw-interactive-hover-bg);
 }
 .camera-list-item[aria-pressed="true"] {
   background: var(--tanaw-interactive-selected-bg);
-}
-.camera-list-item[aria-pressed="true"]::before {
-  opacity: 1;
-  transform: none;
 }
 .camera-list-row:hover .camera-list-item[aria-pressed="true"] {
   background: var(--tanaw-interactive-active-bg);
@@ -198,8 +178,8 @@
   background: var(--tanaw-surface);
   color: var(--tanaw-text-secondary);
   transition:
-    color 180ms ease,
-    border-color 180ms ease;
+    color var(--tanaw-duration-fast) var(--ease-tanaw-out),
+    border-color var(--tanaw-duration-fast) var(--ease-tanaw-out);
 }
 .camera-list-item[aria-pressed="true"] .camera-list-glyph {
   border-color: var(--tanaw-interactive-hover-border);
@@ -430,6 +410,7 @@
   align-self: start;
   min-width: 0;
   max-height: max(18rem, 100cqh);
+  container-type: inline-size;
 }
 .camera-preview-toolbar {
   flex: none;
@@ -454,13 +435,20 @@
   padding-inline: 0;
 }
 .camera-preview-frame {
-  /* The flex column fits the toolbar, notices, and full-width stage within the available height. */
+  /*
+   * A 16:9 picture plus the room the controls row above it used to take: the controls now ride
+   * inside the stage, so the stage keeps that height (the row, and Live Metrics beside it, keep
+   * theirs) and the picture is never smaller; the controls sit over the band above it. The flex
+   * column still lets it shrink to the available height.
+   */
   flex: 0 1 auto;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  height: calc(100cqw * 9 / 16 + 3.625rem);
   min-height: 13rem;
 }
 .camera-preview-frame > .camera-video-preview {
+  /* Its paused and connecting panels stack inside it, under the overlay toolbar. */
+  isolation: isolate;
   min-height: 0;
   border-color: color-mix(in srgb, var(--tanaw-text) 14%, transparent);
   border-radius: var(--radius-tanaw-xl);
@@ -468,6 +456,121 @@
 }
 .camera-preview-frame .camera-preview-state :is(.camera-preview-state-brand, .camera-preview-state-footer) {
   display: none;
+}
+
+/*
+ * The preview's controls as an overlay toolbar along the stage's upper edge, as in a video player,
+ * so the stage starts level with Live Metrics and gives the picture the room the toolbar row took.
+ * Two small chips of dark frosted glass (the label on the left, the controls on the right) over a
+ * soft shade, so they read over bright or dark footage. Corners are concentric: each chip's radius
+ * is the stage's less the inset, and each button's is the chip's less its padding and edge.
+ * At rest they stay in view, dimmed, so Start Camera and Fullscreen are always there; pointing at the
+ * stage or focusing a control brings them to full strength. While the camera is live they also dim
+ * again a moment after the pointer stops moving, so the picture leads.
+ */
+.camera-preview-frame {
+  --overlay-inset: 0.5rem;
+  --overlay-pad: 0.1875rem;
+  --overlay-radius: max(0px, calc(var(--radius-tanaw-xl) - var(--overlay-inset)));
+  position: relative;
+}
+.camera-preview-frame::after {
+  position: absolute;
+  inset: 1px 1px auto;
+  z-index: 5;
+  height: 5.5rem;
+  border-radius: calc(var(--radius-tanaw-xl) - 1px) calc(var(--radius-tanaw-xl) - 1px) 0 0;
+  background: linear-gradient(to bottom, rgb(2 10 7 / 0.42), rgb(2 10 7 / 0));
+  content: "";
+  opacity: 0.6;
+  pointer-events: none;
+  transition: opacity var(--tanaw-duration-base) var(--ease-tanaw-out);
+}
+.camera-preview-toolbar.camera-preview-overlay {
+  position: absolute;
+  inset: var(--overlay-inset) var(--overlay-inset) auto;
+  z-index: 6;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  padding: 0;
+  opacity: 0.66;
+  pointer-events: none;
+  transition: opacity var(--tanaw-duration-slow) var(--ease-tanaw-out);
+}
+/* Pointing at the stage or focusing a control: full strength, quickly. */
+.camera-preview-frame:is(:hover, :focus-within) .camera-preview-overlay,
+.camera-preview-frame:is(:hover, :focus-within)::after {
+  opacity: 1;
+  transition-duration: var(--tanaw-duration-fast);
+}
+.camera-overlay-chip {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  padding: var(--overlay-pad);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: var(--overlay-radius);
+  background: rgb(6 20 14 / 0.52);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  color: #f1f5f4;
+  box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.45);
+  pointer-events: auto;
+}
+.camera-preview-toolbar h4.camera-overlay-chip {
+  gap: 0.5rem;
+  min-height: calc(2.125rem + 2 * var(--overlay-pad) + 2px);
+  padding-inline: 0.75rem 0.875rem;
+  overflow: hidden;
+  color: #f1f5f4;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.camera-preview-toolbar h4.camera-overlay-chip svg {
+  color: #6ee7b7;
+}
+.camera-preview-overlay .camera-preview-actions {
+  flex-wrap: nowrap;
+  gap: 0.25rem;
+}
+.camera-preview-overlay .tanaw-button {
+  border-radius: max(0px, calc(var(--overlay-radius) - var(--overlay-pad) - 1px));
+}
+.camera-preview-overlay .tanaw-button[data-variant="secondary"] {
+  border-color: transparent;
+  background: rgb(255 255 255 / 0.1);
+  color: #f1f5f4;
+  box-shadow: none;
+}
+.camera-preview-overlay .tanaw-button[data-variant="secondary"]:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.2);
+}
+.camera-preview-overlay .tanaw-button[data-variant="primary"] {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+}
+.camera-preview-overlay .tanaw-button:focus-visible {
+  outline-color: #5eead4;
+  outline-offset: 2px;
+}
+/* Live, with the pointer resting on the picture: the controls dim back (slower than they return)
+   and the pointer hides. A chip the pointer is on, or keyboard focus, keeps them at full strength. */
+.camera-preview-frame[data-overlay-idle]:not(:focus-within) .camera-preview-overlay:not(:hover),
+.camera-preview-frame[data-overlay-idle]:not(:focus-within)::after {
+  opacity: 0.66;
+  transition-duration: var(--tanaw-duration-slow);
+}
+.camera-preview-frame[data-overlay-idle]:not(:focus-within):not(:has(.camera-preview-overlay:hover)) {
+  cursor: none;
+}
+@media (forced-colors: active) {
+  .camera-preview-frame::after {
+    display: none;
+  }
+  .camera-overlay-chip {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
 }
 .camera-preview-surface:fullscreen {
   width: 100%;
@@ -478,14 +581,94 @@
 }
 .camera-preview-surface:fullscreen .camera-preview-frame {
   flex: 1;
+  height: auto;
   aspect-ratio: auto;
   min-height: 0;
 }
+/*
+ * Camera issues, anchored inside the stage along its lower edge: a compact line of the same dark
+ * glass as the controls, with a red mark, the plain message (two lines at most; the whole of it on
+ * hover) and, for a service problem, Retry. Being inside the stage, it never pushes the stage down
+ * or out of line with Live Metrics, and it sits clear of the controls along the top.
+ */
 .camera-preview-notices {
+  position: absolute;
+  right: var(--overlay-inset);
+  bottom: var(--overlay-inset);
+  left: var(--overlay-inset);
+  z-index: 6;
   display: grid;
+  justify-items: start;
+  gap: 0.375rem;
+  pointer-events: none;
+  animation: camera-notice-in var(--tanaw-duration-base) var(--ease-tanaw-out) backwards;
+}
+.camera-preview-notices > * {
+  max-width: min(36rem, 100%);
+  pointer-events: auto;
+}
+.camera-preview-issue {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: calc(2.125rem + 2 * var(--overlay-pad) + 2px);
+  margin: 0;
+  padding: var(--overlay-pad) var(--overlay-pad) var(--overlay-pad) 0.75rem;
+  border: 1px solid rgb(252 165 165 / 0.22);
+  border-radius: var(--overlay-radius);
+  background: rgb(28 10 10 / 0.58);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  backdrop-filter: blur(14px) saturate(1.3);
+  color: #fdecec;
+  font-size: 0.8125rem;
+  font-weight: 550;
+  line-height: 1.4;
+  box-shadow: 0 6px 18px -8px rgb(0 0 0 / 0.45);
+}
+.camera-preview-issue > svg {
   flex: none;
-  gap: 0.5rem;
-  padding-bottom: 0.75rem;
+  color: #fca5a5;
+}
+.camera-preview-issue-text {
+  display: -webkit-box;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  padding-block: 0.375rem;
+  padding-inline-end: 0.5rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.camera-preview-issue .tanaw-button {
+  border-radius: max(0px, calc(var(--overlay-radius) - var(--overlay-pad) - 1px));
+}
+.camera-preview-issue .tanaw-button[data-variant="secondary"] {
+  border-color: transparent;
+  background: rgb(255 255 255 / 0.1);
+  color: #fdecec;
+  box-shadow: none;
+}
+.camera-preview-issue .tanaw-button[data-variant="secondary"]:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.2);
+}
+@keyframes camera-notice-in {
+  from {
+    opacity: 0;
+    translate: 0 0.375rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .camera-preview-notices {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .camera-preview-issue {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
 }
 .camera-preview-feedback {
   display: flex;
@@ -1079,8 +1262,8 @@ html.dark .camera-live-metrics {
   font-weight: 600;
   line-height: 1.3;
   transition:
-    background-color 180ms ease,
-    color 180ms ease;
+    background-color var(--tanaw-duration-fast) var(--ease-tanaw-out),
+    color var(--tanaw-duration-fast) var(--ease-tanaw-out);
 }
 .camera-settings-body [role="tab"] svg {
   width: 18px;
@@ -1387,8 +1570,8 @@ html.dark .camera-settings .connection-status + div input {
   border-radius: 14px;
   background: transparent;
   transition:
-    background-color 180ms ease,
-    border-color 180ms ease;
+    background-color var(--tanaw-duration-fast) var(--ease-tanaw-out),
+    border-color var(--tanaw-duration-fast) var(--ease-tanaw-out);
 }
 .camera-settings .counting-method:hover {
   border-color: var(--tanaw-control-border-hover);
@@ -1573,7 +1756,7 @@ html.dark .camera-settings .connection-status + div input {
   border-radius: 10px;
   font-size: 0.8125rem;
   font-weight: 600;
-  transition: background-color 180ms ease, color 180ms ease;
+  transition: background-color var(--tanaw-duration-fast) var(--ease-tanaw-out), color var(--tanaw-duration-fast) var(--ease-tanaw-out);
 }
 .camera-system-status-meta {
   margin-top: 8px;
@@ -1627,12 +1810,6 @@ html.dark .enterprise-shell .camera-management .camera-settings-body [role="tab"
 }
 html.dark .camera-management .camera-settings-tab-indicator {
   background: var(--theme-accent-tint, var(--tanaw-selected-bg));
-}
-html.dark .camera-management .camera-settings-tab-indicator::before {
-  background: var(--tanaw-accent-ink);
-}
-html.dark .camera-management .camera-list-item::before {
-  background: var(--tanaw-accent-ink);
 }
 html.dark .camera-management .camera-preview-frame > .camera-video-preview {
   border-color: rgb(174 188 201 / 0.14);
@@ -1727,10 +1904,10 @@ body:has(.camera-dialog) [aria-label="Current system issues"] {
 .camera-dialog button,
 .camera-management button {
   transition:
-    background-color 180ms ease,
-    border-color 180ms ease,
-    box-shadow 180ms ease,
-    color 180ms ease;
+    background-color var(--tanaw-duration-fast) var(--ease-tanaw-out),
+    border-color var(--tanaw-duration-fast) var(--ease-tanaw-out),
+    box-shadow var(--tanaw-duration-fast) var(--ease-tanaw-out),
+    color var(--tanaw-duration-fast) var(--ease-tanaw-out);
 }
 .camera-dialog button:focus-visible,
 .camera-management button:focus-visible {
@@ -2406,7 +2583,8 @@ body:has(.camera-dialog) [aria-label="Current system issues"] {
   color: var(--tanaw-success-text);
 }
 
-/* Sections list: text rows; the chosen one is a soft tint with a short green bar that glides. */
+/* Sections list: text rows; the chosen one is a soft green tint that glides between rows, with no
+   bar down its side (as macOS and Fluent sidebars mark the current item). */
 .camera-management .camera-settings-body {
   grid-template-columns: clamp(184px, 21%, 204px) minmax(0, 1fr);
 }
@@ -2443,13 +2621,8 @@ body:has(.camera-dialog) [aria-label="Current system issues"] {
   opacity: 1;
 }
 .camera-management .camera-settings-tab-indicator {
-  background: color-mix(in srgb, var(--tanaw-accent-ink) 9%, transparent);
-}
-.camera-management .camera-settings-tab-indicator::before {
-  display: block;
-  top: 10px;
-  bottom: 10px;
-  width: 3px;
+  background: color-mix(in srgb, var(--tanaw-accent-ink) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tanaw-accent-ink) 7%, transparent);
 }
 
 /* The form column: one readable measure, the section heading a step above its fields. */

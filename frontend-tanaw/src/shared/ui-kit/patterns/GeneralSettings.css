@@ -183,21 +183,14 @@
   outline-offset: 2px;
 }
 
-/* The current-section tint and its green bar glide to whichever section is chosen. */
+/* The current section is a soft green tint that glides to whichever section is chosen; no bar
+   down its side. */
 .tanaw-settings-link-highlight {
   position: absolute;
   inset: 0;
   z-index: 0;
   border-radius: var(--settings-radius);
   background: var(--tanaw-selected-bg);
-}
-.tanaw-settings-link-highlight::before {
-  position: absolute;
-  inset: 0.7rem auto 0.7rem 0;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--tanaw-accent-ink);
-  content: "";
 }
 
 /* ---------- Section panel ---------- */
@@ -398,6 +391,14 @@
 .tanaw-account-field-reveal:disabled {
   cursor: default;
   opacity: 0.45;
+}
+/* A finger gets a 44px target for show and hide password. */
+@media (pointer: coarse) {
+  .tanaw-account-field-reveal {
+    width: 2.75rem;
+    height: 2.75rem;
+    right: 0.125rem;
+  }
 }
 
 .tanaw-account-field-error,
@@ -691,7 +692,8 @@ body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice 
   position: absolute;
   inset: -5px;
   border: 2px solid var(--tanaw-accent-ink);
-  border-radius: 17px;
+  /* Concentric with the preview it rings: the preview's radius plus the gap out to the ring. */
+  border-radius: calc(var(--settings-radius) + 5px);
   pointer-events: none;
 }
 
@@ -714,8 +716,9 @@ body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice 
     translate var(--tanaw-duration-base) var(--settings-ease),
     box-shadow var(--tanaw-duration-base) var(--settings-ease);
 }
+/* The mini panels are concentric with the preview: its radius less its 0.5rem padding. */
 .tanaw-theme-preview > span {
-  border-radius: 5px;
+  border-radius: max(0px, calc(var(--settings-radius) - 0.5rem));
   background: var(--preview-card);
 }
 .tanaw-theme-preview > span:first-child {
@@ -1132,9 +1135,6 @@ body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice 
   .tanaw-settings-link-highlight {
     border-radius: 999px;
   }
-  .tanaw-settings-link-highlight::before {
-    display: none;
-  }
   .tanaw-settings-panel-header {
     padding-top: 1.25rem;
   }
@@ -1347,5 +1347,20 @@ body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice 
     background-image: none;
     background-color: var(--tanaw-skeleton-shine);
     animation: settings-skeleton-breathe 2.4s ease-in-out infinite;
+  }
+}
+
+/* Touch screens have no hover: nothing stays lifted or nudged after a tap. */
+@media (hover: none) {
+  .tanaw-settings-return:hover > svg,
+  .tanaw-settings-upload-control:hover {
+    translate: none;
+  }
+
+  .tanaw-theme-option:hover .tanaw-theme-preview {
+    translate: none;
+    box-shadow:
+      inset 0 0 0 1px var(--tanaw-border-soft),
+      0 1px 2px rgb(16 36 27 / 0.06);
   }
 }

@@ -79,9 +79,12 @@ has a stated reason not to (an official DOT form, for example).
 - **Spacing.** A 4px base, used in steps of 4 and 8 (8, 12, 16, 24, 32, 48). Rows keep at least
   12px clear of a scrollbar, and the scrollbar lane is reserved so content never shifts.
 - **Soft edges.** Radii 8 (chips), 12 (controls, rows, hover tints), 16 (dialogs, previews),
-  20–24 (hero surfaces). Shadows are soft and rare.
+  20–24 (hero surfaces). Shadows are soft and rare. Nested corners are concentric: a rounded
+  element inside a padded rounded container takes the container's radius minus the padding (and
+  edge) between them, never below 0 (`rounded-concentric` in each app's tokens).
 - **Quiet interaction.** Rows and options tint on hover (`--tanaw-control-hover`) and take the
-  green tint (`--tanaw-selected-bg`) when chosen. A selection highlight glides between options
+  green tint (`--tanaw-selected-bg`) when chosen, never a bar down their side. Hover lifts and
+  nudges are for pointers only (`@media (hover: hover)`); touch screens get no stuck hover. A selection highlight glides between options
   rather than jumping. Radio choices are rows with a dot, not tiles.
 - **Tinted controls.** Fields, dropdown triggers and quiet buttons are a soft translucent tint
   (`--tanaw-control-bg`), never white boxes on the page. On focus a field lifts to the surface
@@ -97,7 +100,11 @@ has a stated reason not to (an official DOT form, for example).
 - **Loading.** Content that loads shows a skeleton in its own shape, with the shared calm
   shimmer; fast loads show no placeholder at all. Never a bare spinner for page content.
 - **Motion.** 150–260ms on `cubic-bezier(0.2, 0.8, 0.2, 1)`; a section fades up a few pixels when
-  it changes; live values glide to new readings. `prefers-reduced-motion` turns movement off
+  it changes; live values glide to new readings. Pressed controls settle to 97% in 100ms; menus,
+  popovers and tooltips grow from 97% (never from nothing) out of the edge facing their trigger;
+  highlights that move between options ride a spring; once one tooltip is open the next shows at
+  once. Typing, arrow-key moves and other frequent actions are not animated, and a theme change
+  switches at once or in one whole-page crossfade. `prefers-reduced-motion` turns movement off
   and keeps state changes.
 - **Usability.** Nielsen's heuristics guide each screen: the system says what it is doing (live
   tags, saving status), uses the user's words, keeps actions reversible (Cancel, Back), stays

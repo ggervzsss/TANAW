@@ -24,8 +24,8 @@ export function TopbarNavigation({ activeId, children, ...navProps }: Navigation
       const width = (labelRect.width / scale) * 0.8;
       const x = (labelRect.left + labelRect.width / 2 - navRect.left) / scale - width / 2;
       const y = (labelRect.bottom - navRect.top) / scale + 4;
-      underline.style.transform = `translate(${x}px, ${y}px)`;
-      underline.style.width = `${width}px`;
+      // Width by scaleX of the 100px bar (TopbarNavigation.css), so the glide stays on the compositor.
+      underline.style.transform = `translate(${x}px, ${y}px) scaleX(${width / 100})`;
     };
     position();
     if (typeof ResizeObserver === "undefined") return;

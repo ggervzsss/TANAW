@@ -1,5 +1,6 @@
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { useId, useRef, useState } from "react";
+import { Button } from "../components/Button";
 import { cn } from "../lib/cn";
 import {
   DATE_RANGE_PRESETS,
@@ -110,7 +111,7 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
         aria-labelledby={label ? `${labelId} ${titleId}-value` : undefined}
         onClick={() => (open ? close() : openPicker())}
         className={cn(
-          "tanaw-picker-trigger inline-flex max-w-full items-center gap-2 border font-medium text-(--tanaw-text) outline-none transition-[border-color,background-color,box-shadow,scale] duration-200 ease-tanaw-out focus-visible:border-(--tanaw-accent-ink) focus-visible:shadow-(--tanaw-field-ring) active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
+          "tanaw-picker-trigger inline-flex max-w-full items-center gap-2 border font-medium text-(--tanaw-text) outline-hidden transition-[border-color,background-color,box-shadow,scale] duration-200 ease-tanaw-out focus-visible:border-(--tanaw-accent-ink) focus-visible:shadow-(--tanaw-field-ring) active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
           variant === "pill"
             ? "h-10 max-w-64 rounded-full border-transparent pointer-coarse:h-11 bg-(--tanaw-control-bg) px-4 text-(length:--tanaw-fs-meta) hover:bg-(--tanaw-control-bg-hover)"
             : "h-11 w-full min-w-0 rounded-tanaw-md sm:min-w-56 border-(--tanaw-control-border) bg-(--tanaw-control-bg) px-3.5 text-(length:--tanaw-fs-body) hover:border-(--tanaw-control-border-hover) hover:bg-(--tanaw-control-bg-hover)",
@@ -149,7 +150,7 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
                   aria-pressed={range.preset === preset.value}
                   onClick={() => choosePreset(preset.value)}
                   className={cn(
-                    "h-10 rounded-lg px-2.5 text-left text-[0.9375rem] font-semibold transition-colors pointer-coarse:h-11 max-sm:px-3.5",
+                    "h-10 rounded-tanaw-sm px-2.5 text-left text-[0.9375rem] font-semibold transition-colors duration-150 ease-tanaw-out pointer-coarse:h-11 max-sm:px-3.5",
                     range.preset === preset.value ? "bg-(--tanaw-action) text-(--tanaw-on-action)" : "text-(--tanaw-text-secondary) hover:bg-(--tanaw-control-hover) hover:text-(--tanaw-text)",
                   )}
                 >
@@ -193,14 +194,14 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
                       aria-label={parseIsoDate(cell.iso).toLocaleDateString("en-PH", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
                       onClick={() => pickDay(cell.iso)}
                       className={cn(
-                        "h-10 text-(length:--tanaw-fs-meta) font-semibold tabular-nums transition-shadow pointer-coarse:h-11",
+                        "h-10 text-(length:--tanaw-fs-meta) font-semibold tabular-nums transition-[box-shadow,background-color] duration-150 ease-tanaw-out pointer-coarse:h-11",
                         disabled && "cursor-default text-(--tanaw-interactive-disabled-text) opacity-70",
-                        !disabled && !isEdge && "rounded-lg hover:shadow-[inset_0_0_0_1.5px_var(--tanaw-action)]",
+                        !disabled && !isEdge && "rounded-tanaw-sm hover:shadow-[inset_0_0_0_1.5px_var(--tanaw-action)]",
                         inBand && "rounded-none bg-(--tanaw-range-band)",
-                        roundStart && "rounded-l-lg",
-                        roundEnd && "rounded-r-lg",
-                        isEdge && cell.inMonth && "rounded-lg bg-(--tanaw-action) text-(--tanaw-on-action)",
-                        cell.iso === todayIso && !isEdge && "rounded-lg shadow-[inset_0_0_0_1.5px_var(--tanaw-action)]",
+                        roundStart && "rounded-l-tanaw-sm",
+                        roundEnd && "rounded-r-tanaw-sm",
+                        isEdge && cell.inMonth && "rounded-tanaw-sm bg-(--tanaw-action) text-(--tanaw-on-action)",
+                        cell.iso === todayIso && !isEdge && "rounded-tanaw-sm shadow-[inset_0_0_0_1.5px_var(--tanaw-action)]",
                       )}
                     >
                       {cell.inMonth ? cell.day : ""}
@@ -222,12 +223,12 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
               <p className="mt-0.5 text-(length:--tanaw-fs-meta) text-(--tanaw-text-muted)">{rangeNote(range, today)}</p>
             </div>
             <div className="flex gap-2 max-sm:w-full">
-              <button type="button" onClick={() => close()} className="h-10 rounded-full border border-(--tanaw-border) px-4 text-(length:--tanaw-fs-meta) font-semibold hover:bg-(--tanaw-control-hover) pointer-coarse:h-11 max-sm:flex-1">
+              <Button variant="secondary" size="sm" onClick={() => close()} className="max-sm:flex-1">
                 Cancel
-              </button>
-              <button type="button" onClick={apply} className="h-10 rounded-full bg-(--tanaw-action) px-4 text-(length:--tanaw-fs-meta) font-semibold text-(--tanaw-on-action) hover:bg-(--tanaw-action-hover) pointer-coarse:h-11 max-sm:flex-1">
+              </Button>
+              <Button size="sm" onClick={apply} className="max-sm:flex-1">
                 Apply
-              </button>
+              </Button>
             </div>
           </div>
         </div>
@@ -236,8 +237,9 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
   );
 }
 
+/* Previous and next month: quiet tinted squares like the kit's other quiet controls, not bordered boxes. */
 const navButtonClass =
-  "grid size-9 place-items-center rounded-[10px] pointer-coarse:size-11 border border-(--tanaw-border) text-(--tanaw-text-secondary) hover:bg-(--tanaw-control-hover) disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
+  "grid size-9 place-items-center rounded-tanaw-sm pointer-coarse:size-11 bg-(--tanaw-control-bg) text-(--tanaw-text-secondary) transition-[background-color,color,scale] duration-150 ease-tanaw-out hover:bg-(--tanaw-control-bg-hover) hover:text-(--tanaw-text) active:scale-(--tanaw-press-scale) disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-(--tanaw-control-bg) disabled:active:scale-100 motion-reduce:transition-none";
 
 function monthOf(iso: string) {
   const date = parseIsoDate(iso);

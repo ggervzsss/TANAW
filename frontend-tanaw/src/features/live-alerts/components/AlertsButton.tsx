@@ -22,7 +22,7 @@ export function AlertsButton({ dashboardPath, className }: { dashboardPath: stri
         aria-label={`Alerts: ${alertCountLabel(count)}`}
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className={cn("relative flex h-11 w-11 items-center justify-center rounded-full border shadow-sm backdrop-blur-md transition hover:-translate-y-0.5 hover:shadow-lg", className)}
+        className={cn("relative flex h-11 w-11 items-center justify-center rounded-full border shadow-sm backdrop-blur-md transition hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 hover:shadow-lg", className)}
       >
         <TriangleAlert size={18} aria-hidden="true" />
         {count > 0 && (

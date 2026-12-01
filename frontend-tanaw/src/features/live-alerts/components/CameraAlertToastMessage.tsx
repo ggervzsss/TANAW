@@ -12,7 +12,7 @@ export function CameraAlertToastMessage({ alert, since, onViewOnMap, linkLabel =
       <button
         type="button"
         onClick={onViewOnMap}
-        className="mt-1 inline-flex min-h-7 items-center rounded-sm text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-accent-ink) underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)"
+        className="tanaw-hit-area relative mt-1 inline-flex min-h-7 items-center rounded-sm text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-accent-ink) underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)"
       >
         {linkLabel}
       </button>

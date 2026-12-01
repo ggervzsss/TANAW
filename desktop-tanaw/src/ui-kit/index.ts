@@ -15,6 +15,7 @@ export { ModalPortal, type ModalPortalProps } from "./components/ModalPortal";
 export { Select, type SelectOption, type SelectProps } from "./components/Select";
 export { Skeleton, SkeletonLine, SkeletonText, Spinner, type SkeletonLineProps, type SkeletonProps, type SkeletonTextProps, type SpinnerProps } from "./components/Spinner";
 export { Switch, type SwitchProps } from "./components/Switch";
+export { Textarea, type TextareaProps } from "./components/Textarea";
 export { Tooltip, type TooltipProps } from "./components/Tooltip";
 
 // Patterns

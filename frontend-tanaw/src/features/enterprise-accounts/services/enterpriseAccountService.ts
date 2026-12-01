@@ -24,6 +24,35 @@ export async function updateEnterpriseAccount(accountId: string, payload: Update
   return response.data;
 }
 
+/** The logo formats the profile upload accepts; anything else is not shown. */
+const DISPLAY_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+
+/** One upload of an enterprise's logo: the key changes with the version, so a new upload loads afresh. */
+export function enterpriseDisplayImageQueryKey(accountId: string, version: string) {
+  return [...enterpriseAccountsQueryKey, accountId, "display-image", version];
+}
+
+/**
+ * The enterprise's profile logo (uploaded on the desktop app) as an image blob. It goes through the
+ * authenticated client because an <img src> cannot send the sign-in token; the version names the
+ * upload in the address so a cached older logo is never reused.
+ */
+export async function fetchEnterpriseDisplayImage(accountId: string, version: string) {
+  const response = await apiClient.get<Blob>(`/accounts/enterprises/${encodeURIComponent(accountId)}/display-image`, {
+    params: { v: version },
+    responseType: "blob",
+  });
+  const header = response.headers["content-type"];
+  if (!DISPLAY_IMAGE_TYPES.has(mediaTypeOf(response.data.type || (typeof header === "string" ? header : "")))) {
+    throw new Error("The enterprise logo is not a supported image.");
+  }
+  return response.data;
+}
+
+function mediaTypeOf(value: string) {
+  return value.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+}
+
 export async function searchEnterpriseLocations(query: string, signal?: AbortSignal) {
   const response = await apiClient.get<EnterpriseLocationSuggestion[]>("/accounts/enterprises/location-suggestions", {
     params: { query },

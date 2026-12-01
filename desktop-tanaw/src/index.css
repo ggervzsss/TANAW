@@ -2,6 +2,8 @@
 /* TANAW design tokens (see DESIGN.md at the repository root). */
 @import "./styles/tokens.css";
 @import "./ui-kit/patterns/MetricStrip.css";
+/* Shared control motion: invalid-field shake, tooltip entrance, swaps in place, hit areas. */
+@import "./ui-kit/components/Controls.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -56,7 +58,7 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-:where(a[href], button, input, select, textarea, summary, [role="button"]):focus-visible {
+:where(a[href], button, input, select, textarea, summary, [role="button"], [tabindex]:not([tabindex="-1"])):focus-visible {
   outline: 2px solid var(--tanaw-focus-ring);
   outline-offset: 3px;
 }
@@ -507,10 +509,6 @@ html.dark .tanaw-toast--info .tanaw-toast__icon {
   animation-name: tanaw-enterprise-slide-in-right;
 }
 
-.tanaw-info-tooltip {
-  animation: tanaw-info-tooltip-enter 160ms ease-out both;
-}
-
 @keyframes tanaw-enterprise-fade-in {
   from {
     opacity: 0;
@@ -544,18 +542,6 @@ html.dark .tanaw-toast--info .tanaw-toast__icon {
   to {
     opacity: 1;
     transform: translateX(0);
-  }
-}
-
-@keyframes tanaw-info-tooltip-enter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, var(--tooltip-enter-y, 4px), 0) scale(0.98);
-  }
-
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
@@ -1029,4 +1015,11 @@ html.dark .enterprise-shell ::-webkit-scrollbar-thumb {
 
 html.dark .enterprise-shell ::-webkit-scrollbar-thumb:hover {
   background: rgb(174 188 201 / 0.4);
+}
+
+/* Touch screens have no hover: the toast's dismiss button does not stay turned after a tap. */
+@media (hover: none) {
+  .tanaw-toast__dismiss:hover {
+    rotate: none;
+  }
 }

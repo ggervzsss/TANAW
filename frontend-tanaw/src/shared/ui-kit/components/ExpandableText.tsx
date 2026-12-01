@@ -77,7 +77,7 @@ export function ExpandableText({ primary, secondary, ariaLabel, className = "", 
             event.stopPropagation();
             setIsExpanded((current) => !current);
           }}
-          className="mt-1 inline-flex min-h-5 min-w-5 items-center justify-center rounded text-sm leading-none font-black text-(--tanaw-accent-ink) transition-colors hover:opacity-80 focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring)"
+          className="tanaw-hit-area relative mt-1 inline-flex min-h-5 min-w-5 items-center justify-center rounded text-sm leading-none font-black text-(--tanaw-accent-ink) transition-colors hover:opacity-80 focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring)"
         >
           &hellip;
         </button>

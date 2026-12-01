@@ -13,8 +13,8 @@
   color: white;
   box-shadow: inset 0 1px #f0fff216;
   transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease;
+    border-color var(--tanaw-duration-fast) var(--ease-tanaw-out),
+    box-shadow var(--tanaw-duration-fast) var(--ease-tanaw-out);
 }
 
 [data-topbar-theme="dark"] .tanaw-account-control {
@@ -32,8 +32,8 @@
 .tanaw-account-trigger {
   border-radius: 999px;
   transition:
-    background-color 160ms ease,
-    transform 160ms ease;
+    background-color var(--tanaw-duration-fast) var(--ease-tanaw-out),
+    transform var(--tanaw-duration-fast) var(--ease-tanaw-out);
 }
 
 .tanaw-account-edit {
@@ -51,8 +51,8 @@
   color: #083729;
   box-shadow: 0 0 0 1px #e1fff473;
   transition:
-    box-shadow 160ms ease,
-    transform 160ms ease;
+    box-shadow var(--tanaw-duration-fast) var(--ease-tanaw-out),
+    transform var(--tanaw-duration-fast) var(--ease-tanaw-out);
 }
 
 .tanaw-account-edit:is(:hover, :focus-visible) .tanaw-account-trigger-avatar {
@@ -73,7 +73,7 @@
   color: #f0fff6;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 160ms ease;
+  transition: opacity var(--tanaw-duration-fast) var(--ease-tanaw-out);
 }
 
 .tanaw-account-edit:is(:hover, :focus-visible) .tanaw-account-edit-indicator {
@@ -105,12 +105,12 @@
 }
 
 .tanaw-account-trigger:active {
-  transform: scale(0.97);
+  transform: scale(var(--tanaw-press-scale));
 }
 
 .tanaw-account-trigger-chevron {
   flex: none;
-  transition: transform 160ms ease;
+  transition: transform var(--tanaw-duration-fast) var(--ease-tanaw-out);
 }
 
 .tanaw-account-trigger[aria-expanded="true"] .tanaw-account-trigger-chevron {
@@ -131,15 +131,15 @@
   box-shadow: var(--shadow-tanaw-raised);
   transform-origin: top right;
   transition:
-    opacity 160ms ease,
-    transform 160ms ease,
+    opacity 160ms var(--ease-tanaw-out),
+    transform 160ms var(--ease-tanaw-out),
     visibility 160ms;
 }
 
 .tanaw-account-menu[aria-hidden="true"] {
   visibility: hidden;
   opacity: 0;
-  transform: translateY(-0.3rem) scale(0.985);
+  transform: translateY(-0.3rem) scale(var(--tanaw-enter-scale));
   pointer-events: none;
 }
 
@@ -180,18 +180,19 @@
   border-top: 1px solid var(--tanaw-border-soft);
 }
 
+/* Rows are concentric with the menu: its radius less its 1px edge and the list's side padding. */
 .tanaw-account-menu-action {
   display: block;
   width: 100%;
   min-height: 2.875rem;
-  border-radius: var(--radius-tanaw-sm);
+  border-radius: max(0px, calc(var(--radius-tanaw-lg) - 1px - 0.45rem));
   background-color: transparent;
   text-align: start;
   font-size: 0.9375rem;
   font-weight: 650;
   transition:
-    background-color 150ms ease,
-    color 150ms ease;
+    background-color var(--tanaw-duration-fast) var(--ease-tanaw-out),
+    color var(--tanaw-duration-fast) var(--ease-tanaw-out);
 }
 
 .tanaw-account-menu-row {
@@ -202,7 +203,7 @@
   width: 100%;
   padding: 0.48rem 0.7rem;
   pointer-events: none;
-  transition: transform 150ms ease;
+  transition: transform var(--tanaw-duration-fast) var(--ease-tanaw-out);
 }
 
 .tanaw-account-menu-action:is(:hover, :focus-visible, [aria-current]) {
@@ -261,5 +262,31 @@
   .tanaw-account-edit:is(:hover, :focus-visible) .tanaw-account-trigger-avatar,
   .tanaw-account-trigger:active {
     transform: none;
+  }
+}
+
+/* Touch screens have no hover: the edit badge shows all the time, and nothing stays lifted or
+   nudged after a tap. */
+@media (hover: none) {
+  .tanaw-account-edit-indicator {
+    opacity: 1;
+  }
+
+  .tanaw-account-edit:hover .tanaw-account-trigger-avatar,
+  .tanaw-account-menu-action:hover > .tanaw-account-menu-row {
+    transform: none;
+  }
+}
+
+/* A finger gets a 44px target for the avatar and the account menu trigger on any touch screen,
+   not only on phones. */
+@media (pointer: coarse) {
+  .tanaw-account-edit {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .tanaw-account-trigger {
+    min-height: 2.75rem;
   }
 }
