@@ -18,13 +18,19 @@ type RequestListProps = {
   empty?: ReactNode;
 };
 
-/** The left pane: requests grouped by day under sticky day headings. */
+/**
+ * The left pane: requests grouped by day under sticky day headings. On wide screens it sticks at the
+ * top of the page scroller (below the topbar, inside the scroller's 2.25rem top padding) and scrolls
+ * on its own: its last request can be reached wherever the details are scrolled to, and the details
+ * scroll with the page without moving it. Its height leaves room for that top padding and the bottom
+ * padding (the page's and the scroller's, 3.5rem each), so it stays whole even at the foot of the page.
+ */
 export function RequestList({ groups, selectedId, timeFormat, onSelect, empty }: RequestListProps) {
   const reduceMotion = useReducedMotion();
   return (
     <nav
       aria-label="Requests"
-      className="tanaw-requests-list max-h-[max(24rem,calc(100dvh-var(--tanaw-topbar-height,4.25rem)-3rem))] overflow-y-auto overscroll-contain border-r border-(--tanaw-border-soft) pr-3 scrollbar-gutter-stable max-[980px]:max-h-none max-[980px]:border-r-0 max-[980px]:pr-0"
+      className="tanaw-requests-list sticky top-0 max-h-[max(20rem,calc(100dvh-var(--tanaw-topbar-height,4.25rem)-9.25rem))] overflow-y-auto overscroll-contain border-r border-(--tanaw-border-soft) pr-3 scrollbar-gutter-stable max-[980px]:static max-[980px]:max-h-none max-[980px]:border-r-0 max-[980px]:pr-0"
     >
       {groups.length === 0 ? (
         empty

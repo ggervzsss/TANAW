@@ -201,7 +201,7 @@ export const reportArticles: HelpArticle[] = [
             text: "Open Reports and choose Reports History.",
             result: "Report History lists each report with its Report ID, Reporting Period, Visitor Counted, Status, Date Submitted and Time.",
           },
-          { text: "Narrow the list with Reporting Period (This Year at first) and Reporting Status." },
+          { text: "Narrow the list with Reporting Period (This year at first) and Reporting Status. Reporting Period shows a year of months: use the arrows to change the year, then choose a month, All of the year, or All periods." },
           { text: "Select Search reports and type part of a report ID, a month or a status." },
         ],
       },

@@ -109,47 +109,13 @@
   white-space: nowrap;
 }
 
-/*
- * The progress: the dot and state stay on one line; who has it wraps under them when it must. As in
- * the meta line, the row sits 1rem to the left inside a clipping box, so a wrapped "· name" loses
- * its dot instead of starting a line with one.
- */
-.it-requests-table__progress-line {
-  display: block;
-  overflow-x: clip;
-}
-
-.it-requests-table__progress {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.125rem 0.375rem;
-  margin-inline-start: -1rem;
-  font-weight: 600;
-}
-
-.it-requests-table__progress > :first-child {
-  padding-inline-start: 1rem;
-}
-
+/* The progress: the dot and the state, on one line. */
 .it-requests-table__state {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  font-weight: 600;
   white-space: nowrap;
-}
-
-.it-requests-table__owner {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  color: var(--tanaw-text-muted);
-  font-weight: 500;
-}
-
-.it-requests-table__sep {
-  width: 0.625rem;
-  text-align: center;
 }
 
 /* The place under the type, only while the Place column steps out (tablets). */

@@ -8,12 +8,17 @@ import { FieldError, FieldLabel } from "./StateText";
 
 export type TextField = Exclude<keyof EnterpriseFormState, "openingHours">;
 
-const attractionOptions = attractionClassifications.map((item) => ({
+/**
+ * The DOT categories to choose from. "Others (Please specify)" is left out of the list; an enterprise
+ * already saved with it keeps it, so its category still shows until it is changed.
+ */
+const allAttractionOptions = attractionClassifications.map((item) => ({
   value: item.code,
   label: item.category,
   meta: `${item.code} · ${item.type}`,
   searchText: `${item.type} ${item.portfolioCategory} ${item.ntdpCode}`,
 }));
+const attractionOptions = allAttractionOptions.filter((option) => option.value !== otherAttractionCode);
 
 const barangayOptions = sanPedroBarangays.map((name) => [name, name] as const);
 
@@ -86,7 +91,7 @@ export function AttractionFields({ form, errors, onChange, className }: FieldsPr
           name="attractionCode"
           ariaLabel="Attraction type"
           placeholder="Choose a DOT attraction category"
-          options={attractionOptions}
+          options={form.attractionCode === otherAttractionCode ? allAttractionOptions : attractionOptions}
           value={form.attractionCode}
           onChange={(value) => onChange("attractionCode", value)}
           error={errors.attractionCode}

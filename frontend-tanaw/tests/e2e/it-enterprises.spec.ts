@@ -347,6 +347,11 @@ test.describe("IT Enterprises list", () => {
 
     await sheet.getByLabel("Enterprise name").fill("Cuyab Riverside Park");
     await sheet.getByRole("combobox", { name: "Attraction type" }).click();
+    // "Others (Please specify)" is not offered; the other Others categories are.
+    await page.getByPlaceholder("Search category, type or code").fill("others");
+    await expect(page.getByRole("option", { name: /^Education Tourism/ })).toBeVisible();
+    await expect(page.getByRole("option", { name: /Please specify/ })).toHaveCount(0);
+    await page.getByPlaceholder("Search category, type or code").fill("");
     await page.getByRole("option", { name: /^Golf/ }).click();
     await sheet.getByRole("combobox", { name: "Search for a place or address" }).fill("Mahogany");
     await page.getByRole("option", { name: /Mahogany Street/ }).click();

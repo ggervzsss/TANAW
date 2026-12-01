@@ -313,7 +313,6 @@ export function ITRequestsPage() {
               requests={visible}
               selectedId={panelOpen ? (selected?.id ?? null) : null}
               compact={!narrow && Boolean(shown)}
-              viewer={viewer}
               formatReceived={received}
               onSelect={select}
               onStart={start}

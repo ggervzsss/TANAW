@@ -18,3 +18,18 @@ export async function openReportMonth(page: Page, month: string) {
   await page.keyboard.press("Escape");
   await expect(calendar).toBeHidden();
 }
+
+/**
+ * Chooses a Report History reporting period from its month dropdown: a month such as "October 2026"
+ * (the dropdown opens on the chosen period's year, and steps back a year when it must), "All of 2026"
+ * or "All periods".
+ */
+export async function chooseReportingPeriod(page: Page, choice: string) {
+  await page.getByRole("button", { name: "Filter reports by reporting period", exact: true }).click();
+  const panel = page.getByRole("dialog", { name: "Filter reports by reporting period", exact: true });
+  await expect(panel).toBeVisible();
+  const option = panel.getByRole("button", { name: choice, exact: true });
+  for (let step = 0; step < 5 && !(await option.isVisible()); step += 1) await panel.getByRole("button", { name: "Previous year", exact: true }).click();
+  await option.click();
+  await expect(panel).toHaveCount(0);
+}

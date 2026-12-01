@@ -3,7 +3,7 @@ import { mkdtemp, rm, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { FakeMlSidecar } from "./support/fake-ml-sidecar";
-import { openReportMonth } from "../support/reports";
+import { chooseReportingPeriod, openReportMonth } from "../support/reports";
 import { rootFontSize } from "../support/type-scale";
 
 test("renders the Figma Create Reports arrangement in the actual desktop renderer", async ({ playwright }, testInfo) => {
@@ -224,8 +224,7 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
     await expect(historyRows).toHaveCount(2);
     await page.getByRole("combobox", { name: "Filter reports by status", exact: true }).click();
     await page.getByRole("option", { name: "All Statuses", exact: true }).click();
-    await page.getByRole("combobox", { name: "Filter reports by reporting period", exact: true }).click();
-    await page.getByRole("option", { name: "October 2026", exact: true }).click();
+    await chooseReportingPeriod(page, "October 2026");
     await expect(historyRows).toHaveCount(1);
     await page.locator(".report-history-table-scroll tbody tr").filter({ hasText: "October 2026" }).click();
     await expect(preview).toBeVisible();

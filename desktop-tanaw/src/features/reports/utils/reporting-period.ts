@@ -55,3 +55,34 @@ const MONTH_INDEX_BY_LABEL: Partial<Record<string, number>> = {
   nov: 10,
   dec: 11,
 };
+
+/** A reporting period choice in the Report History filter: one month, a whole year, or every period. */
+export type ReportingPeriodChoice = { kind: "month"; year: number; monthIndex: number } | { kind: "year"; year: number } | { kind: "all" };
+
+/** The month and year of a "June 2026" label, or null for anything else. */
+export function reportingMonthOf(value: string) {
+  return parseReportingMonth(value);
+}
+
+/** True when a report's period falls in the chosen month or year, or always for every period. */
+export function matchesReportingPeriodChoice(period: string, choice: ReportingPeriodChoice) {
+  if (choice.kind === "all") return true;
+  const month = parseReportingMonth(period);
+  if (!month) return false;
+  return month.year === choice.year && (choice.kind === "year" || month.monthIndex === choice.monthIndex);
+}
+
+/** "June 2026", "This year (2026)", "All of 2025" or "All periods". */
+export function formatReportingPeriodChoice(choice: ReportingPeriodChoice, thisYear: number) {
+  if (choice.kind === "all") return "All periods";
+  if (choice.kind === "year") return choice.year === thisYear ? `This year (${choice.year})` : `All of ${choice.year}`;
+  return `${MONTH_LABELS[choice.monthIndex]} ${choice.year}`;
+}
+
+/** The earliest and latest months among the periods, or null when none is a month. */
+export function reportingMonthBounds(periods: readonly string[]) {
+  const months = periods.map(parseReportingMonth).filter((month): month is { monthIndex: number; year: number } => month !== null);
+  if (months.length === 0) return null;
+  const sorted = [...months].sort((left, right) => left.year * 12 + left.monthIndex - (right.year * 12 + right.monthIndex));
+  return { first: sorted[0], last: sorted[sorted.length - 1] };
+}
