@@ -14,6 +14,8 @@ from app.storage.local_data_serialization import _safe_scope
 class _DatabaseChanges:
     def __init__(self) -> None:
         self.version = 0
+        # Bumped once a change to what visitors count as commits (mark_observations_changed).
+        self.observations = 0
 
 
 _CHANGES: WeakValueDictionary[str, _DatabaseChanges] = WeakValueDictionary()
@@ -127,6 +129,21 @@ class LocalDatabase:
         """Shared invalidation across all service stores for this database."""
         with _CHANGES_LOCK:
             return self._changes.version
+
+    @property
+    def observation_version(self) -> int:
+        """Bumped after every committed change to observations or their identity decisions."""
+        with _CHANGES_LOCK:
+            return self._changes.observations
+
+    def mark_observations_changed(self) -> None:
+        """Make every store for this database recompute its live camera figures.
+
+        Shared like ``change_version``: the doorway ledger and the establishment figures may
+        use different ``LocalDatabase`` objects for the same file.
+        """
+        with _CHANGES_LOCK:
+            self._changes.observations += 1
 
     def initialize(self) -> None:
         if self._initialized:

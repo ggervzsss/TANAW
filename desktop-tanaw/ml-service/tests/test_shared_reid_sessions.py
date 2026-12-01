@@ -2,6 +2,7 @@
 
 import gc
 import shutil
+import sys
 import threading
 import time
 from pathlib import Path
@@ -9,6 +10,7 @@ from typing import Any
 from unittest.mock import patch
 
 import numpy as np
+import pytest
 
 from app.reid import PersonReIdentifier, get_reid_model_profile, person_reid
 from app.runtime.assets import model_directory
@@ -90,7 +92,13 @@ def test_a_symlink_to_a_model_shares_its_session(tmp_path: Path) -> None:
     model = tmp_path / "linked_target.onnx"
     shutil.copy(model_directory() / get_reid_model_profile("fast").filename, model)
     link = tmp_path / "link.onnx"
-    link.symlink_to(model)
+    try:
+        link.symlink_to(model)
+    except OSError as error:
+        # Windows lets only administrators or Developer Mode create symlinks (WinError 1314).
+        if sys.platform == "win32" and getattr(error, "winerror", None) == 1314:
+            pytest.skip("creating a symlink needs administrator rights or Developer Mode")
+        raise
     direct = PersonReIdentifier(model_path=str(model))
     linked = PersonReIdentifier(model_path=str(link))
     direct.warmup()

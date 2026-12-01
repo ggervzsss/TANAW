@@ -113,6 +113,7 @@ class OccupancyEventRepository:
                 ),
             )
             _mark_settled_days(connection, "event_id=?", (event_id,))
+            self._database.after_commit(self._database.mark_observations_changed)
         return True
 
     def is_entry_pending(self, event_id: str) -> bool:
@@ -134,6 +135,8 @@ class OccupancyEventRepository:
                 parameters = (camera_id,)
             # Before the update below: the entries are found by still being pending.
             _mark_settled_days(connection, where, parameters)
+            # Live camera figures recount once the settled entries are visible to readers.
+            self._database.after_commit(self._database.mark_observations_changed)
             cursor = connection.execute(
                 "update count_events set is_unique_entry=1, identity_confidence='degraded', "
                 "reid_decision='degraded_pending', payload_json=json_set(payload_json, "

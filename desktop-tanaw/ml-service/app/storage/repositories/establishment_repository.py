@@ -99,8 +99,6 @@ class EstablishmentRepository:
         self._camera_figures: (
             tuple[str, int, int, float, dict[tuple[int, str], dict[str, int]]] | None
         ) = None
-        # Bumped after every committed observation change (see mark_day_changed).
-        self._observation_version = 0
 
     def mark_day_changed(
         self, business_date: str, now: datetime, *, observations: bool = True
@@ -228,11 +226,12 @@ class EstablishmentRepository:
 
         Live views poll several times a second, and the 1 Hz occupancy checkpoint changes the
         database every second; a day-long scan per camera per change would grow with the day.
-        So one scan serves all cameras. A change to observations (``mark_day_changed``) forces
-        a fresh scan; any other write is picked up within ``CAMERA_FIGURES_MAX_AGE_SECONDS``.
+        So one scan serves all cameras. A change to observations (``mark_day_changed``) or a
+        doorway entry's identity being settled in the ledger forces a fresh scan; any other
+        write is picked up within ``CAMERA_FIGURES_MAX_AGE_SECONDS``.
         """
         version = self.database.change_version
-        observations = self._observation_version
+        observations = self.database.observation_version
         cached = self._camera_figures
         if cached is not None and cached[0] == business_date and cached[1] == observations:
             _, _, cached_version, computed_at, cached_figures = cached
@@ -339,7 +338,7 @@ class EstablishmentRepository:
         return figures
 
     def invalidate_camera_figures(self) -> None:
-        self._observation_version += 1
+        self.database.mark_observations_changed()
 
     def area_day_writable(self, business_date: str, now: datetime) -> bool:
         if (
