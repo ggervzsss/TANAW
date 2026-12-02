@@ -51,6 +51,18 @@ function Assert-DesktopClosed {
     Stop-WithError "Port $MlPort is in use (PID $($listener.OwningProcess)). Stop that process, or quit TANAW, before loading desktop data."
 }
 
+# Finds npm's Windows launcher (npm.cmd or npm.exe) on PATH. A bare "npm" runs npm.ps1,
+# which rebuilds its arguments from the calling line and turns "& npm ..." into "pm ...".
+function Get-NpmCommand {
+    $npm = Get-Command npm -CommandType Application -ErrorAction SilentlyContinue |
+        Where-Object { $_.Extension -in @(".cmd", ".exe", ".bat") } |
+        Select-Object -First 1
+    if (-not $npm) {
+        Stop-WithError "[FAILED] mockdata-on: npm was not found. Install Node.js, open a new terminal, and run this again. Nothing was changed."
+    }
+    return $npm.Source
+}
+
 # Reads the JSON document a command printed, skipping any lines before it.
 function ConvertFrom-CommandOutput([object[]]$Output) {
     $lines = @($Output | ForEach-Object { "$_" })
@@ -84,6 +96,7 @@ if ($ForwardedArgs -contains "--help" -or $ForwardedArgs -contains "-h") {
 }
 
 Assert-DesktopClosed
+$Npm = Get-NpmCommand
 
 Push-Location $RepoRoot
 try {
@@ -105,8 +118,10 @@ try {
     }
 
     Write-Host "Loading the desktop enterprise's local data (this takes about half a minute)..."
-    $desktopOutput = & npm --prefix $DesktopRoot run mock-data -- seed --bundle $bundle
+    $desktopOutput = & $Npm --prefix $DesktopRoot run mock-data -- seed --bundle $bundle
     if ($LASTEXITCODE -ne 0) {
+        # The output was captured for its JSON summary; show it so the error is visible.
+        $desktopOutput | ForEach-Object { [Console]::Error.WriteLine("$_") }
         Stop-WithError "[FAILED] mockdata-on: The backend dataset is in place, but the desktop data was not loaded. Fix the problem above and run .\scripts\mockdata-on.ps1 again."
     }
     $desktop = ConvertFrom-CommandOutput $desktopOutput

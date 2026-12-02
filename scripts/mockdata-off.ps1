@@ -59,6 +59,18 @@ function Assert-DesktopClosed {
     Stop-WithError "Port $MlPort is in use (PID $($listener.OwningProcess)). Stop that process, or quit TANAW, before removing desktop data."
 }
 
+# Finds npm's Windows launcher (npm.cmd or npm.exe) on PATH. A bare "npm" runs npm.ps1,
+# which rebuilds its arguments from the calling line and turns "& npm ..." into "pm ...".
+function Get-NpmCommand {
+    $npm = Get-Command npm -CommandType Application -ErrorAction SilentlyContinue |
+        Where-Object { $_.Extension -in @(".cmd", ".exe", ".bat") } |
+        Select-Object -First 1
+    if (-not $npm) {
+        Stop-WithError "[FAILED] mockdata-off: npm was not found. Install Node.js, open a new terminal, and run this again. Nothing was changed."
+    }
+    return $npm.Source
+}
+
 # Reads the JSON document a command printed, skipping any lines before it.
 function ConvertFrom-CommandOutput([object[]]$Output) {
     $lines = @($Output | ForEach-Object { "$_" })
@@ -76,6 +88,7 @@ function ConvertFrom-CommandOutput([object[]]$Output) {
 }
 
 Assert-DesktopClosed
+$Npm = Get-NpmCommand
 
 Push-Location $RepoRoot
 try {
@@ -100,7 +113,7 @@ try {
     $enterpriseId = [string]$backend.desktopEnterpriseId
     if ($enterpriseId) {
         Write-Host "Deleting the local data of $enterpriseId on this computer..."
-        & npm --prefix $DesktopRoot run local-data -- clear --enterprise $enterpriseId --yes
+        & $Npm --prefix $DesktopRoot run local-data -- clear --enterprise $enterpriseId --yes
         if ($LASTEXITCODE -ne 0) {
             Stop-WithError "[FAILED] mockdata-off: The backend dataset was removed, but the desktop data was not. Run: npm --prefix desktop-tanaw run local-data -- clear --enterprise $enterpriseId --yes"
         }
