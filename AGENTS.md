@@ -58,9 +58,12 @@ and run them only when the user asks.
 - desktop-tanaw: `npm run test:e2e`, then `npm run test:electron`
 - frontend-tanaw: `npm run test:e2e`
 
-`npm run test:electron` performs the full build it needs. Running the
-Electron config directly after the browser suite reuses a renderer-only build
-and stalls at login.
+`npm run test:electron` performs the full build it needs, pointed at the local
+API the specs mock (`http://localhost:8000`) whatever the `.env` files say.
+Running the Electron config directly after the browser suite reuses a
+renderer-only build and stalls at login; so does a plain `npm run build` on a
+machine whose `.env.production.local` names the hosted API. Pass one spec as
+`npm run test:electron -- tests/e2e/electron/reports-layout.spec.ts`.
 
 Run a failing spec on the base branch to see whether the failure predates the
 change. Treat flaky tests as defects to investigate and fix. Report unresolved
