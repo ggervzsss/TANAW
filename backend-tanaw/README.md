@@ -76,3 +76,7 @@ TANAW's ticket system, rather than replies to outgoing email.
 
 The service requires PostgreSQL and private environment settings. Its local
 API provides interactive documentation at /docs when the service is running.
+Production (`TANAW_ENV=production`, or any Render deployment) serves no /docs,
+/redoc or /openapi.json; the contract export still builds the schema in code.
+The public /ready/* checks answer only `{"status": "ready"}` or
+`{"status": "not_ready"}`.

@@ -34,11 +34,16 @@ def test_email_readiness_is_separate_from_basic_health() -> None:
     assert health_response.status_code == 200
     assert health_response.json() == {"status": "ok"}
     assert readiness_response.status_code == 503
-    assert readiness_response.json() == {
-        "status": "not_ready",
-        "mode": "log",
-        "provider": "local",
-    }
+    assert readiness_response.json() == {"status": "not_ready"}
+
+
+def test_realtime_readiness_shares_no_connection_counts() -> None:
+    client = TestClient(app)
+
+    response = client.get("/ready/realtime")
+
+    assert response.status_code == 503
+    assert response.json() == {"status": "not_ready"}
 
 
 def test_maintenance_readiness_is_separate_from_basic_health() -> None:

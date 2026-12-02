@@ -152,3 +152,17 @@ def test_every_mounted_route_method_passes_cors_preflight() -> None:
             headers={"Origin": DESKTOP_ORIGIN, "Access-Control-Request-Method": method},
         )
         assert response.status_code == 200, f"{method}: {response.text}"
+
+
+def test_production_serves_no_api_docs_or_schema() -> None:
+    client = build_cors_test_client()
+
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert client.get(path).status_code == 404
+
+
+def test_development_keeps_the_api_docs() -> None:
+    client = TestClient(create_app(settings=Settings(environment="development")))
+
+    assert client.get("/docs").status_code == 200
+    assert client.get("/openapi.json").status_code == 200

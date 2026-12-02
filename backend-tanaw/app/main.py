@@ -71,9 +71,15 @@ def create_app(
     session_factory: async_sessionmaker[AsyncSession] = AsyncSessionLocal,
 ) -> FastAPI:
     resolved_settings = settings or get_settings()
+    # Production serves no interactive docs or schema: they map every endpoint for anyone. The
+    # contract export still builds the schema in code through application.openapi().
+    public_docs = not resolved_settings.is_production
     application = FastAPI(
         title=resolved_settings.app_name,
         lifespan=create_lifespan(resolved_settings, database_engine, session_factory),
+        docs_url="/docs" if public_docs else None,
+        redoc_url="/redoc" if public_docs else None,
+        openapi_url="/openapi.json" if public_docs else None,
     )
     application.state.settings = resolved_settings
     application.add_middleware(

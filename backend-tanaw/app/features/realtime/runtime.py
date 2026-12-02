@@ -51,11 +51,6 @@ class RealtimeRuntime:
             and not connection.is_closed()
         )
 
-    @property
-    def broker_ready(self) -> bool:
-        connection = self._subscriber_connection
-        return bool(connection is not None and not connection.is_closed())
-
     async def start(self) -> None:
         await self.stop()
         stop_event = asyncio.Event()
@@ -258,12 +253,3 @@ async def stop_realtime_runtime() -> None:
 
 def realtime_runtime_ready() -> bool:
     return bool(_runtime is not None and _runtime.ready)
-
-
-def realtime_runtime_health() -> dict[str, object]:
-    return {
-        "status": "ready" if realtime_runtime_ready() else "not_ready",
-        "active_connections": realtime_manager.active_count,
-        "connections_by_role": realtime_manager.connections_by_role(),
-        "broker": "ready" if _runtime is not None and _runtime.broker_ready else "not_ready",
-    }

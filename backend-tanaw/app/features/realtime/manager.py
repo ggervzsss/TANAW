@@ -40,13 +40,6 @@ class RealtimeConnectionManager:
     def active_count(self) -> int:
         return len(self._connections)
 
-    def connections_by_role(self) -> dict[str, int]:
-        counts: dict[str, int] = {}
-        for connection in self._connections.values():
-            role = connection.identity.role
-            counts[role] = counts.get(role, 0) + 1
-        return counts
-
     async def connect(self, websocket: WebSocket, identity: RealtimeIdentity) -> None:
         queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue(maxsize=self._queue_size)
         connection = _Connection(
