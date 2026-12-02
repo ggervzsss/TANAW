@@ -1,16 +1,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import toast from "react-hot-toast/headless";
 import { emailDeliveriesQueryKey } from "@/features/email-deliveries";
 import { createLguUpdatePayload, getInitialLguEditState, getInvalidLguEditFieldNames, validateLguEditForm, type LguEditErrors, type LguEditState } from "@/features/lgu-accounts/model";
 import { createLguAccount, lguAccountsQueryKey, updateLguAccount, type CreateLguAccountPayload } from "@/features/lgu-accounts/services";
 import { useFocusFirstInvalidField } from "@/shared/hooks/useFocusFirstInvalidField";
-import { Alert, Button, Dialog } from "@/shared/ui-kit";
+import { Alert, Button, Dialog, cn, initialsOf } from "@/shared/ui-kit";
 import { normalizeMiddleInitial, PERSON_NAME_MAX_LENGTH } from "@/shared/utils/accountValidation";
 import { getApiErrorMessage } from "@/shared/utils/apiErrors";
 import { toastMessage } from "../hooks/usePersonnelPage";
-import { emailChangeEffect, personnelChanges, roleLabelOf, type PersonnelAccount, type PersonnelChange, type PersonnelRole } from "../model";
+import { accessOf, emailChangeEffect, personnelChanges, roleLabelOf, type PersonnelAccess, type PersonnelAccount, type PersonnelChange, type PersonnelRole } from "../model";
 import { RoleCards, PersonnelPhoneField, PersonnelTextField } from "./PersonnelFields";
 
 type Props = {
@@ -117,7 +117,7 @@ export function PersonnelDialog({ account, lockedRoleReason, onClose, onInvited 
       onClose={close}
       closeLabel="Close"
       accent="thread"
-      size="xl"
+      size="lg"
       className="it-personnel-dialog"
       initialFocus="input:not([type='hidden'])"
       footer={
@@ -131,44 +131,51 @@ export function PersonnelDialog({ account, lockedRoleReason, onClose, onInvited 
         </>
       }
     >
-      <form id={formId} noValidate onSubmit={submit} className="grid gap-6">
-        <div className="grid grid-cols-[minmax(0,1fr)_11rem_minmax(0,1fr)] items-start gap-x-4 gap-y-5 max-sm:grid-cols-[minmax(0,1fr)_5.5rem] max-sm:items-end">
-          <PersonnelTextField
-            name="firstName"
-            label="First name"
-            value={form.firstName}
-            onChange={(value) => update("firstName", value)}
-            error={errors.firstName}
-            autoComplete="given-name"
-            maxLength={PERSON_NAME_MAX_LENGTH}
-          />
-          <PersonnelTextField
-            name="middleInitial"
-            label="Middle initial"
-            value={form.middleInitial}
-            onChange={(value) => update("middleInitial", normalizeMiddleInitial(value))}
-            error={errors.middleInitial}
-            autoComplete="additional-name"
-            maxLength={1}
-            optional
-          />
-          <div className="max-sm:col-span-2">
+      <form id={formId} noValidate onSubmit={submit} className="grid gap-7">
+        {account && <PersonSummary account={account} />}
+        <FormSection title="Name">
+          <div className="grid grid-cols-[minmax(0,1fr)_11rem_minmax(0,1fr)] items-start gap-x-4 gap-y-5 max-sm:grid-cols-[minmax(0,1fr)_5.5rem] max-sm:items-end">
             <PersonnelTextField
-              name="lastName"
-              label="Last name"
-              value={form.lastName}
-              onChange={(value) => update("lastName", value)}
-              error={errors.lastName}
-              autoComplete="family-name"
+              name="firstName"
+              label="First name"
+              value={form.firstName}
+              onChange={(value) => update("firstName", value)}
+              error={errors.firstName}
+              autoComplete="given-name"
               maxLength={PERSON_NAME_MAX_LENGTH}
             />
+            <PersonnelTextField
+              name="middleInitial"
+              label="Middle initial"
+              value={form.middleInitial}
+              onChange={(value) => update("middleInitial", normalizeMiddleInitial(value))}
+              error={errors.middleInitial}
+              autoComplete="additional-name"
+              maxLength={1}
+              optional
+            />
+            <div className="max-sm:col-span-2">
+              <PersonnelTextField
+                name="lastName"
+                label="Last name"
+                value={form.lastName}
+                onChange={(value) => update("lastName", value)}
+                error={errors.lastName}
+                autoComplete="family-name"
+                maxLength={PERSON_NAME_MAX_LENGTH}
+              />
+            </div>
           </div>
-        </div>
-        <div className="grid grid-cols-2 items-start gap-x-4 gap-y-5 max-sm:grid-cols-1">
-          <PersonnelTextField name="email" type="email" label="Work email" value={form.email} onChange={(value) => update("email", value)} error={errors.email} hint={emailHint} autoComplete="email" />
-          <PersonnelPhoneField value={form.phoneLocal} onChange={(value) => update("phoneLocal", value)} error={errors.phoneLocal} />
-        </div>
-        <RoleCards value={form.role} onChange={(role: PersonnelRole) => update("role", role)} lockedReason={lockedRoleReason} error={errors.role} />
+        </FormSection>
+        <FormSection title="Contact">
+          <div className="grid grid-cols-2 items-start gap-x-4 gap-y-5 max-sm:grid-cols-1">
+            <PersonnelTextField name="email" type="email" label="Work email" value={form.email} onChange={(value) => update("email", value)} error={errors.email} hint={emailHint} autoComplete="email" />
+            <PersonnelPhoneField value={form.phoneLocal} onChange={(value) => update("phoneLocal", value)} error={errors.phoneLocal} />
+          </div>
+        </FormSection>
+        <FormSection>
+          <RoleCards value={form.role} onChange={(role: PersonnelRole) => update("role", role)} lockedReason={lockedRoleReason} error={errors.role} />
+        </FormSection>
         {nothingChanged && (
           <p role="status" className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text-secondary)">
             Nothing has changed yet.
@@ -177,6 +184,45 @@ export function PersonnelDialog({ account, lockedRoleReason, onClose, onInvited 
         {review && <ChangeReview changes={review.changes} />}
       </form>
     </Dialog>
+  );
+}
+
+/** One part of the form, set off from the one before by a hairline and air rather than a box. */
+function FormSection({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <section className="grid gap-4 border-t border-(--tanaw-border-soft) pt-6 first:border-t-0 first:pt-0">
+      {title && <h3 className="text-(length:--tanaw-fs-lead) font-[650] text-(--tanaw-text)">{title}</h3>}
+      {children}
+    </section>
+  );
+}
+
+const accessLabel: Record<PersonnelAccess, string> = { active: "Active", invited: "Invitation sent", deactivated: "Deactivated" };
+const accessClass: Record<PersonnelAccess, string> = {
+  active: "bg-(--tanaw-selected-bg) text-(--tanaw-accent-ink)",
+  invited: "bg-(--tanaw-st-waiting-bg) text-(--tanaw-st-waiting)",
+  deactivated: "bg-(--tanaw-control-bg) text-(--tanaw-text-muted)",
+};
+
+/** Who is being edited: their initials, name, current role and sign-in email, and whether the account is in use. */
+function PersonSummary({ account }: { account: PersonnelAccount }) {
+  const access = accessOf(account);
+  return (
+    <div className="flex items-center gap-4 rounded-tanaw-xl bg-(--tanaw-surface-inset) px-4 py-3.5 max-sm:flex-wrap">
+      <span
+        aria-hidden="true"
+        className="flex size-12 shrink-0 items-center justify-center rounded-full bg-(--tanaw-selected-bg) font-display text-(length:--tanaw-fs-lead) font-bold text-(--tanaw-accent-ink) ring-1 ring-(--tanaw-success-line)"
+      >
+        {initialsOf(account.displayName)}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-(length:--tanaw-fs-lead) font-[650] text-(--tanaw-text)">{account.displayName}</p>
+        <p className="truncate text-(length:--tanaw-fs-meta) text-(--tanaw-text-muted)">
+          {roleLabelOf(account.role)} <span aria-hidden="true">·</span> {account.email}
+        </p>
+      </div>
+      <span className={cn("inline-flex h-7.5 shrink-0 items-center rounded-full px-3 text-(length:--tanaw-fs-meta) font-semibold", accessClass[access])}>{accessLabel[access]}</span>
+    </div>
   );
 }
 

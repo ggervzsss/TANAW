@@ -15,6 +15,10 @@ interface Window {
   tanawAppInfo?: {
     get: () => Promise<unknown>;
   };
+  /** Prints the app's window through the main process; absent in the browser preview. */
+  tanawPrint?: {
+    print: () => Promise<import("./report-print").ReportPrintResult>;
+  };
   tanawStartup?: {
     onRevealed?: (listener: () => void) => () => void;
     ready: () => void;

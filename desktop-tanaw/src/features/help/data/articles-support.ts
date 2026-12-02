@@ -67,7 +67,7 @@ export const requestArticles: HelpArticle[] = [
         heading: "Reply to IT",
         steps: [
           { text: "Select Inspect on the request.", result: "Its details open, with the Conversation." },
-          { text: "Write in Reply in TANAW and select Send Reply.", result: "A message confirms the reply was added, and it joins the conversation." },
+          { text: "Write in Reply in TANAW and select Send reply.", result: "A message confirms the reply was added, and it joins the conversation." },
         ],
       },
       {

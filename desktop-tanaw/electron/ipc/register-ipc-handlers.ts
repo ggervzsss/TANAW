@@ -3,6 +3,7 @@ import { cameraCredentialScopeForCurrentSession, clearAuthSession, loadAuthSessi
 import { loadCameraCredentials, removeCameraCredential, saveCameraCredential } from "../stores/camera-credential-store";
 import { ML_REPORT_LIVE_EVENT_CHANNELS } from "../../src/types/ml-report-live-events";
 import { DESKTOP_APP_INFO_CHANNEL, type DesktopAppInfo } from "../../src/types/desktop-app-info";
+import { REPORT_PRINT_CHANNEL, toReportPrintResult, type ReportPrintResult } from "../../src/types/report-print";
 
 type IpcHandlerDependencies = {
   getAppInfo: () => DesktopAppInfo | null;
@@ -83,6 +84,14 @@ export function registerIpcHandlers(dependencies: IpcHandlerDependencies) {
   ipcMain.handle("auth-session:clear", (event) => {
     requireMainRenderer(event.sender);
     return clearAuthSession();
+  });
+  // window.print() in Electron fails silently when Windows has no printer, so the renderer asks
+  // here and learns whether the job printed, was cancelled, or could not print.
+  ipcMain.handle(REPORT_PRINT_CHANNEL, (event) => {
+    requireMainRenderer(event.sender);
+    return new Promise<ReportPrintResult>((resolve) => {
+      event.sender.print({ silent: false, printBackground: true }, (success, failureReason) => resolve(toReportPrintResult(success, failureReason)));
+    });
   });
   ipcMain.on("startup:renderer-ready", (event) => {
     if (!dependencies.isMainRenderer(event.sender)) return;

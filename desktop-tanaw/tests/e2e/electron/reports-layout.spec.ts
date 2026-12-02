@@ -281,13 +281,18 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
     await preview.getByRole("button", { name: "Download PDF", exact: true }).click();
     await expect.poll(async () => (await stat(exportPath).catch(() => null))?.size ?? 0).toBeGreaterThan(1000);
     expect((await readFile(exportPath, "utf8")).startsWith("%PDF-1.4")).toBe(true);
-    await page.evaluate(() => {
-      window.print = () => {
-        Object.assign(window, { __var1PrintRequested: true });
+    // Print goes through the main process, which hands the window to the Windows print dialog.
+    await application.evaluate(({ BrowserWindow }) => {
+      const window = BrowserWindow.getAllWindows().find((candidate) => candidate.webContents.getURL().startsWith("tanaw-app://desktop"));
+      window!.webContents.print = (_options, callback) => {
+        Object.assign(globalThis, { __var1PrintRequested: true });
+        callback?.(true, "");
       };
     });
     await preview.getByRole("button", { name: "Print", exact: true }).click();
-    expect(await page.evaluate(() => (window as unknown as { __var1PrintRequested?: boolean }).__var1PrintRequested)).toBe(true);
+    const electronApp = application;
+    await expect.poll(() => electronApp.evaluate(() => (globalThis as unknown as { __var1PrintRequested?: boolean }).__var1PrintRequested ?? false)).toBe(true);
+    await expect(page.getByText(/could not print the report/)).toHaveCount(0);
     const printed = await application.evaluate(async ({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows().find((candidate) => candidate.webContents.getURL().startsWith("tanaw-app://desktop"));
       return (await window!.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true })).toString("base64");

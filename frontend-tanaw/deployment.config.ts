@@ -71,6 +71,8 @@ export function buildContentSecurityPolicy(apiBaseUrl: string, { upgradeInsecure
     "font-src 'self' data:",
     `img-src 'self' data: blob: https://upload.wikimedia.org ${CARTO_TILE_IMAGE_SOURCES.join(" ")}`,
     `connect-src ${deriveConnectSources(apiBaseUrl).join(" ")}`,
+    // Print loads the report's generated PDF (a same-origin blob) into a hidden frame.
+    "frame-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

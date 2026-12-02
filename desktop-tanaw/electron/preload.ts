@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from "electron";
 import { DESKTOP_APP_INFO_CHANNEL } from "../src/types/desktop-app-info";
+import { REPORT_PRINT_CHANNEL } from "../src/types/report-print";
 import { ML_REPORT_LIVE_EVENT_CHANNELS, type MlReportLiveEvent } from "../src/types/ml-report-live-events";
 
 let startupRevealed = false;
@@ -29,6 +30,12 @@ ipcRenderer.on("startup:revealed", () => {
 contextBridge.exposeInMainWorld("tanawAppInfo", {
   get() {
     return ipcRenderer.invoke(DESKTOP_APP_INFO_CHANNEL);
+  },
+});
+
+contextBridge.exposeInMainWorld("tanawPrint", {
+  print() {
+    return ipcRenderer.invoke(REPORT_PRINT_CHANNEL);
   },
 });
 

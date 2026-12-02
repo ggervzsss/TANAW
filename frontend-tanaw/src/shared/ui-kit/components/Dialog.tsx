@@ -26,8 +26,14 @@ export type DialogProps = {
   closeLabel?: string;
   /** Whether a click on the backdrop closes it (on by default). */
   closeOnBackdrop?: boolean;
-  /** "thread" signs the title with the short civic line (green, Seal Gold, green); "danger" draws a thin red line across the top for destructive confirmations. */
+  /**
+   * "thread" signs the title with the short civic line (green, Seal Gold, green) over a faint green
+   * wash; "danger" fades a thin red edge across the top over a faint red wash, for destructive
+   * confirmations.
+   */
   accent?: "none" | "thread" | "danger";
+  /** A tinted round badge above the title, such as the warning on a confirmation; its tint follows the accent. */
+  icon?: ReactNode;
   /** Extra classes for the panel. Set the width with size: a max width here would clash with it. */
   className?: string;
   /** Classes for the scrolling body. */
@@ -99,6 +105,7 @@ export function Dialog({
   closeLabel = "Close dialog",
   closeOnBackdrop = true,
   accent = "none",
+  icon,
   className,
   bodyClassName,
   initialFocus,
@@ -141,12 +148,37 @@ export function Dialog({
             className,
           )}
         >
-          {accent === "danger" && <div aria-hidden="true" data-dialog-accent="danger" className="h-1 shrink-0 bg-(--tanaw-danger)" />}
+          {accent === "danger" && (
+            <div aria-hidden="true" data-dialog-accent="danger" className="h-0.75 shrink-0 bg-[linear-gradient(90deg,transparent,var(--tanaw-danger)_22%,var(--tanaw-danger)_78%,transparent)]" />
+          )}
+          {accent !== "none" && (
+            <div
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none absolute inset-x-0 top-0 h-36",
+                accent === "danger" ? "bg-[linear-gradient(180deg,var(--tanaw-tonal-danger),transparent)]" : "bg-[linear-gradient(180deg,var(--tanaw-selected-bg),transparent)]",
+              )}
+            />
+          )}
           <header
             data-scrolled={edges.top || undefined}
             className="relative flex shrink-0 items-start justify-between gap-5 border-b border-transparent px-7 pt-6 pb-5 transition-colors duration-200 ease-tanaw-out data-scrolled:border-(--tanaw-border-soft) max-sm:px-5 max-sm:pt-5 max-sm:pb-4"
           >
             <div className="min-w-0">
+              {icon && (
+                <span
+                  aria-hidden="true"
+                  data-dialog-icon={accent === "danger" ? "danger" : "accent"}
+                  className={cn(
+                    "tanaw-dialog-icon mb-4 flex size-12 items-center justify-center rounded-full ring-8 [&_svg]:size-5.5",
+                    accent === "danger"
+                      ? "bg-(--tanaw-tonal-danger-hover) text-(--tanaw-danger) ring-(--tanaw-tonal-danger)"
+                      : "bg-(--tanaw-selected-bg) text-(--tanaw-accent-ink) ring-[color-mix(in_srgb,var(--tanaw-selected-bg)_55%,transparent)]",
+                  )}
+                >
+                  {icon}
+                </span>
+              )}
               {eyebrow && <p className="mb-1.5 text-(length:--tanaw-fs-meta) font-semibold text-(--tanaw-gold-ink) tabular-nums">{eyebrow}</p>}
               <h2 id={titleId} className="font-display text-(length:--tanaw-fs-heading-lg) leading-tight font-bold tracking-[-0.015em] wrap-break-word text-(--tanaw-text) max-sm:text-(length:--tanaw-fs-heading)">
                 {title}

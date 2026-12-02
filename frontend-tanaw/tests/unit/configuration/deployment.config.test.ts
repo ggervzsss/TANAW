@@ -87,6 +87,13 @@ describe("deployment origin configuration", () => {
     expect(productionPolicy).not.toContain("style-src-elem 'self' 'unsafe-inline'");
   });
 
+  it("lets Print frame the report PDF it generates, and nothing from another site", () => {
+    const policy = buildContentSecurityPolicy("https://tanaw.onrender.com", { upgradeInsecureRequests: true });
+
+    expect(policy).toContain("frame-src 'self' blob:;");
+    expect(policy).toContain("object-src 'none'");
+  });
+
   it("allows every CARTO tile subdomain used by Leaflet", () => {
     const policy = buildContentSecurityPolicy(LOCAL_API_BASE_URL);
 

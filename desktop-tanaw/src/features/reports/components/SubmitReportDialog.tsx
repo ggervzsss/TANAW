@@ -1,4 +1,5 @@
-import { Send } from "lucide-react";
+import { ArrowRight, LockKeyhole, Send } from "lucide-react";
+import type { CSSProperties } from "react";
 import { Alert, Button, Dialog } from "../../../ui-kit";
 import type { DemoBreakdown, Metrics } from "../../../types/enterprise";
 import type { ReportDay } from "../model/daily-origins";
@@ -33,9 +34,11 @@ export function SubmitReportDialog({ period, metrics, demo, days, correction = n
     ["Other provinces", origins.otherProvinces],
     ["Foreign", origins.foreign],
   ];
+  const originTotal = originRows.reduce((total, [, value]) => total + value, 0);
   return (
     <Dialog
-      size="sm"
+      size="md"
+      accent="thread"
       title={submitDialogTitle(period, Boolean(correction))}
       description={correction ? `It replaces ${correction.previousId}, which TANAW did not accept.` : undefined}
       onClose={onCancel}
@@ -48,20 +51,30 @@ export function SubmitReportDialog({ period, metrics, demo, days, correction = n
           <Button variant="secondary" data-submit-cancel onClick={onCancel} disabled={isSubmitting}>
             Cancel
           </Button>
-          <Button leadingIcon={<Send size={16} aria-hidden="true" />} loading={isSubmitting} onClick={() => void onConfirm()}>
+          <Button className="report-submit-send" leadingIcon={<Send size={16} aria-hidden="true" />} loading={isSubmitting} onClick={() => void onConfirm()}>
             {issue?.canRetry ? "Try again" : "Send report"}
           </Button>
         </>
       }
     >
-      <dl className="report-submit-summary" aria-label="What this report carries">
-        <div>
-          <dt>Reporting period</dt>
-          <dd>{formatReportingPeriodLabel(period)}</dd>
-        </div>
-        <div>
+      <dl className="report-submit-summary tanaw-stagger" aria-label="What this report carries">
+        <div className="report-submit-headline">
           <dt>Visitors counted</dt>
           <dd>{metrics.unique.toLocaleString()}</dd>
+        </div>
+        <div className="report-submit-facts">
+          <div>
+            <dt>Reporting period</dt>
+            <dd>{formatReportingPeriodLabel(period)}</dd>
+          </div>
+          {coverage.total > 0 && (
+            <div>
+              <dt>Days included</dt>
+              <dd>
+                {coverage.total.toLocaleString()} days · {coverage.counted.toLocaleString()} with visitors counted
+              </dd>
+            </div>
+          )}
         </div>
         {metrics.unique > 0 && (
           <div className="report-submit-origins">
@@ -69,28 +82,29 @@ export function SubmitReportDialog({ period, metrics, demo, days, correction = n
             <dd>
               <ul>
                 {originRows.map(([label, value]) => (
-                  <li key={label}>
+                  <li key={label} style={{ "--report-origin-share": originTotal > 0 ? value / originTotal : 0 } as CSSProperties}>
                     <span>{label}</span>
                     <span>{value.toLocaleString()}</span>
+                    <span className="report-submit-origin-bar" aria-hidden="true" />
                   </li>
                 ))}
               </ul>
             </dd>
           </div>
         )}
-        {coverage.total > 0 && (
-          <div>
-            <dt>Days included</dt>
-            <dd>
-              {coverage.total.toLocaleString()} days · {coverage.counted.toLocaleString()} with visitors counted
-            </dd>
-          </div>
-        )}
       </dl>
-      <p className="report-submit-copy">After you send it, you can't edit this report. Once TANAW accepts it, it can't be replaced, so check the figures first.</p>
-      <p className="report-submit-copy">
-        <strong>What happens next:</strong> Staff in the City Tourism Office will review it.
-      </p>
+      <div className="report-submit-notes">
+        <p className="report-submit-copy">
+          <LockKeyhole size={16} aria-hidden="true" />
+          <span>After you send it, you can't edit this report. Once TANAW accepts it, it can't be replaced, so check the figures first.</span>
+        </p>
+        <p className="report-submit-copy">
+          <ArrowRight size={16} aria-hidden="true" />
+          <span>
+            <strong>What happens next:</strong> Staff in the City Tourism Office will review it.
+          </span>
+        </p>
+      </div>
       {issue && (
         <Alert tone="danger" className="report-submit-issue">
           {issue.message}

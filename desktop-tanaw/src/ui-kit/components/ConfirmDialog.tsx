@@ -1,4 +1,4 @@
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Info } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "./Button";
 import { Dialog } from "./Dialog";
@@ -18,7 +18,10 @@ export type ConfirmDialogProps = {
   icon?: ReactNode;
 };
 
-/** Asks before an action that sends, deletes or cannot be undone. Cancel is always offered first. */
+/**
+ * Asks before an action that sends, deletes or cannot be undone: a tinted badge with the warning
+ * above the question, what will happen, and Cancel offered first beside the one action.
+ */
 export function ConfirmDialog({ title, children, confirmLabel, cancelLabel = "Cancel", onConfirm, onCancel, tone = "default", busy = false, icon }: ConfirmDialogProps) {
   const close = () => {
     if (!busy) onCancel();
@@ -26,18 +29,13 @@ export function ConfirmDialog({ title, children, confirmLabel, cancelLabel = "Ca
   return (
     <Dialog
       size="sm"
-      title={
-        <span className="flex items-center gap-2">
-          <span aria-hidden="true" className={tone === "danger" ? "text-(--tanaw-danger)" : "text-(--tanaw-accent-ink)"}>
-            {icon ?? <AlertTriangle size={20} />}
-          </span>
-          {title}
-        </span>
-      }
-      ariaLabel={title}
+      title={title}
+      icon={icon ?? (tone === "danger" ? <AlertTriangle /> : <Info />)}
       accent={tone === "danger" ? "danger" : "thread"}
       onClose={close}
       closeOnBackdrop={!busy}
+      dismissible={!busy}
+      className="tanaw-confirm-dialog"
       footer={
         <>
           <Button variant="secondary" onClick={close} disabled={busy}>

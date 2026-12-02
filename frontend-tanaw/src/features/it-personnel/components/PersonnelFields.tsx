@@ -131,7 +131,7 @@ export function RoleCards({ value, onChange, lockedReason, error }: RoleCardsPro
   const reduceMotion = useReducedMotion();
   return (
     <fieldset data-field-name="role" className="m-0 border-0 p-0" aria-describedby={lockedReason || error ? noteId : undefined}>
-      <legend className={cn(labelClass, "mb-2")}>Role</legend>
+      <legend className="mb-3 p-0 text-(length:--tanaw-fs-lead,1.0625rem) font-[650] text-(--tanaw-text)">Role</legend>
       <LayoutGroup id={name}>
         {/* The rows reach a little past the fields on both sides, so each dot lines up with the field edges above. */}
         <div className="-mx-3 grid gap-0.5">

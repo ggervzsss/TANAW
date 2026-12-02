@@ -3,7 +3,9 @@ import { motion, useReducedMotion } from "motion/react";
 import { Download, FileText, Maximize, Printer, Ratio, X, ZoomIn, ZoomOut } from "lucide-react";
 import { ModalPortal } from "../../../components/ModalPortal";
 import type { DailyOrigins, DemoBreakdown, Metrics, SystemLogPeriod } from "../../../types/enterprise";
+import { notifyWarning } from "../../toasts/services/toast-service";
 import { downloadDotReportPdf, type DotReportPdf } from "../utils/pdf";
+import { printReportForm } from "../utils/print";
 import { formatReportingPeriodLabel } from "../utils/reporting-period";
 import { VAR1_COLUMN_WEIGHTS, VAR1_NOTE, VAR1_RESIDENCES, VAR1_SEX_COLUMNS, var1DailyCells, var1DataNotes, var1Days, var1MonthlyCells } from "../model/var1";
 import { useReportPreviewZoom, REPORT_PAPER_WIDTH } from "../hooks/useReportPreviewZoom";
@@ -41,6 +43,11 @@ export function DotFormModal({ onClose, enterpriseName, period, metrics, demo, o
     else setClosing(true);
   }, [reduceMotion]);
   const report: DotReportPdf = { demo, origins, enterpriseName, metrics, notes, period: formatReportingPeriodLabel(period), reportId, attractionType };
+  const [printing, setPrinting] = useState(false);
+  const print = () => {
+    setPrinting(true);
+    void printReportForm({ download: () => downloadDotReportPdf(report), onDownloaded: (message) => notifyWarning(message, "report-print-fallback") }).finally(() => setPrinting(false));
+  };
 
   useEffect(() => {
     if (!closing) return;
@@ -143,7 +150,7 @@ export function DotFormModal({ onClose, enterpriseName, period, metrics, demo, o
             <div className="var1-export-controls">
               {actions ?? (
                 <>
-                  <button type="button" className="reports-button" disabled={Boolean(validationMessage)} onClick={() => window.print()}>
+                  <button type="button" className="reports-button" disabled={Boolean(validationMessage) || printing} aria-busy={printing || undefined} onClick={print}>
                     <Printer aria-hidden="true" />
                     Print
                   </button>

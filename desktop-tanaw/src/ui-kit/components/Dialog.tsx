@@ -32,8 +32,13 @@ export type DialogProps = {
   dismissible?: boolean;
   /** A selector for the control that takes focus first, such as the safe choice; else the panel. */
   initialFocus?: string;
-  /** A thin accent line at the top: "thread" is the forest, gold, leaf metric thread; "danger" for destructive confirmations. */
+  /**
+   * A thin accent line at the top over a faint wash: "thread" is the forest, gold, leaf metric thread
+   * on a green wash; "danger" fades a red edge across a red wash, for destructive confirmations.
+   */
   accent?: "none" | "thread" | "danger";
+  /** A tinted round badge above the title, such as the warning on a confirmation; its tint follows the accent. */
+  icon?: ReactNode;
   /** Classes for the panel, for example a custom max width. */
   className?: string;
   /** Classes for the scrolling body. */
@@ -66,6 +71,7 @@ export function Dialog({
   dismissible = true,
   initialFocus,
   accent = "none",
+  icon,
   className,
   bodyClassName,
 }: DialogProps) {
@@ -105,9 +111,35 @@ export function Dialog({
             className,
           )}
         >
-          {accent !== "none" && <div aria-hidden="true" data-dialog-accent={accent} className={cn("h-1 shrink-0", accent === "thread" ? "bg-(image:--tanaw-metric-thread)" : "bg-(--tanaw-danger)")} />}
-          <header className="flex shrink-0 items-start justify-between gap-4 border-b border-(--tanaw-border-soft) px-6 pt-5 pb-4 max-sm:px-5">
+          {accent !== "none" && (
+            <div
+              aria-hidden="true"
+              data-dialog-accent={accent}
+              className={cn("h-1 shrink-0", accent === "thread" ? "bg-(image:--tanaw-metric-thread)" : "h-0.75 bg-[linear-gradient(90deg,transparent,var(--tanaw-danger)_22%,var(--tanaw-danger)_78%,transparent)]")}
+            />
+          )}
+          <header
+            className={cn(
+              "flex shrink-0 items-start justify-between gap-4 border-b border-(--tanaw-border-soft) px-6 pt-5 pb-4 max-sm:px-5",
+              accent === "thread" && "bg-[linear-gradient(180deg,var(--tanaw-selected-bg),transparent)]",
+              accent === "danger" && "bg-[linear-gradient(180deg,var(--tanaw-danger-surface),transparent)]",
+            )}
+          >
             <div className="min-w-0">
+              {icon && (
+                <span
+                  aria-hidden="true"
+                  data-dialog-icon={accent === "danger" ? "danger" : "accent"}
+                  className={cn(
+                    "mb-3.5 flex size-11 items-center justify-center rounded-full ring-[6px] [&_svg]:size-5",
+                    accent === "danger"
+                      ? "bg-(--tanaw-danger-bg) text-(--tanaw-danger) ring-(--tanaw-danger-surface)"
+                      : "bg-(--tanaw-success-bg) text-(--tanaw-accent-ink) ring-(--tanaw-selected-bg)",
+                  )}
+                >
+                  {icon}
+                </span>
+              )}
               {eyebrow && <p className="mb-1 text-xs font-bold tracking-label text-(--tanaw-gold-ink) uppercase">{eyebrow}</p>}
               <h2 id={titleId} className="font-display text-xl leading-tight font-bold wrap-break-word text-(--tanaw-text)">
                 {title}
