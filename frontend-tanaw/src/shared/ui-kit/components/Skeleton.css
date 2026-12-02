@@ -1,15 +1,28 @@
 /*
- * Loading placeholders. A quiet block in the shape of what is loading, with one soft band of light
- * travelling across it, so a page reads as "on its way" instead of flashing a spinner.
+ * Loading placeholders. A quiet block in the shape of what is loading, tinted from the surface it
+ * sits on, with one slow band of light passing over the whole window (the same system as the
+ * desktop app's).
  *
- * - Blocks fade in (they never pop), and a whole skeleton screen waits a beat before it appears so
- *   a fast load shows no placeholder flash at all.
- * - The sweep is long and eased, with a pause between passes, which reads calmer than a constant
- *   conveyor of light.
- * - Reduced motion keeps a slow, gentle breathe instead of the sweep.
+ * - One wave, not many: the band is a single gradient pinned to the window
+ *   (background-attachment: fixed), so every block lights up as the same band passes over it, left
+ *   to right, instead of each block shimmering on its own. syncSkeletonSweep() (lib/skeleton.ts)
+ *   puts blocks that appear later on the same beat.
+ * - The band eases across, then rests off screen for a moment before the next pass, so it reads as
+ *   calm progress rather than a flashing loop.
+ * - Nothing flashes: a block waits --tanaw-skeleton-wait before it fades in, so a fast load goes
+ *   straight to content. A whole skeleton screen waits and fades as one, its blocks with it.
+ * - Content that replaces a skeleton the person saw fades and rises in (useSkeletonReveal and
+ *   SkeletonScreenReveal in lib/skeleton.ts), rather than popping. Nothing is left on it afterwards.
+ * - Reduced motion: a still tint, no sweep and no pulse; blocks still wait, then appear at once.
  *
- * The colours (--tanaw-skeleton-base, --tanaw-skeleton-shine) live in styles/tokens.css.
+ * The colours, radius and pass length live in styles/tokens.css.
  */
+:root {
+  /* Matches SKELETON_WAIT_MS in lib/skeleton.ts. */
+  --tanaw-skeleton-wait: 180ms;
+  --tanaw-skeleton-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --tanaw-skeleton-sweep-ease: cubic-bezier(0.45, 0, 0.55, 1);
+}
 
 /*
  * The component rules sit in the components layer so Tailwind utilities passed through
@@ -18,21 +31,20 @@
 @layer components {
   .tanaw-skeleton {
     display: block;
-    border-radius: var(--tanaw-skeleton-radius, 10px);
+    border-radius: var(--tanaw-skeleton-radius, 8px);
     background-color: var(--tanaw-skeleton-base);
-    background-image: linear-gradient(
-      100deg,
-      transparent 0%,
-      transparent 34%,
-      var(--tanaw-skeleton-shine) 50%,
-      transparent 66%,
-      transparent 100%
-    );
+    /*
+     * A band 30% of the window wide in an image twice the window's width. The keyframes carry it
+     * from just past the left edge to just past the right one.
+     */
+    background-image: linear-gradient(100deg, transparent 35%, var(--tanaw-skeleton-shine) 50%, transparent 65%);
+    background-attachment: fixed;
     background-repeat: no-repeat;
-    background-size: 240% 100%;
+    background-size: 200vw 100vh;
+    background-position: -130vw 0;
     animation:
-      tanaw-skeleton-enter 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both,
-      tanaw-skeleton-sweep var(--tanaw-skeleton-duration, 1.8s) cubic-bezier(0.45, 0, 0.25, 1) infinite;
+      tanaw-skeleton-fade 240ms var(--tanaw-skeleton-ease) var(--tanaw-skeleton-delay, var(--tanaw-skeleton-wait)) backwards,
+      tanaw-skeleton-sweep var(--tanaw-skeleton-duration, 2.2s) var(--tanaw-skeleton-sweep-ease) infinite;
   }
 
   /* Round and pill shapes for avatars, icons and badges. */
@@ -57,58 +69,49 @@
   }
 
   /*
-   * A whole skeleton screen (a page or panel still loading). It waits 120ms before showing, so
-   * quick loads go straight to content, then fades up gently.
+   * A whole skeleton screen (a page or panel still loading). It waits, then fades in as one; its
+   * blocks skip their own wait so the screen never appears in pieces.
    */
   .tanaw-skeleton-screen {
-    animation: tanaw-skeleton-screen-in 280ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms backwards;
+    --tanaw-skeleton-delay: 0ms;
+    animation: tanaw-skeleton-fade 240ms var(--tanaw-skeleton-ease) var(--tanaw-skeleton-wait) backwards;
   }
 
   @media (prefers-reduced-motion: reduce) {
     .tanaw-skeleton {
       background-image: none;
-      background-color: var(--tanaw-skeleton-shine);
-      animation: tanaw-skeleton-breathe 2.4s ease-in-out infinite;
+      animation: tanaw-skeleton-fade 1ms var(--tanaw-skeleton-delay, var(--tanaw-skeleton-wait)) backwards;
     }
 
     .tanaw-skeleton-screen {
-      animation: tanaw-skeleton-enter 1ms 120ms backwards;
+      animation: tanaw-skeleton-fade 1ms var(--tanaw-skeleton-wait) backwards;
+    }
+
+  }
+
+  /* Windows High Contrast: a plain outline in the block's shape. */
+  @media (forced-colors: active) {
+    .tanaw-skeleton {
+      border: 1px solid GrayText;
+      background: none;
     }
   }
 }
 
+/* The band crosses in the first three quarters of the pass, then rests off screen. */
 @keyframes tanaw-skeleton-sweep {
   0% {
-    background-position: 130% 0;
+    background-position: -130vw 0;
   }
-  72%,
+
+  75%,
   100% {
-    background-position: -130% 0;
+    background-position: 30vw 0;
   }
 }
 
-@keyframes tanaw-skeleton-enter {
+@keyframes tanaw-skeleton-fade {
   from {
     opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes tanaw-skeleton-screen-in {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes tanaw-skeleton-breathe {
-  50% {
-    opacity: 0.6;
   }
 }

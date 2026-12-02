@@ -85,13 +85,7 @@ export function CameraMonitorSkeleton() {
       </div>
       <div className="camera-preview-layout" aria-hidden="true">
         <div className="camera-preview-surface">
-          <div className="camera-preview-toolbar">
-            <Skeleton className="h-4 w-32" />
-            <span className="camera-preview-actions">
-              <Skeleton className="h-8.5 w-32" />
-              <Skeleton className="h-8.5 w-8.5" />
-            </span>
-          </div>
+          {/* The preview's controls ride inside the stage, so the stage starts level with Live Metrics. */}
           <div className="camera-preview-frame">
             <Skeleton className="camera-skeleton-stage" />
           </div>

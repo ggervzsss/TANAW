@@ -1,10 +1,10 @@
 import { Check, ChevronDown, Search } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { cn } from "../lib/cn";
 import { getNextDropdownIndex, shouldShowDropdownSearch, type DropdownKey } from "../lib/dropdown";
 import { useIsPhone } from "../lib/media";
-import { easeOut, popIn, sheetIn } from "../lib/motion";
+import { easeOut, glide, instant, popIn, popInUp, sheetIn } from "../lib/motion";
 import { useExclusivePopupDismissal } from "../lib/popup-dismissal";
 import { ModalPortal } from "./ModalPortal";
 
@@ -17,6 +17,13 @@ export type SelectOption = string | readonly [string, string] | { value: string;
 
 type NormalizedOption = { value: string; label: string; meta?: string; description?: string; searchText?: string; disabled?: boolean };
 type MenuPosition = { bottom?: number; left: number; maxHeight: number; top?: number; width: number };
+
+/* Concentric corners: an option's radius is the panel's radius less the space around the list
+   (its padding and the panel's 1px edge), and the search field's likewise, so the curves share
+   one centre. */
+const searchCorners = { "--tanaw-radius-outer": "var(--radius-tanaw-lg)", "--tanaw-inset": "calc(0.5rem + 1px)" } as CSSProperties;
+const menuCorners = { "--tanaw-radius-outer": "var(--radius-tanaw-lg)", "--tanaw-inset": "calc(0.375rem + 1px)" } as CSSProperties;
+const sheetCorners = { "--tanaw-radius-outer": "var(--radius-tanaw-2xl)", "--tanaw-inset": "0.75rem" } as CSSProperties;
 
 export type SelectProps = {
   value: string;
@@ -90,6 +97,8 @@ export function Select({
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  // Arrow keys move the highlight at once; the pointer lets it glide.
+  const [movedByKey, setMovedByKey] = useState(false);
   const [menuPosition, setMenuPosition] = useState<MenuPosition | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -197,6 +206,7 @@ export function Select({
     }
     if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
       event.preventDefault();
+      setMovedByKey(true);
       setActiveIndex((current) => getNextDropdownIndex(current, filteredOptions.length, event.key as DropdownKey));
       return;
     }
@@ -209,7 +219,7 @@ export function Select({
   const triggerClassName = isDirectory
     ? "tanaw-directory-select-trigger flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left transition duration-150 ease-tanaw-out focus:outline-none"
     : cn(
-        "tanaw-select-trigger flex w-full items-center justify-between gap-2 border border-(--tanaw-control-border) bg-(--tanaw-control-bg) text-left font-medium text-(--tanaw-text) transition-[background-color,border-color,box-shadow,color,scale] duration-200 ease-tanaw-out outline-none hover:border-(--tanaw-control-border-hover) hover:bg-(--tanaw-control-bg-hover) focus-visible:border-(--tanaw-accent-ink) focus-visible:shadow-(--tanaw-field-ring) active:scale-[0.99] aria-expanded:border-(--tanaw-accent-ink) aria-expanded:bg-(--tanaw-control-bg-focus) aria-expanded:shadow-(--tanaw-field-ring) disabled:cursor-not-allowed disabled:border-transparent disabled:bg-(--tanaw-control-disabled) disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100",
+        "tanaw-select-trigger flex w-full items-center justify-between gap-2 border border-(--tanaw-control-border) bg-(--tanaw-control-bg) text-left font-medium text-(--tanaw-text) transition-[background-color,border-color,box-shadow,color,scale] duration-200 ease-tanaw-out outline-hidden hover:border-(--tanaw-control-border-hover) hover:bg-(--tanaw-control-bg-hover) focus-visible:border-(--tanaw-accent-ink) focus-visible:shadow-(--tanaw-field-ring) active:scale-[0.99] aria-expanded:border-(--tanaw-accent-ink) aria-expanded:bg-(--tanaw-control-bg-focus) aria-expanded:shadow-(--tanaw-field-ring) disabled:cursor-not-allowed disabled:border-transparent disabled:bg-(--tanaw-control-disabled) disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-100",
         size === "sm" ? "min-h-10 rounded-tanaw-sm px-3 py-1.5 text-(length:--tanaw-fs-meta) pointer-coarse:min-h-11" : "min-h-11 rounded-tanaw-md px-3.5 py-2 text-(length:--tanaw-fs-body)",
         isInvalid && "border-(--tanaw-error)",
       );
@@ -279,7 +289,7 @@ export function Select({
             <motion.div
               ref={menuRef}
               tabIndex={-1}
-              {...(asSheet ? sheetIn : popIn)}
+              {...(asSheet ? sheetIn : menuPosition.bottom === undefined ? popIn : popInUp)}
               style={asSheet ? undefined : { ...menuPosition, transformOrigin: menuPosition.bottom === undefined ? "top center" : "bottom center" }}
               onKeyDown={handleKeyDown}
               onPointerDown={(event) => event.stopPropagation()}
@@ -297,10 +307,10 @@ export function Select({
                 </p>
               )}
               {searchEnabled && (
-                <div className={cn("shrink-0 border-b p-2", isDirectory ? "tanaw-directory-select-search-shell" : "border-(--tanaw-border-soft)")}>
+                <div style={searchCorners} className={cn("shrink-0 border-b p-2", isDirectory ? "tanaw-directory-select-search-shell" : "border-(--tanaw-border-soft)")}>
                   <label
                     className={cn(
-                      "tanaw-field relative flex items-center rounded-tanaw-sm border",
+                      "tanaw-field relative flex items-center rounded-concentric border",
                       isDirectory
                         ? "tanaw-directory-select-search"
                         : "border-(--tanaw-control-border) bg-(--tanaw-control-bg) transition-[background-color,border-color,box-shadow] duration-200 ease-tanaw-out focus-within:border-(--tanaw-accent-ink) focus-within:bg-(--tanaw-control-bg-focus) focus-within:shadow-(--tanaw-field-ring)",
@@ -327,7 +337,7 @@ export function Select({
                   </label>
                 </div>
               )}
-              <div id={listboxId} role="listbox" aria-label={ariaLabel ?? label ?? "Options"} className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5", asSheet && "px-3 pb-3")}>
+              <div id={listboxId} role="listbox" aria-label={ariaLabel ?? label ?? "Options"} style={asSheet ? sheetCorners : menuCorners} className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5", asSheet && "px-3 pb-3")}>
                 {filteredOptions.map((option, index) => {
                   const selected = option.value === value;
                   const active = index === safeActiveIndex;
@@ -342,9 +352,12 @@ export function Select({
                       aria-disabled={option.disabled || undefined}
                       data-active={active}
                       onClick={() => selectOption(option)}
-                      onMouseEnter={() => setActiveIndex(index)}
+                      onMouseEnter={() => {
+                        setMovedByKey(false);
+                        setActiveIndex(index);
+                      }}
                       className={cn(
-                        "relative isolate flex w-full items-center justify-between gap-3 rounded-tanaw-sm px-3 py-2.5 text-left text-[0.9375rem] transition-colors duration-150 pointer-coarse:min-h-11",
+                        "relative isolate flex w-full items-center justify-between gap-3 rounded-concentric px-3 py-2.5 text-left text-[0.9375rem] transition-colors duration-150 pointer-coarse:min-h-11",
                         asSheet && "min-h-12 text-(length:--tanaw-fs-body)",
                         option.disabled && "cursor-not-allowed opacity-50",
                         isDirectory
@@ -363,8 +376,8 @@ export function Select({
                         <motion.span
                           aria-hidden="true"
                           layoutId={`${listboxId}-active`}
-                          className="absolute inset-0 -z-10 rounded-tanaw-sm bg-(--tanaw-interactive-selected-bg)"
-                          transition={{ duration: 0.18, ease: easeOut }}
+                          className="absolute inset-0 -z-10 rounded-concentric bg-(--tanaw-interactive-selected-bg)"
+                          transition={movedByKey ? instant : glide}
                         />
                       )}
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">

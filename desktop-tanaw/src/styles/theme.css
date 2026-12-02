@@ -177,7 +177,6 @@ html.dark .enterprise-shell .camera-settings-body [role="tab"][aria-selected="tr
   background: var(--theme-accent-tint);
   color: var(--theme-accent-strong);
   border-color: transparent;
-  box-shadow: inset 2px 0 var(--theme-accent);
 }
 html.dark .enterprise-shell .camera-settings-body [role="tab"]:hover {
   background: var(--theme-hover);

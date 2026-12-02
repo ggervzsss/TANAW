@@ -6,7 +6,8 @@
  *   (background-attachment: fixed), so every block lights up as the same band passes over it, left
  *   to right, instead of each block shimmering on its own. syncSkeletonSweep() (ui-kit/lib/skeleton)
  *   puts blocks that appear later on the same beat.
- * - The sweep eases in and out, so the band lingers off screen between passes and crosses calmly.
+ * - The band eases across, then rests off screen for a moment before the next pass, so it reads as
+ *   calm progress rather than a flashing loop.
  * - Nothing flashes: a block waits --tanaw-skeleton-wait before it fades in, so a fast load goes
  *   straight to content. A whole skeleton screen waits and fades as one, its blocks with it.
  * - Content that replaces a skeleton the person saw fades and rises in (.tanaw-skeleton-reveal),
@@ -17,8 +18,8 @@
   /* Ink at a whisper on the light surfaces, and a band of white light over it. */
   --tanaw-skeleton-base: rgb(16 36 27 / 0.06);
   --tanaw-skeleton-shine: rgb(255 255 255 / 0.62);
-  --tanaw-skeleton-radius: 10px;
-  --tanaw-skeleton-sweep: 1.8s;
+  --tanaw-skeleton-radius: 8px; /* the chip radius (8), so blocks sit on the radius scale */
+  --tanaw-skeleton-sweep: 2.2s; /* one pass: the band crosses, then rests off screen */
   --tanaw-skeleton-sweep-ease: cubic-bezier(0.45, 0, 0.55, 1);
   /* Matches SKELETON_WAIT_MS in ui-kit/lib/skeleton.ts. */
   --tanaw-skeleton-wait: 180ms;
@@ -107,13 +108,24 @@
       animation: tanaw-skeleton-fade 160ms ease-out backwards;
     }
   }
+
+  /* Windows High Contrast: a plain outline in the block's shape. */
+  @media (forced-colors: active) {
+    .tanaw-skeleton,
+    .design-skeleton {
+      border: 1px solid GrayText;
+      background: none;
+    }
+  }
 }
 
+/* The band crosses in the first three quarters of the pass, then rests off screen. */
 @keyframes tanaw-skeleton-sweep {
-  from {
+  0% {
     background-position: -130vw 0;
   }
-  to {
+  75%,
+  100% {
     background-position: 30vw 0;
   }
 }

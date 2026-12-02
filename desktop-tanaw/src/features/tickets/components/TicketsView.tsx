@@ -1,5 +1,5 @@
 import { AlertCircle, CheckCircle2, Eye, LifeBuoy, Paperclip, RefreshCw, Send, TicketCheck, UploadCloud, X } from "lucide-react";
-import { Skeleton } from "../../../ui-kit";
+import { Skeleton, Textarea } from "../../../ui-kit";
 import { ExpandableText } from "../../../components/ExpandableText";
 import { SelectDropdown } from "../../../components/SelectDropdown";
 import type { SupportTicketSort } from "../services/tickets";
@@ -11,7 +11,6 @@ import { clearHiddenTicketFields, supportTicketCategories } from "../model/ticke
 import { InputField, SelectField, TicketFieldError, TicketPanelHeader } from "./TicketFormFields";
 import { maxTicketPhotoCount, ticketSortOptions } from "../model/ticket-draft";
 import { useTicketsWorkspace } from "../hooks/useTicketsWorkspace";
-import { ticketFieldClassName } from "../utils/ticket-form-style";
 import { toSentenceCase } from "../../../utils/sentence-case";
 
 export function TicketsView() {
@@ -137,7 +136,7 @@ export function TicketsView() {
 
             <label data-field-name="description" className="block scroll-mt-28">
               <span className="mb-1.5 block text-sm font-semibold text-(--tanaw-text-secondary)">Description</span>
-              <textarea
+              <Textarea
                 value={form.description}
                 onChange={(event) => {
                   setError("");
@@ -146,8 +145,8 @@ export function TicketsView() {
                 }}
                 rows={6}
                 placeholder="Describe what happened, when it started, and any affected workflows."
-                className={ticketFieldClassName("resize-none")}
-                aria-invalid={Boolean(fieldErrors.description)}
+                className="text-sm"
+                invalid={Boolean(fieldErrors.description)}
                 aria-describedby={fieldErrors.description ? "ticket-description-error" : undefined}
                 data-form-error-focus
               />

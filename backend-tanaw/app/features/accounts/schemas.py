@@ -243,6 +243,20 @@ class AccountSummary(BaseModel):
     status: str
     isActivated: bool
     isProtectedDefault: bool = False
+    hasDisplayImage: bool = Field(
+        default=False,
+        description=(
+            "Whether the account has a profile logo on record. The image itself is served "
+            "separately, never in the summary."
+        ),
+    )
+    displayImageVersion: str | None = Field(
+        default=None,
+        description=(
+            "A short hash of the stored profile logo that changes with every new upload; "
+            "null when there is no logo."
+        ),
+    )
     invitation: AccountInvitation | None = None
     deactivatedAt: datetime | None = None
     deactivatedByName: str | None = None

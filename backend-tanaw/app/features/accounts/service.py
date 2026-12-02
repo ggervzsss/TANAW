@@ -1,6 +1,10 @@
+import base64
+import binascii
+import hashlib
 import json
 import re
 import secrets
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal, cast
 
@@ -34,6 +38,17 @@ from app.features.auth.email_change import (
 from app.features.auth.models import AccountActivationToken
 
 DISPLAY_IMAGE_DATA_URL_KEY = "displayImageDataUrl"
+# The profile logo formats the upload schemas accept, by the subtype named in the data URL.
+DISPLAY_IMAGE_MEDIA_TYPES = {
+    "png": "image/png",
+    "jpeg": "image/jpeg",
+    "jpg": "image/jpeg",
+    "webp": "image/webp",
+}
+DISPLAY_IMAGE_DATA_URL_PATTERN = re.compile(
+    r"data:image/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=]+)"
+)
+DISPLAY_IMAGE_VERSION_LENGTH = 16
 PENDING_BUSINESS_EMAIL_CHANGE_KEY = "pendingBusinessEmailChange"
 PENDING_CONTACT_NUMBER_CHANGE_KEY = "pendingContactNumberChange"
 PENDING_ENTERPRISE_NAME_CHANGE_KEY = "pendingEnterpriseNameChange"
@@ -106,6 +121,49 @@ def set_display_image_data_url(account: Account, data_url: str | None) -> None:
     set_account_preferences(account, values)
 
 
+@dataclass(frozen=True)
+class DisplayImage:
+    """An account's stored profile logo, decoded for serving."""
+
+    media_type: str
+    content: bytes
+    version: str
+
+
+def get_display_image_data_url(account: Account) -> str | None:
+    """The stored profile logo data URL when it is in a format the upload schemas accept."""
+    value = get_account_preferences(account).get(DISPLAY_IMAGE_DATA_URL_KEY)
+    if not isinstance(value, str) or DISPLAY_IMAGE_DATA_URL_PATTERN.fullmatch(value) is None:
+        return None
+    return value
+
+
+def display_image_version(data_url: str) -> str:
+    """A short content hash that changes with every new logo, for cache keys and ETags."""
+    return hashlib.sha256(data_url.encode()).hexdigest()[:DISPLAY_IMAGE_VERSION_LENGTH]
+
+
+def get_display_image(account: Account) -> DisplayImage | None:
+    """Decode the stored profile logo; None when there is none or it is malformed."""
+    data_url = get_display_image_data_url(account)
+    if data_url is None:
+        return None
+    match = DISPLAY_IMAGE_DATA_URL_PATTERN.fullmatch(data_url)
+    if match is None:
+        return None
+    try:
+        content = base64.b64decode(match.group(2), validate=True)
+    except binascii.Error, ValueError:
+        return None
+    if not content:
+        return None
+    return DisplayImage(
+        media_type=DISPLAY_IMAGE_MEDIA_TYPES[match.group(1)],
+        content=content,
+        version=display_image_version(data_url),
+    )
+
+
 def to_auth_user(account: Account) -> AuthUser:
     display_image_data_url = get_account_preferences(account).get(DISPLAY_IMAGE_DATA_URL_KEY)
     profile = account.enterprise_profile
@@ -176,6 +234,8 @@ def to_account_summary(
     viewer: Account | None = None,
 ) -> AccountSummary:
     profile = account.enterprise_profile
+    # The logo can be megabytes, so the summary only says whether there is one and which upload.
+    display_image_data_url = get_display_image_data_url(account)
     return AccountSummary(
         id=account.id,
         email=account.email,
@@ -204,6 +264,10 @@ def to_account_summary(
         status=account.status.value,
         isActivated=account.activated_at is not None,
         isProtectedDefault=is_protected_startup_account(account),
+        hasDisplayImage=display_image_data_url is not None,
+        displayImageVersion=display_image_version(display_image_data_url)
+        if display_image_data_url is not None
+        else None,
         invitation=to_account_invitation(account, activation_token),
         deactivatedAt=account.deactivated_at,
         deactivatedByName=account.deactivated_by_name,

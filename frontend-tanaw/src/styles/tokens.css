@@ -68,9 +68,24 @@
 
   /* Motion */
   --ease-tanaw: cubic-bezier(0.22, 1, 0.36, 1);
-  /* The desktop app's motion: 150-260ms on one calm ease-out. */
+  /* The desktop app's motion: 150-260ms on one calm ease-out. Things that enter and leave ease out. */
   --ease-tanaw-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Things that move from one place on screen to another (a highlight, a sheet) ease in and out. */
   --ease-tanaw-in-out: cubic-bezier(0.45, 0, 0.25, 1);
+  /* A small overshoot for feedback that should land with a little life: a check that pops, a
+     switch knob settling. Use it on scale only, never on position or size. */
+  --ease-tanaw-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/*
+ * Concentric corners: a rounded element inside a padded rounded container takes the container's
+ * radius minus the padding between them (never below 0), so both curves share one centre. Set
+ * --tanaw-radius-outer and --tanaw-inset on the container (or on the element itself) and give the
+ * inner element `rounded-concentric`. The calc mixes px radii with rem padding, so it stays true
+ * as the root size grows.
+ */
+@utility rounded-concentric {
+  border-radius: max(0px, calc(var(--tanaw-radius-outer, 12px) - var(--tanaw-inset, 0px)));
 }
 
 /* ---- Semantic tokens: what components read. Light theme. */
@@ -83,14 +98,22 @@
   --tanaw-top-wash: linear-gradient(180deg, var(--tanaw-wash-top) 0, var(--tanaw-wash) 9rem, rgb(227 240 231 / 0) 22rem);
   /* The civic line: a short green, Seal Gold, green bar under a page title. */
   --tanaw-civic-line: linear-gradient(90deg, #0b5d2a 0%, #2f8a45 30%, #d7b35a 50%, #2f8a45 70%, #0b5d2a 100%);
-  --tanaw-duration-fast: 150ms;
-  --tanaw-duration-base: 220ms;
-  --tanaw-duration-slow: 320ms;
-  /* Loading placeholders: a quiet block with one soft band of light travelling across it. */
-  --tanaw-skeleton-base: rgb(16 36 27 / 0.055);
-  --tanaw-skeleton-shine: rgb(16 36 27 / 0.1);
-  --tanaw-skeleton-radius: 10px;
-  --tanaw-skeleton-duration: 1.8s;
+  /* Motion timing (DESIGN.md "Motion"). Press feedback is the quickest; nothing that answers a
+     click takes longer than the base step. Frequent actions (typing, tabbing, arrowing through a
+     list) are not animated at all. */
+  --tanaw-duration-press: 100ms; /* a button or option settling under the pointer */
+  --tanaw-duration-fast: 150ms; /* hover, focus, tooltips */
+  --tanaw-duration-base: 220ms; /* menus, popovers, switches, status changes */
+  --tanaw-duration-slow: 320ms; /* dialogs, sections entering */
+  /* Pressed controls settle to 97%; things that appear grow from 97%, never from nothing. */
+  --tanaw-press-scale: 0.97;
+  --tanaw-enter-scale: 0.97;
+  /* Loading placeholders: ink at a whisper, with one slow band of white light passing over the
+     window (Skeleton.css). The same values as the desktop app's. */
+  --tanaw-skeleton-base: rgb(16 36 27 / 0.06);
+  --tanaw-skeleton-shine: rgb(255 255 255 / 0.62);
+  --tanaw-skeleton-radius: 8px; /* the chip radius (8), so blocks sit on the radius scale */
+  --tanaw-skeleton-duration: 2.2s; /* one pass: the band crosses, then rests off screen */
   --tanaw-surface: #ffffff;
   --tanaw-surface-raised: #ffffff;
   --tanaw-surface-inset: #f0f5f1;
@@ -242,6 +265,18 @@
   --tanaw-content-max: 105rem;
 }
 
+/* Reduced motion keeps every state change and drops the movement. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --tanaw-duration-press: 1ms;
+    --tanaw-duration-fast: 1ms;
+    --tanaw-duration-base: 1ms;
+    --tanaw-duration-slow: 1ms;
+    --tanaw-press-scale: 1;
+    --tanaw-enter-scale: 1;
+  }
+}
+
 /* ---- Dark theme: same names, deepened surfaces, lighter greens for text. */
 .dark {
   --tanaw-page: #0b141d;
@@ -249,8 +284,9 @@
   --tanaw-wash: #0f2124;
   --tanaw-top-wash: linear-gradient(180deg, var(--tanaw-wash-top) 0, var(--tanaw-wash) 9rem, rgb(15 33 36 / 0) 22rem);
   --tanaw-civic-line: linear-gradient(90deg, #1f7a43 0%, #4fb877 30%, #e2bd5c 50%, #4fb877 70%, #1f7a43 100%);
-  --tanaw-skeleton-base: rgb(226 232 240 / 0.055);
-  --tanaw-skeleton-shine: rgb(226 232 240 / 0.12);
+  /* The dark palette's border hue, quieter than a hairline, with a slightly brighter band. */
+  --tanaw-skeleton-base: rgb(174 188 201 / 0.08);
+  --tanaw-skeleton-shine: rgb(174 188 201 / 0.11);
   --tanaw-page-gradient:
     radial-gradient(circle at 12% 0%, rgb(31 71 60 / 0.1), transparent 35rem),
     linear-gradient(145deg, #0b141d 0%, #0e1721 54%, #101923 100%);

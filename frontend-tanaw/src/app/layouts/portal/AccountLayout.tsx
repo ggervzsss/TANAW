@@ -7,6 +7,7 @@ import { scheduleAuthorizedRoutePreload } from "@/app/routers/routeModules";
 import { useAuthStore } from "@/app/store/authStore";
 import { PageHeaderProvider } from "@/shared/components/layout";
 import { usePageEnter } from "@/shared/ui-kit/lib/page-enter";
+import { SkeletonScreenReveal } from "@/shared/ui-kit/lib/skeleton";
 import { currentUserQueryKey, getCurrentUser } from "@/shared/services/accountService";
 import type { UserRole } from "@/shared/types/role.types";
 import { createPageStateKey, readPageState, writePageState } from "@/shared/utils/pageState";
@@ -101,6 +102,8 @@ export function AccountLayout({ role }: AccountLayoutProps) {
 
   const outlet = (
     <Suspense fallback={<PortalRouteSkeleton pathname={pathname} label="Preparing workspace..." />}>
+      {/* A page that replaces a skeleton the person saw fades up into place; a fast load shows at once. */}
+      <SkeletonScreenReveal target={mainRef} rise={isSettings ? 0 : 4} />
       <Outlet context={theme} />
     </Suspense>
   );

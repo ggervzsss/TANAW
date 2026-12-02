@@ -10,7 +10,8 @@ export type PortalPageHeaderProps = {
   back?: { to: string; label: string; ariaLabel?: string };
   /** Controls on the right of the title, such as a reporting month or an unread count. */
   actions?: ReactNode;
-  /** Something shown before the title block, such as an enterprise photo. */
+  /** Something shown before the title block, such as an enterprise photo. It runs the full height
+   *  of the title block (title down to the tags), so a photo's bottom edge meets the last row. */
   leading?: ReactNode;
   /** Tags or status lines under the description. */
   children?: ReactNode;
@@ -38,7 +39,7 @@ export function PortalPageHeader({ title, description, back, actions, leading, c
         </Link>
       )}
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <div className="flex min-w-0 items-start gap-5 max-sm:gap-4">
+        <div className="flex min-w-0 items-stretch gap-5 max-sm:gap-4">
           {leading}
           <div className="min-w-0">
             <h1 id={titleId} className="tanaw-page-title">

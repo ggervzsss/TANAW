@@ -13,7 +13,8 @@ export { DetailField, DetailList, type DetailFieldProps, type DetailListProps } 
 export { Dialog, type DialogProps, type DialogSize } from "./components/Dialog";
 export { EmptyState, type EmptyStateProps } from "./components/EmptyState";
 export { ExpandableText, type ExpandableTextProps } from "./components/ExpandableText";
-export { Input, Textarea, controlClassName, type InputProps, type TextareaProps } from "./components/Input";
+export { Input, controlClassName, type InputProps } from "./components/Input";
+export { Textarea, type TextareaProps } from "./components/Textarea";
 export { ModalPortal, type ModalPortalProps } from "./components/ModalPortal";
 export { SearchField, type SearchFieldProps } from "./components/SearchField";
 export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from "./components/SegmentedControl";
@@ -59,6 +60,7 @@ export { useDialogFocus } from "./lib/focus-trap";
 export { initialsOf } from "./lib/initials";
 export { dialogIn, easeOut, fadeInDown, popIn } from "./lib/motion";
 export { usePageEnter } from "./lib/page-enter";
+export { SKELETON_WAIT_MS, SkeletonScreenReveal, syncSkeletonSweep, useSkeletonReveal, useSkeletonScreen } from "./lib/skeleton";
 export { hasVisualOverflow } from "./lib/overflow";
 export { useExclusivePopupDismissal } from "./lib/popup-dismissal";
 export { isMonthInRange, pickerMonthLabel, type PickerMonth } from "./lib/pickerMonth";

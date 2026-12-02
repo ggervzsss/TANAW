@@ -22,7 +22,14 @@ function Track({ checked }: { checked: boolean }) {
         checked ? "border-(--tanaw-action) bg-(--tanaw-action)" : "border-slate-300 bg-slate-200 dark:border-slate-500 dark:bg-slate-600",
       )}
     >
-      <span className={cn("h-4.5 w-4.5 rounded-full bg-white shadow-[0_1px_3px_rgb(16_36_27/0.25)] transition-transform duration-220 ease-tanaw-out motion-reduce:transition-none", checked ? "translate-x-5.5" : "translate-x-0.5")} />
+      {/* The knob stretches toward where it will go while pressed (squash and stretch), then slides
+          across and settles. */}
+      <span
+        className={cn(
+          "h-4.5 w-4.5 rounded-full bg-white shadow-[0_1px_3px_rgb(16_36_27/0.25)] transition-[translate,scale] duration-220 ease-tanaw-out group-active/switch:scale-x-[1.22] motion-reduce:transition-none motion-reduce:group-active/switch:scale-x-100",
+          checked ? "translate-x-5.5 origin-right" : "translate-x-0.5 origin-left",
+        )}
+      />
     </span>
   );
 }

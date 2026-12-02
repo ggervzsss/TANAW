@@ -47,8 +47,12 @@ export function usePersistentIssue({
   useEffect(() => () => removeIssue(id), [id, removeIssue]);
 }
 
+/* Electron wraps errors thrown in the main process as "Error invoking remote method '<channel>':
+   Error: <message>"; people only need the message. */
+const IPC_ERROR_PREFIX = /^Error invoking remote method '[^']*':\s*(?:[A-Za-z]*Error:\s*)?/;
+
 export function getUserFacingIssueMessage(message: string) {
-  const normalized = message.trim();
+  const normalized = message.trim().replace(IPC_ERROR_PREFIX, "").trim() || message.trim();
   const lowerMessage = normalized.toLowerCase();
 
   if (lowerMessage.includes("did not expose the required camera runtime api")) {

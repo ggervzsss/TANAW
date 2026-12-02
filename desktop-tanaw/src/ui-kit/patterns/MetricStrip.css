@@ -126,7 +126,7 @@ html.dark .tanaw-unified-metrics__scroller::-webkit-scrollbar-thumb:hover {
   .tanaw-unified-metrics__value,
   .tanaw-unified-metrics__icon,
   .tanaw-unified-metrics__segment {
-    transition-duration: 120ms;
+    transition: none;
   }
 
   .tanaw-unified-metrics__segment:hover .tanaw-unified-metrics__hover,

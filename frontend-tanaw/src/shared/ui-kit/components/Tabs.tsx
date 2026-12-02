@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "../lib/cn";
-import { easeOut } from "../lib/motion";
+import { glide } from "../lib/motion";
 import { useScrollFade } from "../lib/scroll-fade";
 
 function nextIndex(key: string, index: number, count: number): number | null {
@@ -92,7 +92,7 @@ export function Tabs({ items, value, onChange, ariaLabel, idPrefix, className }:
                 layoutId={`${generated}-tab-indicator`}
                 data-tab-indicator
                 className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-(--tanaw-action)"
-                transition={{ duration: 0.24, ease: easeOut }}
+                transition={glide}
               />
             )}
           </button>

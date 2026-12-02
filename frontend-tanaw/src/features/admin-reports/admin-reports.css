@@ -327,7 +327,7 @@
 }
 
 .tanaw-er-month-head {
-  border-radius: 10px;
+  border-radius: var(--radius-tanaw-md);
   border-bottom-color: transparent !important;
   background: color-mix(in srgb, var(--tanaw-accent-ink) 6%, transparent);
 }

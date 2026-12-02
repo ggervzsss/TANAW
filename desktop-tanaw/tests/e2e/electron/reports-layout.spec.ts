@@ -184,10 +184,14 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
     // window: the report body starts right under the tabs, and Create Reports never scrolls.
     expect(mainCard.y).toBeGreaterThanOrEqual(createTab.y + createTab.height);
     expect(mainCard.y - (createTab.y + createTab.height)).toBeLessThanOrEqual(24);
-    // 13.5rem x 3.125rem (216 x 50 at a 16px root), following the window's fluid root size.
+    // The two views sit side by side, each as wide as its label: 2.75rem tall, 0.375rem apart,
+    // following the window's fluid root size.
     const root = await rootFontSize(page);
-    expect(createTab.width).toBeCloseTo(13.5 * root, 1);
-    expect(createTab.height).toBeCloseTo(3.125 * root, 1);
+    const historyTab = (await page.getByRole("tab", { name: "Reports History" }).boundingBox())!;
+    expect(createTab.height).toBeCloseTo(2.75 * root, 1);
+    expect(createTab.width).toBeLessThan(13.5 * root);
+    expect(historyTab.x - (createTab.x + createTab.width)).toBeCloseTo(0.375 * root, 1);
+    expect(Math.abs(historyTab.y - createTab.y)).toBeLessThan(1);
     expect(visitor.x).toBeGreaterThanOrEqual(mainCard.x);
     expect(visitor.y).toBeGreaterThan(mainCard.y);
     expect(await page.locator(".enterprise-content").evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);

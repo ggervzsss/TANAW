@@ -60,6 +60,11 @@ export type CameraPreviewPanelProps = {
   settingsHost?: HTMLElement | null;
 };
 
+/** How long the preview's overlay controls stay up after the pointer last moved over a live camera. */
+const OVERLAY_IDLE_MS = 2500;
+/** How soon they rest once the pointer leaves the stage. */
+const OVERLAY_LEAVE_MS = 900;
+
 export function CameraPreviewPanel(props: CameraPreviewPanelProps) {
   const { activeCam, editForm, error, isEditMode, isRestartingService, onRestartService, serviceError } = props;
   const [previewState, setPreviewState] = useState<CameraPreviewState>("connecting");
@@ -148,6 +153,27 @@ function CameraMonitor({
     if (state === "live" || state === "failed") setRefreshing(false);
   }, [onPreviewStateChange]);
 
+  // The overlay toolbar rests (dims back) a moment after the pointer stops or leaves the stage.
+  const [overlayIdle, setOverlayIdle] = useState(false);
+  const overlayTimer = useRef<number | null>(null);
+  const restOverlay = useCallback((delay: number) => {
+    if (overlayTimer.current !== null) window.clearTimeout(overlayTimer.current);
+    overlayTimer.current = window.setTimeout(() => {
+      overlayTimer.current = null;
+      setOverlayIdle(true);
+    }, delay);
+  }, []);
+  const wakeOverlay = useCallback(() => {
+    setOverlayIdle(false);
+    restOverlay(OVERLAY_IDLE_MS);
+  }, [restOverlay]);
+  useEffect(() => {
+    restOverlay(OVERLAY_IDLE_MS);
+    return () => {
+      if (overlayTimer.current !== null) window.clearTimeout(overlayTimer.current);
+    };
+  }, [restOverlay]);
+
   async function toggleFullscreen() {
     const preview = previewRef.current;
     if (!preview) return;
@@ -190,52 +216,68 @@ function CameraMonitor({
         transition={reduceMotion ? { duration: 0 } : CAMERA_MORPH_TRANSITION}
       >
         <section ref={previewRef} className="camera-preview-surface" aria-labelledby="camera-preview-heading">
-          <div className="camera-preview-toolbar">
-            <h4 id="camera-preview-heading"><Video size={17} aria-hidden="true" />Camera Preview</h4>
-            <div className="camera-preview-actions" role="group" aria-label="Camera preview controls">
-              <Button size="sm" variant={counts.running ? "secondary" : "primary"} title={processLabel} loading={processBusy}
-                disabled={controlsDisabled || Boolean(serviceIssue && !counts.running)} leadingIcon={<ProcessIcon size={15} aria-hidden="true" />}
-                onClick={() => counts.running ? void onStopProcessing() : void onStartProcessing()}>
-                {processLabel}
-              </Button>
-              {canRefresh && (
-                <Button size="sm" variant="secondary" className="camera-icon-button" aria-label={refreshing ? "Refreshing Preview" : "Refresh Preview"}
-                  title="Reload the video preview" disabled={controlsDisabled || processBusy} loading={refreshing}
-                  onClick={() => {
-                    setRefreshing(true);
-                    setRefreshVersion((version) => version + 1);
-                  }}>
-                  {!refreshing && <RefreshCw size={16} aria-hidden="true" />}
-                </Button>
-              )}
-              {typeof document !== "undefined" && document.fullscreenEnabled && (
-                <Button size="sm" variant="secondary" className="camera-icon-button" aria-label={fullscreenLabel}
-                  title={fullscreen ? "Exit fullscreen (Esc)" : "View the camera preview fullscreen"} onClick={() => void toggleFullscreen()}>
-                  <FullscreenIcon size={16} aria-hidden="true" />
-                </Button>
-              )}
-            </div>
-          </div>
-          {(issue || warnings.length > 0) && (
-            <div className="camera-preview-notices">
-              {issue && (
-                <div className="camera-preview-feedback" role="alert">
-                  <CircleAlert size={17} aria-hidden="true" />
-                  <span>{getUserFacingIssueMessage(issue)}</span>
-                  {serviceIssue && (
-                    <Button variant="secondary" size="sm" loading={isRestartingService} onClick={onRestartService}>Retry camera service</Button>
-                  )}
-                </div>
-              )}
-              <CameraValidationWarnings warnings={warnings} />
-            </div>
-          )}
-          <div className="camera-preview-frame">
+          {/* The controls ride inside the stage as a quiet overlay toolbar, as in a video player: always
+              in view, dimmed at rest, at full strength while the stage is pointed at or a control has
+              focus. While the camera is live they dim again once the pointer rests on the picture. */}
+          <div
+            className="camera-preview-frame"
+            data-overlay-idle={counts.running && overlayIdle ? "" : undefined}
+            onPointerMove={wakeOverlay}
+            onPointerEnter={wakeOverlay}
+            onPointerLeave={() => restOverlay(OVERLAY_LEAVE_MS)}
+          >
             <CameraVideoPreview displayPreferences={displayPreferences} area={area} activeCam={activeCam} counts={counts}
               detections={detections} editForm={null} health={health} isProcessing={counts.running} isEditMode={false}
               onEditFormChange={onEditFormChange} streamUrl={previewUrl} onPreviewStateChange={handlePreviewStateChange} />
+            <div className="camera-preview-toolbar camera-preview-overlay">
+              <h4 id="camera-preview-heading" className="camera-overlay-chip"><Video size={16} aria-hidden="true" />Camera Preview</h4>
+              <div className="camera-preview-actions camera-overlay-chip" role="group" aria-label="Camera preview controls">
+                <Button size="sm" variant={counts.running ? "secondary" : "primary"} title={processLabel} loading={processBusy}
+                  disabled={controlsDisabled || Boolean(serviceIssue && !counts.running)} leadingIcon={<ProcessIcon size={15} aria-hidden="true" />}
+                  onClick={() => counts.running ? void onStopProcessing() : void onStartProcessing()}>
+                  {processLabel}
+                </Button>
+                {canRefresh && (
+                  <Button size="sm" variant="secondary" className="camera-icon-button" aria-label={refreshing ? "Refreshing Preview" : "Refresh Preview"}
+                    title="Reload the video preview" disabled={controlsDisabled || processBusy} loading={refreshing}
+                    onClick={() => {
+                      setRefreshing(true);
+                      setRefreshVersion((version) => version + 1);
+                    }}>
+                    {!refreshing && <RefreshCw size={16} aria-hidden="true" />}
+                  </Button>
+                )}
+                {typeof document !== "undefined" && document.fullscreenEnabled && (
+                  <Button size="sm" variant="secondary" className="camera-icon-button" aria-label={fullscreenLabel}
+                    title={fullscreen ? "Exit fullscreen (Esc)" : "View the camera preview fullscreen"} onClick={() => void toggleFullscreen()}>
+                    <FullscreenIcon size={16} aria-hidden="true" />
+                  </Button>
+                )}
+              </div>
+            </div>
+            {/* Camera issues sit inside the stage, anchored to its lower edge, so the stage never moves
+                down and stays level with Live Metrics; the stage's own message says what to do. */}
+            {(issue || warnings.length > 0 || fullscreenError) && (
+              <div className="camera-preview-notices">
+                {issue && (
+                  <div className="camera-preview-issue" role="alert">
+                    <CircleAlert size={16} aria-hidden="true" />
+                    <span className="camera-preview-issue-text" title={getUserFacingIssueMessage(issue)}>{getUserFacingIssueMessage(issue)}</span>
+                    {serviceIssue && (
+                      <Button variant="secondary" size="sm" loading={isRestartingService} onClick={onRestartService}>Retry camera service</Button>
+                    )}
+                  </div>
+                )}
+                {fullscreenError && (
+                  <p className="camera-preview-issue" role="alert">
+                    <CircleAlert size={16} aria-hidden="true" />
+                    <span className="camera-preview-issue-text">Fullscreen is unavailable. Try again.</span>
+                  </p>
+                )}
+                <CameraValidationWarnings warnings={warnings} />
+              </div>
+            )}
           </div>
-          {fullscreenError && <p className="camera-preview-feedback" role="alert">Fullscreen is unavailable. Try again.</p>}
         </section>
         <CameraLiveMetrics activeCam={activeCam} area={area} counts={counts} health={health} runtimeReady={runtimeReady && !serviceIssue} loading={metricsLoading}
           footer={<PerformanceStatus effectiveProfile={health?.effective_processing_profile ?? null} analyticsFps={health?.analytics_fps ?? null} />} />
