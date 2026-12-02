@@ -384,7 +384,7 @@ def _snapshot(received_at: datetime, *, error: str | None = None) -> EnterpriseT
         error=error,
         payload_json=json.dumps(
             {
-                "app": {"version": "0.1.2", "computerName": "OFFICE-PC"},
+                "app": {"version": "0.0.9", "computerName": "OFFICE-PC"},
                 "monitoring": _monitoring().model_dump(mode="json"),
             }
         ),
@@ -406,8 +406,8 @@ def test_the_summary_reads_the_app_and_cameras_from_the_newest_check_in() -> Non
     assert summary.accountState == "active"
     assert summary.app.status == "delayed"
     assert (summary.app.version, summary.app.latestVersion, summary.app.computerName) == (
-        "0.1.2",
-        "0.1.3",
+        "0.0.9",
+        "0.1.0",
         "OFFICE-PC",
     )
     assert (summary.openNow, summary.closedReason) == (True, None)
