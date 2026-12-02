@@ -9,6 +9,7 @@ import { routes } from "@/app/routers/routes";
 import { logoutSession } from "@/shared/services/sessionService";
 import { TANAW_LOGO } from "@/shared/constants/branding";
 import { roleAccessLabel, rolePortalLabel } from "@/shared/constants/roleLabels";
+import { AssistantLauncher } from "@/features/admin-assistant";
 import { AlertsButton, useCameraAlertToasts } from "@/features/live-alerts";
 import { IdleSignOutGuard } from "@/features/system-notice";
 import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
@@ -241,6 +242,7 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
           </div>
 
           <div data-topbar-actions className="relative ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1">
+            {role === "admin" && <AssistantLauncher className={"tanaw-topbar-compact-control " + topbarIconButton} />}
             {role === "admin" && (
               <AlertsButton dashboardPath={routes.admin.dashboard} className={"tanaw-topbar-compact-control " + topbarIconButton} />
             )}

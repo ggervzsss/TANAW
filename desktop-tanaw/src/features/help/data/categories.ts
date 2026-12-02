@@ -2,7 +2,7 @@
 export const helpCategoryDescriptions: Record<string, string> = {
   "Getting Started": "What TANAW does, how the Enterprise Portal is laid out, and how to set it up the first time.",
   "Account & Sign-in": "Signing in, passwords, your profile, opening hours and the account details IT approves.",
-  "Dashboard & Insights": "The four figures, the Visitor Traffic chart, your cameras and reports at a glance, and TANAW Insights.",
+  Dashboard: "The four figures, the Visitor Traffic chart, and your cameras and reports at a glance.",
   "Camera Setup": "Adding cameras, choosing how they count, drawing where they count and keeping them running.",
   Reports: "Preparing, submitting, printing and following your monthly DOT visitor report.",
   "Requests & IT Support": "Asking IT for help, and following their replies until the problem is solved.",

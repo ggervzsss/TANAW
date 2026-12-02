@@ -1,4 +1,4 @@
-import { Bot, Camera, FileText, LayoutDashboard, Menu, X } from "lucide-react";
+import { Camera, FileText, LayoutDashboard, Menu, X } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { TopbarAccount } from "../../ui-kit/patterns/TopbarAccount";
@@ -8,7 +8,6 @@ import type { AuthUser } from "../../features/login/types";
 import type { EnterpriseNotification, EnterpriseView } from "../../types/enterprise";
 import { getEnterpriseTopbarControlClasses } from "./enterpriseTopbarTheme";
 import { TANAW_LOGO } from "../../lib/assets";
-import { ASSISTANT_LAUNCHER_ID, useAssistantStore } from "../../features/dashboard/stores/assistant-store";
 import "./enterprise-topbar-glass.css";
 
 type EnterpriseTopbarProps = {
@@ -69,8 +68,6 @@ export function EnterpriseTopbar({
 }: EnterpriseTopbarProps) {
   const [showMobileNav, setShowMobileNav] = useState(false);
   const notificationMenuRef = useRef<HTMLDivElement>(null);
-  const assistantOpen = useAssistantStore((state) => state.open);
-  const toggleAssistant = useAssistantStore((state) => state.toggle);
 
   // The edge highlights follow the pointer through a CSS variable, without re-rendering.
   const followPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -167,18 +164,6 @@ export function EnterpriseTopbar({
           </button>
 
           <div className="relative ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1">
-            <button
-              id={ASSISTANT_LAUNCHER_ID}
-              type="button"
-              aria-label={assistantOpen ? "Close TANAW Insights" : "Open TANAW Insights"}
-              aria-expanded={assistantOpen}
-              aria-controls={assistantOpen ? "tanaw-assistant-panel" : undefined}
-              title="TANAW Insights"
-              onClick={toggleAssistant}
-              className={`tanaw-topbar-compact-control flex h-11 w-11 items-center justify-center rounded-full border backdrop-blur-md hover:-translate-y-0.5 ${controlClasses.icon}`}
-            >
-              <Bot size={20} />
-            </button>
             <div ref={notificationMenuRef} className="sm:relative">
               <NotificationDropdown
                 isOpen={isNotificationsOpen}

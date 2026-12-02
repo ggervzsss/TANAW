@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.features.accounts.router import router as accounts_router
 from app.features.activity_logs.router import router as activity_logs_router
+from app.features.assistant.router import router as assistant_router
 from app.features.auth.router import router as auth_router
 from app.features.dashboard.router import router as dashboard_router
 from app.features.mail.router import router as mail_router
@@ -15,6 +16,7 @@ from app.features.requests.router import router as requests_router
 api_router = APIRouter()
 api_router.include_router(activity_logs_router)
 api_router.include_router(accounts_router)
+api_router.include_router(assistant_router)
 api_router.include_router(auth_router)
 api_router.include_router(dashboard_router)
 api_router.include_router(mail_router)

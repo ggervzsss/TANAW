@@ -1278,8 +1278,7 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 }
 
 /* ---------- Narrower space ----------
- * Container queries, so the layout follows the room it has: a narrow window and an open
- * TANAW Insights panel both shrink the dashboard.
+ * Container queries, so the layout follows the room it has when the window narrows.
  */
 
 .dash-main {
@@ -1457,13 +1456,6 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 }
 .dash-figure-alert .dash-figure-of {
   color: var(--tanaw-text-muted);
-}
-
-/* TANAW Insights floats over the page from the shell (../tanaw-assistant.css), so the dashboard
-   keeps a single column under it. */
-.overview-layout.dash {
-  grid-template-columns: minmax(0, 1fr);
-  column-gap: 0;
 }
 
 /* ---------- Fit to the window ----------

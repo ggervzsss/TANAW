@@ -17,7 +17,7 @@ dist/
 release/
 
 # Private working documents
--docs/
+docs/
 test-videos
 documentation
 

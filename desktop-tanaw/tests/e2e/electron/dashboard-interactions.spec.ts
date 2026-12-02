@@ -174,37 +174,7 @@ test("Dashboard chart clicks never paint native SVG focus rectangles in Electron
       await expect.poll(selectedIndex).toBe(-1);
       await expect(chart).toBeFocused();
     }
-    await page.getByRole("button", { name: "Open TANAW Insights" }).click();
-    const assistant = page.getByRole("complementary", { name: "TANAW Insights" });
-    const input = assistant.getByRole("textbox");
-    await expect(input).toBeFocused();
-    await expect(input).toHaveCSS("outline-style", "none");
-    await expect(input).toHaveCSS("box-shadow", "none");
-    await input.fill("What insights can you give me?");
-    await assistant.getByRole("button", { name: "Send message" }).click();
-    await expect(assistant.getByRole("log")).toContainText("What insights can you give me?");
-    await expect(assistant.getByRole("log")).toContainText("TANAW recorded about");
-    await expect(assistant.getByRole("log")).toHaveAttribute("aria-busy", "false");
-    await page.screenshot({ path: testInfo.outputPath(`dashboard-assistant-expanded.png`) });
-    await page.getByRole("button", { name: "Collapse TANAW Insights" }).click();
-    await expect(page.getByRole("button", { name: "Open TANAW Insights" })).toBeFocused();
     expect(sidecar.requestPaths).toContain("/reports/local");
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    // The panel docks over the page against the right edge: the dashboard keeps its width underneath it.
-    const mainWidth = () => page.locator(".dash-main").evaluate((element) => element.getBoundingClientRect().width);
-    const widthBefore = await mainWidth();
-    await page.getByRole("button", { name: "Open TANAW Insights" }).click();
-    await expect(assistant).toBeVisible();
-    await expect(assistant).toHaveCSS("position", "fixed");
-    await expect
-      .poll(async () => {
-        const box = await assistant.boundingBox();
-        return Math.round((box?.x ?? 0) + (box?.width ?? 0));
-      })
-      .toBe(await page.evaluate(() => window.innerWidth));
-    expect(await mainWidth()).toBe(widthBefore);
-    await page.getByRole("button", { name: "Collapse TANAW Insights" }).click();
-    await expect(assistant).toHaveCount(0);
   } finally {
     if (application) await application.close();
     await sidecar.stop();

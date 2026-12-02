@@ -41,6 +41,7 @@ export const adminArticles: HelpArticle[] = [
         heading: "The top bar",
         bullets: [
           "Dashboard, Enterprise and Reports take you to the main pages. On a phone, they are behind the menu button.",
+          "The TANAW Insights button (speech bubbles) opens a panel where you ask about visitors, alerts, cameras and reports in English or Tagalog.",
           "The Alerts button (a triangle) shows how many live alerts there are. Select it to see each one.",
           "Your name opens the account menu: General Settings, Help Center and Sign Out. Select your photo or initials to edit your profile.",
         ],
@@ -149,6 +150,59 @@ export const adminArticles: HelpArticle[] = [
       },
     ],
     relatedArticleIds: ["admin-map-navigation", "admin-visitor-figures", "admin-recent-activity"],
+    page: { label: "Open Dashboard", path: "dashboard" },
+  },
+  {
+    id: "admin-tanaw-insights",
+    title: "Ask TANAW Insights about San Pedro",
+    summary: "Ask in plain English or Tagalog about visitors, live occupancy, alerts, cameras, monthly reports and requests across San Pedro.",
+    roles: ["admin"],
+    category: "Dashboard and analytics",
+    kind: "guide",
+    keywords: ["tanaw insights", "insights", "assistant", "chat", "chatbot", "ask", "question", "tagalog", "english", "visitors", "compare", "most visited", "missing reports"],
+    sections: [
+      {
+        heading: "Ask a question",
+        steps: [
+          { text: "Select the speech bubbles button in the top bar. It is there on every Admin page.", result: "The TANAW Insights panel opens on the right, with questions to try under Try asking." },
+          { text: "Select a suggestion, or type a question and press Enter.", result: "Checking TANAW's records… shows, then the answer, with the period and time it is based on." },
+          { text: "Select a link under an answer, such as Open Enterprise Reports, to go to that page.", result: "The panel stays open beside the page, so you can keep asking." },
+          { text: "Select X in the panel, press Escape, or select the button in the top bar again to close it.", result: "Your conversation stays until you sign out." },
+        ],
+      },
+      {
+        heading: "What you can ask",
+        bullets: [
+          "How many people are inside right now, and which places are busy, closed or offline.",
+          "Visitors for today, yesterday, this week, a month such as November, or a year, for San Pedro, one enterprise, a barangay or a category.",
+          "The most and least visited places, barangays or categories, and the top 3, 5 or 10.",
+          "Comparisons, such as Compare this month with last month, or Compare Pilgrim Church and Sampaguita Gardens.",
+          "The busiest time of a day or the busiest day of a range.",
+          "Active alerts, cameras that are not counting, and desktop apps that are offline.",
+          "Who has not sent a month's report, where reports are in Staff review, and the month's VAR2M.",
+          "Open requests and how many IT has not picked up yet.",
+        ],
+      },
+      {
+        heading: "Dates and places it assumes",
+        paragraphs: [
+          "When a question names no dates, TANAW Insights uses the dates on screen: the Dashboard's date range, the reporting month on Enterprise Reports, or the range on an enterprise's page. Elsewhere it uses today. On an enterprise's page, a question that names no place is about that enterprise. Report questions with no month are about last month, the one being reported now.",
+        ],
+      },
+      {
+        heading: "Language",
+        paragraphs: ["Choose Auto, English or Tagalog beside Reply in. Auto answers in the language of the question, and Taglish counts as Tagalog."],
+      },
+      {
+        heading: "What it cannot do",
+        bullets: ["Change settings, review reports or reply to requests for you.", "Forecast, or answer questions that are not about TANAW's records.", "Show anything the Admin pages do not already show."],
+        callouts: [
+          { tone: "note", text: "TANAW Insights is not an internet chatbot. It reads TANAW's own records on the TANAW server; your questions are not sent anywhere else." },
+          { tone: "tip", text: "Visitor totals follow Most Visited: whole past months come from the monthly reports enterprises sent, and other days from camera counts over the last 30 days." },
+        ],
+      },
+    ],
+    relatedArticleIds: ["admin-dashboard-guide", "admin-visitor-figures", "admin-map-navigation"],
     page: { label: "Open Dashboard", path: "dashboard" },
   },
   {

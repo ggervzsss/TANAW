@@ -1,5 +1,5 @@
 import { DAY_MS, philippineDayStart } from "../../../utils/date-time";
-import type { DashboardPreset, DashboardRange, TrendFilter } from "../types/dashboard";
+import type { DashboardPreset, DashboardRange } from "../types/dashboard";
 
 /** Longest range the dashboard asks for; the local service keeps hourly detail for about a month. */
 export const MAX_RANGE_DAYS = 31;
@@ -106,12 +106,6 @@ export function rangeLabel(range: Pick<DashboardRange, "from" | "to">, today: st
 export function rangePhrase(range: Pick<DashboardRange, "from" | "to">, today: string) {
   if (isSingleDay(range)) return range.from === today ? "today" : range.from === addDays(today, -1) ? "yesterday" : `on ${shortDate(range.from)}`;
   return `from ${shortDate(range.from)} to ${shortDate(range.to)}`;
-}
-
-/** The period TANAW Insights should assume for questions asked while this range is showing. */
-export function assistantFilter(range: Pick<DashboardRange, "from" | "to">): TrendFilter {
-  const days = rangeLength(range);
-  return days <= 1 ? "Today" : days <= 7 ? "Week" : "Month";
 }
 
 /** Weeks of a month for the calendar, Sunday first; days outside the month are null. */

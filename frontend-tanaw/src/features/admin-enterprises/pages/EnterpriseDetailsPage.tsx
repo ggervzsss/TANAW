@@ -3,6 +3,7 @@ import { useMemo, type ReactNode } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useOperationalReports, useVisitorInsights, useVisitorRanking } from "@/app/hooks/useOperationalSync";
 import { routes } from "@/app/routers/routes";
+import { useAssistantPageContext } from "@/features/admin-assistant";
 import { Alert, Button, DateRangePicker, EmptyState, PortalPageHeader, SegmentedControl, Skeleton, cn, parseIsoDate, toIsoDate, type DateRange } from "@/shared/ui-kit";
 import { useEnterpriseDirectory, useNow } from "../hooks/useEnterpriseDirectory";
 import { cameraWarning, formatSince, isSameDayAs, monitoredLocations, plural, type LocationState, type MonitoredLocation } from "../model/cameraStatus";
@@ -127,6 +128,8 @@ function EnterpriseDetails({ row, now, back }: { row: EnterpriseRow; now: Date; 
   const todayIso = toIsoDate(now);
   const today = useMemo(() => parseIsoDate(todayIso), [todayIso]);
   const range = useMemo(() => rangeFromParams(params, today), [params, today]);
+  // TANAW Insights answers questions about "it" for this enterprise and the range shown here.
+  useAssistantPageContext({ page: "enterprise", enterpriseId: row.id, start: range.start, end: range.end });
   const live = isLiveRange(range, today);
   const oneDay = range.start === range.end;
   const history = useMemo(() => cameraWindow(range, today), [range, today]);

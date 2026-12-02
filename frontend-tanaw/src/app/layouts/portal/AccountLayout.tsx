@@ -12,6 +12,7 @@ import { currentUserQueryKey, getCurrentUser } from "@/shared/services/accountSe
 import type { UserRole } from "@/shared/types/role.types";
 import { createPageStateKey, readPageState, writePageState } from "@/shared/utils/pageState";
 import { PortalRouteSkeleton } from "./PortalRouteSkeleton";
+import { AssistantPanel } from "@/features/admin-assistant";
 import { PortalMaintenanceBanner } from "@/features/system-notice";
 import { PortalTopbar } from "./PortalTopbar";
 import { usePortalThemePreference } from "./hooks/usePortalThemePreference";
@@ -125,6 +126,8 @@ export function AccountLayout({ role }: AccountLayoutProps) {
           )}
         </main>
       </div>
+      {/* TANAW Insights docks over the page from here, so it stays open from page to page. */}
+      {role === "admin" && <AssistantPanel />}
     </section>
   );
 }

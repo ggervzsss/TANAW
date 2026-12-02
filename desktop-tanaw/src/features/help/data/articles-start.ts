@@ -47,7 +47,7 @@ export const gettingStartedArticles: HelpArticle[] = [
   {
     id: "find-your-way",
     title: "Find your way around the Enterprise Portal",
-    summary: "The top bar, the three main pages, and where Notifications, TANAW Insights, General Settings and this Help Center live.",
+    summary: "The top bar, the three main pages, and where Notifications, General Settings and this Help Center live.",
     category: "Getting Started",
     kind: "guide",
     keywords: ["navigation", "menu", "top bar", "account menu", "general settings", "where is", "layout", "sign out", "help center"],
@@ -60,7 +60,6 @@ export const gettingStartedArticles: HelpArticle[] = [
           { term: "Dashboard", definition: "Today's figures, the Visitor Traffic chart, your cameras and your latest report." },
           { term: "Camera Setup", definition: "Your cameras: add them, start and stop them, watch their video and live counts, and change their settings." },
           { term: "Reports", definition: "Create Reports for this month's DOT visitor report, and Reports History for every month." },
-          { term: "TANAW Insights (robot button)", definition: "Opens a panel where you ask about your visitor numbers in English or Tagalog." },
           { term: "Notifications (bell)", definition: "Report, request, account and camera updates. A red badge counts the unread ones." },
           { term: "Your picture", definition: "Opens Profile Information in General Settings. Its tooltip says Edit profile." },
           { term: "Arrow beside your picture", definition: "Opens the account menu with your name and email, and General Settings, Help Center and Sign Out." },
@@ -89,7 +88,7 @@ export const gettingStartedArticles: HelpArticle[] = [
         ],
       },
     ],
-    relatedArticleIds: ["welcome-to-tanaw", "first-day-checklist", "tanaw-insights", "notifications-bell"],
+    relatedArticleIds: ["welcome-to-tanaw", "first-day-checklist", "notifications-bell"],
   },
   {
     id: "first-day-checklist",

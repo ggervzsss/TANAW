@@ -157,7 +157,7 @@ async function signIn(page: Page, reportCount = 1) {
   await expect(page).toHaveURL(/#\/enterprise\/dashboard$/);
 }
 
-test("matches the dashboard arrangement and keeps periods, assistant, navigation and responsive layout functional", async ({ page }, testInfo) => {
+test("matches the dashboard arrangement and keeps periods, navigation and responsive layout functional", async ({ page }, testInfo) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 1024 });
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -211,43 +211,6 @@ test("matches the dashboard arrangement and keeps periods, assistant, navigation
   await expect(page.getByRole("button", { name: "Back to present" })).toBeVisible();
   await selectDashboardPeriod(page, "Week");
   await expect(segment("entries").getByText("467", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Open TANAW Insights" }).click();
-  const assistant = page.getByRole("complementary", { name: "TANAW Insights" });
-  await expect(assistant).toBeVisible();
-  await assistant.getByRole("button", { name: "Which day had the most visitors this week?" }).click();
-  await expect(assistant.getByRole("log")).toContainText("was the busiest day in the past 7 days, with about 457 visitors.");
-  await assistant.getByRole("textbox").fill("Pinakang busy ng establishment today?");
-  await assistant.getByRole("button", { name: "Send message" }).click();
-  await expect(assistant.getByRole("log")).toContainText("Pinaka-busy ngayong araw bandang 2:00–3:00 PM, na may hanggang 18 tao sa loob nang sabay-sabay.");
-  await expect(assistant.getByRole("button", { name: "Ilan ang bisita ngayong araw?" })).toBeVisible();
-  await assistant.getByRole("button", { name: "Tagalog" }).click();
-  await expect(assistant.getByRole("button", { name: "Tagalog" })).toHaveAttribute("aria-pressed", "true");
-  // Dragged as wide as it goes, the panel stops just past the end of the Live Occupancy text.
-  const handle = page.getByRole("separator", { name: "Resize TANAW Insights" });
-  const grip = (await handle.boundingBox())!;
-  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(40, grip.y + grip.height / 2, { steps: 8 });
-  await page.mouse.up();
-  const occupancyTextEnd = await segment("occupancy").evaluate((element) => {
-    let right = 0;
-    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    const range = document.createRange();
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (!node.textContent?.trim()) continue;
-      range.selectNodeContents(node);
-      right = Math.max(right, range.getBoundingClientRect().right);
-    }
-    return right;
-  });
-  await expect.poll(async () => Math.abs((await assistant.boundingBox())!.x - (occupancyTextEnd + 20))).toBeLessThanOrEqual(1);
-  await handle.press("End");
-  await assistant.getByRole("button", { name: "Auto" }).click();
-  await assistant.getByRole("textbox").fill("Tell me about my reports");
-  await assistant.getByRole("button", { name: "Send message" }).click();
-  await expect(assistant.getByRole("log")).toContainText("July 2026");
-  await page.screenshot({ path: testInfo.outputPath("dashboard-expanded-1440.png"), fullPage: true });
-  await page.getByRole("button", { name: "Collapse TANAW Insights" }).click();
   for (const width of [1024, 760, 430]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(() => page.locator(".overview-main").evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

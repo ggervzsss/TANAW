@@ -114,7 +114,6 @@ export const troubleshootingArticles: HelpArticle[] = [
         heading: "Check coverage first",
         steps: [
           { text: "On the Dashboard, check Monitored Locations for cameras that were not counting during the period." },
-          { text: "Ask TANAW Insights, for example Are the counts accurate today?", result: "It says when cameras observed only part of the period, or when some were offline." },
         ],
       },
       {
@@ -215,7 +214,6 @@ export const troubleshootingArticles: HelpArticle[] = [
         heading: "What keeps working offline",
         bullets: [
           "Cameras keep counting, and the Dashboard and Camera Setup keep working.",
-          "TANAW Insights answers from the counts on this computer.",
           "Reports can be prepared and submitted. They upload when the connection returns.",
         ],
       },

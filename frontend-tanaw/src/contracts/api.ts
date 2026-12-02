@@ -12,10 +12,17 @@ export const apiPaths = {
   notifications: "/operational/notifications",
   requests: "/operational/requests",
   alerts: "/operational/alerts",
+  assistantQuestions: "/operational/assistant/questions",
+  assistantSuggestions: "/operational/assistant/suggestions",
   telemetrySummary: "/operational/telemetry/summary",
   visitorRanking: "/operational/visitor-insights/ranking",
 } as const satisfies Record<string, keyof ApiOperations>;
 
+export type ApiAssistantAction = ApiSchemas["AssistantAction"];
+export type ApiAssistantContext = ApiSchemas["AssistantContext"];
+export type ApiAssistantQuestion = ApiSchemas["AssistantQuestion"];
+export type ApiAssistantReply = ApiSchemas["AssistantReply"];
+export type ApiAssistantSuggestions = ApiSchemas["AssistantSuggestions"];
 export type ApiAuthUser = ApiSchemas["AuthUser"];
 export type ApiLoginResponse = ApiSchemas["LoginResponse"];
 export type ApiFinalReport = ApiSchemas["FinalReportSummary"];

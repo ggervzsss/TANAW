@@ -65,12 +65,12 @@ export const helpFaqs: HelpFaq[] = [
     keywords: ["verification link", "expired", "business email", "email change"],
     articleId: "account-change-requests",
   },
-  // ---------- Dashboard & Insights ----------
+  // ---------- Dashboard ----------
   {
     id: "faq-entries-vs-visitors",
-    question: "Why are Total Entries and the visitors in TANAW Insights different?",
+    question: "Why are Total Entries and the visitors in my report different?",
     answer: ["Total Entries counts every time someone comes in, so a person who comes in twice counts twice. Visitors are distinct people, each counted once a day. Both come from the same cameras."],
-    category: "Dashboard & Insights",
+    category: "Dashboard",
     keywords: ["entries", "visitors", "different", "unique", "mismatch"],
     articleId: "dashboard-overview",
   },
@@ -78,7 +78,7 @@ export const helpFaqs: HelpFaq[] = [
     id: "faq-live-occupancy-dates",
     question: "Why doesn't Live Occupancy change when I pick other dates?",
     answer: ["Live Occupancy always shows how many people are inside right now. For the most people inside on other dates, read Peak Occupancy."],
-    category: "Dashboard & Insights",
+    category: "Dashboard",
     keywords: ["live occupancy", "dates", "range", "peak"],
     articleId: "dashboard-dates",
   },
@@ -86,19 +86,9 @@ export const helpFaqs: HelpFaq[] = [
     id: "faq-usual-range",
     question: "When does the usual range appear on the chart?",
     answer: ["After about two weeks of counting. TANAW compares each period with the same weekday in earlier weeks, so it needs that history first."],
-    category: "Dashboard & Insights",
+    category: "Dashboard",
     keywords: ["usual range", "band", "comparison", "history", "chart"],
     articleId: "visitor-traffic-chart",
-  },
-  {
-    id: "faq-insights-dates",
-    question: "Can TANAW Insights answer about a particular date?",
-    answer: [
-      "Not yet. It answers about today, yesterday, the past 7 days and the past 30 days. For other dates, choose them on the Dashboard; with no period in your question, TANAW Insights follows the Dashboard's dates.",
-    ],
-    category: "Dashboard & Insights",
-    keywords: ["insights", "date", "specific day", "custom range", "assistant"],
-    articleId: "tanaw-insights",
   },
   // ---------- Camera Setup ----------
   {

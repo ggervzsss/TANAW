@@ -67,7 +67,7 @@ export type HelpFaqSearchResult = { faq: HelpFaq; score: number };
 export const HELP_CATEGORY_ORDER = [
   "Getting Started",
   "Account & Sign-in",
-  "Dashboard & Insights",
+  "Dashboard",
   "Camera Setup",
   "Reports",
   "Requests & IT Support",

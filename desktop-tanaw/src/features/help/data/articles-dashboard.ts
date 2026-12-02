@@ -1,13 +1,13 @@
 import type { HelpArticle } from "../model/help-articles";
 
-/* Dashboard & Insights, and Notifications. */
+/* Dashboard, and Notifications. */
 
 export const dashboardArticles: HelpArticle[] = [
   {
     id: "dashboard-overview",
     title: "Read the Dashboard",
     summary: "What the four figures, Monitored Locations and Recent Reports show, and how fresh each one is.",
-    category: "Dashboard & Insights",
+    category: "Dashboard",
     kind: "explainer",
     keywords: ["dashboard", "figures", "total entries", "live occupancy", "peak occupancy", "cameras counting", "monitored locations", "recent reports", "visitors", "occupancy"],
     recommended: true,
@@ -65,7 +65,7 @@ export const dashboardArticles: HelpArticle[] = [
     id: "visitor-traffic-chart",
     title: "Read the Visitor Traffic chart",
     summary: "Bars for entries, a line for how many were inside, and a soft band for what is usual. Point at a period to read its numbers.",
-    category: "Dashboard & Insights",
+    category: "Dashboard",
     kind: "explainer",
     keywords: ["chart", "graph", "visitor traffic", "busiest", "usual range", "hover", "peak", "trend", "compare", "entries"],
     page: { label: "Open Dashboard", destination: "dashboard" },
@@ -115,7 +115,7 @@ export const dashboardArticles: HelpArticle[] = [
     id: "dashboard-dates",
     title: "Choose the dates the Dashboard shows",
     summary: "Pick a quick range or any days up to 31 days long, then return to today with Back to present.",
-    category: "Dashboard & Insights",
+    category: "Dashboard",
     kind: "guide",
     keywords: ["date range", "dates", "calendar", "yesterday", "last 7 days", "last 30 days", "this month", "back to present", "period", "filter"],
     page: { label: "Open Dashboard", destination: "dashboard" },
@@ -151,62 +151,6 @@ export const dashboardArticles: HelpArticle[] = [
       },
     ],
     relatedArticleIds: ["dashboard-overview", "visitor-traffic-chart"],
-  },
-  {
-    id: "tanaw-insights",
-    title: "Ask TANAW Insights about your visitors",
-    summary: "TANAW Insights answers plain questions about your counts, in English or Tagalog, using only the counts on this computer.",
-    category: "Dashboard & Insights",
-    kind: "guide",
-    keywords: ["insights", "assistant", "robot", "ask", "question", "chat", "tagalog", "english", "summary", "busiest time", "compare"],
-    sections: [
-      {
-        heading: "Ask a question",
-        steps: [
-          { text: "Select the robot button in the top bar. It is there on every page.", result: "The TANAW Insights panel opens on the right, with suggested questions under Try asking." },
-          {
-            text: "Select a suggestion, or type a question in Ask about your visitors… and press Enter.",
-            result: "Checking your counts… shows, then the answer, with the period it covers, such as Today · as of 3:42 PM.",
-          },
-          { text: "Select the X in the panel, or the robot button again, to close it.", result: "Your conversation stays until you sign out or restart TANAW." },
-        ],
-      },
-      {
-        heading: "What you can ask",
-        paragraphs: [
-          "Ask in your own words, like the suggestions below. It also answers about how many people are inside now, entries and exits, male and female estimates, and how complete the counts are.",
-        ],
-        bullets: [
-          "How many visitors today?",
-          "What was our busiest time today?",
-          "Which day had the most visitors this week?",
-          "Compare today with yesterday",
-          "Give me a summary of this week",
-          "Explain my latest report",
-        ],
-      },
-      {
-        heading: "Periods it understands",
-        paragraphs: [
-          "Today, yesterday, the past 7 days (this week or last week) and the past 30 days (this month or last month). With no period in the question, it uses the dates chosen on the Dashboard, or today on other pages. Compare always uses the same length of time just before.",
-        ],
-      },
-      {
-        heading: "Language and size",
-        paragraphs: [
-          "Choose Auto, English or Tagalog beside Reply in at the top of the panel. Auto answers in the language of the question. Drag the panel's left edge to make it wider or narrower, and double-click the edge to reset it. TANAW remembers both on this computer.",
-        ],
-      },
-      {
-        heading: "What it cannot do",
-        bullets: ["Answer about a particular date or a custom range.", "Break the figures down by camera.", "Forecast, or answer general questions.", "Change settings or submit reports for you."],
-        callouts: [
-          { tone: "note", text: "TANAW Insights is not an internet chatbot. It reads the counts on this computer and your latest saved report, so it works offline too." },
-          { tone: "tip", text: "Visitors in its answers are estimated distinct people. They can differ from Total Entries on the Dashboard, which counts every entry." },
-        ],
-      },
-    ],
-    relatedArticleIds: ["dashboard-overview", "live-metrics", "counts-look-wrong"],
   },
 ];
 

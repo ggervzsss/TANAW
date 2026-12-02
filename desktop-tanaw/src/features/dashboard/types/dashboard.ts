@@ -1,6 +1,3 @@
-/** The period TANAW Insights answers about when a question names none. */
-export type TrendFilter = "Today" | "Week" | "Month";
-
 export type DashboardPreset = "today" | "yesterday" | "week" | "month" | "thisMonth" | "custom";
 
 /** Inclusive business dates (YYYY-MM-DD, Asia/Manila) shown on the dashboard. */

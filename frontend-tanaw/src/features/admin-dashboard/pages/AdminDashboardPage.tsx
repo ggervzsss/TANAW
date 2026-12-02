@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useOperationalMapEnterprises } from "@/app/hooks/useOperationalSync";
+import { useAssistantPageContext } from "@/features/admin-assistant";
 import type { MapEnterprise } from "@/shared/types";
 import { PortalPageHeader, presetRange, type DateRange } from "@/shared/ui-kit";
 import { DashboardMap } from "../components/DashboardMap";
@@ -21,6 +22,8 @@ export function AdminDashboardPage() {
   const enterprises = mapQuery.data ?? EMPTY_ENTERPRISES;
   const monitoredCount = enterprises.filter((enterprise) => enterprise.monitoringStatus !== "Not Configured").length;
   const places = useMemo(() => placeOptions(enterprises), [enterprises]);
+  // TANAW Insights answers questions that name no period for the range shown here.
+  useAssistantPageContext({ page: "dashboard", start: range.start, end: range.end });
 
   return (
     <div className="tanaw-dashboard w-full">

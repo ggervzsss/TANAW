@@ -15,9 +15,8 @@ import { useEstablishmentAnalytics } from "../hooks/useEstablishmentAnalytics";
 import { useUsualBaseline } from "../hooks/useUsualBaseline";
 import { useCameraStatusTimes } from "../hooks/useCameraStatusTimes";
 import { formatPhilippineDateTime } from "../../../utils/date-time";
-import { useAssistantStore } from "../stores/assistant-store";
 import type { DashboardRange } from "../types/dashboard";
-import { assistantFilter, businessDate, dayStartMs, isSingleDay, presetRange, rangeLength, rangePhrase, weekdayName } from "../utils/dashboard-range";
+import { businessDate, dayStartMs, isSingleDay, presetRange, rangeLength, rangePhrase, weekdayName } from "../utils/dashboard-range";
 import { emptyDemo, metricsFromReport } from "../utils/reportLedger";
 import { loadLocalReportLedger } from "../services/report-ledger";
 import { BUCKET_HOURS, busiestIndex, dailyTraffic, dayChangeFromUsual, describeChange, hourlyTraffic, rangeChangeFromBefore, todaySoFar } from "../utils/traffic";
@@ -60,7 +59,6 @@ export function DashboardView({ enterpriseName, cameras = [] }: { enterpriseName
   const { live, summary, hourly, error, loading } = useEstablishmentAnalytics(cameras, range);
   const { usualHours, usualDays } = useUsualBaseline(range);
   const { timeFormat } = useSystemDisplayPreferences();
-  const setAssistantDashboard = useAssistantStore((state) => state.setDashboard);
   const enterpriseId = useAuthStore((state) => state.user?.enterpriseId);
   const [ledger, setLedger] = useState<{ enterpriseId: typeof enterpriseId; reports: ReportRecord[] } | null>(null);
   const ledgerReports = ledger && ledger.enterpriseId === enterpriseId ? ledger.reports : [];
@@ -98,14 +96,6 @@ export function DashboardView({ enterpriseName, cameras = [] }: { enterpriseName
       window.clearInterval(timer);
     };
   }, [refreshReports, enterpriseId]);
-
-  // TANAW Insights lives in the shell; on the dashboard its answers follow this range and the latest report shown here.
-  const assistantPeriod = assistantFilter(range);
-  const latestReport = reports[0] ?? null;
-  useEffect(() => {
-    setAssistantDashboard({ filter: assistantPeriod, report: latestReport });
-  }, [setAssistantDashboard, assistantPeriod, latestReport]);
-  useEffect(() => () => setAssistantDashboard(null), [setAssistantDashboard]);
 
   const isToday = single && range.from === today;
   const elapsedHours = isToday ? (now - dayStartMs(today)) / 3_600_000 : null;

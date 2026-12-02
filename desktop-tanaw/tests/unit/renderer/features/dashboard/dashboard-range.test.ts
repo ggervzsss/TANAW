@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
-  assistantFilter,
   businessDate,
   monthGrid,
   normalizeRange,
@@ -58,11 +57,5 @@ describe("dashboard dates", () => {
     expect(weeks[0][4]).toBe("2026-10-01");
     expect(weeks.flat().filter(Boolean)).toHaveLength(31);
     expect(weeks.every((week) => week.length === 7)).toBe(true);
-  });
-
-  it("tells TANAW Insights which period to assume", () => {
-    expect(assistantFilter({ from: "2026-11-16", to: "2026-11-16" })).toBe("Today");
-    expect(assistantFilter({ from: "2026-11-10", to: "2026-11-16" })).toBe("Week");
-    expect(assistantFilter({ from: "2026-10-18", to: "2026-11-16" })).toBe("Month");
   });
 });

@@ -75,9 +75,6 @@
   align-items: start;
   min-width: 0;
 }
-.overview-layout.assistant-is-open {
-  grid-template-columns: minmax(0, 1fr) 300px;
-}
 .overview-main {
   min-width: 0;
   display: flex;
@@ -140,174 +137,6 @@
 .design-skeleton {
   width: 65px;
   height: 26px;
-}
-.tanaw-assistant {
-  position: sticky;
-  top: 0;
-  height: calc(100vh - 6.5rem);
-  min-height: 25rem;
-  padding: 0.625rem 0.625rem 0.5rem;
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--radius-tanaw-lg);
-  animation: design-enter 200ms ease-out;
-}
-.tanaw-assistant > header {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding-bottom: 0.75rem;
-  border-bottom: 1px solid var(--enterprise-border-soft);
-}
-.tanaw-assistant > header > svg {
-  color: var(--design-strong);
-  flex: 0 0 auto;
-}
-.tanaw-assistant h2 {
-  font-size: var(--text-base);
-  font-weight: 700;
-  letter-spacing: -0.5px;
-}
-.tanaw-assistant header p {
-  font-size: var(--tanaw-fs-caption);
-}
-.tanaw-assistant header .design-icon-button {
-  margin-left: auto;
-  width: 1.5rem;
-  height: 1.75rem;
-  flex: 0 0 auto;
-}
-.assistant-conversation {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 1.25rem 0 0.375rem;
-  scrollbar-width: thin;
-}
-.assistant-message {
-  display: flex;
-  align-items: start;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-.assistant-message > svg {
-  width: 2.125rem;
-  height: 2.125rem;
-  border-radius: 50%;
-  color: white;
-  background: var(--tanaw-action);
-  padding: 0.375rem;
-  flex: 0 0 auto;
-}
-.assistant-message > div {
-  background: var(--design-tint);
-  padding: 1.25rem 0.9375rem;
-  border-radius: var(--radius-tanaw-lg);
-  font-size: var(--tanaw-fs-control);
-  line-height: 1.3;
-  flex: 1;
-  overflow-wrap: anywhere;
-}
-.assistant-message button {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  text-align: left;
-  width: 100%;
-  font-size: var(--tanaw-fs-meta);
-  gap: 0.3125rem;
-  padding: 0.5625rem 0.4375rem;
-  margin-top: 0.25rem;
-  border-radius: var(--radius-tanaw-md);
-  background: var(--tanaw-selected-bg);
-  color: var(--tanaw-text);
-}
-.assistant-try {
-  display: block;
-  margin-top: 0.875rem;
-  margin-bottom: 0.4375rem;
-}
-.assistant-question {
-  margin: 0 0 0.75rem 4.0625rem;
-  padding: 0.8125rem;
-  background: var(--tanaw-action);
-  color: white;
-  font-size: var(--tanaw-fs-control);
-  border-radius: var(--radius-tanaw-md);
-  overflow-wrap: anywhere;
-}
-.tanaw-assistant form {
-  display: flex;
-  align-items: center;
-  border: 1px solid var(--tanaw-control-border);
-  border-radius: var(--radius-tanaw-md);
-  padding: 0.625rem 0.875rem;
-  gap: 0.375rem;
-}
-.tanaw-assistant form input {
-  width: 100%;
-  min-width: 0;
-  outline: 0;
-  font-size: var(--tanaw-fs-control);
-  background: transparent;
-}
-.tanaw-assistant form button {
-  color: var(--design-strong);
-}
-.assistant-disclosure {
-  font-size: var(--tanaw-fs-caption);
-  color: var(--enterprise-muted);
-  text-align: center;
-  margin-bottom: 0.5rem;
-}
-.assistant-language {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding-top: 0.5rem;
-  font-size: var(--tanaw-fs-caption);
-  color: var(--enterprise-muted);
-}
-.assistant-language > span {
-  margin-right: auto;
-}
-.assistant-language button {
-  padding: 0.1875rem 0.5rem;
-  border: 1px solid var(--tanaw-control-border);
-  border-radius: 999px;
-  color: var(--tanaw-text);
-}
-.assistant-language button[aria-pressed="true"] {
-  border-color: var(--tanaw-action);
-  background: var(--tanaw-action);
-  color: white;
-}
-.assistant-message > div > p + p,
-.assistant-message > div > strong + p {
-  margin-top: 0.375rem;
-}
-.assistant-details {
-  margin: 0.5rem 0 0;
-  padding-left: 0.875rem;
-  list-style: disc;
-}
-.assistant-details li + li {
-  margin-top: 0.1875rem;
-}
-.assistant-note {
-  margin-top: 0.5rem;
-  padding-left: 0.5rem;
-  border-left: 2px solid var(--tanaw-warning-text);
-  font-size: var(--tanaw-fs-caption);
-}
-.assistant-basis {
-  margin-top: 0.5rem;
-  font-size: var(--tanaw-fs-caption);
-  color: var(--enterprise-muted);
-}
-.assistant-pending {
-  color: var(--enterprise-muted);
-  font-style: italic;
 }
 .design-icon-button {
   display: grid;
@@ -737,10 +566,6 @@
   }
 }
 @media (max-width: 1400px) {
-  .assistant-is-open .demographic-content {
-    gap: 8px;
-    flex-wrap: wrap;
-  }
   .camera-settings-body [role="tab"] {
     font-size: var(--text-sm);
     gap: 18px;
@@ -748,18 +573,6 @@
   }
 }
 @media (max-width: 1100px) {
-  .overview-layout.assistant-is-open {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .tanaw-assistant {
-    position: fixed;
-    z-index: 100;
-    right: 20px;
-    bottom: 14px;
-    top: auto;
-    width: min(340px, calc(100vw - 30px));
-    height: min(750px, calc(100dvh - 100px));
-  }
   .demographic-content {
     gap: 7px;
     flex-wrap: wrap;
@@ -881,25 +694,13 @@
 @media (prefers-reduced-motion: reduce) {
   /* Skeletons keep their own reduced path (Skeleton.css): a still tint that waits before it shows. */
   .overview-layout *:not(.design-skeleton, .tanaw-skeleton),
-  .camera-settings *:not(.tanaw-skeleton),
-  .tanaw-assistant {
+  .camera-settings *:not(.tanaw-skeleton) {
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
   }
 }
 
-/* Keep the reference arrangement while the assistant expands. */
-.overview-layout {
-  grid-template-columns: minmax(0, 1fr) 0px;
-  column-gap: 0;
-  transition:
-    grid-template-columns 220ms cubic-bezier(0.2, 0.8, 0.3, 1),
-    column-gap 220ms ease;
-}
-.overview-layout.assistant-is-open {
-  column-gap: 16px;
-}
 .tanaw-reports-workspace {
   font-family: var(--font-sans);
 }
@@ -907,11 +708,6 @@
   padding: 42px 36px 28px;
 }
 @media (max-width: 1100px) {
-  .overview-layout,
-  .overview-layout.assistant-is-open {
-    grid-template-columns: minmax(0, 1fr);
-    column-gap: 0;
-  }
   .enterprise-content:has(.camera-settings) {
     padding: 18px;
   }
@@ -919,11 +715,6 @@
 @media (max-width: 760px) {
   .enterprise-content:has(.camera-settings) {
     padding: 12px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .overview-layout {
-    transition: none;
   }
 }
 .tanaw-demographics-chart {
@@ -952,31 +743,6 @@
     flex: 1;
   }
 }
-/* Expanded dashboard uses the reference's narrow right margin and compact cards. */
-.enterprise-content:has(.assistant-is-open) {
-  padding-right: 10px;
-}
-.assistant-is-open .demographic-content {
-  gap: 10px;
-  flex-wrap: nowrap;
-}
-.assistant-is-open .tanaw-demographics-chart {
-  width: 100px;
-}
-@media (max-width: 1100px) {
-  .enterprise-content:has(.assistant-is-open) {
-    padding-right: 32px;
-  }
-}
-@media (max-width: 760px) {
-  .enterprise-content:has(.assistant-is-open) {
-    padding-right: 16px;
-  }
-  .assistant-is-open .demographic-content {
-    flex-wrap: wrap;
-  }
-}
-
 /* Dashboard interaction polish. Keep these rules scoped to this workspace. */
 .overview-layout {
   --dashboard-focus: var(--tanaw-focus-ring);
@@ -1005,88 +771,6 @@
   border-radius: 50%;
   box-shadow: 0 0 0 3px var(--dashboard-focus-halo);
 }
-.tanaw-assistant-scope .tanaw-assistant {
-  grid-column: 2;
-  grid-row: 1;
-  min-width: 0;
-  overflow: hidden;
-  animation: none;
-  transform-origin: top right;
-}
-.tanaw-assistant-scope .tanaw-assistant > header {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-.tanaw-assistant-scope .tanaw-assistant header .design-icon-button {
-  position: relative;
-  transition:
-    color 180ms ease,
-    background-color 180ms ease,
-    transform 160ms ease;
-}
-.tanaw-assistant-scope .tanaw-assistant header .design-icon-button::after {
-  content: "";
-  position: absolute;
-  inset: -6px;
-}
-.tanaw-assistant-scope .tanaw-assistant .assistant-conversation {
-  overscroll-behavior-y: contain;
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
-  scrollbar-color: var(--tanaw-control-border-hover) transparent;
-}
-.tanaw-assistant-scope .assistant-message button {
-  transition:
-    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 180ms ease;
-}
-.tanaw-assistant-scope .assistant-message button:hover {
-  background: var(--tanaw-selected-bg);
-  transform: translateX(1px);
-}
-.tanaw-assistant-scope .assistant-message button:active {
-  transform: scale(0.98);
-}
-.tanaw-assistant-scope .tanaw-assistant form {
-  flex: 0 0 auto;
-  transition:
-    border-color 180ms ease,
-    box-shadow 180ms ease;
-}
-.tanaw-assistant-scope .tanaw-assistant form:focus-within {
-  border-color: var(--dashboard-focus);
-  box-shadow: 0 0 0 2px var(--dashboard-focus-halo);
-}
-.enterprise-shell .tanaw-assistant-scope .tanaw-assistant form input,
-.enterprise-shell .tanaw-assistant-scope .tanaw-assistant form input:focus {
-  border: 0 !important;
-  border-radius: 0;
-  outline: none !important;
-  box-shadow: none !important;
-  padding: 0;
-  height: 24px;
-  line-height: 24px;
-  color: var(--enterprise-text);
-}
-.tanaw-assistant-scope .tanaw-assistant form button {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 auto;
-  margin: -4px -3px -4px 0;
-  border-radius: 50%;
-  transition:
-    background-color 180ms ease,
-    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 180ms ease;
-}
-.tanaw-assistant-scope .tanaw-assistant form button:hover:not(:disabled) {
-  background: var(--design-tint);
-}
-.tanaw-assistant-scope .tanaw-assistant form button:active:not(:disabled) {
-  transform: scale(0.92);
-}
 .enterprise-shell:has(.overview-layout) [data-topbar-navigation] {
   transition:
     background-color 180ms ease,
@@ -1112,11 +796,9 @@
   --dashboard-surface-shadow: 0 2px 5px rgb(21 61 42 / 7%), 0 7px 20px rgb(21 61 42 / 4%);
   --dashboard-surface-hover-shadow: 0 3px 7px rgb(21 61 42 / 9%), 0 9px 24px rgb(21 61 42 / 7%);
 }
-.overview-layout :is(.design-card, .tanaw-assistant) {
+.overview-layout .design-card {
   border-color: var(--dashboard-surface-border);
   box-shadow: var(--dashboard-surface-shadow);
-}
-.overview-layout .design-card {
   background: linear-gradient(135deg, rgb(170 218 184 / 5%), transparent 40%), var(--enterprise-card-bg);
   transition:
     box-shadow 200ms ease,
@@ -1125,12 +807,6 @@
 .overview-layout .design-card:hover {
   border-color: color-mix(in srgb, var(--dashboard-focus) 24%, var(--dashboard-surface-border));
   box-shadow: var(--dashboard-surface-hover-shadow);
-}
-.tanaw-assistant-scope .tanaw-assistant > header {
-  border-bottom-color: var(--dashboard-surface-border);
-}
-.tanaw-assistant-scope .assistant-message > div {
-  background: linear-gradient(140deg, var(--design-tint), color-mix(in srgb, var(--design-tint) 92%, #b6dfc0));
 }
 /* Opacity-only entrances preserve every card's measured position and size. */
 @keyframes dashboard-surface-enter {
@@ -1161,12 +837,6 @@
     transform: none;
   }
 }
-@media (max-width: 1100px) {
-  .tanaw-assistant-scope .tanaw-assistant {
-    grid-column: auto;
-    grid-row: auto;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .overview-layout:not(.tanaw-skeleton-screen),
   .overview-layout *:not(.design-skeleton, .tanaw-skeleton),
@@ -1175,19 +845,16 @@
     transition: none !important;
     scroll-behavior: auto !important;
   }
-  .tanaw-assistant-scope .assistant-message button:hover {
-    transform: none;
-  }
 }
-:is(.overview-layout .dash-report-list, .tanaw-assistant-scope .assistant-conversation)::-webkit-scrollbar {
+.overview-layout .dash-report-list::-webkit-scrollbar {
   width: 6px;
 }
-:is(.overview-layout .dash-report-list, .tanaw-assistant-scope .assistant-conversation)::-webkit-scrollbar-thumb {
+.overview-layout .dash-report-list::-webkit-scrollbar-thumb {
   background: var(--tanaw-control-border-hover);
   border: 1px solid transparent;
   background-clip: padding-box;
   border-radius: 8px;
 }
-:is(.overview-layout .dash-report-list, .tanaw-assistant-scope .assistant-conversation)::-webkit-scrollbar-thumb:hover {
+.overview-layout .dash-report-list::-webkit-scrollbar-thumb:hover {
   background: var(--tanaw-text-muted);
 }

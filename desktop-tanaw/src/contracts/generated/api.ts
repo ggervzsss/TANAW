@@ -960,6 +960,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operational/assistant/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Question
+         * @description Answer an Admin's question about San Pedro's establishments from TANAW's own records.
+         */
+        post: operations["ask_question_operational_assistant_questions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/operational/assistant/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Suggestions
+         * @description Questions to start with, in English and Tagalog.
+         */
+        get: operations["get_suggestions_operational_assistant_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/operational/desktop/backup": {
         parameters: {
             query?: never;
@@ -1885,6 +1925,122 @@ export interface components {
             sessionId?: string | null;
             /** Useragent */
             userAgent?: string | null;
+        };
+        /**
+         * AssistantAction
+         * @description A page the answer points to. The portal turns the target into a link.
+         */
+        AssistantAction: {
+            /** Enterpriseid */
+            enterpriseId?: string | null;
+            /** Label */
+            label: string;
+            /** Month */
+            month?: string | null;
+            /**
+             * Target
+             * @enum {string}
+             */
+            target: "dashboard" | "reports" | "enterprise" | "requests";
+        };
+        /**
+         * AssistantContext
+         * @description What the Admin is looking at, so a question that names no period or place follows it.
+         */
+        AssistantContext: {
+            /**
+             * End
+             * @description The page's last day, Philippine time.
+             */
+            end?: string | null;
+            /**
+             * Enterpriseid
+             * @description The establishment on screen.
+             */
+            enterpriseId?: string | null;
+            /**
+             * Month
+             * @description The reporting month the page shows, as YYYY-MM.
+             */
+            month?: string | null;
+            /**
+             * Page
+             * @default other
+             * @enum {string}
+             */
+            page: "dashboard" | "reports" | "enterprise" | "other";
+            /**
+             * Start
+             * @description The page's first day, Philippine time.
+             */
+            start?: string | null;
+        };
+        /** AssistantQuestion */
+        AssistantQuestion: {
+            context?: components["schemas"]["AssistantContext"];
+            /**
+             * Language
+             * @default auto
+             * @enum {string}
+             */
+            language: "auto" | "en" | "tl";
+            /** Question */
+            question: string;
+        };
+        /** AssistantReply */
+        AssistantReply: {
+            /** Actions */
+            actions?: components["schemas"]["AssistantAction"][];
+            /**
+             * Basis
+             * @description Which period and time the answer is based on.
+             */
+            basis?: string | null;
+            /**
+             * Details
+             * @description Supporting facts.
+             */
+            details?: string[];
+            /**
+             * Intent
+             * @enum {string}
+             */
+            intent: "live" | "visitors" | "ranking" | "compare" | "peak" | "alerts" | "cameras" | "reports" | "requests" | "enterprise" | "help" | "greeting" | "unknown";
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "tl";
+            /**
+             * Notes
+             * @description Caveats about missing, partial or uncovered data.
+             */
+            notes?: string[];
+            /**
+             * Suggestions
+             * @description Questions to try, for replies that could not answer.
+             */
+            suggestions?: string[];
+            table?: components["schemas"]["AssistantTable"] | null;
+            /**
+             * Text
+             * @description The answer, in one or two sentences.
+             */
+            text: string;
+        };
+        /** AssistantSuggestions */
+        AssistantSuggestions: {
+            /** En */
+            en: string[];
+            /** Tl */
+            tl: string[];
+        };
+        /** AssistantTable */
+        AssistantTable: {
+            /** Columns */
+            columns: string[];
+            /** Rows */
+            rows: string[][];
         };
         /** AttractionClassification */
         AttractionClassification: {
@@ -5799,6 +5955,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OperationalAlertSummary"][];
+                };
+            };
+        };
+    };
+    ask_question_operational_assistant_questions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantQuestion"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantReply"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_suggestions_operational_assistant_suggestions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantSuggestions"];
                 };
             };
         };

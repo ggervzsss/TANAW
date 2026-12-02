@@ -12,6 +12,7 @@ import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPre
 import { readReportLink, withReportClosed, withReportMonth, withReportOpen } from "../model/reportLinks";
 import { minMonth, monthFromKeyId, monthKeyId, monthOfDate, periodLabel, type MonthKey } from "../model/reportMonths";
 import { routes } from "@/app/routers/routes";
+import { useAssistantPageContext } from "@/features/admin-assistant";
 import "../admin-reports.css";
 
 const PAGE_SIZE = 10;
@@ -44,6 +45,8 @@ export function AdminEnterpriseReportsPage() {
   const month = useMemo(() => monthFromKeyId(monthId) as MonthKey, [monthId]);
 
   const latestDue = useMemo(() => defaultReportingMonth(today), [today]);
+  // TANAW Insights answers report questions that name no month for the month shown here.
+  useAssistantPageContext({ page: "reports", month: monthId });
 
   const [query, setQuery] = useState("");
   const [enterpriseId, setEnterpriseId] = useState("all");

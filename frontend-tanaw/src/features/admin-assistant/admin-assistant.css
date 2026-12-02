@@ -1,0 +1,348 @@
+/*
+ * TANAW Insights panel (Admin). A raised sheet docked to the right edge under the topbar, the one
+ * raised surface on the page while it is open. Colours come from the portal tokens, so light and
+ * dark follow the theme.
+ */
+
+.tanaw-insights {
+  position: fixed;
+  z-index: 900;
+  top: calc(var(--tanaw-topbar-height) + env(safe-area-inset-top));
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(27rem, 100vw);
+  padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+  background: var(--tanaw-surface-raised);
+  border-left: 1px solid var(--tanaw-border-soft);
+  box-shadow: var(--shadow-tanaw-dialog);
+  color: var(--tanaw-text);
+}
+
+@media (width < 40rem) {
+  .tanaw-insights {
+    top: calc(4rem + env(safe-area-inset-top));
+    border-left: 0;
+  }
+}
+
+.tanaw-insights__header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--tanaw-border-soft);
+}
+
+.tanaw-insights__mark {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--tanaw-selected-bg);
+  color: var(--tanaw-accent-ink);
+}
+
+.tanaw-insights__title {
+  font-size: var(--tanaw-fs-lead);
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.tanaw-insights__subtitle {
+  color: var(--tanaw-text-muted);
+  font-size: var(--tanaw-fs-caption);
+}
+
+.tanaw-insights__icon-button {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-tanaw-md);
+  color: var(--tanaw-text-secondary);
+  transition:
+    background-color 180ms var(--ease-tanaw-out),
+    color 180ms var(--ease-tanaw-out);
+}
+
+@media (hover: hover) {
+  .tanaw-insights__icon-button:hover {
+    background: var(--tanaw-control-hover);
+    color: var(--tanaw-text);
+  }
+}
+
+.tanaw-insights :is(button, a, input):focus-visible {
+  outline: 2px solid var(--tanaw-focus-ring);
+  outline-offset: 2px;
+}
+
+.tanaw-insights__language {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  color: var(--tanaw-text-muted);
+  font-size: var(--tanaw-fs-meta);
+}
+
+.tanaw-insights__log {
+  flex: 1;
+  min-height: 0;
+  margin-right: -8px;
+  padding: 4px 8px 12px 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--tanaw-control-border-hover) transparent;
+}
+
+.tanaw-insights__turn + .tanaw-insights__turn,
+.tanaw-insights__turn + .tanaw-insights__suggestions,
+.tanaw-insights__welcome + .tanaw-insights__suggestions {
+  margin-top: 16px;
+}
+
+.tanaw-insights__question {
+  width: fit-content;
+  max-width: 88%;
+  margin: 0 0 8px auto;
+  padding: 8px 12px;
+  border-radius: var(--radius-tanaw-md);
+  background: var(--tanaw-selected-bg);
+  font-size: var(--tanaw-fs-meta);
+  overflow-wrap: anywhere;
+}
+
+.tanaw-insights__answer,
+.tanaw-insights__welcome {
+  font-size: var(--tanaw-fs-meta);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  animation: tanaw-insights-enter 200ms var(--ease-tanaw-out);
+}
+
+.tanaw-insights__text {
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.tanaw-insights__details,
+.tanaw-insights__notes {
+  margin-top: 8px;
+  padding-left: 16px;
+  list-style: disc;
+}
+
+.tanaw-insights__details li + li,
+.tanaw-insights__notes li + li {
+  margin-top: 4px;
+}
+
+.tanaw-insights__notes {
+  padding-left: 12px;
+  list-style: none;
+  border-left: 2px solid var(--tanaw-warning-line);
+  color: var(--tanaw-text-secondary);
+}
+
+.tanaw-insights__table-wrap {
+  margin-top: 8px;
+  overflow-x: auto;
+}
+
+.tanaw-insights__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.tanaw-insights__table th {
+  padding: 6px 8px 6px 0;
+  border-bottom: 1px solid var(--tanaw-border);
+  color: var(--tanaw-text-muted);
+  font-size: var(--tanaw-fs-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.tanaw-insights__table td {
+  padding: 6px 8px 6px 0;
+  border-bottom: 1px solid var(--tanaw-border-soft);
+  vertical-align: top;
+}
+
+.tanaw-insights__table :is(th, td) {
+  padding-right: 12px;
+}
+
+.tanaw-insights__table :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.tanaw-insights__table :is(th, td).is-numeric {
+  text-align: right;
+}
+
+.tanaw-insights__basis,
+.tanaw-insights__pending,
+.tanaw-insights__try {
+  margin-top: 8px;
+  color: var(--tanaw-text-muted);
+  font-size: var(--tanaw-fs-caption);
+}
+
+.tanaw-insights__pending {
+  margin-top: 0;
+  font-style: italic;
+}
+
+.tanaw-insights__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 8px;
+}
+
+.tanaw-insights__action,
+.tanaw-insights__retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  color: var(--tanaw-accent-ink);
+  font-size: var(--tanaw-fs-meta);
+  font-weight: 600;
+  text-underline-offset: 4px;
+}
+
+.tanaw-insights__action:hover,
+.tanaw-insights__retry:hover:enabled {
+  text-decoration: underline;
+}
+
+.tanaw-insights__suggestions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.tanaw-insights__try {
+  margin: 0;
+}
+
+.tanaw-insights__suggestion {
+  max-width: 100%;
+  padding: 8px 12px;
+  border-radius: var(--radius-tanaw-md);
+  background: var(--tanaw-control-bg);
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-meta);
+  text-align: left;
+  transition:
+    background-color 180ms var(--ease-tanaw-out),
+    scale 100ms var(--ease-tanaw-out);
+}
+
+.tanaw-insights__suggestion:active {
+  scale: var(--tanaw-press-scale);
+}
+
+@media (hover: hover) {
+  .tanaw-insights__suggestion:hover {
+    background: var(--tanaw-control-bg-hover);
+  }
+}
+
+.tanaw-insights__composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 4px 4px 4px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-tanaw-md);
+  background: var(--tanaw-control-bg);
+  transition:
+    background-color 180ms var(--ease-tanaw-out),
+    border-color 180ms var(--ease-tanaw-out),
+    box-shadow 180ms var(--ease-tanaw-out);
+}
+
+.tanaw-insights__composer:focus-within {
+  border-color: var(--tanaw-focus-ring);
+  background: var(--tanaw-control-bg-focus);
+  box-shadow: var(--tanaw-field-ring);
+}
+
+.tanaw-insights__input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-body);
+  outline: none;
+}
+
+.tanaw-insights .tanaw-insights__input:focus-visible {
+  outline: none;
+}
+
+.tanaw-insights__input::placeholder {
+  color: var(--tanaw-text-placeholder);
+}
+
+.tanaw-insights__send {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-tanaw-md);
+  background: var(--tanaw-action);
+  color: var(--tanaw-on-action);
+  transition:
+    background-color 180ms var(--ease-tanaw-out),
+    opacity 180ms var(--ease-tanaw-out),
+    scale 100ms var(--ease-tanaw-out);
+}
+
+.tanaw-insights__send:hover:enabled {
+  background: var(--tanaw-action-hover);
+}
+
+.tanaw-insights__send:active:enabled {
+  scale: var(--tanaw-press-scale);
+}
+
+.tanaw-insights__send:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+@keyframes tanaw-insights-enter {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tanaw-insights *,
+  .tanaw-insights {
+    animation: none !important;
+    transition: none !important;
+  }
+}
