@@ -4,15 +4,13 @@ import { PortalPageHeader, StatusPill, cn } from "@/shared/ui-kit";
 import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
 import type { FinalReport, SystemLog } from "@/shared/types";
 import { buildMonthEntry, historyMonths, historyYears, needsAllMonths, summarizeYear, type EnterpriseReportProfile, type ReportIndex } from "../model/enterpriseReports";
-import { monthKeyId, monthOfDate, type MonthKey } from "../model/reportMonths";
+import { monthKeyId, type MonthKey } from "../model/reportMonths";
 import { ReportHistory } from "./ReportHistory";
 
 type EnterpriseReportDetailProps = {
   profile: EnterpriseReportProfile;
   /** The month the page shows (the page's reporting month, or the month in a link). */
   viewedMonth: MonthKey;
-  /** The latest month whose report is due, marked in the month dropdown. */
-  latestDue: MonthKey;
   reportIndex: ReportIndex;
   reviewers: Map<string, string>;
   logs: readonly SystemLog[];
@@ -20,7 +18,6 @@ type EnterpriseReportDetailProps = {
   today: Date;
   /** Where "Enterprise Reports" above the title goes: the list, on the same reporting month. */
   backTo: string;
-  onMonthChange: (month: MonthKey) => void;
 };
 
 function locationLine(barangay: string) {
@@ -36,11 +33,11 @@ function formatMonthYear(date: Date) {
 
 /**
  * One enterprise's report details as a page of its own: the viewed month's status, a line of contact
- * and camera facts, then its report submission history for the viewed month's year. The month
- * dropdown in the history chooses the month the whole page shows, so the status line, the year's
- * figures and the opened month always agree.
+ * and camera facts, then its report submission history for the viewed month's year. The month is
+ * the one the enterprise was opened on from the list (or named in a link), so the status line, the
+ * year's figures and the opened month always agree; another month's report log opens from its row.
  */
-export function EnterpriseReportDetail({ profile, viewedMonth, latestDue, reportIndex, reviewers, logs, finalReports, today, backTo, onMonthChange }: EnterpriseReportDetailProps) {
+export function EnterpriseReportDetail({ profile, viewedMonth, reportIndex, reviewers, logs, finalReports, today, backTo }: EnterpriseReportDetailProps) {
   const { reportDueDay } = useSystemDisplayPreferences();
 
   const years = useMemo(() => historyYears(profile, today), [profile, today]);
@@ -57,7 +54,6 @@ export function EnterpriseReportDetail({ profile, viewedMonth, latestDue, report
   // The viewed month, not the expanded row, sets the status line: expanding other months does not change it.
   const viewed = useMemo(() => buildMonthEntry(profile.id, viewedMonth, reportIndex, reviewers, today, reportDueDay), [profile.id, reportIndex, reviewers, today, viewedMonth, reportDueDay]);
   const showContact = viewed.submission === "Submitted";
-  const firstMonth = profile.firstMonth ?? { year: today.getFullYear(), monthIndex: 0 };
 
   const facts: { label: string; value: string | null; wrap?: boolean }[] = [
     ...(showContact
@@ -117,10 +113,6 @@ export function EnterpriseReportDetail({ profile, viewedMonth, latestDue, report
 
         <ReportHistory
           year={year}
-          month={viewedMonth}
-          minMonth={firstMonth}
-          maxMonth={monthOfDate(today)}
-          latestDue={latestDue}
           summary={summary}
           entries={entries}
           expandedKey={expandedKey}
@@ -128,7 +120,6 @@ export function EnterpriseReportDetail({ profile, viewedMonth, latestDue, report
           enterpriseName={profile.name}
           logs={logs}
           finalReports={finalReports}
-          onMonthChange={onMonthChange}
           onToggleMonth={(key) => setExpandedKey((current) => (current === key ? null : key))}
           onToggleShowAll={() => setShowAll((current) => !current)}
         />

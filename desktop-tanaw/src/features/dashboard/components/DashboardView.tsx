@@ -6,6 +6,7 @@ import { DotFormModal } from "../../reports/components/DotFormModal";
 import { ReportDraftActions } from "../../reports/components/ReportDraftActions";
 import { isSubmittedStatus, reportingStatus } from "../../reports/model/report-status";
 import { sentReportBlocker } from "../../reports/model/report-preview";
+import { notificationFocusState } from "../../notifications/model/notification-target";
 import { getDemographicAllocationStatus } from "../../reports/utils/demographics";
 import { usePersistentIssue } from "../../toasts/services/persistent-issue";
 import { useAuthStore } from "../../login/stores/auth-store";
@@ -148,6 +149,8 @@ export function DashboardView({ enterpriseName, cameras = [] }: { enterpriseName
                   metricsError={null}
                   validationError={preview.submit.blocker}
                   onSubmitPrompt={() => navigate(routePaths.enterpriseReports)}
+                  // Edit opens the month in Create Reports, with its Tourism Period chosen.
+                  onEdit={() => navigate(routePaths.enterpriseReports, { state: notificationFocusState({ view: "reports", params: { tab: "create", period: String(preview.period) } }) })}
                 />
               )
             }

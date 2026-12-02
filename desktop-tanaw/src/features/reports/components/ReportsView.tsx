@@ -121,6 +121,12 @@ function ReportsWorkspace({ workspace, reportsHistory }: { workspace: ReturnType
     // Runs when the opened month settles; the handlers read that render's values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [submitAfterOpen, period, isReadOnly, isPeriodChanging]);
+  // Edit closes the form and opens its month in Create Reports, Tourism Period chosen, to change it.
+  const editMonth = (target: string) => {
+    setPreviewReport(null);
+    selectTab("create");
+    if (!isSameReportingMonth(period, target)) handleSelectPeriod(target);
+  };
   // Reports History only previews: the month in Create Reports changes from its Tourism Period picker.
   const selectTab = (next: "create" | "history") => {
     if (next === "create") setPreviewedLedgerKey(null);
@@ -174,6 +180,7 @@ function ReportsWorkspace({ workspace, reportsHistory }: { workspace: ReturnType
                 metricsError={blockingMetricsError}
                 validationError={validationError}
                 onSubmitPrompt={submitFromPreview}
+                onEdit={() => editMonth(previewReport.period)}
               />
             ) : previewPlan?.kind === "submit-month" ? (
               <ReportDraftActions
@@ -183,6 +190,7 @@ function ReportsWorkspace({ workspace, reportsHistory }: { workspace: ReturnType
                 metricsError={null}
                 validationError={previewPlan.blocker}
                 onSubmitPrompt={() => submitMonth(previewPlan.period)}
+                onEdit={() => editMonth(previewPlan.period)}
               />
             ) : undefined
           }

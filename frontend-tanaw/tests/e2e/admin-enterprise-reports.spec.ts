@@ -232,9 +232,9 @@ test("opens an enterprise's report page with its history and report log, and goe
   await expect(detail.getByText("6/6", { exact: true })).toBeVisible();
   await expect(detail.getByText("Jan 2026")).toBeVisible();
   await expect(detail.getByText("October 2026 report")).toBeVisible();
-  // The history's month is chosen from the month dropdown at its upper right, not year buttons.
+  // The history shows the month it was opened on: no year buttons and no month dropdown.
   await expect(detail.getByRole("radiogroup", { name: "Year" })).toHaveCount(0);
-  await expect(detail.getByRole("button", { name: "Reporting month October 2026" })).toBeVisible();
+  await expect(detail.getByRole("button", { name: /^Reporting month/ })).toHaveCount(0);
   await expect(detail.getByText("Reports submitted")).toBeVisible();
   await expect(detail.getByText("9 of 10", { exact: true })).toBeVisible();
   await expect(detail.getByText("November, due Dec 10")).toBeVisible();
@@ -275,22 +275,18 @@ test("opens an enterprise's report page with its history and report log, and goe
   await expect(marketRow).toBeFocused();
 });
 
-test("a link opens one enterprise's report page on the linked month, and the month dropdown changes it, in dark mode too", async ({ page }, testInfo) => {
+test("a link opens one enterprise's report page on the linked month, in dark mode too", async ({ page }, testInfo) => {
   await openEnterpriseReports(page, "/admin/reports?enterprise=resort&month=October&year=2026", "dark", "Laguna Lakeside Resort");
 
   const detail = page.getByRole("main");
   await expect(detail.getByRole("list", { name: "October 2026 report log" })).toContainText("No report was received by Nov 10, 2026.");
   await expect(detail.getByText("Rosa Lim")).toHaveCount(0);
   await expect(detail.getByText("Shown once the October 2026 report is sent.")).toBeVisible();
+  // The page has no month dropdown: its month is the one it was opened on.
+  await expect(detail.getByRole("button", { name: /^Reporting month/ })).toHaveCount(0);
 
-  // Choosing December 2025 shows that month on the whole page: its status, its year's figures and its log.
-  await detail.getByRole("button", { name: "Reporting month October 2026" }).click();
-  const months = page.getByRole("dialog", { name: "Choose the reporting month" });
-  await expect(months.getByRole("button", { name: "December 2026" })).toBeDisabled();
-  await months.getByRole("button", { name: "Previous year" }).click();
-  await expect(months.getByRole("button", { name: "February 2025" })).toBeDisabled();
-  await months.getByRole("button", { name: "December 2025" }).click();
-  await expect(page).toHaveURL(/enterprise=resort&month=December&year=2025/);
+  // A link to December 2025 shows that month on the whole page: its status, its year's figures and its log.
+  await page.goto("/admin/reports?enterprise=resort&month=December&year=2025");
   await expect(detail.getByText("December 2025 report", { exact: true })).toBeVisible();
   await expect(detail.getByText("0 of 10", { exact: true })).toBeVisible();
   await expect(detail.getByText("None in 2025")).toBeVisible();

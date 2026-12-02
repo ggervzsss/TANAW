@@ -18,8 +18,9 @@ type Props = {
 
 const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"] as const;
 const STATUS_LABEL: Record<ReportDayStatus, string> = {
-  complete: "visitor origins complete",
-  missing: "visitor origins exceed the count",
+  complete: "visitor details entered",
+  missing: "visitor details not entered yet",
+  "over-count": "visitor origins exceed the count",
   "no-visitors": "no visitors recorded",
   upcoming: "not yet reached",
 };
@@ -47,12 +48,14 @@ function PickerLabel({ length, text, widest }: { length: "full" | "short"; text:
 }
 
 /**
- * Calendar of the reporting month, with the months the report can switch to. Red badges mark days
- * whose entered origins add up to more than TANAW counted.
+ * Calendar of the reporting month, with the months the report can switch to. A check marks a day
+ * whose visitor details are entered; a red dot, a day with visitors whose details are not entered
+ * yet; a red ring, a day whose entered origins add up to more than TANAW counted.
  */
 export function ReportDayPicker({ period, months, days, selectedDate, isLoading = false, onSelect, onSelectMonth }: Props) {
   const daily = selectedDate !== null && days.length > 0;
   const missing = daily && !isLoading ? missingDays(days).length : 0;
+  const overCount = daily && !isLoading && days.some((day) => day.status === "over-count");
   const monthLabel = formatReportingPeriodLabel(period);
   const triggerLabel = daily && selectedDate ? formatReportDate(selectedDate) : monthLabel;
   const index = months.findIndex((month) => isSameReportingMonth(month, period));
@@ -76,7 +79,7 @@ export function ReportDayPicker({ period, months, days, selectedDate, isLoading 
           <span className="sr-only">
             {daily ? "Selected day: " : "Selected month: "}
             {triggerLabel}
-            {missing > 0 && `, ${missing} days with origins over the count`}
+            {missing > 0 && `, ${missing} ${missing === 1 ? "day needs" : "days need"} visitor details`}
           </span>
           <PickerLabel length="full" text={triggerLabel} widest={WIDEST_LABELS} />
           <PickerLabel length="short" text={abbreviateMonth(triggerLabel)} widest={WIDEST_SHORT_LABELS} />
@@ -112,7 +115,7 @@ export function ReportDayPicker({ period, months, days, selectedDate, isLoading 
               <span role="status">Loading days…</span>
             ) : daily ? (
               <span data-tone={missing ? "missing" : "complete"} role="status">
-                {missing ? `${missing} ${missing === 1 ? "day needs" : "days need"} fixing` : "All days ready"}
+                {missing ? `${missing} ${missing === 1 ? "day needs" : "days need"} visitor details` : "All visitor details entered"}
               </span>
             ) : (
               <span role="status">Submitted with monthly totals</span>
@@ -144,14 +147,31 @@ export function ReportDayPicker({ period, months, days, selectedDate, isLoading 
                   >
                     {day.day}
                     {!isLoading && day.status === "missing" && <span className="report-day-badge" aria-hidden="true" />}
+                    {!isLoading && day.status === "over-count" && <span className="report-day-badge" data-kind="over-count" aria-hidden="true" />}
                     {!isLoading && day.status === "complete" && <Check className="report-day-check" aria-hidden="true" />}
                   </button>
                 ))}
               </div>
+              {/* Each mark as the calendar draws it, with what it means. */}
               <ul className="report-day-legend" aria-label="Legend">
-                <li data-status="missing">Origins over the count</li>
-                <li data-status="complete">Ready</li>
-                <li data-status="no-visitors">No visitors</li>
+                <li data-status="complete">
+                  <Check className="report-day-legend-mark" aria-hidden="true" />
+                  Visitor details entered
+                </li>
+                <li data-status="missing">
+                  <span className="report-day-legend-mark" aria-hidden="true" />
+                  Visitor details not entered yet
+                </li>
+                {overCount && (
+                  <li data-status="over-count">
+                    <span className="report-day-legend-mark" aria-hidden="true" />
+                    Origins over TANAW’s count; lower them
+                  </li>
+                )}
+                <li data-status="no-visitors">
+                  <span className="report-day-legend-mark" aria-hidden="true" />
+                  No visitors counted (date in grey)
+                </li>
               </ul>
             </>
           ) : (

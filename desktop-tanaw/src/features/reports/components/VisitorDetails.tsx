@@ -2,7 +2,7 @@ import type { Dispatch, ReactNode, SetStateAction } from "react";
 import { CircleAlert, LockKeyhole } from "lucide-react";
 import { Skeleton, SkeletonLine, Tooltip, useSkeletonReveal } from "../../../ui-kit";
 import type { DailyOrigins, DemoBreakdown, Metrics } from "../../../types/enterprise";
-import { formatReportDate, OTHER_ORIGINS, setDayOrigin } from "../model/daily-origins";
+import { confirmAllThisCity, formatReportDate, OTHER_ORIGINS, setDayOrigin } from "../model/daily-origins";
 import { var1MonthlyCells } from "../model/var1";
 import type { SelectedReportDay } from "../hooks/useSelectedReportDay";
 
@@ -118,13 +118,33 @@ export function VisitorDetails({ selected, hasDailyOrigins, demo, metrics, isLoa
           </tfoot>
         </table>
       </div>
-      {/* Only a problem speaks up here; a day that adds up needs no message. */}
+      {/* Only what the day still needs speaks up here; a day with its visitor details needs no message. */}
       <div className="report-day-actions" role="status">
-        {!isLoading && day.status === "missing" && (
+        {!isLoading && day.status === "over-count" && (
           <p data-tone="missing">
             <CircleAlert aria-hidden="true" />
             These origins add up to more than the {(day.unique ?? 0).toLocaleString()} visitors TANAW counted. Lower them to continue.
           </p>
+        )}
+        {!isLoading && day.status === "missing" && (
+          <div className="report-day-confirm">
+            <p data-tone="missing">
+              <CircleAlert aria-hidden="true" />
+              Enter visitors from other origins, or confirm that all came from This City.
+            </p>
+            {editable && (
+              <button
+                type="button"
+                className="reports-button"
+                onClick={() => {
+                  selected.select(day.date);
+                  setOrigins((current) => confirmAllThisCity(current, day.date));
+                }}
+              >
+                All from This City
+              </button>
+            )}
+          </div>
         )}
       </div>
     </>

@@ -169,9 +169,9 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
     await expect(page.getByLabel("This City Female", { exact: true })).toHaveText("317");
     await expect(page.getByRole("textbox", { name: "This City Male", exact: true })).toHaveCount(0);
     await expect(page.locator(".report-origin-table tfoot")).toContainText("617");
-    // No day needs confirming: until other origins are entered, all its visitors are This City.
-    await expect(page.getByRole("button", { name: "All from This City", exact: true })).toHaveCount(0);
-    await expect(page.getByText("All visitors count as This City unless you enter other origins.", { exact: true })).toHaveCount(0);
+    // A day with visitors needs its visitor details: other origins, or All from This City.
+    await expect(page.getByRole("button", { name: "All from This City", exact: true })).toBeVisible();
+    await expect(page.getByText("Enter visitors from other origins, or confirm that all came from This City.", { exact: true })).toBeVisible();
     await expect(page.locator(".report-information")).toHaveCSS("display", "grid");
     const visitor = (await page.locator(".report-visitor-card").boundingBox())!;
     const steps = (await page.locator(".report-next-steps").boundingBox())!;
@@ -213,6 +213,11 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
     await expect.poll(async () => Number(await canvas.getAttribute("data-report-zoom"))).toBeLessThan(initialZoom);
     // The draft being created is submitted from its form; a sent report is printed or downloaded.
     await expect(preview.getByRole("button", { name: "Submit Form", exact: true })).toBeVisible();
+    // Edit sits beside Submit Form, to go back to the month in Create Reports.
+    const edit = (await preview.getByRole("button", { name: "Edit", exact: true }).boundingBox())!;
+    const submitForm = (await preview.getByRole("button", { name: "Submit Form", exact: true }).boundingBox())!;
+    expect(Math.abs(edit.y - submitForm.y)).toBeLessThan(1);
+    expect(edit.x + edit.width).toBeLessThan(submitForm.x);
     await expect(preview.getByRole("button", { name: "Download PDF", exact: true })).toHaveCount(0);
     await expect(preview.getByRole("button", { name: "Print", exact: true })).toHaveCount(0);
     await preview.getByRole("button", { name: "Close preview", exact: true }).click();

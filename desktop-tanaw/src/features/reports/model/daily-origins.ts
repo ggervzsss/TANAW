@@ -9,9 +9,9 @@ import { reportingMonthKey } from "../utils/reporting-period";
  * another province, abroad); those are deducted from This City, sex by sex. When TANAW had no
  * male/female estimate for a day, This City has a total only.
  *
- * A day needs nothing from the user: until other origins are entered, all of its visitors count
- * as This City. Only a day whose entered origins add up to more than TANAW counted (after a
- * recount) needs fixing before the report can be submitted.
+ * Every day with visitors needs its visitor details from the user before the report can be
+ * submitted: other origins entered, or "All from This City" when no one came from elsewhere. A day
+ * whose entered origins add up to more than TANAW counted (after a recount) needs fixing too.
  */
 export type OtherOrigin = keyof DayOrigins;
 export type Sex = keyof OriginSexCounts;
@@ -21,8 +21,11 @@ export const OTHER_ORIGINS: ReadonlyArray<{ id: OtherOrigin; label: string }> = 
   { id: "foreign", label: "Foreign" },
 ];
 
-/** complete: ready (This City by default) · missing: entered origins exceed the count · no-visitors: nothing to allocate · upcoming: not reached yet. */
-export type ReportDayStatus = "complete" | "missing" | "no-visitors" | "upcoming";
+/**
+ * complete: visitor details entered · missing: visitor details not entered yet · over-count: entered
+ * origins exceed the count · no-visitors: nothing to allocate · upcoming: not reached yet.
+ */
+export type ReportDayStatus = "complete" | "missing" | "over-count" | "no-visitors" | "upcoming";
 export type ReportDay = {
   date: string;
   day: number;
@@ -85,7 +88,7 @@ export function reportDays(period: string, metrics: Metrics, origins: DailyOrigi
     const dayOrigins = origins?.[date] ?? null;
     const others = otherOriginsTotal(dayOrigins);
     const weekdayDate = new Date(Date.UTC(year, month - 1, day));
-    const status: ReportDayStatus = date > today && !unique ? "upcoming" : !unique ? "no-visitors" : others > unique ? "missing" : "complete";
+    const status: ReportDayStatus = date > today && !unique ? "upcoming" : !unique ? "no-visitors" : !dayOrigins ? "missing" : others > unique ? "over-count" : "complete";
     const thisCity = unique === null ? null : Math.max(0, unique - others);
     // Only an estimate that splits exactly the counted visitors is used.
     const sexed =
@@ -127,14 +130,26 @@ export function setDayOrigin(origins: DailyOrigins, day: ReportDay, origin: Othe
   return { ...origins, [day.date]: { ...current, [origin]: { ...current[origin], [sex]: Math.min(requested, available) } } };
 }
 
-export function missingDays(days: ReportDay[]) {
-  return days.filter((day) => day.status === "missing");
+/** Confirms that every visitor of the day came from This City. */
+export function confirmAllThisCity(origins: DailyOrigins, date: string): DailyOrigins {
+  return { ...origins, [date]: emptyDayOrigins() };
 }
 
+/** Days that still need the user: visitor details not entered yet, or origins over the count. */
+export function missingDays(days: ReportDay[]) {
+  return days.filter((day) => day.status === "missing" || day.status === "over-count");
+}
+
+const dayCount = (count: number) => `${count.toLocaleString()} ${count === 1 ? "day" : "days"}`;
+
 export function dailyOriginsError(days: ReportDay[]) {
-  const missing = missingDays(days).length;
-  if (!missing) return null;
-  return `Lower the visitor origins for ${missing.toLocaleString()} ${missing === 1 ? "day" : "days"}: they add up to more than TANAW counted.`;
+  const over = days.filter((day) => day.status === "over-count").length;
+  const missing = days.filter((day) => day.status === "missing").length;
+  const problems = [
+    over ? `Lower the visitor origins for ${dayCount(over)}: they add up to more than TANAW counted.` : null,
+    missing ? `Enter the visitor details for ${dayCount(missing)}, or choose All from This City.` : null,
+  ].filter(Boolean);
+  return problems.length ? problems.join(" ") : null;
 }
 
 /**
