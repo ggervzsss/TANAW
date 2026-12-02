@@ -1,13 +1,15 @@
-import { ArrowUpRight, BookOpen, ChevronRight } from "lucide-react";
-import { useEffect, useId, useState, type RefObject } from "react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, ChevronRight } from "lucide-react";
+import { useId, type RefObject } from "react";
 import { Button } from "../../../ui-kit";
 import { helpArticles } from "../data/articles";
 import { helpFaqs } from "../data/faqs";
-import { helpKindLabel, readingTimeLabel, sectionAnchor, type HelpArticle, type HelpDestination } from "../model/help-articles";
+import { helpKindLabel, readingTimeLabel, sectionAnchor, topicNeighbours, type HelpArticle, type HelpDestination } from "../model/help-articles";
 import { ArticleBody } from "./ArticleBody";
 import { ArticleRows } from "./ArticleRows";
+import { Breadcrumb } from "./Breadcrumb";
 import { FaqList } from "./FaqList";
 import { SupportBlock } from "./SupportBlock";
+import { useSectionInView } from "./useSectionInView";
 
 type HelpArticleViewProps = {
   article?: HelpArticle;
@@ -21,15 +23,16 @@ type HelpArticleViewProps = {
 };
 
 /**
- * One article: the path back, the title with its civic line and the page it is about, then the
- * body at a comfortable measure. Wide pages list the topic's other guides on the left and the
- * article's sections on the right.
+ * One article: the trail back, the title with its civic line and a short lead, the steps, then
+ * what comes next (its questions, related guides, the guides before and after it in its topic).
+ * A long article lists its sections under the title, or beside the text on wide pages, where the
+ * section being read is marked as you scroll.
  */
 export function HelpArticleView({ article, scrollerRef, onBack, onOpenTopic, onOpenArticle, onOpenPage, onOpenRequests }: HelpArticleViewProps) {
   if (!article) {
     return (
       <div className="help-page help-page--article tanaw-enter">
-        <Breadcrumb onBack={onBack} />
+        <Breadcrumb onHome={onBack} homeLabel="Back to Help Center" />
         <div className="help-empty help-empty--page">
           <span className="help-empty-icon" aria-hidden="true">
             <BookOpen size={22} />
@@ -46,28 +49,23 @@ export function HelpArticleView({ article, scrollerRef, onBack, onOpenTopic, onO
 
   const related = article.relatedArticleIds.map((id) => helpArticles.find((candidate) => candidate.id === id)).filter((candidate): candidate is HelpArticle => Boolean(candidate));
   const articleFaqs = helpFaqs.filter((faq) => faq.articleId === article.id);
-  const topicArticles = helpArticles.filter((candidate) => candidate.category === article.category);
+  const { previous, next } = topicNeighbours(helpArticles, article);
   const page = article.page;
+  const showSections = article.sections.length > 1;
 
   return (
     <div className="help-page help-page--article tanaw-enter" key={article.id}>
-      <Breadcrumb onBack={onBack} category={article.category} title={article.title} onOpenTopic={onOpenTopic} />
-      <div className="help-article-layout" data-toc={article.sections.length > 1 || undefined}>
-        <nav className="help-article-topic" aria-label={`More in ${article.category}`}>
-          <h2 className="help-sidebar-title">More in {article.category}</h2>
-          <ArticleRows articles={topicArticles} onOpen={onOpenArticle} currentId={article.id} compact />
-        </nav>
-
+      <Breadcrumb onHome={onBack} homeLabel="Back to Help Center" category={article.category} title={article.title} onOpenTopic={onOpenTopic} />
+      <div className="help-article-layout" data-toc={showSections || undefined}>
         <article className="help-article" aria-labelledby="help-article-title">
           <header className="help-article-header">
-            <p className="help-kicker">{helpKindLabel[article.kind]}</p>
             <h1 id="help-article-title" className="help-title help-article-title">
               {article.title}
             </h1>
             <p className="help-lede help-article-lede">{article.summary}</p>
             <div className="help-article-meta">
               <span>
-                {article.category} · {readingTimeLabel(article)}
+                {helpKindLabel[article.kind]} · {readingTimeLabel(article)}
               </span>
               {page && (
                 <button type="button" className="help-page-link" onClick={() => onOpenPage(page.destination)}>
@@ -77,6 +75,7 @@ export function HelpArticleView({ article, scrollerRef, onBack, onOpenTopic, onO
               )}
             </div>
           </header>
+          {showSections && <SectionLinks article={article} />}
           <ArticleBody sections={article.sections} />
           <FaqList title="Questions about this" faqs={articleFaqs} articles={helpArticles} onOpenArticle={onOpenArticle} currentArticleId={article.id} />
           {article.supportView && <SupportBlock variant="article" onOpenRequests={onOpenRequests} />}
@@ -87,40 +86,83 @@ export function HelpArticleView({ article, scrollerRef, onBack, onOpenTopic, onO
                   Related articles
                 </h2>
               </div>
-              <ArticleRows articles={related} onOpen={onOpenArticle} />
+              <ArticleRows articles={related} onOpen={onOpenArticle} brief />
             </section>
           )}
+          <Pager category={article.category} previous={previous} next={next} onOpenArticle={onOpenArticle} onOpenTopic={onOpenTopic} />
         </article>
 
-        {article.sections.length > 1 && <OnThisPage article={article} scrollerRef={scrollerRef} />}
+        {showSections && <OnThisPage article={article} scrollerRef={scrollerRef} />}
       </div>
     </div>
   );
 }
 
-function Breadcrumb({ onBack, category, title, onOpenTopic }: { onBack: () => void; category?: string; title?: string; onOpenTopic?: (category: string) => void }) {
+/** The guides before and after this one in its topic, and the way to the whole topic. */
+function Pager({ category, previous, next, onOpenArticle, onOpenTopic }: { category: string; previous?: HelpArticle; next?: HelpArticle; onOpenArticle: (id: string) => void; onOpenTopic: (category: string) => void }) {
   return (
-    <nav aria-label="Breadcrumb" className="help-crumbs">
-      <ol>
-        <li>
-          <button type="button" onClick={onBack} aria-label="Back to Help Center">
-            Help Center
-          </button>
-        </li>
-        {category && onOpenTopic && (
-          <li>
-            <ChevronRight size={14} aria-hidden="true" />
-            <button type="button" onClick={() => onOpenTopic(category)}>
-              {category}
+    <nav className="help-pager" aria-label={`More in ${category}`}>
+      {(previous || next) && (
+        <div className="help-pager-links">
+          {previous ? (
+            <button type="button" className="help-pager-link" onClick={() => onOpenArticle(previous.id)}>
+              <span className="help-pager-label">
+                <ArrowLeft size={16} aria-hidden="true" />
+                Previous
+              </span>
+              <span className="help-pager-title">{previous.title}</span>
             </button>
-          </li>
-        )}
-        {title && (
-          <li className="help-crumbs-current">
-            <ChevronRight size={14} aria-hidden="true" />
-            <span aria-current="page">{title}</span>
-          </li>
-        )}
+          ) : (
+            <span />
+          )}
+          {next && (
+            <button type="button" className="help-pager-link help-pager-link--next" onClick={() => onOpenArticle(next.id)}>
+              <span className="help-pager-label">
+                Next
+                <ArrowRight size={16} aria-hidden="true" />
+              </span>
+              <span className="help-pager-title">{next.title}</span>
+            </button>
+          )}
+        </div>
+      )}
+      <button type="button" className="help-inline-link help-pager-topic" onClick={() => onOpenTopic(category)}>
+        <span>All guides in {category}</span>
+        <ChevronRight size={16} aria-hidden="true" />
+      </button>
+    </nav>
+  );
+}
+
+/** Scrolls to a section and moves focus to its heading. */
+function jumpTo(anchor: string) {
+  const section = document.getElementById(`help-${anchor}`);
+  if (!section) return false;
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  section.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  section.querySelector<HTMLElement>(".help-article-heading")?.focus({ preventScroll: true });
+  return true;
+}
+
+/** The sections, listed under the title where there is no room for them beside the article. */
+function SectionLinks({ article }: { article: HelpArticle }) {
+  const titleId = useId();
+  return (
+    <nav className="help-sections-inline" aria-labelledby={titleId}>
+      <h2 id={titleId} className="help-sidebar-title">
+        On this page
+      </h2>
+      <ol>
+        {article.sections.map((section) => {
+          const anchor = sectionAnchor(section.heading);
+          return (
+            <li key={anchor}>
+              <button type="button" onClick={() => jumpTo(anchor)}>
+                {section.heading}
+              </button>
+            </li>
+          );
+        })}
       </ol>
     </nav>
   );
@@ -128,39 +170,17 @@ function Breadcrumb({ onBack, category, title, onOpenTopic }: { onBack: () => vo
 
 /**
  * "On this page": the article's sections, sticky beside the text on wide pages. The section being
- * read is marked as you scroll; choosing one scrolls to it and moves focus to its heading.
+ * read is marked as you scroll (useSectionInView); choosing one scrolls to it and moves focus to
+ * its heading.
  */
 function OnThisPage({ article, scrollerRef }: { article: HelpArticle; scrollerRef: RefObject<HTMLElement | null> }) {
   const titleId = useId();
   const anchors = article.sections.map((section) => sectionAnchor(section.heading));
-  const [current, setCurrent] = useState(anchors[0]);
-
-  useEffect(() => {
-    const sections = anchors.map((anchor) => document.getElementById(`help-${anchor}`)).filter((element): element is HTMLElement => Boolean(element));
-    if (sections.length === 0 || typeof IntersectionObserver === "undefined") return undefined;
-    const visible = new Map<string, boolean>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) visible.set((entry.target as HTMLElement).dataset.helpSection ?? "", entry.isIntersecting);
-        const first = anchors.find((anchor) => visible.get(anchor));
-        if (first) setCurrent(first);
-      },
-      { root: scrollerRef.current, rootMargin: "-10% 0px -60% 0px" },
-    );
-    for (const section of sections) observer.observe(section);
-    return () => observer.disconnect();
-    // The anchors only change with the article, which remounts this view.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [article.id]);
-
-  const jump = (anchor: string) => {
-    const section = document.getElementById(`help-${anchor}`);
-    if (!section) return;
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    section.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-    section.querySelector<HTMLElement>(".help-article-heading")?.focus({ preventScroll: true });
-    setCurrent(anchor);
-  };
+  const [current, choose] = useSectionInView(
+    anchors.map((anchor) => `help-${anchor}-title`),
+    article.id,
+    scrollerRef,
+  );
 
   return (
     <nav className="help-toc" aria-labelledby={titleId}>
@@ -170,7 +190,13 @@ function OnThisPage({ article, scrollerRef }: { article: HelpArticle; scrollerRe
       <ol>
         {article.sections.map((section, index) => (
           <li key={anchors[index]}>
-            <button type="button" onClick={() => jump(anchors[index])} aria-current={current === anchors[index] ? "location" : undefined}>
+            <button
+              type="button"
+              onClick={() => {
+                if (jumpTo(anchors[index])) choose(index);
+              }}
+              aria-current={current === index ? "location" : undefined}
+            >
               {section.heading}
             </button>
           </li>

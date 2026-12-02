@@ -1,22 +1,12 @@
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronDown } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { Button } from "../components/Button";
 import { cn } from "../lib/cn";
-import {
-  DATE_RANGE_PRESETS,
-  calendarDays,
-  customRange,
-  formatRangeLabel,
-  formatRangeText,
-  monthTitle,
-  parseIsoDate,
-  presetRange,
-  rangeNote,
-  toIsoDate,
-  type DateRange,
-  type DateRangePreset,
-} from "../lib/dateRange";
+import { DATE_RANGE_PRESETS, customRange, formatRangeLabel, formatRangeText, presetRange, rangeNote, toIsoDate, type DateRange, type DateRangePreset } from "../lib/dateRange";
 import { useExclusivePopupDismissal } from "../lib/popup-dismissal";
+import { PickerPopover } from "./PickerPopover";
+import { calendarViewOf as monthOf, shiftCalendarView } from "../lib/calendarDate";
+import { CalendarMonth } from "./CalendarMonth";
 
 export type DateRangePickerProps = {
   value: DateRange;
@@ -75,8 +65,7 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
   };
 
   const moveMonth = (step: number) => {
-    const next = new Date(view.year, view.monthIndex + step, 1);
-    const nextView = { year: next.getFullYear(), monthIndex: next.getMonth() };
+    const nextView = shiftCalendarView(view, step);
     setView(nextView);
     if (draft.range.preset === "month") setDraft({ range: presetRange("month", today, nextView), picking: null });
   };
@@ -93,7 +82,6 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
 
   const canGoNext = new Date(view.year, view.monthIndex + 1, 1) <= today;
   const range = draft.range;
-  const days = calendarDays(view.year, view.monthIndex);
 
   return (
     <div className={cn("relative", className)}>
@@ -126,21 +114,7 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
       </button>
 
       {open && (
-        <div
-          ref={panelRef}
-          role="dialog"
-          aria-label={ariaLabel}
-          className={cn(
-            "tanaw-picker-panel tanaw-enter absolute top-full z-1100 mt-2 w-[min(32rem,calc(100vw-2rem))] rounded-tanaw-lg border border-(--tanaw-border-soft) bg-(--tanaw-surface-raised) p-3.5 text-(--tanaw-text) shadow-tanaw-dialog",
-            align === "right" ? "right-0" : "left-0",
-          )}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.stopPropagation();
-              close();
-            }
-          }}
-        >
+        <PickerPopover anchorRef={triggerRef} panelRef={panelRef} ariaLabel={ariaLabel} align={align} onClose={close} className="w-[min(32rem,calc(100vw-2rem))]">
           <div className="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-3.5 max-sm:grid-cols-1">
             <div className="flex flex-col gap-1 border-r border-(--tanaw-border-soft) pr-3 max-sm:flex-row max-sm:flex-wrap max-sm:border-r-0 max-sm:pr-0" role="group" aria-label="Quick ranges">
               {presetOptions.map((preset) => (
@@ -160,55 +134,16 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
             </div>
 
             <div>
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <button type="button" aria-label="Previous month" onClick={() => moveMonth(-1)} className={navButtonClass}>
-                  <ChevronLeft size={17} aria-hidden="true" />
-                </button>
-                <p className="font-display text-(length:--tanaw-fs-lead) font-bold" aria-live="polite">
-                  {monthTitle(view.year, view.monthIndex)}
-                </p>
-                <button type="button" aria-label="Next month" disabled={!canGoNext} onClick={() => moveMonth(1)} className={navButtonClass}>
-                  <ChevronRight size={17} aria-hidden="true" />
-                </button>
-              </div>
-              <div className="grid grid-cols-7 text-center text-(length:--tanaw-fs-caption) font-semibold text-(--tanaw-text-muted)" aria-hidden="true">
-                {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((day) => (
-                  <span key={day} className="py-1">
-                    {day}
-                  </span>
-                ))}
-              </div>
-              <div className="grid grid-cols-7 gap-y-0.5" role="group" aria-label={monthTitle(view.year, view.monthIndex)}>
-                {days.map((cell) => {
-                  const disabled = !cell.inMonth || cell.iso > todayIso;
-                  const isEdge = cell.iso === range.start || cell.iso === range.end;
-                  const inBand = cell.iso > range.start && cell.iso < range.end && cell.inMonth;
-                  const roundStart = inBand && (cell.weekday === 0 || cell.day === 1);
-                  const roundEnd = inBand && (cell.weekday === 6 || cell.iso === toIsoDate(new Date(view.year, view.monthIndex + 1, 0)));
-                  return (
-                    <button
-                      key={cell.iso}
-                      type="button"
-                      disabled={disabled}
-                      aria-pressed={!disabled && (isEdge || inBand)}
-                      aria-label={parseIsoDate(cell.iso).toLocaleDateString("en-PH", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
-                      onClick={() => pickDay(cell.iso)}
-                      className={cn(
-                        "h-10 text-(length:--tanaw-fs-meta) font-semibold tabular-nums transition-[box-shadow,background-color] duration-150 ease-tanaw-out pointer-coarse:h-11",
-                        disabled && "cursor-default text-(--tanaw-interactive-disabled-text) opacity-70",
-                        !disabled && !isEdge && "rounded-tanaw-sm hover:shadow-[inset_0_0_0_1.5px_var(--tanaw-action)]",
-                        inBand && "rounded-none bg-(--tanaw-range-band)",
-                        roundStart && "rounded-l-tanaw-sm",
-                        roundEnd && "rounded-r-tanaw-sm",
-                        isEdge && cell.inMonth && "rounded-tanaw-sm bg-(--tanaw-action) text-(--tanaw-on-action)",
-                        cell.iso === todayIso && !isEdge && "rounded-tanaw-sm shadow-[inset_0_0_0_1.5px_var(--tanaw-action)]",
-                      )}
-                    >
-                      {cell.inMonth ? cell.day : ""}
-                    </button>
-                  );
-                })}
-              </div>
+              <CalendarMonth
+                view={view}
+                onMove={moveMonth}
+                canGoNext={canGoNext}
+                start={range.start}
+                end={range.end}
+                todayIso={todayIso}
+                isDisabled={(iso) => iso > todayIso}
+                onPick={pickDay}
+              />
               {draft.picking && (
                 <p className="mt-1.5 text-(length:--tanaw-fs-meta) font-semibold text-(--tanaw-accent-ink)" role="status">
                   Now select an end date
@@ -231,17 +166,8 @@ export function DateRangePicker({ value, onChange, ariaLabel, variant = "pill", 
               </Button>
             </div>
           </div>
-        </div>
+        </PickerPopover>
       )}
     </div>
   );
-}
-
-/* Previous and next month: quiet tinted squares like the kit's other quiet controls, not bordered boxes. */
-const navButtonClass =
-  "grid size-9 place-items-center rounded-tanaw-sm pointer-coarse:size-11 bg-(--tanaw-control-bg) text-(--tanaw-text-secondary) transition-[background-color,color,scale] duration-150 ease-tanaw-out hover:bg-(--tanaw-control-bg-hover) hover:text-(--tanaw-text) active:scale-(--tanaw-press-scale) disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-(--tanaw-control-bg) disabled:active:scale-100 motion-reduce:transition-none";
-
-function monthOf(iso: string) {
-  const date = parseIsoDate(iso);
-  return { year: date.getFullYear(), monthIndex: date.getMonth() };
 }

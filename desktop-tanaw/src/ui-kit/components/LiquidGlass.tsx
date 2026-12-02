@@ -1,7 +1,7 @@
-import { DISPERSION_PX, LIQUID_GLASS_FILTER_ID, PRE_BLUR_PX, REFRACTION_PX, WOBBLE, channelMatrix, type LiquidGlass } from "./liquidGlassMap";
+import { DISPERSION_PX, LIQUID_GLASS_FILTER_ID, PRE_BLUR_PX, REFRACTION_PX, WOBBLE, channelMatrix, type LiquidGlass } from "../lib/liquidGlassMap";
 
 /**
- * The SVG filter the floating strip's glass refers to (liquidGlassMap.ts), sized to the pane.
+ * The SVG filter the floating unsaved-changes bar refers to (lib/liquidGlassMap.ts), sized to its pane.
  *
  * 1. The lens: the pane's displacement field, computed for its size and corners.
  * 2. A faint fractal-noise warp added to it, so the bend is liquid rather than perfectly even;

@@ -4,7 +4,8 @@ import { API_BASE_URL } from "@/shared/config/api.config";
 type ApiClientAuthentication = {
   getAccountId: () => string | undefined;
   getAccessToken: () => string | null;
-  onAuthenticationFailure: () => void;
+  /** Called with the failed request when the server answers 401. */
+  onAuthenticationFailure: (error: unknown) => void;
 };
 
 const anonymousAuthentication: ApiClientAuthentication = {
@@ -47,7 +48,7 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      authentication.onAuthenticationFailure();
+      authentication.onAuthenticationFailure(error);
     }
 
     return Promise.reject(error);

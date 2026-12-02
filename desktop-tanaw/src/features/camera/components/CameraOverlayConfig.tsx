@@ -1,47 +1,32 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { GripVertical, Minus, Move, Plus, RotateCcw, Trash2, Waves } from "lucide-react";
+import { useState, type KeyboardEvent, type PointerEvent } from "react";
+import { createPortal } from "react-dom";
 import type { Camera, TripwireLine, TripwirePoint } from "../../../types/enterprise";
-import { clampFloatingToolbarPosition, hasExceededDragThreshold } from "../utils/floating-toolbar";
 import { buildTripwireSvgPath, clampPoint, createTripwireLine, getTripwireAnchors, normalizeTripwireLine } from "../utils/tripwire-path";
 import { findNearestPointIndex, getDefaultTripwires, getPointerPercent, insertPointAtNearestSegment, isFullFrameRoi, midpointOfLongestSegment, normalizeTripwires } from "../model/camera-overlay";
+import { CountingLineTools, type CountingLineKind } from "./CountingLineTools";
 
 type CameraOverlayConfigProps = {
   config: Camera["config"];
   onEditCheckpoint?: () => void;
   isEditMode: boolean;
   onConfigChange?: (config: Camera["config"]) => void;
+  /** Where the line tools render: the editor's footer, under the video, so nothing covers it. */
+  toolsSlot?: HTMLElement | null;
 };
 
-type TripwireKind = "entry" | "exit";
+type TripwireKind = CountingLineKind;
 type SelectedPoint = { line: TripwireKind; pointIndex: number };
-type ToolbarPosition = { x: number; y: number };
-type ToolbarDragState = {
-  offsetX: number;
-  offsetY: number;
-  pointerId: number;
-  startClientX: number;
-  startClientY: number;
-  moved: boolean;
-};
 type DragState = { mode: "point"; line: TripwireKind; pointIndex: number } | { mode: "path"; line: TripwireKind; origin: TripwirePoint; originalPoints: TripwirePoint[] };
 
-const lineStyles: Record<TripwireKind, { color: string; label: string; textClass: string }> = {
-  entry: { color: "#22c55e", label: "ENTRY", textClass: "bg-emerald-400 text-black" },
-  exit: { color: "#ef4444", label: "EXIT", textClass: "bg-red-500 text-white" },
+const lineStyles: Record<TripwireKind, { color: string; label: string }> = {
+  entry: { color: "#22c55e", label: "ENTRY" },
+  exit: { color: "#ef4444", label: "EXIT" },
 };
-const TOOLBAR_DRAG_THRESHOLD_PX = 5;
 
-export function CameraOverlayConfig({ config, isEditMode, onConfigChange, onEditCheckpoint }: CameraOverlayConfigProps) {
-  const overlayRef = useRef<HTMLDivElement | null>(null);
-  const toolbarRef = useRef<HTMLDivElement | null>(null);
-  const suppressToolbarClickRef = useRef(false);
+export function CameraOverlayConfig({ config, isEditMode, onConfigChange, onEditCheckpoint, toolsSlot }: CameraOverlayConfigProps) {
   const [activeLine, setActiveLine] = useState<TripwireKind>("entry");
   const [dragState, setDragState] = useState<DragState | null>(null);
   const [selectedPoint, setSelectedPoint] = useState<SelectedPoint | null>(null);
-  const [isAddMode, setIsAddMode] = useState(false);
-  const [isToolbarCollapsed, setIsToolbarCollapsed] = useState(false);
-  const [toolbarPosition, setToolbarPosition] = useState<ToolbarPosition>({ x: 12, y: 12 });
-  const [toolbarDragState, setToolbarDragState] = useState<ToolbarDragState | null>(null);
   const canEdit = isEditMode && Boolean(onConfigChange);
   const tripwires = normalizeTripwires(config.tripwires ?? getDefaultTripwires(config.tripwire));
   const activeTripwire = tripwires[activeLine];
@@ -49,46 +34,6 @@ export function CameraOverlayConfig({ config, isEditMode, onConfigChange, onEdit
   const activeCurve = activeTripwire.curve ?? "smooth";
   const canDeleteSelectedPoint = Boolean(selectedPoint && selectedPoint.line === activeLine && activePoints.length > 2);
   const showRoiOverlay = !isFullFrameRoi(config.roi);
-
-  const clampToolbarPosition = useCallback((position: ToolbarPosition): ToolbarPosition => {
-    const overlay = overlayRef.current;
-    if (!overlay) {
-      return {
-        x: Math.max(8, position.x),
-        y: Math.max(8, position.y),
-      };
-    }
-
-    const padding = 8;
-    const bounds = overlay.getBoundingClientRect();
-    const toolbarWidth = toolbarRef.current?.offsetWidth ?? 0;
-    const toolbarHeight = toolbarRef.current?.offsetHeight ?? 0;
-    return clampFloatingToolbarPosition(position, { width: bounds.width, height: bounds.height }, { width: toolbarWidth, height: toolbarHeight }, padding);
-  }, []);
-
-  useEffect(() => {
-    if (!canEdit) return undefined;
-
-    const overlay = overlayRef.current;
-    if (!overlay) return undefined;
-
-    const resizeObserver = new ResizeObserver(() => {
-      setToolbarPosition((current) => clampToolbarPosition(current));
-    });
-    resizeObserver.observe(overlay);
-
-    return () => resizeObserver.disconnect();
-  }, [canEdit, clampToolbarPosition]);
-
-  useEffect(() => {
-    if (!canEdit) return undefined;
-
-    const frameId = window.requestAnimationFrame(() => {
-      setToolbarPosition((current) => clampToolbarPosition(current));
-    });
-
-    return () => window.cancelAnimationFrame(frameId);
-  }, [canEdit, clampToolbarPosition, isToolbarCollapsed]);
 
   const updateLine = (line: TripwireKind, nextLine: TripwireLine) => {
     onConfigChange?.({
@@ -104,21 +49,8 @@ export function CameraOverlayConfig({ config, isEditMode, onConfigChange, onEdit
     updateLine(line, createTripwireLine(points, curve));
   };
 
-  const handleCanvasPointerDown = (event: PointerEvent<SVGSVGElement>) => {
-    if (!canEdit) return;
-
-    if (isAddMode) {
-      const point = getPointerPercent(event);
-      const nextPoints = insertPointAtNearestSegment(activePoints, point);
-      const pointIndex = findNearestPointIndex(nextPoints, point);
-      updateLinePoints(activeLine, nextPoints);
-      setSelectedPoint({ line: activeLine, pointIndex });
-      setIsAddMode(false);
-      event.currentTarget.setPointerCapture(event.pointerId);
-      return;
-    }
-
-    setSelectedPoint(null);
+  const handleCanvasPointerDown = () => {
+    if (canEdit) setSelectedPoint(null);
   };
 
   const handlePointerMove = (event: PointerEvent<SVGSVGElement>) => {
@@ -174,7 +106,6 @@ export function CameraOverlayConfig({ config, isEditMode, onConfigChange, onEdit
     const nextPoints = [...activePoints.slice(0, insertion.segmentIndex + 1), insertion.point, ...activePoints.slice(insertion.segmentIndex + 1)];
     updateLinePoints(activeLine, nextPoints);
     setSelectedPoint({ line: activeLine, pointIndex: insertion.segmentIndex + 1 });
-    setIsAddMode(false);
   };
 
   const deleteSelectedPoint = () => {
@@ -193,64 +124,12 @@ export function CameraOverlayConfig({ config, isEditMode, onConfigChange, onEdit
   const resetActiveLine = () => {
     updateLine(activeLine, getDefaultTripwires(config.tripwire)[activeLine]);
     setSelectedPoint(null);
-    setIsAddMode(false);
   };
 
-  const handleToolbarDragStart = (event: PointerEvent<HTMLButtonElement>) => {
-    if (!canEdit) return;
-
-    const overlay = overlayRef.current;
-    if (!overlay) return;
-
-    const overlayBounds = overlay.getBoundingClientRect();
-    event.preventDefault();
-    event.stopPropagation();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    suppressToolbarClickRef.current = false;
-    setToolbarDragState({
-      offsetX: event.clientX - overlayBounds.left - toolbarPosition.x,
-      offsetY: event.clientY - overlayBounds.top - toolbarPosition.y,
-      pointerId: event.pointerId,
-      startClientX: event.clientX,
-      startClientY: event.clientY,
-      moved: false,
-    });
-  };
-
-  const handleToolbarDragMove = (event: PointerEvent<HTMLButtonElement>) => {
-    if (toolbarDragState === null || toolbarDragState.pointerId !== event.pointerId) return;
-
-    const overlay = overlayRef.current;
-    if (!overlay) return;
-
-    const overlayBounds = overlay.getBoundingClientRect();
-    const moved =
-      toolbarDragState.moved || hasExceededDragThreshold({ x: toolbarDragState.startClientX, y: toolbarDragState.startClientY }, { x: event.clientX, y: event.clientY }, TOOLBAR_DRAG_THRESHOLD_PX);
-    if (!moved) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-    suppressToolbarClickRef.current = true;
-    if (!toolbarDragState.moved) {
-      setToolbarDragState((current) => (current ? { ...current, moved: true } : current));
-    }
-    setToolbarPosition(
-      clampToolbarPosition({
-        x: event.clientX - overlayBounds.left - toolbarDragState.offsetX,
-        y: event.clientY - overlayBounds.top - toolbarDragState.offsetY,
-      }),
-    );
-  };
-
-  const handleToolbarDragEnd = (event: PointerEvent<HTMLButtonElement>) => {
-    if (toolbarDragState?.pointerId === event.pointerId && event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
-    }
-    setToolbarDragState(null);
-  };
-
+  // The tools render in the footer through a portal but stay in this React tree, so their clicks
+  // still record an undo checkpoint and Delete pressed on them still reaches handleKeyDown.
   return (
-    <div ref={overlayRef} className={`absolute inset-0 ${canEdit ? "" : "pointer-events-none"}`} onPointerDownCapture={() => { if (canEdit) onEditCheckpoint?.(); }} onKeyDownCapture={() => { if (canEdit) onEditCheckpoint?.(); }} onKeyDown={handleKeyDown} tabIndex={canEdit ? 0 : -1}>
+    <div className={`absolute inset-0 ${canEdit ? "" : "pointer-events-none"}`} onPointerDownCapture={() => { if (canEdit) onEditCheckpoint?.(); }} onKeyDownCapture={() => { if (canEdit) onEditCheckpoint?.(); }} onKeyDown={handleKeyDown} tabIndex={canEdit ? 0 : -1}>
       {showRoiOverlay && (
         <div
           className={`pointer-events-none absolute border-2 border-dashed ${isEditMode ? "border-tanaw-blue bg-tanaw-blue/10" : "border-tanaw-blue/60 bg-tanaw-blue/5"}`}
@@ -265,100 +144,27 @@ export function CameraOverlayConfig({ config, isEditMode, onConfigChange, onEdit
         </div>
       )}
 
-      {canEdit && (
-        <div
-          ref={toolbarRef}
-          className="pointer-events-auto absolute top-0 left-0 z-20 max-w-[calc(100%-1rem)] rounded-xl border border-white/15 bg-slate-950/78 p-1.5 shadow-[0_12px_28px_rgba(0,0,0,0.32)] backdrop-blur-md"
-          style={{ transform: `translate(${toolbarPosition.x}px, ${toolbarPosition.y}px)` }}
-        >
-          {isToolbarCollapsed ? (
-            <button
-              type="button"
-              onClick={() => {
-                if (suppressToolbarClickRef.current) {
-                  suppressToolbarClickRef.current = false;
-                  return;
-                }
-                setIsToolbarCollapsed(false);
-              }}
-              onPointerDown={handleToolbarDragStart}
-              onPointerMove={handleToolbarDragMove}
-              onPointerUp={handleToolbarDragEnd}
-              onPointerCancel={handleToolbarDragEnd}
-              onLostPointerCapture={() => setToolbarDragState(null)}
-              className="flex cursor-grab touch-none items-center gap-1.5 rounded-lg bg-white/10 px-2 py-1.5 text-[10px] font-bold text-white transition-colors hover:bg-white/20 active:cursor-grabbing"
-              aria-label="Show tripwire toolbar"
-            >
-              <Waves size={13} /> Tripwire
-            </button>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-center gap-1">
-                <button
-                  type="button"
-                  onPointerDown={handleToolbarDragStart}
-                  onPointerMove={handleToolbarDragMove}
-                  onPointerUp={handleToolbarDragEnd}
-                  onPointerCancel={handleToolbarDragEnd}
-                  onLostPointerCapture={() => setToolbarDragState(null)}
-                  className="cursor-grab rounded-lg p-1.5 text-white/80 transition-colors hover:bg-white/20 hover:text-white active:cursor-grabbing"
-                  aria-label="Move tripwire toolbar"
-                >
-                  <GripVertical size={13} />
-                </button>
-                {(["entry", "exit"] as const).map((line) => (
-                  <button
-                    key={line}
-                    type="button"
-                    onClick={() => {
-                      setActiveLine(line);
-                      setSelectedPoint(null);
-                    }}
-                    className={`rounded-lg px-2 py-1 text-[10px] font-bold transition-colors ${activeLine === line ? lineStyles[line].textClass : "bg-white/10 text-white hover:bg-white/20"}`}
-                    aria-pressed={activeLine === line}
-                  >
-                    {lineStyles[line].label}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() => setIsAddMode((current) => !current)}
-                  className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold transition-colors ${isAddMode ? "bg-white text-slate-950" : "bg-white/10 text-white hover:bg-white/20"}`}
-                  aria-label="Click the video to add an anchor point"
-                  aria-pressed={isAddMode}
-                >
-                  <Plus size={12} /> Point
-                </button>
-                <button type="button" onClick={addPointToActivePath} className="rounded-lg p-1.5 text-white transition-colors hover:bg-white/20" aria-label="Insert an anchor on the longest segment">
-                  <Move size={13} />
-                </button>
-                <button
-                  type="button"
-                  onClick={deleteSelectedPoint}
-                  disabled={!canDeleteSelectedPoint}
-                  className="rounded-lg p-1.5 text-white transition-colors hover:bg-white/20 disabled:cursor-not-allowed disabled:text-white/30"
-                  aria-label="Delete selected anchor"
-                >
-                  <Trash2 size={13} />
-                </button>
-                <button type="button" onClick={toggleCurveMode} className="rounded-lg p-1.5 text-white transition-colors hover:bg-white/20" aria-label="Toggle smooth or linear tripwire path">
-                  <Waves size={13} />
-                </button>
-                <button type="button" onClick={resetActiveLine} className="rounded-lg p-1.5 text-white transition-colors hover:bg-white/20" aria-label="Reset active tripwire">
-                  <RotateCcw size={13} />
-                </button>
-                <button type="button" onClick={() => setIsToolbarCollapsed(true)} className="rounded-lg p-1.5 text-white transition-colors hover:bg-white/20" aria-label="Hide tripwire toolbar">
-                  <Minus size={13} />
-                </button>
-              </div>
-              <p className="mt-1 max-w-96 text-[9px] leading-snug font-semibold text-white/70">Drag anchors or the path. Double-click to add an anchor, select one and press Delete to remove it.</p>
-            </>
-          )}
-        </div>
-      )}
+      {canEdit &&
+        toolsSlot &&
+        createPortal(
+          <CountingLineTools
+            activeLine={activeLine}
+            canDeletePoint={canDeleteSelectedPoint}
+            smooth={activeCurve === "smooth"}
+            onAddPoint={addPointToActivePath}
+            onChooseLine={(line) => {
+              setActiveLine(line);
+              setSelectedPoint(null);
+            }}
+            onDeletePoint={deleteSelectedPoint}
+            onResetLine={resetActiveLine}
+            onToggleSmooth={toggleCurveMode}
+          />,
+          toolsSlot,
+        )}
 
       <svg
-        className={`absolute inset-0 h-full w-full touch-none ${canEdit && isAddMode ? "cursor-crosshair" : canEdit ? "cursor-default" : ""}`}
+        className={`absolute inset-0 h-full w-full touch-none ${canEdit ? "cursor-default" : ""}`}
         preserveAspectRatio="none"
         viewBox="0 0 100 100"
         onDoubleClick={handleDoubleClick}

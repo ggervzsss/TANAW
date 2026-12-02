@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode, type Dispatch, type SetStateAction } from "react";
-import { CircleDot, Wifi, ScanLine, List, Wrench, Video, X, Pencil, Info } from "lucide-react";
+import { CircleDot, Wifi, ScanLine, List, Wrench, Video, X, Pencil, Info, Undo2 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { DesignSwitch } from "../../../components/DesignSwitch";
-import { SkeletonText, cn, useSkeletonReveal } from "../../../ui-kit";
+import { SkeletonText, Tooltip, cn, useSkeletonReveal } from "../../../ui-kit";
+import { isUndoShortcut } from "../utils/editor-shortcuts";
 import { useCameraMorph } from "../hooks/useCameraMorph";
 import { SelectDropdown } from "../../../components/SelectDropdown";
 import { CAMERA_BRANDS, updateCameraConnection, validateCameraConnection } from "../utils/camera-connection";
@@ -48,6 +49,8 @@ export function CameraSettingsPanel(props: Props) {
   const [zonePointFocus, setZonePointFocus] = useState<ZonePointFocusRequest | null>(null);
   const [previewState, setPreviewState] = useState<CameraPreviewState>(props.initialPreviewState ?? "connecting");
   const editorHistory = useRef<Camera[]>([]);
+  // The footer row the Entry and Exit line tools render into, under the video.
+  const [lineToolsSlot, setLineToolsSlot] = useState<HTMLDivElement | null>(null);
   const editorInitial = useRef<Camera | null>(null);
   const rememberedArea = useRef(editForm.openSpace);
   const displayKey = cameraDisplayKey(storageKey, activeCam.id);
@@ -610,20 +613,32 @@ export function CameraSettingsPanel(props: Props) {
           className="camera-area-dialog"
           onClose={cancelEditor}
           onKeyDown={(event) => {
+            if (isUndoShortcut(event)) {
+              event.preventDefault();
+              undoEditor();
+              return;
+            }
             if (editorForm.analysisMode !== "open_space" || selectedZonePoint === null || (event.key !== "Delete" && event.key !== "Backspace")) return;
             event.preventDefault();
             if (!event.repeat) removeZonePoint();
           }}
           footer={
             <>
-              <button
-                className="design-button"
-                type="button"
-                disabled={editorHistory.current.length === 0}
-                onClick={undoEditor}
-              >
-                Undo
-              </button>
+              {/* Editing tools sit under the video, never over it; the one action stays on the right. */}
+              <div className="counting-tools">
+                <div className="counting-tools__bar" role="group" aria-label="Counting area tools">
+                  <div ref={setLineToolsSlot} className="counting-tools__slot" />
+                  <Tooltip content="Undo the last change (Ctrl+Z)." focusable={false} align="left" className="flex">
+                    <button className="counting-tools__undo" type="button" disabled={editorHistory.current.length === 0} onClick={undoEditor}>
+                      <Undo2 size={18} aria-hidden="true" />
+                      Undo
+                    </button>
+                  </Tooltip>
+                </div>
+                {editorForm.analysisMode !== "open_space" && (
+                  <p className="counting-tools__hint">Drag a point or a whole line to move it. Double-click the video to add a point to the selected line, or select a point and press Delete to remove it.</p>
+                )}
+              </div>
               <button
                 className="design-button primary"
                 type="button"
@@ -650,6 +665,7 @@ export function CameraSettingsPanel(props: Props) {
               isEditMode
               onEditFormChange={updateEditor}
               onEditCheckpoint={checkpoint}
+              toolsSlot={lineToolsSlot}
               selectedZonePoint={selectedZonePoint}
               onSelectZonePoint={setSelectedZonePoint}
               onAddZonePoint={addZonePoint}

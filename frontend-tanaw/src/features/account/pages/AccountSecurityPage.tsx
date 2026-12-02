@@ -36,9 +36,11 @@ export function AccountSecurityPage() {
             twoFactorEnabled={twoFactorEnabled}
             onSetUpTwoFactor={() => setTwoFactorDialog("setup")}
             onTurnOffTwoFactor={() => setTwoFactorDialog("disable")}
-            deviceLabel={sessions.deviceLabel}
-            isPhone={sessions.isPhone}
-            signedInText={sessions.signedInText}
+            sessions={sessions.list}
+            signingOutIds={sessions.signingOutIds}
+            otherCount={sessions.otherCount}
+            onRetrySessions={sessions.retry}
+            onSignOutDevice={sessions.signOutDevice}
             onSignOutOthers={sessions.askToSignOutOthers}
             signingOutOthers={sessions.isSigningOut}
           />
@@ -58,7 +60,7 @@ export function AccountSecurityPage() {
             onConfirm={() => void sessions.signOutOthers()}
             onCancel={sessions.cancelSignOutOthers}
           >
-            Every other browser and device signed in to your account will be signed out and will need your password to sign in again. This device stays signed in.
+            {sessions.otherCount === 1 ? "The other device" : sessions.otherCount > 1 ? `The ${sessions.otherCount} other devices` : "Every other device"} signed in to your account will be signed out right away and will need your password to sign in again. This device stays signed in.
           </ConfirmDialog>
         )}
       </AnimatePresence>

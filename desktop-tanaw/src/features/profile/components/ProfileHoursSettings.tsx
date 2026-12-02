@@ -1,7 +1,8 @@
 import { CalendarOff, Plus, X } from "lucide-react";
-import { useEffect, useState } from "react";
-import { Button } from "../../../ui-kit";
+import { useEffect, useId, useState } from "react";
+import { Button, DatePicker, TimePicker } from "../../../ui-kit";
 import { SettingsGroup, SettingsRowsSkeleton } from "../../../ui-kit/patterns/GeneralSettings";
+import { useSystemDisplayPreferences } from "../../preferences/system-display-preferences";
 import { addClosure, listClosures, removeClosure, type ClosureSummary } from "../../login/api/login";
 import { notifyError, notifySuccess } from "../../toasts/services/toast-service";
 import { listSupportTickets, type SupportTicket } from "../../tickets/services/tickets";
@@ -45,6 +46,7 @@ export function PendingAccountChanges({ refreshKey }: { refreshKey: number }) {
  * (Save changes or Discard), like the logo above them.
  */
 export function OpeningHoursSettings({ hours, error, onChange }: { hours: OpeningHours; error: string; onChange: (hours: OpeningHours) => void }) {
+  const { timeFormat } = useSystemDisplayPreferences();
   const update = (day: Weekday, mode: DayMode, periods = dayHours(hours, day).periods ?? []) => {
     onChange(setDayHours(hours, { day, mode, periods: mode === "hours" ? (periods.length ? periods : [{ open: "08:00", close: "17:00" }]) : [] }));
   };
@@ -67,9 +69,9 @@ export function OpeningHoursSettings({ hours, error, onChange }: { hours: Openin
                 <div className="flex flex-wrap items-center gap-2">
                   {periods.map((period, index) => (
                     <span key={index} className="inline-flex items-center gap-1.5">
-                      <input type="time" aria-label={`${weekdayLabels[day]} opening time ${index + 1}`} value={period.open} onChange={(event) => update(day, "hours", periods.map((item, at) => (at === index ? { ...item, open: event.target.value } : item)))} className={control} />
+                      <TimePicker ariaLabel={`${weekdayLabels[day]} opening time ${index + 1}`} value={period.open} timeFormat={timeFormat} className="w-32" onChange={(clock) => update(day, "hours", periods.map((item, at) => (at === index ? { ...item, open: clock } : item)))} />
                       <span className="text-(--tanaw-text-secondary)">to</span>
-                      <input type="time" aria-label={`${weekdayLabels[day]} closing time ${index + 1}`} value={period.close} onChange={(event) => update(day, "hours", periods.map((item, at) => (at === index ? { ...item, close: event.target.value } : item)))} className={control} />
+                      <TimePicker ariaLabel={`${weekdayLabels[day]} closing time ${index + 1}`} value={period.close} timeFormat={timeFormat} align="right" className="w-32" onChange={(clock) => update(day, "hours", periods.map((item, at) => (at === index ? { ...item, close: clock } : item)))} />
                       {periods.length > 1 && (
                         <button type="button" aria-label={`Remove ${weekdayLabels[day]} opening time ${index + 1}`} onClick={() => update(day, "hours", periods.filter((_, at) => at !== index))} className="tanaw-settings-icon-button">
                           <X size={14} aria-hidden="true" />
@@ -110,6 +112,8 @@ export function TemporaryClosuresSettings() {
   const [error, setError] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isLoaded, setIsLoaded] = useState(false);
+  const startId = useId();
+  const endId = useId();
 
   useEffect(() => {
     let disposed = false;
@@ -175,14 +179,14 @@ export function TemporaryClosuresSettings() {
         <p className="text-sm text-(--tanaw-text-secondary)">No closures planned.</p>
       )}
       <div className="mt-4 flex flex-wrap items-end gap-3">
-        <label className="text-[0.8125rem] font-medium text-(--tanaw-text-secondary)">
-          From
-          <input type="date" value={start} onChange={(event) => setStart(event.target.value)} className={`mt-1 block ${control}`} />
-        </label>
-        <label className="text-[0.8125rem] font-medium text-(--tanaw-text-secondary)">
-          To
-          <input type="date" value={end} min={start || undefined} onChange={(event) => setEnd(event.target.value)} className={`mt-1 block ${control}`} />
-        </label>
+        <div className="text-[0.8125rem] font-medium text-(--tanaw-text-secondary)">
+          <label htmlFor={startId}>From</label>
+          <DatePicker id={startId} ariaLabel="Choose the first closed day" value={start} onChange={setStart} className="mt-1 w-44" />
+        </div>
+        <div className="text-[0.8125rem] font-medium text-(--tanaw-text-secondary)">
+          <label htmlFor={endId}>To</label>
+          <DatePicker id={endId} ariaLabel="Choose the last closed day" placeholder="Same day" clearable value={end} min={start || undefined} onChange={setEnd} className="mt-1 w-44" />
+        </div>
         <label className="min-w-44 flex-1 text-[0.8125rem] font-medium text-(--tanaw-text-secondary)">
           Reason (optional)
           <input type="text" value={reason} maxLength={160} placeholder="Closed for renovation" onChange={(event) => setReason(event.target.value)} className={`mt-1 block w-full ${control}`} />

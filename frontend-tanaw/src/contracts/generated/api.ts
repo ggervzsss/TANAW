@@ -676,7 +676,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/sessions/current": {
+    "/auth/sessions": {
         parameters: {
             query?: never;
             header?: never;
@@ -684,11 +684,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Current Session
-         * @description When this device signed in. Sessions from before the sign-in time was kept fall back to
-         *     the account's latest sign-in.
+         * List Sessions
+         * @description Every device signed in to this account: this one first, then the most recently used.
          */
-        get: operations["current_session_auth_sessions_current_get"];
+        get: operations["list_sessions_auth_sessions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -707,12 +706,31 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Revoke Other Sessions
-         * @description Sign out every other device: all earlier tokens stop working, and this device gets a
-         *     fresh one so it stays signed in.
+         * Sign Out Other Sessions
+         * @description Sign out every other device. This device keeps its session and token.
          */
-        post: operations["revoke_other_sessions_auth_sessions_revoke_others_post"];
+        post: operations["sign_out_other_sessions_auth_sessions_revoke_others_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Sign Out Session
+         * @description Sign out one other device. Its next request is refused.
+         */
+        delete: operations["sign_out_session_auth_sessions__session_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1814,6 +1832,45 @@ export interface components {
             title: string;
         };
         /**
+         * ActiveSession
+         * @description A signed-in device. ``id`` is an opaque handle for signing it out, never a token.
+         */
+        ActiveSession: {
+            /** Browsername */
+            browserName?: string | null;
+            /**
+             * Clientkind
+             * @enum {string}
+             */
+            clientKind: "browser" | "desktop_app" | "unknown";
+            /** Current */
+            current: boolean;
+            /**
+             * Devicetype
+             * @enum {string}
+             */
+            deviceType: "desktop" | "mobile" | "tablet" | "unknown";
+            /** Id */
+            id: string;
+            /**
+             * Lastactiveat
+             * Format: date-time
+             */
+            lastActiveAt: string;
+            /** Osname */
+            osName?: string | null;
+            /**
+             * Signedinat
+             * Format: date-time
+             */
+            signedInAt: string;
+        };
+        /** ActiveSessionsResponse */
+        ActiveSessionsResponse: {
+            /** Sessions */
+            sessions: components["schemas"]["ActiveSession"][];
+        };
+        /**
          * ActivityLogCleanupStatus
          * @description When old activity was last removed, by IT or by the scheduled cleanup.
          */
@@ -2049,11 +2106,6 @@ export interface components {
         ContactNumberChangeRequest: {
             /** Phone */
             phone: string;
-        };
-        /** CurrentSessionResponse */
-        CurrentSessionResponse: {
-            /** Signedinat */
-            signedInAt?: string | null;
         };
         /** DayHours */
         DayHours: {
@@ -3685,6 +3737,11 @@ export interface components {
             totalCounts: components["schemas"]["RetentionCleanupCountsResponse"];
             /** Workerready */
             workerReady: boolean;
+        };
+        /** SessionsSignedOutResponse */
+        SessionsSignedOutResponse: {
+            /** Signedout */
+            signedOut: number;
         };
         /** StatusResponse */
         StatusResponse: {
@@ -5373,7 +5430,7 @@ export interface operations {
             };
         };
     };
-    current_session_auth_sessions_current_get: {
+    list_sessions_auth_sessions_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -5388,12 +5445,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CurrentSessionResponse"];
+                    "application/json": components["schemas"]["ActiveSessionsResponse"];
                 };
             };
         };
     };
-    revoke_other_sessions_auth_sessions_revoke_others_post: {
+    sign_out_other_sessions_auth_sessions_revoke_others_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -5408,7 +5465,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LoginResponse"];
+                    "application/json": components["schemas"]["SessionsSignedOutResponse"];
+                };
+            };
+        };
+    };
+    sign_out_session_auth_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionsSignedOutResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -15,10 +15,9 @@ from httpx import ASGITransport, AsyncClient, Response
 from app.core.security import decode_access_token, hash_password
 from app.db.session import get_db
 from app.features.accounts import dependencies as account_dependencies
-from app.features.accounts.dependencies import is_token_invalidated
 from app.features.accounts.models import Account, AccountRole, AccountStatus
 from app.features.accounts.service import to_auth_user
-from app.features.auth import session_router, two_factor_router
+from app.features.auth import devices_router, session_router, two_factor_router
 from app.features.auth.http_session import SIGNED_IN_AT_CLAIM, create_session_token
 from app.features.auth.service import LoginLockoutPolicy
 from app.features.auth.totp import hotp, totp_time_step
@@ -35,6 +34,7 @@ from app.features.auth.two_factor import (
     start_two_factor_setup,
     verify_two_factor_code,
 )
+from tests.support.auth_sessions import SessionStore, install_session_store
 
 PASSWORD = "Correct horse two-step passphrase"
 
@@ -184,7 +184,10 @@ def test_sign_in_challenge_is_signed_short_lived_and_never_a_session_token() -> 
     expired = create_two_factor_challenge(account, remember=False, now=now - timedelta(minutes=6))
     assert read_two_factor_challenge(expired) is None
     assert read_two_factor_challenge(token + "x") is None
-    assert read_two_factor_challenge(create_session_token(account, remember=False)) is None
+    assert (
+        read_two_factor_challenge(create_session_token(account, session_id="s", remember=False))
+        is None
+    )
 
     account.token_invalid_before = now + timedelta(seconds=1)
     assert not is_challenge_still_valid(challenge, account)
@@ -221,6 +224,7 @@ class AuthHarness:
     account: Account
     logs: list[dict[str, Any]]
     db: MagicMock
+    sessions: SessionStore
 
     def actions(self) -> list[str]:
         return [log["action"] for log in self.logs]
@@ -260,18 +264,21 @@ async def harness(monkeypatch: pytest.MonkeyPatch, account: Account) -> AsyncIte
     db.commit = AsyncMock()
     db.flush = AsyncMock()
     db.rollback = AsyncMock()
+    sessions = install_session_store(monkeypatch, db)
+    monkeypatch.setattr(devices_router, "record_auth_log", record_log)
 
     async def test_db() -> AsyncIterator[MagicMock]:
         yield db
 
     application = FastAPI()
     application.include_router(session_router.router)
+    application.include_router(devices_router.router)
     application.include_router(two_factor_router.router)
     application.dependency_overrides[get_db] = test_db
     async with AsyncClient(
         transport=ASGITransport(app=application), base_url="http://test"
     ) as client:
-        yield AuthHarness(client=client, account=account, logs=logs, db=db)
+        yield AuthHarness(client=client, account=account, logs=logs, db=db, sessions=sessions)
 
 
 async def _password_step(
@@ -446,7 +453,7 @@ async def test_second_step_needs_a_live_challenge_and_exactly_one_code(
 
 @pytest.mark.asyncio
 async def test_settings_turn_two_factor_on_and_off(harness: AuthHarness) -> None:
-    headers = _bearer(create_session_token(harness.account, remember=False))
+    headers = _bearer(await harness.sessions.start(harness.account))
 
     setup = await harness.client.post("/auth/two-factor/setup", headers=headers)
     assert setup.status_code == 200
@@ -500,6 +507,8 @@ async def test_enterprise_accounts_cannot_turn_on_two_factor(
         return enterprise if account_id == enterprise.id else None
 
     monkeypatch.setattr(account_dependencies, "get_account_by_id", find_by_id)
+    sessions = install_session_store(monkeypatch, MagicMock())
+    token = await sessions.start(enterprise)
     application = FastAPI()
     application.include_router(two_factor_router.router)
 
@@ -512,49 +521,10 @@ async def test_enterprise_accounts_cannot_turn_on_two_factor(
     ) as client:
         response = await client.post(
             "/auth/two-factor/setup",
-            headers=_bearer(create_session_token(enterprise, remember=False)),
+            headers=_bearer(token),
         )
     assert response.status_code == 403
     assert enterprise.totp_pending_secret_seed is None
-
-
-@pytest.mark.asyncio
-async def test_signing_out_other_devices_keeps_this_one(harness: AuthHarness) -> None:
-    signed_in_at = datetime.now(UTC) - timedelta(hours=3)
-    old_token = create_session_token(harness.account, remember=True, signed_in_at=signed_in_at)
-
-    current = await harness.client.get("/auth/sessions/current", headers=_bearer(old_token))
-    assert current.status_code == 200
-    assert datetime.fromisoformat(current.json()["signedInAt"]) == signed_in_at
-
-    response = await harness.client.post("/auth/sessions/revoke-others", headers=_bearer(old_token))
-
-    assert response.status_code == 200
-    fresh_token = response.json()["token"]
-    assert fresh_token != old_token
-    assert "tanaw_session=" in response.headers["set-cookie"]
-    assert harness.account.token_invalid_before is not None
-    assert is_token_invalidated(decode_access_token(old_token), harness.account)
-    fresh_claims = decode_access_token(fresh_token)
-    assert not is_token_invalidated(fresh_claims, harness.account)
-    assert fresh_claims["remember"] is True
-    assert fresh_claims[SIGNED_IN_AT_CLAIM] == signed_in_at.timestamp()
-    assert harness.actions() == ["Other Devices Signed Out"]
-
-    assert (await harness.client.get("/auth/me", headers=_bearer(old_token))).status_code == 401
-    assert (await harness.client.get("/auth/me", headers=_bearer(fresh_token))).status_code == 200
-
-
-@pytest.mark.asyncio
-async def test_session_restore_keeps_the_original_sign_in_time(harness: AuthHarness) -> None:
-    signed_in_at = datetime.now(UTC) - timedelta(days=1)
-    token = create_session_token(harness.account, remember=False, signed_in_at=signed_in_at)
-
-    restored = await harness.client.post("/auth/session", headers=_bearer(token))
-
-    assert restored.status_code == 200
-    claims = decode_access_token(restored.json()["token"])
-    assert claims[SIGNED_IN_AT_CLAIM] == signed_in_at.timestamp()
 
 
 def test_two_factor_values_never_appear_in_the_auth_user() -> None:

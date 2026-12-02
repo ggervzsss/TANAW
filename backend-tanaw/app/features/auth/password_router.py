@@ -1,5 +1,6 @@
 import asyncio
 import logging
+from datetime import UTC, datetime
 from time import monotonic
 from typing import Annotated
 
@@ -27,10 +28,12 @@ from app.features.activity_logs.service import (
 from app.features.activity_logs.service import (
     record_activity_log as record_auth_log,
 )
+from app.features.auth.device_sessions import load_auth_session, note_token_issued
 from app.features.auth.http_session import (
     create_session_token,
     set_auth_session_cookie,
     token_remember_preference,
+    token_session_id,
     token_signed_in_at,
 )
 from app.features.auth.password_recovery import (
@@ -94,8 +97,15 @@ async def change_password(
     remember = (
         token_remember_preference(credentials.credentials) if credentials is not None else False
     )
+    # Every other device is signed out by the password change; this one continues its session
+    # with a token issued after the cut-off.
+    session_id = (token_session_id(credentials.credentials) if credentials else None) or ""
+    session = await load_auth_session(db, session_id) if session_id else None
+    if session is not None:
+        note_token_issued(session, datetime.now(UTC))
     token = create_session_token(
         account,
+        session_id=session_id,
         remember=remember,
         signed_in_at=token_signed_in_at(credentials.credentials) if credentials else None,
     )

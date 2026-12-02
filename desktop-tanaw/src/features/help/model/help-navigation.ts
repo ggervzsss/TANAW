@@ -1,6 +1,6 @@
 import { routePaths } from "../../../app/router/routePaths";
 import { notificationFocusState } from "../../notifications/model/notification-target";
-import type { HelpDestination } from "./help-articles";
+import { HELP_QUESTIONS_ANCHOR, HELP_QUESTIONS_TOPIC, sectionAnchor, type HelpDestination } from "./help-articles";
 
 /*
  * Where the Help Center keeps its place. The home keeps the search and the topic in the address
@@ -42,6 +42,18 @@ export function readHelpScroll(state: unknown): number | null {
 /** The address of an article. */
 export function helpArticleSearch(articleId: string) {
   return `?${HELP_PARAMS.article}=${encodeURIComponent(articleId)}`;
+}
+
+/** The address of a topic, such as ?topic=camera-setup, or ?topic=questions for every question. */
+export function helpTopicSearch(category: string) {
+  return `?${HELP_PARAMS.topic}=${category === HELP_QUESTIONS_TOPIC ? HELP_QUESTIONS_ANCHOR : sectionAnchor(category)}`;
+}
+
+/** The topic a ?topic= value names, or null for the home. */
+export function topicFromParam(param: string | null, categories: readonly { name: string }[]) {
+  if (!param) return null;
+  if (param === HELP_QUESTIONS_ANCHOR) return HELP_QUESTIONS_TOPIC;
+  return categories.find((candidate) => sectionAnchor(candidate.name) === param)?.name ?? null;
 }
 
 export type HelpLocation = { path: string; state: Record<string, unknown> | null };

@@ -14,6 +14,7 @@ from app.features.activity_logs.service import run_scheduled_activity_cleanup
 from app.features.auth.email_change import ACTIVE_EMAIL_CHANGE_STATUSES
 from app.features.auth.models import (
     AccountActivationToken,
+    AuthSession,
     PasswordResetChallenge,
     PasswordResetRateLimitBucket,
 )
@@ -45,6 +46,7 @@ class RetentionCleanupCounts:
     email_change_requests: int = 0
     email_outbox_records: int = 0
     activity_logs: int = 0
+    auth_sessions: int = 0
 
     @property
     def deleted_records(self) -> int:
@@ -56,6 +58,7 @@ class RetentionCleanupCounts:
             + self.email_change_requests
             + self.email_outbox_records
             + self.activity_logs
+            + self.auth_sessions
         )
 
 
@@ -107,7 +110,30 @@ async def run_retention_cleanup(
             batch_size=batch_size,
         ),
         activity_logs=await _delete_activity_logs(session_factory, current=current),
+        auth_sessions=await _delete_expired_auth_sessions(
+            session_factory, current=current, batch_size=batch_size
+        ),
     )
+
+
+async def _delete_expired_auth_sessions(
+    session_factory: SessionFactory, *, current: datetime, batch_size: int
+) -> int:
+    """Signed-in devices past their expiry; their tokens no longer work anyway."""
+    async with session_factory() as db:
+        ids = list(
+            await db.scalars(
+                select(AuthSession.id)
+                .where(AuthSession.expires_at <= current)
+                .order_by(AuthSession.expires_at.asc(), AuthSession.id.asc())
+                .with_for_update(skip_locked=True)
+                .limit(batch_size)
+            )
+        )
+        if ids:
+            await db.execute(delete(AuthSession).where(AuthSession.id.in_(ids)))
+        await db.commit()
+        return len(ids)
 
 
 async def _delete_activity_logs(session_factory: SessionFactory, *, current: datetime) -> int:

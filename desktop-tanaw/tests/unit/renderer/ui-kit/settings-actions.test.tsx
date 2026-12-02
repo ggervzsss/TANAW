@@ -5,14 +5,14 @@ import { SettingsActions, SettingsGroup } from "../../../../src/ui-kit/patterns/
 const noop = () => undefined;
 
 describe("SettingsActions save bar", () => {
-  it("shows no bar while the form has nothing to save, but keeps an empty live region mounted", () => {
+  it("is the floating unsaved-changes bar: an empty live region and no buttons while there is nothing to save", () => {
     const markup = renderToStaticMarkup(
       <SettingsActions busy={false} dirty={false} onDiscard={noop}>
         Save changes
       </SettingsActions>,
     );
-    expect(markup).toBe('<div class="contents"><p role="status" class="sr-only"></p></div>');
-    expect(markup).not.toContain("tanaw-settings-actions");
+    expect(markup).toContain('<div class="tanaw-unsaved-bar tanaw-settings-save-bar">');
+    expect(markup).toContain('<p role="status" class="tanaw-unsaved-bar__status"></p>');
     expect(markup).not.toContain("Discard");
     expect(markup).not.toContain("Save changes");
   });
@@ -24,9 +24,9 @@ describe("SettingsActions save bar", () => {
       </SettingsActions>,
     );
     expect(markup).toContain("Unsaved changes");
-    expect(markup).toContain("Discard");
-    expect(markup).toContain('type="submit"');
-    expect(markup).toContain("Save changes");
+    expect(markup).toContain('class="tanaw-unsaved-bar__dot"');
+    expect(markup).toContain(">Discard</span></button>");
+    expect(markup).toContain(">Save changes</span></button>");
     expect(markup).not.toContain("Cancel");
   });
 

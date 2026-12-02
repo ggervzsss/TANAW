@@ -9,7 +9,7 @@ export const reportArticles: HelpArticle[] = [
   {
     id: "monthly-report-overview",
     title: "How monthly reports work",
-    summary: "Each month you send the City Tourism Office one visitor report, the DOT VAR 1 form, built from TANAW's counts. Here is the whole cycle.",
+    summary: "Each month you send the City one visitor report, the DOT VAR 1 form, built from TANAW's counts.",
     category: "Reports",
     kind: "explainer",
     keywords: ["monthly report", "var 1", "var1", "dot", "department of tourism", "report cycle", "one report per month", "deadline", "due", "consolidated"],
@@ -111,7 +111,7 @@ export const reportArticles: HelpArticle[] = [
   {
     id: "visitor-details",
     title: "Enter where visitors came from",
-    summary: "Each day with visitors needs its visitor details: enter visitors from other cities, other provinces and abroad, or confirm that all came from This City.",
+    summary: "Say where each day's visitors came from, or confirm that all came from This City.",
     category: "Reports",
     kind: "guide",
     keywords: ["visitor details", "origin", "origins", "this city", "other city", "other provinces", "foreign", "male", "female", "demographics", "day picker", "calendar"],

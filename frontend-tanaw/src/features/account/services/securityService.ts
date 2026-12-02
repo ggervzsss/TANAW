@@ -1,23 +1,29 @@
 import type { ApiSchemas } from "@/contracts/api";
 import { apiClient } from "@/shared/lib/apiClient";
-import type { SessionResponse } from "@/shared/services/sessionService";
 import type { AuthUser } from "@/shared/types/role.types";
 
-export type CurrentSession = ApiSchemas["CurrentSessionResponse"];
+export type ActiveSessions = ApiSchemas["ActiveSessionsResponse"];
+export type SessionsSignedOut = ApiSchemas["SessionsSignedOutResponse"];
 export type TwoFactorSetup = ApiSchemas["TwoFactorSetupResponse"];
 export type TwoFactorConfirmation = Omit<ApiSchemas["TwoFactorConfirmResponse"], "user"> & { user: AuthUser };
 
-export const currentSessionQueryKey = ["account-security", "current-session"] as const;
+export const activeSessionsQueryKey = ["account-security", "active-sessions"] as const;
 
-/** When this device signed in. */
-export async function getCurrentSession(): Promise<CurrentSession> {
-  const response = await apiClient.get<CurrentSession>("/auth/sessions/current");
+/** Every device signed in to this account, this one first. */
+export async function listActiveSessions(): Promise<ActiveSessions> {
+  const response = await apiClient.get<ActiveSessions>("/auth/sessions");
   return response.data;
 }
 
-/** Ends every other session; this device continues with the fresh session returned. */
-export async function signOutOtherSessions(): Promise<SessionResponse> {
-  const response = await apiClient.post<SessionResponse>("/auth/sessions/revoke-others");
+/** Signs one other device out; its next request is refused. */
+export async function signOutSession(sessionId: string): Promise<SessionsSignedOut> {
+  const response = await apiClient.delete<SessionsSignedOut>(`/auth/sessions/${encodeURIComponent(sessionId)}`);
+  return response.data;
+}
+
+/** Signs every other device out; this device stays signed in with its session. */
+export async function signOutOtherSessions(): Promise<SessionsSignedOut> {
+  const response = await apiClient.post<SessionsSignedOut>("/auth/sessions/revoke-others");
   return response.data;
 }
 

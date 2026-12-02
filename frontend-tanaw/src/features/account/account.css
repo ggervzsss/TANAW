@@ -202,6 +202,135 @@
   font-weight: 650;
 }
 
+/*
+ * Step 1: the QR code first, with the two things to do beside it; under a hairline, the setup key
+ * and link for when the code cannot be scanned. Open rows on the dialog, no boxes around them.
+ */
+.tanaw-two-factor-setup {
+  display: grid;
+  gap: 1.25rem;
+  color: var(--tanaw-text-secondary);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+.tanaw-two-factor-scan {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1.25rem 1.5rem;
+}
+/* A white tile in both themes: phone cameras read dark-on-light codes most reliably. */
+.tanaw-two-factor-qr {
+  display: block;
+  width: 10.5rem;
+  height: 10.5rem;
+  border-radius: var(--settings-radius);
+  box-shadow: 0 0 0 1px var(--tanaw-border-soft);
+}
+.tanaw-two-factor-list {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: setup;
+}
+.tanaw-two-factor-list li {
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  gap: 0.6rem;
+  color: var(--tanaw-text);
+  counter-increment: setup;
+}
+.tanaw-two-factor-list li::before {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--tanaw-selected-bg);
+  color: var(--tanaw-accent-ink);
+  font-size: var(--tanaw-fs-caption);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  content: counter(setup);
+}
+.tanaw-two-factor-manual {
+  display: grid;
+  gap: 0.6rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--tanaw-border-soft);
+}
+.tanaw-two-factor-manual h3 {
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-body);
+  font-weight: 650;
+}
+.tanaw-two-factor-manual p {
+  margin: 0;
+}
+.tanaw-two-factor-no-app:empty {
+  display: none;
+}
+.tanaw-two-factor-no-app {
+  color: var(--tanaw-warn-ink, var(--tanaw-text));
+  font-size: var(--tanaw-fs-meta);
+  font-weight: 550;
+}
+
+/* The app link: a quiet tinted button leading the step on touch screens, a text link elsewhere. */
+.tanaw-two-factor-open {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0 1rem;
+  border-radius: var(--radius-tanaw-md);
+  background: var(--tanaw-control-bg);
+  color: var(--tanaw-accent-ink);
+  font-weight: 650;
+  text-decoration: none;
+  transition:
+    background-color 150ms var(--ease-tanaw-out),
+    scale 100ms var(--ease-tanaw-out);
+}
+.tanaw-two-factor-open:hover {
+  background: var(--tanaw-control-bg-hover);
+}
+.tanaw-two-factor-open:active {
+  scale: 0.97;
+}
+.tanaw-two-factor-open:focus-visible {
+  outline: 2px solid var(--tanaw-focus-ring);
+  outline-offset: 2px;
+}
+.tanaw-two-factor-open--touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .tanaw-two-factor-open--touch {
+    display: inline-flex;
+  }
+  .tanaw-two-factor-open--pointer {
+    display: none;
+  }
+}
+@media (width < 30rem) {
+  .tanaw-two-factor-scan {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+  }
+  .tanaw-two-factor-list {
+    justify-self: stretch;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tanaw-two-factor-open {
+    transition: none;
+  }
+}
+
 /* The setup key: a tinted, selectable line in groups of four with its copy action beside it. */
 .tanaw-two-factor-key {
   display: flex;

@@ -21,7 +21,6 @@ from app.features.accounts.schemas import (
 from app.features.accounts.service import (
     get_account_by_id,
     get_account_by_login_identifier,
-    invalidate_account_tokens,
     to_auth_user,
 )
 from app.features.activity_logs.service import (
@@ -30,19 +29,25 @@ from app.features.activity_logs.service import (
 from app.features.activity_logs.service import (
     record_activity_log as record_auth_log,
 )
+from app.features.auth.device_sessions import (
+    load_auth_session,
+    note_token_issued,
+    revoke_session,
+    start_auth_session,
+)
 from app.features.auth.http_session import (
     AUTH_SESSION_COOKIE,
     clear_auth_session_cookie,
     create_session_token,
     set_auth_session_cookie,
     token_remember_preference,
+    token_session_id,
     token_signed_in_at,
 )
 from app.features.auth.policies import (
     is_login_scope_allowed,
 )
 from app.features.auth.schemas import (
-    CurrentSessionResponse,
     LoginRequest,
     LoginResponse,
     TwoFactorChallengeResponse,
@@ -131,6 +136,7 @@ def raise_login_locked(policy: LoginLockoutPolicy, remaining: int) -> NoReturn:
 
 async def _complete_sign_in(
     db: AsyncSession,
+    request: Request,
     response: Response,
     account: Account,
     *,
@@ -141,7 +147,16 @@ async def _complete_sign_in(
     now = datetime.now(UTC)
     account.previous_login_at = account.last_login_at
     account.last_login_at = now
-    token = create_session_token(account, remember=remember, signed_in_at=now)
+    session = await start_auth_session(
+        db,
+        account,
+        remember=remember,
+        user_agent=request.headers.get("user-agent"),
+        now=now,
+    )
+    token = create_session_token(
+        account, session_id=session.id, remember=remember, signed_in_at=now
+    )
     await record_auth_log(
         db,
         group="Login & Security",
@@ -160,6 +175,7 @@ async def _complete_sign_in(
 @router.post("/login", response_model=LoginResponse | TwoFactorChallengeResponse)
 async def login(
     payload: LoginRequest,
+    request: Request,
     response: Response,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> LoginResponse | TwoFactorChallengeResponse:
@@ -223,6 +239,7 @@ async def login(
 
     return await _complete_sign_in(
         db,
+        request,
         response,
         account,
         remember=payload.rememberMe,
@@ -240,6 +257,7 @@ def _two_factor_rejection(code: str, message: str) -> HTTPException:
 @router.post("/login/two-factor", response_model=LoginResponse)
 async def login_two_factor(
     payload: TwoFactorLoginRequest,
+    request: Request,
     response: Response,
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> LoginResponse:
@@ -305,6 +323,7 @@ async def login_two_factor(
         )
     return await _complete_sign_in(
         db,
+        request,
         response,
         account,
         remember=challenge.remember,
@@ -339,8 +358,16 @@ async def restore_session(
         clear_auth_session_cookie(response)
         raise
     remember = token_remember_preference(token)
+    # The token was accepted, so its session exists and is active.
+    session_id = token_session_id(token) or ""
+    session = await load_auth_session(db, session_id)
+    if session is not None:
+        note_token_issued(session, datetime.now(UTC))
     refreshed_token = create_session_token(
-        account, remember=remember, signed_in_at=token_signed_in_at(token)
+        account,
+        session_id=session_id,
+        remember=remember,
+        signed_in_at=token_signed_in_at(token),
     )
     set_auth_session_cookie(response, refreshed_token, remember=remember)
     return LoginResponse(token=refreshed_token, user=to_auth_user(account))
@@ -351,49 +378,10 @@ async def me(account: Annotated[Account, Depends(get_current_account)]) -> AuthU
     return to_auth_user(account)
 
 
-@router.get("/sessions/current", response_model=CurrentSessionResponse)
-async def current_session(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
-    account: Annotated[Account, Depends(get_current_account)],
-) -> CurrentSessionResponse:
-    """When this device signed in. Sessions from before the sign-in time was kept fall back to
-    the account's latest sign-in."""
-    signed_in_at = token_signed_in_at(credentials.credentials) if credentials else None
-    return CurrentSessionResponse(signedInAt=signed_in_at or account.last_login_at)
-
-
-@router.post("/sessions/revoke-others", response_model=LoginResponse)
-async def revoke_other_sessions(
-    response: Response,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
-    account: Annotated[Account, Depends(get_current_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
-) -> LoginResponse:
-    """Sign out every other device: all earlier tokens stop working, and this device gets a
-    fresh one so it stays signed in."""
-    token = credentials.credentials if credentials is not None else ""
-    remember = token_remember_preference(token)
-    signed_in_at = token_signed_in_at(token)
-    await invalidate_account_tokens(db, account)
-    await record_auth_log(
-        db,
-        group="Login & Security",
-        severity="Success",
-        actor=account.display_name,
-        actor_role=get_actor_role_label(account),
-        action="Other Devices Signed Out",
-        target=account.email,
-        summary=f"{account.display_name} signed out of TANAW on every other device.",
-        source_id=account.id,
-    )
-    fresh_token = create_session_token(account, remember=remember, signed_in_at=signed_in_at)
-    set_auth_session_cookie(response, fresh_token, remember=remember)
-    return LoginResponse(token=fresh_token, user=to_auth_user(account))
-
-
 @router.post("/logout")
 async def logout(
     response: Response,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     account: Annotated[Account, Depends(get_current_account)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> dict[str, str]:
@@ -408,6 +396,10 @@ async def logout(
         summary=f"{account.display_name} signed out of TANAW.",
         source_id=account.id,
     )
-    await invalidate_account_tokens(db, account)
+    # Only this device signs out; the account's other devices stay signed in.
+    session_id = token_session_id(credentials.credentials) if credentials is not None else None
+    session = await load_auth_session(db, session_id) if session_id else None
+    if session is not None and session.account_id == account.id:
+        revoke_session(session, "signed_out", datetime.now(UTC))
     clear_auth_session_cookie(response)
     return {"status": "ok"}

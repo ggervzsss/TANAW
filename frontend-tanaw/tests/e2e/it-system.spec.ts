@@ -263,6 +263,18 @@ test("shows the last 7 days of email and tries a failed one again", async ({ pag
 
 const sections = (page: Page) => page.getByRole("navigation", { name: "Settings sections" });
 
+/** Sets a date-and-time field through the TANAW calendar and time wheels, then applies it. */
+async function pickDateTime(page: Page, field: string, dialog: string, choice: { day: RegExp; hour: string; minute: string; half: "AM" | "PM" }) {
+  await page.getByLabel(field).click();
+  const picker = page.getByRole("dialog", { name: dialog });
+  await picker.getByRole("button", { name: choice.day }).click();
+  await picker.getByRole("button", { name: `Hour ${choice.hour}`, exact: true }).click();
+  await picker.getByRole("button", { name: `Minute ${choice.minute}`, exact: true }).click();
+  await picker.getByRole("button", { name: `AM or PM ${choice.half}`, exact: true }).click();
+  await picker.getByRole("button", { name: "Apply" }).click();
+  await expect(picker).toBeHidden();
+}
+
 test("saves the settings in one form, asks before a lockout change, and removes older activity", async ({ page }) => {
   const mocks = await openSystem(page);
   await page.getByRole("tab", { name: "Settings" }).click();
@@ -331,8 +343,10 @@ test("saves the newer system-wide settings and checks the maintenance notice bef
   await expect(page.getByText("Write the message people will see.")).toBeVisible();
   await expect(sections(page).getByRole("link", { name: /Maintenance/ })).toContainText("needs a fix");
   await page.getByLabel("Message").fill("TANAW is updated tonight.");
-  await page.getByLabel("Starts (optional)").fill("2026-11-30T22:00");
-  await page.getByLabel("Ends (optional)").fill("2026-11-30T23:30");
+  await pickDateTime(page, "Starts (optional)", "Choose when the maintenance notice starts", { day: /November 30, 2026/, hour: "10", minute: "00", half: "PM" });
+  await expect(page.getByLabel("Starts (optional)")).toContainText("Nov 30, 2026, 10:00 PM");
+  await pickDateTime(page, "Ends (optional)", "Choose when the maintenance notice ends", { day: /November 30, 2026/, hour: "11", minute: "30", half: "PM" });
+  await expect(page.getByLabel("Ends (optional)")).toContainText("Nov 30, 2026, 11:30 PM");
   await expect(page.locator("[data-maintenance-notice]")).toContainText("TANAW is updated tonight.");
   await page.getByRole("button", { name: "Save settings" }).click();
   await expect

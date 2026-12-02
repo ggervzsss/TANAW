@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { routePaths } from "../../../../../../src/app/router/routePaths";
 import { readNotificationFocus } from "../../../../../../src/features/notifications/model/notification-target";
-import { helpArticleSearch, helpDestinationLocation, helpReturnState, helpScrollState, readHelpReturn, readHelpScroll } from "../../../../../../src/features/help/model/help-navigation";
+import { helpArticles } from "../../../../../../src/features/help/data/articles";
+import { helpFaqs } from "../../../../../../src/features/help/data/faqs";
+import { HELP_QUESTIONS_TOPIC, helpCategories } from "../../../../../../src/features/help/model/help-articles";
+import {
+  helpArticleSearch,
+  helpDestinationLocation,
+  helpReturnState,
+  helpScrollState,
+  helpTopicSearch,
+  readHelpReturn,
+  readHelpScroll,
+  topicFromParam,
+} from "../../../../../../src/features/help/model/help-navigation";
 
 describe("Help Center navigation", () => {
   it("carries the home an article was opened from, and reads back only a valid one", () => {
@@ -21,6 +33,17 @@ describe("Help Center navigation", () => {
   it("addresses an article by its id", () => {
     expect(helpArticleSearch("add-camera")).toBe("?article=add-camera");
     expect(helpArticleSearch("a b")).toBe("?article=a%20b");
+  });
+
+  it("addresses each topic, and every question, and reads the address back", () => {
+    const categories = helpCategories(helpArticles, helpFaqs);
+    expect(helpTopicSearch("Camera Setup")).toBe("?topic=camera-setup");
+    expect(helpTopicSearch("Requests & IT Support")).toBe("?topic=requests-it-support");
+    expect(helpTopicSearch(HELP_QUESTIONS_TOPIC)).toBe("?topic=questions");
+    for (const category of categories) expect(topicFromParam(new URLSearchParams(helpTopicSearch(category.name)).get("topic"), categories)).toBe(category.name);
+    expect(topicFromParam("questions", categories)).toBe(HELP_QUESTIONS_TOPIC);
+    expect(topicFromParam("no-such-topic", categories)).toBeNull();
+    expect(topicFromParam(null, categories)).toBeNull();
   });
 
   it("opens settings pages with a way back to the article", () => {

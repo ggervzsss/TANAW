@@ -19,6 +19,8 @@ type CameraVideoPreviewProps = {
   displayPreferences?: CameraDisplayPreferences;
   onRetry?: () => void | Promise<boolean | void>;
   onEditCheckpoint?: () => void;
+  /** The editor's footer slot for the Entry and Exit line tools. */
+  toolsSlot?: HTMLElement | null;
   selectedZonePoint?: number | null;
   onSelectZonePoint?: (index: number | null) => void;
   onAddZonePoint?: () => void;
@@ -49,6 +51,7 @@ export function CameraVideoPreview({
   displayPreferences = DEFAULT_CAMERA_DISPLAY,
   onRetry,
   onEditCheckpoint,
+  toolsSlot,
   selectedZonePoint,
   onSelectZonePoint,
   onAddZonePoint,
@@ -313,6 +316,7 @@ export function CameraVideoPreview({
             <CameraOverlayConfig
               config={overlayConfig}
               onEditCheckpoint={onEditCheckpoint}
+              toolsSlot={toolsSlot}
               isEditMode={isEditMode && Boolean(contentRect) && isActuallyLive}
               onConfigChange={
                 isEditMode

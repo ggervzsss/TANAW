@@ -1,10 +1,11 @@
 /*
- * Help Center, laid out like documentation rather than a dashboard. One open page across the
- * app's width, no cards: a short masthead (the title with its civic line, one line of lede, and
- * the search beside them on wide pages), a hairline, then the topics as a compact list on the
- * left and the chosen topic on the right. Guides are quiet rows split by hairlines that tint on
- * hover. Articles read at a comfortable measure, with the topic's other guides on their left and
- * the article's sections on their right when there is room.
+ * Help Center, organised like product documentation and revealed a step at a time. One open page
+ * across the app's width, no cards: a short masthead (the title with its civic line, one line of
+ * lede, and the search beside them on wide pages), a hairline, then the home: a few guides to
+ * start with, every topic as one entry with a line on what it covers, and the questions asked
+ * most. A topic lists its guides as quiet rows split by hairlines, with the other topics in a slim
+ * rail beside it. Steps live only on an article, which reads at a comfortable measure beside its
+ * own outline.
  *
  * Colour follows 60-30-10: the page surface carries most of the screen, ink and hairlines the
  * structure, and Civic Green only marks what is current or what can be acted on. Seal Gold is the
@@ -13,9 +14,13 @@
  * Layout answers to the page's own width (container queries), so the shell's padding, the window
  * size and the reader's text size all count. Type uses the app's rem scale (tokens.css).
  *
- *   Home      < 60rem  one column: topics as a row of chips that scrolls sideways, then the topic
- *             >= 60rem topics | the topic, Still stuck? at its foot
- *             >= 72rem the search moves beside the title
+ *   Home      one column: Start here, Browse by topic (one to three columns), questions
+ *   Topic     < 60rem  topics as a row of chips that scrolls sideways, then the topic
+ *             >= 60rem topics | the topic
+ *   Search    one column: results grouped by topic, then matching questions
+ *   Article   < 64rem  one column, sections listed under the title
+ *             >= 64rem article | on this page
+ *   Masthead  >= 72rem the search moves beside the title
  */
 
 .help-page {
@@ -233,13 +238,14 @@
   text-decoration: underline;
 }
 
-/* ---------- Layout: the topics, then the chosen topic ---------- */
+/* ---------- Layout: the view, and the topics beside a topic ---------- */
 
 .help-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1.75rem 3rem;
+  gap: 1.5rem 3rem;
   padding-top: 2rem;
+  scroll-margin-top: 1.5rem;
 }
 /* A column of its own, so the row of topic chips scrolls inside it on narrow pages. */
 .help-sidebar {
@@ -257,7 +263,7 @@
 }
 
 @container help-page (width >= 60rem) {
-  .help-layout {
+  .help-layout[data-rail] {
     grid-template-columns: 15rem minmax(0, 1fr);
     align-items: start;
   }
@@ -265,19 +271,6 @@
     position: sticky;
     top: 1.5rem;
   }
-}
-
-/* A small muted heading over a side list: Topics, More in a topic, On this page. */
-.help-sidebar-title {
-  margin: 0 0 0.5rem;
-  color: var(--tanaw-text-muted);
-  font-size: var(--tanaw-fs-caption);
-  font-weight: 650;
-  line-height: 1.4;
-  letter-spacing: 0.01em;
-}
-.help-rail .help-sidebar-title {
-  padding-inline: 0.625rem;
 }
 
 /* ---------- Topics ---------- */
@@ -315,7 +308,12 @@
   background: var(--tanaw-control-hover);
   color: var(--tanaw-text);
 }
-.help-topic[aria-current="true"] {
+.help-topics-divider {
+  height: 1px;
+  margin: 0.375rem 0.625rem;
+  background: var(--help-line);
+}
+.help-topic[aria-current] {
   color: var(--tanaw-accent-ink);
   font-weight: 650;
 }
@@ -359,6 +357,9 @@
   .help-topics > li {
     flex: none;
   }
+  .help-topics-divider {
+    display: none;
+  }
   .help-topic {
     min-height: 2.5rem;
     padding: 0.5rem 0.875rem;
@@ -390,6 +391,9 @@
 .help-view-header {
   display: grid;
   gap: 0.25rem;
+}
+.help-view-header .help-crumbs {
+  margin-bottom: 0.5rem;
 }
 .help-view-title {
   color: var(--tanaw-text);
@@ -478,6 +482,7 @@ h3.help-section-title {
 }
 .help-more {
   justify-self: start;
+  margin-top: 0.5rem;
 }
 
 .help-inline-link {
@@ -509,27 +514,33 @@ h3.help-section-title {
   color: inherit;
 }
 
-/* ---------- Start here: the guides to read first, numbered, two to a row ---------- */
+/* ---------- Browse by topic: each topic once, with a line on what it covers ---------- */
 
-.help-start {
+/* Entries bleed 12px past the column so their text lines up with the headings and the tint has room. */
+.help-index {
   display: grid;
   column-gap: 1.5rem;
   margin: 0 -0.75rem;
   padding: 0;
   list-style: none;
 }
-@container help-main (width >= 44rem) {
-  .help-start {
+@container help-main (width >= 40rem) {
+  .help-index {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.help-start > li {
+@container help-main (width >= 66rem) {
+  .help-index {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.help-index > li {
   position: relative;
   min-width: 0;
   animation: help-rise 240ms var(--help-ease) both;
-  animation-delay: calc(min(var(--help-row, 0), 6) * 30ms);
+  animation-delay: calc(min(var(--help-row, 0), 8) * 24ms);
 }
-.help-start > li::before {
+.help-index > li::before {
   position: absolute;
   top: 0;
   right: 0.75rem;
@@ -539,10 +550,10 @@ h3.help-section-title {
   content: "";
   pointer-events: none;
 }
-.help-start-item {
+.help-index-item {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.875rem;
+  align-content: start;
+  gap: 0.25rem;
   width: 100%;
   height: 100%;
   padding: 1rem 0.75rem;
@@ -551,51 +562,44 @@ h3.help-section-title {
   text-align: left;
   transition: background-color var(--tanaw-duration-base) var(--help-ease);
 }
-.help-start-item:hover {
+.help-index-item:hover {
   background: var(--tanaw-control-hover);
 }
-.help-start-item:active {
+.help-index-item:active {
   background: var(--tanaw-selected-bg);
 }
-.help-page .help-start-item:focus-visible {
+.help-page .help-index-item:focus-visible {
   outline-offset: 0;
 }
-.help-start-number {
-  min-width: 0.75rem;
-  color: var(--tanaw-accent-ink);
-  font-size: var(--tanaw-fs-meta);
-  font-weight: 700;
-  line-height: 1.6;
-  font-variant-numeric: tabular-nums;
-}
-.help-start-text {
-  display: grid;
-  gap: 0.25rem;
-  min-width: 0;
-}
-.help-start-title {
+.help-index-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
   color: var(--tanaw-text);
   font-size: var(--tanaw-fs-body);
   font-weight: 650;
   line-height: 1.4;
   transition: color var(--tanaw-duration-fast) var(--help-ease);
 }
-.help-start-item:hover .help-start-title {
+.help-index-item:hover .help-index-name {
   color: var(--tanaw-accent-ink);
 }
-.help-start-summary {
+.help-index-description {
   display: -webkit-box;
   overflow: hidden;
   color: var(--tanaw-text-secondary);
   font-size: var(--tanaw-fs-meta);
-  line-height: 1.55;
+  line-height: 1.5;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
-.help-start-meta {
+.help-index-count {
+  margin-top: 0.125rem;
   color: var(--tanaw-text-muted);
   font-size: var(--tanaw-fs-caption);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- Guide rows: hairlines between, a soft tint on hover ---------- */
@@ -714,12 +718,20 @@ h3.help-section-title {
     translate var(--tanaw-duration-base) var(--help-ease);
 }
 .help-row:hover .help-row-arrow,
-.help-row:focus-visible .help-row-arrow {
+.help-row:focus-visible .help-row-arrow,
+.help-index-item:hover .help-row-arrow,
+.help-index-item:focus-visible .help-row-arrow {
   color: var(--tanaw-accent-ink);
-  translate: 2px 0;
+}
+/* The chevron nudges toward where it leads, for a pointer only. */
+@media (hover: hover) {
+  .help-row:hover .help-row-arrow,
+  .help-index-item:hover .help-row-arrow {
+    translate: 2px 0;
+  }
 }
 
-/* Brief rows: a title and one line of summary, for Common issues. */
+/* Brief rows: a title and one line of summary, for Start here and a topic's guides. */
 .help-list[data-brief] .help-row {
   padding-block: 0.75rem;
 }
@@ -736,56 +748,17 @@ h3.help-section-title {
   font-weight: 600;
 }
 
-/* ---------- Browse by topic: each topic's first guides as plain links, in columns ---------- */
+/* ---------- Search results: grouped by topic, the best match first ---------- */
 
-.help-groups {
+.help-results {
   display: grid;
-  gap: 1.75rem 3rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--help-line);
+  gap: 2rem;
 }
-@container help-main (width >= 40rem) {
-  .help-groups {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@container help-main (width >= 70rem) {
-  .help-groups {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.help-group {
-  display: grid;
-  align-content: start;
-  gap: 0.375rem;
+.help-results-group {
   min-width: 0;
 }
-.help-group-title {
-  color: var(--tanaw-text);
-  font-size: var(--tanaw-fs-body);
-  font-weight: 650;
-  line-height: 1.4;
-}
-.help-group-list {
-  display: grid;
-  gap: 0.125rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.help-group-item {
-  display: block;
-  padding: 0.1875rem 0;
-  color: var(--tanaw-text-secondary);
-  font-size: var(--tanaw-fs-meta);
-  line-height: 1.5;
-  text-align: left;
-  text-underline-offset: 3px;
-  transition: color var(--tanaw-duration-fast) var(--help-ease);
-}
-.help-group-item:hover {
-  color: var(--tanaw-accent-ink);
-  text-decoration: underline;
+.help-results-group .help-section-header {
+  margin-bottom: 0.25rem;
 }
 
 /* ---------- Frequently asked questions: an accordion ---------- */
@@ -1015,18 +988,19 @@ h3.help-section-title {
 }
 .help-article {
   min-width: 0;
+  max-width: 60rem;
   container: help-article / inline-size;
 }
-.help-article-topic,
 .help-toc {
   display: none;
   min-width: 0;
 }
 
-/* Wide: the article, and its sections beside it. */
+/* Wide: the article, and its sections beside it at the page's right edge. */
 @container help-page (width >= 64rem) {
   .help-article-layout[data-toc] {
-    grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem);
+    grid-template-columns: minmax(0, 60rem) minmax(12rem, 15rem);
+    justify-content: space-between;
     gap: 3.5rem;
     align-items: start;
   }
@@ -1040,43 +1014,65 @@ h3.help-section-title {
     display: block;
     grid-row: 1;
     grid-column: 2;
+    max-height: calc(100dvh - 10rem);
+    padding-left: 1.25rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-left: 1px solid var(--help-line);
+    scrollbar-width: thin;
   }
-}
-/* Wider: the topic's other guides on the left as well. */
-@container help-page (width >= 88rem) {
-  .help-article-layout,
-  .help-article-layout[data-toc] {
-    grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr);
-    gap: 3.5rem;
-    align-items: start;
-  }
-  .help-article-layout[data-toc] {
-    grid-template-columns: minmax(13rem, 16rem) minmax(0, 1fr) minmax(12rem, 15rem);
-  }
-  .help-article-topic {
-    position: sticky;
-    top: 1.5rem;
-    display: block;
-    grid-row: 1;
-    grid-column: 1;
-    padding-right: 1.5rem;
-    border-right: 1px solid var(--help-line);
-  }
-  .help-article-layout .help-article,
-  .help-article-layout[data-toc] .help-article {
-    grid-row: 1;
-    grid-column: 2;
-  }
-  .help-toc {
-    grid-column: 3;
+  .help-sections-inline {
+    display: none;
   }
 }
 /* A short window cannot hold a tall rail in place; it scrolls with the page instead. */
 @media (height < 46rem) {
-  .help-rail,
-  .help-article-topic {
+  .help-rail {
     position: static;
   }
+}
+
+/* The sections under the title, where they cannot sit beside the article. */
+.help-sections-inline {
+  padding-block: 1.5rem;
+  border-bottom: 1px solid var(--help-line);
+}
+.help-sections-inline ol {
+  display: grid;
+  gap: 2px;
+  margin: 0 -0.75rem;
+  padding: 0;
+  list-style: none;
+  counter-reset: help-section;
+}
+.help-sections-inline li {
+  counter-increment: help-section;
+}
+.help-sections-inline button {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--help-radius);
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-body);
+  line-height: 1.45;
+  text-align: left;
+  transition: background-color var(--tanaw-duration-fast) var(--help-ease);
+}
+.help-sections-inline button::before {
+  min-width: 1.25rem;
+  color: var(--tanaw-accent-ink);
+  font-size: var(--tanaw-fs-meta);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  content: counter(help-section);
+}
+.help-sections-inline button:hover {
+  background: var(--tanaw-control-hover);
+  color: var(--tanaw-text);
 }
 
 .help-article-header {
@@ -1317,6 +1313,82 @@ h3.help-section-title {
   padding-bottom: 0;
 }
 
+/* What comes next: the guides before and after in the topic, then the way to the whole topic. */
+.help-pager {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--help-line);
+}
+.help-pager-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 2.5rem;
+}
+/* Each link bleeds 12px past the column so its text lines up with the text above and the tint has room. */
+.help-pager-link {
+  display: grid;
+  gap: 0.25rem;
+  align-content: start;
+  justify-items: start;
+  min-height: 2.75rem;
+  margin-inline: -0.75rem;
+  padding: 0.75rem;
+  border-radius: var(--help-radius);
+  color: inherit;
+  text-align: left;
+  transition: background-color var(--tanaw-duration-base) var(--help-ease);
+}
+.help-pager-link:hover {
+  background: var(--tanaw-control-hover);
+}
+.help-pager-link:active {
+  background: var(--tanaw-selected-bg);
+}
+.help-page .help-pager-link:focus-visible {
+  outline-offset: 0;
+}
+.help-pager-link--next {
+  grid-column: 2;
+  justify-items: end;
+  text-align: right;
+}
+.help-pager-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--tanaw-text-muted);
+  font-size: var(--tanaw-fs-meta);
+  font-weight: 600;
+}
+.help-pager-title {
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-body);
+  font-weight: 650;
+  line-height: 1.4;
+  text-wrap: balance;
+  transition: color var(--tanaw-duration-fast) var(--help-ease);
+}
+.help-pager-link:hover .help-pager-title {
+  color: var(--tanaw-accent-ink);
+}
+.help-pager-topic {
+  justify-self: start;
+  min-height: 2.5rem;
+  font-size: var(--tanaw-fs-meta);
+}
+@container help-page (width < 40rem) {
+  .help-pager-links {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .help-pager-links > span:empty {
+    display: none;
+  }
+  .help-pager-link--next {
+    grid-column: 1;
+  }
+}
+
 /* On this page: the section being read takes the soft green tint chosen rows have across the
    app, with no edge down its side. */
 .help-toc ol {
@@ -1377,7 +1449,7 @@ h3.help-section-title {
 @media (prefers-reduced-motion: reduce) {
   .help-title::after,
   .help-view,
-  .help-start > li,
+  .help-index > li,
   .help-list > li {
     animation: none;
   }
@@ -1390,20 +1462,47 @@ h3.help-section-title {
   .help-row-title,
   .help-row-arrow,
   .help-topic,
-  .help-start-item,
-  .help-start-title,
-  .help-group-item,
+  .help-index-item,
+  .help-index-name,
+  .help-pager-link,
+  .help-pager-title,
   .help-quiet-button > svg,
   .help-faq-question,
   .help-faq-chevron,
   .help-inline-link > svg,
   .help-page-link,
   .help-page-link > svg,
+  .help-sections-inline button,
   .help-toc button {
     transition: none;
   }
   .help-row:hover .help-row-arrow,
-  .help-row:focus-visible .help-row-arrow,
+  .help-index-item:hover .help-row-arrow,
+  .help-quiet-button:hover > svg:last-child:not(:first-child),
+  .help-inline-link:hover > svg,
+  .help-page-link:hover > svg {
+    translate: none;
+  }
+}
+
+/* Touch screens: no tint or nudge left behind by a tap; pressing still shows. */
+@media (hover: none) {
+  .help-row:hover:not([aria-current]),
+  .help-index-item:hover,
+  .help-pager-link:hover,
+  .help-faq-question:hover,
+  .help-quiet-button:hover {
+    background: transparent;
+  }
+  .help-row:hover .help-row-title,
+  .help-index-item:hover .help-index-name,
+  .help-pager-link:hover .help-pager-title {
+    color: var(--tanaw-text);
+  }
+  .help-row:hover .help-row-arrow,
+  .help-index-item:hover .help-row-arrow {
+    color: var(--tanaw-text-muted);
+  }
   .help-quiet-button:hover > svg:last-child:not(:first-child),
   .help-inline-link:hover > svg,
   .help-page-link:hover > svg {

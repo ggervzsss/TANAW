@@ -807,7 +807,7 @@ export const adminArticles: HelpArticle[] = [
   {
     id: "admin-report-statuses",
     title: "Report statuses and consolidated reports",
-    summary: "What Submitted, Pending, Missing, Waiting, Reviewing, Accepted and Consolidated mean, and how monthly reports become the city's VAR 2M and VAR 3M.",
+    summary: "What each report status means, and how monthly reports become the city's VAR 2M and VAR 3M.",
     roles: ["admin"],
     category: "Report management",
     kind: "explainer",
@@ -972,7 +972,7 @@ export const adminArticles: HelpArticle[] = [
   {
     id: "admin-busy-places",
     title: "Find the busiest places and times",
-    summary: "Compare places, barangays and categories by visitors, find when a place is fullest, and see which places are busier than usual now.",
+    summary: "Compare places, barangays and categories by visitors, and see when and where it is busiest.",
     roles: ["admin"],
     category: "Dashboard and analytics",
     kind: "guide",
@@ -1014,7 +1014,7 @@ export const adminArticles: HelpArticle[] = [
   {
     id: "admin-request-types",
     title: "Request types, progress and markers explained",
-    summary: "Where requests come from, the five request types, what Sent to IT, Seen by IT, In Progress and Resolved mean, and the New and Updated markers.",
+    summary: "Where requests come from, the five types, each progress step, and the New and Updated markers.",
     roles: ["admin"],
     category: "Requests and IT support",
     kind: "explainer",

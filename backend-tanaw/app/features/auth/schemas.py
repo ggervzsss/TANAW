@@ -61,8 +61,25 @@ class TwoFactorDisableRequest(BaseModel):
     currentPassword: str = Field(min_length=1, max_length=PASSWORD_MAX_LENGTH)
 
 
-class CurrentSessionResponse(BaseModel):
-    signedInAt: datetime | None = None
+class ActiveSession(BaseModel):
+    """A signed-in device. ``id`` is an opaque handle for signing it out, never a token."""
+
+    id: str
+    current: bool
+    clientKind: Literal["browser", "desktop_app", "unknown"]
+    deviceType: Literal["desktop", "mobile", "tablet", "unknown"]
+    osName: str | None = None
+    browserName: str | None = None
+    signedInAt: datetime
+    lastActiveAt: datetime
+
+
+class ActiveSessionsResponse(BaseModel):
+    sessions: list[ActiveSession]
+
+
+class SessionsSignedOutResponse(BaseModel):
+    signedOut: int
 
 
 class AccountActivationValidateRequest(BaseModel):

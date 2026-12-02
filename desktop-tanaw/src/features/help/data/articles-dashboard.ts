@@ -64,7 +64,7 @@ export const dashboardArticles: HelpArticle[] = [
   {
     id: "visitor-traffic-chart",
     title: "Read the Visitor Traffic chart",
-    summary: "Bars for entries, a line for how many were inside, and a soft band for what is usual. Point at a period to read its numbers.",
+    summary: "Bars for entries, a line for how many were inside, and a band for what is usual.",
     category: "Dashboard & Insights",
     kind: "explainer",
     keywords: ["chart", "graph", "visitor traffic", "busiest", "usual range", "hover", "peak", "trend", "compare", "entries"],

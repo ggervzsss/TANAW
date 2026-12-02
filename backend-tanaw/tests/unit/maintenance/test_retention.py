@@ -22,6 +22,7 @@ async def test_retention_cleanup_uses_configured_telemetry_boundary_and_batch(
         "_delete_email_change_requests",
         "_delete_email_outbox_records",
         "_delete_activity_logs",
+        "_delete_expired_auth_sessions",
     ):
         monkeypatch.setattr(retention, helper_name, AsyncMock(return_value=0))
 

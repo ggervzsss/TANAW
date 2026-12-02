@@ -1,6 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import type { CSSProperties } from "react";
-import { readingTimeLabel, type HelpArticle } from "../model/help-articles";
+import type { HelpArticle } from "../model/help-articles";
 import { Highlight } from "./Highlight";
 
 type RowsProps = {
@@ -16,7 +16,7 @@ type RowsProps = {
   label?: string;
   /** Two columns of rows where the column is wide enough. */
   columns?: boolean;
-  /** A title and one line of summary, for short lists. */
+  /** A title and one line of summary, for the lists that index a topic. */
   brief?: boolean;
   /** A title alone, for the topic's guides beside an article. */
   compact?: boolean;
@@ -52,27 +52,5 @@ export function ArticleRows({ articles, onOpen, snippets, query = "", showCatego
         );
       })}
     </ul>
-  );
-}
-
-/** The few guides to read first, two to a row when there is room: a title, its summary and how long it takes. */
-export function StartHere({ articles, onOpen, titleId }: { articles: HelpArticle[]; onOpen: (articleId: string) => void; titleId: string }) {
-  return (
-    <ol className="help-start" aria-labelledby={titleId}>
-      {articles.map((article, index) => (
-        <li key={article.id} style={{ "--help-row": index } as CSSProperties}>
-          <button type="button" className="help-start-item" onClick={() => onOpen(article.id)}>
-            <span className="help-start-number" aria-hidden="true">
-              {index + 1}
-            </span>
-            <span className="help-start-text">
-              <span className="help-start-title">{article.title}</span>
-              <span className="help-start-summary">{article.summary}</span>
-              <span className="help-start-meta">{readingTimeLabel(article)}</span>
-            </span>
-          </button>
-        </li>
-      ))}
-    </ol>
   );
 }

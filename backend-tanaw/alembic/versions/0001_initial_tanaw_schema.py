@@ -312,6 +312,50 @@ def upgrade() -> None:
         unique=True,
     )
     op.create_table(
+        "auth_sessions",
+        sa.Column("id", sa.String(length=36), nullable=False),
+        sa.Column("account_id", sa.String(length=36), nullable=False),
+        sa.Column("remember", sa.Boolean(), nullable=False),
+        sa.Column("client_kind", sa.String(length=20), nullable=False),
+        sa.Column("device_type", sa.String(length=20), nullable=False),
+        sa.Column("os_name", sa.String(length=40), nullable=True),
+        sa.Column("browser_name", sa.String(length=40), nullable=True),
+        sa.Column("user_agent", sa.String(length=512), nullable=True),
+        sa.Column("signed_in_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("token_issued_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("last_active_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("revoked_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("revoked_reason", sa.String(length=40), nullable=True),
+        sa.CheckConstraint(
+            "client_kind IN ('browser', 'desktop_app', 'unknown')",
+            name="ck_auth_sessions_client_kind",
+        ),
+        sa.CheckConstraint(
+            "device_type IN ('desktop', 'mobile', 'tablet', 'unknown')",
+            name="ck_auth_sessions_device_type",
+        ),
+        sa.ForeignKeyConstraint(
+            ["account_id"],
+            ["accounts.id"],
+            name="fk_auth_sessions_account_id",
+            ondelete="CASCADE",
+        ),
+        sa.PrimaryKeyConstraint("id"),
+    )
+    op.create_index(
+        "ix_auth_sessions_account_revoked",
+        "auth_sessions",
+        ["account_id", "revoked_at"],
+        unique=False,
+    )
+    op.create_index(
+        op.f("ix_auth_sessions_expires_at"),
+        "auth_sessions",
+        ["expires_at"],
+        unique=False,
+    )
+    op.create_table(
         "account_email_change_requests",
         sa.Column("id", sa.String(length=64), nullable=False),
         sa.Column("account_id", sa.String(length=36), nullable=False),
@@ -1683,6 +1727,9 @@ def downgrade() -> None:
         table_name="account_email_change_requests",
     )
     op.drop_table("account_email_change_requests")
+    op.drop_index(op.f("ix_auth_sessions_expires_at"), table_name="auth_sessions")
+    op.drop_index("ix_auth_sessions_account_revoked", table_name="auth_sessions")
+    op.drop_table("auth_sessions")
     op.drop_index(
         op.f("ix_account_activation_tokens_token_hash"), table_name="account_activation_tokens"
     )

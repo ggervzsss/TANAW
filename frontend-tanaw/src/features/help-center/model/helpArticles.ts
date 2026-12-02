@@ -39,8 +39,9 @@ export type HelpArticle = {
   sections: HelpArticleSection[];
   relatedArticleIds: string[];
   kind?: HelpArticleKind;
-  /** Shown under "Start here", most useful first. */
+  /** Shown under "Start here" on the Help Center home, most useful first. */
   recommended?: boolean;
+  /** Offered when a search finds nothing, as the problems people look up most. */
   commonIssue?: boolean;
   /** The portal page the article is about, linked beside its title. */
   page?: { label: string; path: string };
@@ -83,6 +84,18 @@ export const HELP_CATEGORY_ORDER = [
 /** The rail's last topic: every question, grouped by topic. Kept in the address as ?topic=questions. */
 export const HELP_QUESTIONS_TOPIC = "Frequently asked questions";
 export const HELP_QUESTIONS_ANCHOR = "questions";
+
+/** A topic's address on the Help Center home, such as ?topic=troubleshooting or ?topic=questions. */
+export function helpTopicSearch(category: string) {
+  return `?topic=${category === HELP_QUESTIONS_TOPIC ? HELP_QUESTIONS_ANCHOR : sectionAnchor(category)}`;
+}
+
+/** The topic a ?topic= value names among the reader's own, or null for the home. */
+export function topicFromParam(param: string | null, categories: readonly { name: string }[]) {
+  if (!param) return null;
+  if (param === HELP_QUESTIONS_ANCHOR) return HELP_QUESTIONS_TOPIC;
+  return categories.find((candidate) => sectionAnchor(candidate.name) === param)?.name ?? null;
+}
 
 export const helpKindLabel: Record<HelpArticleKind, string> = {
   guide: "Guide",
@@ -256,6 +269,22 @@ export function searchHelpFaqs(faqs: HelpFaq[], query: string): HelpFaqSearchRes
     })
     .filter((result) => result.score > 0)
     .sort((left, right) => right.score - left.score || left.faq.question.localeCompare(right.faq.question));
+}
+
+export type HelpResultGroup = { category: string; results: HelpSearchResult[] };
+
+/**
+ * Search results gathered under their topics. The topic holding the best match comes first, the
+ * rest follow in order of their own best match, and each keeps its results in rank order.
+ */
+export function groupResultsByCategory(results: HelpSearchResult[]): HelpResultGroup[] {
+  const groups = new Map<string, HelpSearchResult[]>();
+  for (const result of results) {
+    const group = groups.get(result.article.category);
+    if (group) group.push(result);
+    else groups.set(result.article.category, [result]);
+  }
+  return [...groups].map(([category, grouped]) => ({ category, results: grouped }));
 }
 
 const SNIPPET_LENGTH = 170;

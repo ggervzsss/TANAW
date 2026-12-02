@@ -38,5 +38,5 @@ export function HelpCenterPage({ role }: { role: UserRole }) {
       />
     );
   }
-  return <HelpHome role={role} portalName={portalNames[role] ?? "portal"} articles={roleArticles} faqs={roleFaqs} support={support} guide={guide} articlePath={articlePath} />;
+  return <HelpHome role={role} portalName={portalNames[role] ?? "portal"} articles={roleArticles} faqs={roleFaqs} support={support} guide={guide} basePath={basePath} articlePath={articlePath} />;
 }

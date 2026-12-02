@@ -1,9 +1,11 @@
 import { useCallback, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import toast from "react-hot-toast/headless";
 import { routes } from "@/app/routers/routes";
 import { useAuthStore } from "@/app/store/authStore";
 import { queryClient } from "@/shared/lib/queryClient";
 import { restoreSession } from "@/shared/services/sessionService";
+import { sessionEndedMessage } from "@/shared/utils/apiErrors";
 import { subscribeToSessionEvents } from "@/shared/utils/sessionSync";
 
 export function AuthSessionManager() {
@@ -24,8 +26,12 @@ export function AuthSessionManager() {
       .then((session) => {
         if (!disposed) setSession(session);
       })
-      .catch(() => {
-        if (!disposed) markAnonymous();
+      .catch((error: unknown) => {
+        if (disposed) return;
+        markAnonymous();
+        // This browser was signed out from another device while it was closed.
+        const message = sessionEndedMessage(error);
+        if (message) toast.error(message, { id: "session-ended" });
       });
     return () => {
       disposed = true;

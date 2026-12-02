@@ -9,7 +9,9 @@ import {
   faqsByCategory,
   faqsForRole,
   featuredFaqs,
+  groupResultsByCategory,
   helpCategories,
+  helpTopicSearch,
   highlightParts,
   readingMinutes,
   searchHelpArticles,
@@ -17,6 +19,7 @@ import {
   sectionAnchor,
   startHereArticles,
   stepText,
+  topicFromParam,
   topicNeighbours,
 } from "../../../../../src/features/help-center/model/helpArticles";
 
@@ -214,6 +217,22 @@ describe("Help Center search", () => {
     expect(searchHelpFaqs(admin, "bell").map((result) => result.faq.id)).toContain("faq-admin-notifications");
   });
 
+  it("groups results by topic, the topic with the best match first, each in rank order", () => {
+    const results = searchHelpArticles(articlesForRole(helpArticles, "admin"), "camera");
+    const groups = groupResultsByCategory(results);
+    expect(groups[0]?.category).toBe(results[0]?.article.category);
+    expect(groups.flatMap((group) => group.results)).toHaveLength(results.length);
+    expect(new Set(groups.map((group) => group.category)).size).toBe(groups.length);
+    for (const group of groups) {
+      expect(group.results.every((result) => result.article.category === group.category)).toBe(true);
+      const ranks = group.results.map((result) => results.indexOf(result));
+      expect(ranks).toEqual([...ranks].sort((left, right) => left - right));
+    }
+    const firstRanks = groups.map((group) => results.indexOf(group.results[0]!));
+    expect(firstRanks).toEqual([...firstRanks].sort((left, right) => left - right));
+    expect(groupResultsByCategory([])).toEqual([]);
+  });
+
   it("returns every article and FAQ for an empty search", () => {
     expect(searchHelpArticles(helpArticles, "  ")).toHaveLength(helpArticles.length);
     expect(searchHelpFaqs(helpFaqs, "")).toHaveLength(helpFaqs.length);
@@ -280,6 +299,17 @@ describe("Help Center topics", () => {
     const groups = faqsByCategory(admin);
     expect(groups.reduce((total, group) => total + group.faqs.length, 0)).toBe(admin.length);
     expect(groups[0]?.category).toBe("Getting started");
+  });
+
+  it("addresses each topic in the address, and reads the address back", () => {
+    const categories = helpCategories(articlesForRole(helpArticles, "it"), faqsForRole(helpFaqs, "it"));
+    expect(helpTopicSearch("Requests and IT support")).toBe("?topic=requests-and-it-support");
+    expect(helpTopicSearch("Frequently asked questions")).toBe("?topic=questions");
+    for (const category of categories) expect(topicFromParam(helpTopicSearch(category.name).slice("?topic=".length), categories)).toBe(category.name);
+    expect(topicFromParam("questions", categories)).toBe("Frequently asked questions");
+    expect(topicFromParam(null, categories)).toBeNull();
+    // A topic this role does not have opens the home.
+    expect(topicFromParam("dashboard-and-analytics", categories)).toBeNull();
   });
 
   it("makes stable anchors and reading times", () => {

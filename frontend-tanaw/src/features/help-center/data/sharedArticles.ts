@@ -62,7 +62,7 @@ export const sharedArticles: HelpArticle[] = [
   {
     id: "sign-in-basics",
     title: "Sign in and sign out",
-    summary: "Sign in with your work email and password, use Remember me safely, pass two-step verification and sign out when you are done.",
+    summary: "Sign in with your work email, use Remember me safely, pass two-step verification and sign out.",
     roles: ["admin", "staff", "it"],
     category: "Getting started",
     kind: "guide",
@@ -210,7 +210,7 @@ export const sharedArticles: HelpArticle[] = [
   {
     id: "account-status",
     title: "Your account details and status",
-    summary: "What System Role, Account Status and Last Sign-In show, what Active, Not verified and Inactive mean, and how a sign-in email change works.",
+    summary: "What your role, account status and last sign-in show, and how a sign-in email change works.",
     roles: ["admin", "staff", "it"],
     category: "Account management",
     kind: "explainer",
@@ -293,7 +293,7 @@ export const sharedArticles: HelpArticle[] = [
     roles: ["admin", "staff", "it"],
     category: "Account management",
     kind: "guide",
-    keywords: ["two-step verification", "2fa", "authenticator", "google authenticator", "microsoft authenticator", "setup key", "recovery codes", "turn off 2fa", "security"],
+    keywords: ["two-step verification", "2fa", "authenticator", "google authenticator", "microsoft authenticator", "setup key", "qr code", "scan", "recovery codes", "turn off 2fa", "security"],
     recommended: true,
     sections: [
       {
@@ -308,11 +308,11 @@ export const sharedArticles: HelpArticle[] = [
         steps: [
           {
             text: "Open General Settings, then Password & Security. Under Two-Step Verification (2FA), select Set up 2FA.",
-            result: "Set up two-step verification opens at Step 1 of 3 and shows a setup key.",
+            result: "Set up two-step verification opens at Step 1 of 3 with a QR code.",
           },
           {
-            text: "In your authenticator app, choose to add an account and pick the option to enter a setup key. Copy key puts the key on your clipboard. On a device that has the app, you can select open the setup link instead.",
-            result: "Name the account TANAW and keep it time-based. The app starts showing a 6-digit code for TANAW.",
+            text: "In your authenticator app, choose to add an account and scan the QR code. If you cannot scan it, enter the setup key under Can't scan the code? instead; Copy key puts it on your clipboard. On a phone, Open in authenticator app adds TANAW in one step.",
+            result: "The app starts showing a 6-digit code for TANAW. If you entered the key, name the account TANAW and keep it time-based.",
           },
           {
             text: "Select Next. Enter the code your app shows now in 6-digit code, then select Turn on 2FA.",
@@ -345,18 +345,32 @@ export const sharedArticles: HelpArticle[] = [
   },
   {
     id: "account-sessions",
-    title: "Sign out other devices",
-    summary: "See where you are signed in, and sign out every other browser and device at once.",
+    title: "See and sign out your devices",
+    summary: "See every device signed in to your account, and sign out one of them or all the others.",
     roles: ["admin", "staff", "it"],
     category: "Account management",
     kind: "guide",
-    keywords: ["sessions", "devices", "sign out", "sign out other devices", "active session", "shared computer", "security"],
+    keywords: ["sessions", "active sessions", "devices", "signed-in devices", "sign out", "sign out other devices", "sign out a device", "this device", "shared computer", "lost phone", "security"],
     sections: [
       {
-        heading: "Sign out everywhere else",
+        heading: "See where you are signed in",
+        steps: [
+          { text: "Open General Settings, then Password & Security.", result: "Active Sessions lists every device signed in to your account, this device first and marked This device." },
+          {
+            text: "Read each row.",
+            result: "It names the browser and system, such as Firefox on Windows or Safari on iPhone, when it signed in, and when it was last active. The list updates on its own.",
+          },
+        ],
+      },
+      {
+        heading: "Sign out one device",
+        paragraphs: ["Do this for a device you no longer use, or one you do not recognize."],
+        steps: [{ text: "Select Sign out on that device's row.", result: "The device leaves the list. On its next action it returns to the sign-in page and says it was signed out." }],
+      },
+      {
+        heading: "Sign out every other device",
         paragraphs: ["Do this if you signed in on a shared or lost computer, or think someone else knows your password."],
         steps: [
-          { text: "Open General Settings, then Password & Security.", result: "Active Session shows this device, such as Chrome on Windows, marked This device, and when you signed in." },
           { text: "Select Sign out other devices.", result: "Sign out other devices? explains that every other browser and device will need your password again." },
           { text: "Select Sign out other devices to confirm.", result: "TANAW confirms Signed out of every other device. This device stays signed in." },
         ],
@@ -573,7 +587,7 @@ export const sharedArticles: HelpArticle[] = [
   {
     id: "report-cycle",
     title: "How the monthly report cycle works",
-    summary: "From the end of a month to the city's annual report: when enterprises can send, when reports are due, and what happens to them after.",
+    summary: "From the end of a month to the city's annual report: when reports open, when they are due, and what follows.",
     roles: ["admin", "staff"],
     category: "Report management",
     kind: "explainer",

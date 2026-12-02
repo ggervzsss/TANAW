@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useId, useState, type KeyboardEvent } from "react";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { HelpArticle, HelpFaq } from "../model/help-articles";
 import { Highlight } from "./Highlight";
 
@@ -16,6 +16,10 @@ type FaqListProps = {
   headingLevel?: 2 | 3;
   /** The article being read, so its own questions do not link back to it. */
   currentArticleId?: string;
+  /** Shown under the questions, such as a link to every question. */
+  footer?: ReactNode;
+  /** Off for a short preview of a longer list, where the count would mislead. */
+  showCount?: boolean;
 };
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
@@ -26,7 +30,7 @@ const ease = [0.2, 0.8, 0.2, 1] as const;
  * jump to the first and last. Wide pages split the questions into two independent stacks, so
  * opening one never moves the other column.
  */
-export function FaqList({ title, faqs, articles, onOpenArticle, query = "", initiallyOpen = [], headingLevel = 2, currentArticleId }: FaqListProps) {
+export function FaqList({ title, faqs, articles, onOpenArticle, query = "", initiallyOpen = [], headingLevel = 2, currentArticleId, footer, showCount = true }: FaqListProps) {
   const titleId = useId();
   const baseId = useId();
   const reduceMotion = useReducedMotion();
@@ -63,9 +67,11 @@ export function FaqList({ title, faqs, articles, onOpenArticle, query = "", init
           <Heading id={titleId} className="help-section-title">
             {title}
           </Heading>
-          <span className="help-section-count">
-            {faqs.length} {faqs.length === 1 ? "question" : "questions"}
-          </span>
+          {showCount && (
+            <span className="help-section-count">
+              {faqs.length} {faqs.length === 1 ? "question" : "questions"}
+            </span>
+          )}
         </div>
         {faqs.length > 1 && (
           <button type="button" className="help-quiet-button" onClick={() => setOpen(allOpen ? new Set() : new Set(faqs.map((faq) => faq.id)))}>
@@ -126,6 +132,7 @@ export function FaqList({ title, faqs, articles, onOpenArticle, query = "", init
           </ul>
         ))}
       </div>
+      {footer}
     </section>
   );
 }

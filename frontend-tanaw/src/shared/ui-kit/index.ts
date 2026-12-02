@@ -25,14 +25,20 @@ export { StatusPill, type StatusPillProps } from "./components/StatusPill";
 export { Switch, type SwitchProps } from "./components/Switch";
 export { Tabs, type TabItem, type TabsProps } from "./components/Tabs";
 export { Tooltip, type TooltipProps } from "./components/Tooltip";
+export { LiquidGlassFilter } from "./components/LiquidGlass";
 
 // Patterns
+export { CalendarMonth, type CalendarMonthProps, type CalendarView } from "./patterns/CalendarMonth";
+export { DatePicker, type DatePickerProps } from "./patterns/DatePicker";
 export { DateRangePicker, type DateRangePickerProps } from "./patterns/DateRangePicker";
+export { TimeColumns, type TimeColumnsProps } from "./patterns/TimeColumns";
+export { TimePicker, type TimePickerProps } from "./patterns/TimePicker";
 export { MonthPicker, type MonthPickerProps } from "./patterns/MonthPicker";
 export { MetricStrip, type Metric, type MetricStripControl, type MetricStripProps, type MetricTone } from "./patterns/MetricStrip";
 export { PasswordMatchIndicator, PasswordRequirements, type PasswordMatchIndicatorProps, type PasswordRequirementStatus, type PasswordRequirementsProps } from "./patterns/PasswordRequirements";
 export { PortalPageHeader, type PortalPageHeaderProps } from "./patterns/PortalPageHeader";
 export { TopbarNavigation } from "./patterns/TopbarNavigation";
+export { UnsavedChangesBar, type UnsavedChangesBarProps } from "./patterns/UnsavedChangesBar";
 export { ViewSkeleton, type ViewSkeletonProps, type ViewSkeletonVariant } from "./patterns/ViewSkeleton";
 
 // Helpers
@@ -55,9 +61,26 @@ export {
   type DateRange,
   type DateRangePreset,
 } from "./lib/dateRange";
+export { formatCalendarDay, formatClockTime, joinDateTime, philippineTodayIso, splitDateTime, type PickerDateFormat, type PickerTimeFormat } from "./lib/calendarDate";
 export { DROPDOWN_SEARCH_MIN_OPTIONS, getNextDropdownIndex, shouldShowDropdownSearch, type DropdownKey } from "./lib/dropdown";
 export { useDialogFocus } from "./lib/focus-trap";
 export { initialsOf } from "./lib/initials";
+export {
+  DISPERSION_PX,
+  LIQUID_GLASS_FILTER_ID,
+  REFRACTION_PX,
+  channelMatrix,
+  displacementField,
+  refractionMode,
+  rimDepth,
+  supportsBackdropRefraction,
+  useGlassMirror,
+  useLiquidGlass,
+  type GlassSize,
+  type LiquidGlass,
+  type RefractionMode,
+} from "./lib/liquidGlassMap";
+export { SAVED_NOTICE_MS, isFloating, savedJustNow, unsavedChangesLine, unsavedChangesStatus, type UnsavedChangesState, type UnsavedChangesStatus } from "./lib/unsavedChanges";
 export { dialogIn, easeOut, fadeInDown, popIn } from "./lib/motion";
 export { usePageEnter } from "./lib/page-enter";
 export { SKELETON_WAIT_MS, SkeletonScreenReveal, syncSkeletonSweep, useSkeletonReveal, useSkeletonScreen } from "./lib/skeleton";

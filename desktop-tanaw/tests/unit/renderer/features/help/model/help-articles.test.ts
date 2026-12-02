@@ -4,6 +4,10 @@ import { helpCategoryDescriptions, helpQuickSearches } from "../../../../../../s
 import { helpFaqs } from "../../../../../../src/features/help/data/faqs";
 import {
   HELP_CATEGORY_ORDER,
+  articlesByKind,
+  faqsByCategory,
+  featuredFaqs,
+  groupResultsByCategory,
   helpCategories,
   highlightParts,
   readingMinutes,
@@ -12,6 +16,7 @@ import {
   sectionAnchor,
   sectionText,
   startHereArticles,
+  topicNeighbours,
 } from "../../../../../../src/features/help/model/help-articles";
 
 const articleText = (id: string) => {
@@ -46,6 +51,22 @@ describe("Enterprise Help Center search", () => {
     for (const term of helpQuickSearches) {
       expect(searchHelpArticles(helpArticles, term).length + searchHelpFaqs(helpFaqs, term).length, term).toBeGreaterThan(0);
     }
+  });
+
+  it("groups results by topic, the topic with the best match first, each in rank order", () => {
+    const results = searchHelpArticles(helpArticles, "camera");
+    const groups = groupResultsByCategory(results);
+    expect(groups[0]?.category).toBe(results[0]?.article.category);
+    expect(groups.flatMap((group) => group.results)).toHaveLength(results.length);
+    expect(new Set(groups.map((group) => group.category)).size).toBe(groups.length);
+    for (const group of groups) {
+      expect(group.results.every((result) => result.article.category === group.category)).toBe(true);
+      const ranks = group.results.map((result) => results.indexOf(result));
+      expect(ranks).toEqual([...ranks].sort((left, right) => left - right));
+    }
+    const firstRanks = groups.map((group) => results.indexOf(group.results[0]!));
+    expect(firstRanks).toEqual([...firstRanks].sort((left, right) => left - right));
+    expect(groupResultsByCategory([])).toEqual([]);
   });
 
   it("marks the matching letters for highlighting", () => {
@@ -93,6 +114,27 @@ describe("Enterprise Help Center content", () => {
     expect(startHereArticles(helpArticles, 4).every((article) => article.recommended)).toBe(true);
     expect(helpArticles.filter((article) => article.commonIssue).length).toBeGreaterThanOrEqual(6);
     expect(readingMinutes(helpArticles[0])).toBeGreaterThanOrEqual(1);
+  });
+
+  it("shows the featured questions first and groups every question by topic", () => {
+    const home = featuredFaqs(helpFaqs, 6);
+    expect(home).toHaveLength(6);
+    expect(home.every((faq) => faq.featured)).toBe(true);
+    const groups = faqsByCategory(helpFaqs);
+    expect(groups.reduce((total, group) => total + group.faqs.length, 0)).toBe(helpFaqs.length);
+    expect(groups.map((group) => group.category)).toEqual(HELP_CATEGORY_ORDER.filter((name) => helpFaqs.some((faq) => faq.category === name)));
+  });
+
+  it("groups a topic's articles by kind, guides first, and finds the guides either side of one", () => {
+    const cameras = helpArticles.filter((article) => article.category === "Camera Setup");
+    const groups = articlesByKind(cameras);
+    expect(groups[0]?.kind).toBe("guide");
+    expect(groups.flatMap((group) => group.articles)).toHaveLength(cameras.length);
+    const { previous, next } = topicNeighbours(helpArticles, cameras[1]!);
+    expect(previous?.id).toBe(cameras[0]?.id);
+    expect(next?.id).toBe(cameras[2]?.id);
+    expect(topicNeighbours(helpArticles, cameras[0]!).previous).toBeUndefined();
+    expect(topicNeighbours(helpArticles, cameras.at(-1)!).next).toBeUndefined();
   });
 
   it("opens renamed articles at the guide that replaced them", () => {

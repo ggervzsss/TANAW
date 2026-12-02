@@ -3,6 +3,8 @@ import { isAxiosError } from "axios";
 import { restoreSession } from "../api/login";
 import type { LoginResponse } from "../types";
 import { isRememberEnabled, useAuthStore } from "../stores/auth-store";
+import { notifyWarning } from "../../toasts/services/toast-service";
+import { sessionEndedMessage } from "../../../utils/session-ended";
 
 export function AuthSessionManager() {
   const setSession = useAuthStore((state) => state.setSession);
@@ -30,6 +32,9 @@ export function AuthSessionManager() {
         }
         void window.tanawAuthSession?.clear();
         if (!disposed) markAnonymous();
+        // This computer was signed out from another device while TANAW was closed.
+        const message = sessionEndedMessage(error);
+        if (!disposed && message) notifyWarning(message, "session-ended");
       }
     })();
     return () => {

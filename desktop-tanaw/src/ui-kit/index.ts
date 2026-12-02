@@ -10,6 +10,7 @@ export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from ".
 export { Card, CardFooter, CardHeader, type CardHeaderProps, type CardPadding, type CardProps } from "./components/Card";
 export { ConfirmDialog, type ConfirmDialogProps } from "./components/ConfirmDialog";
 export { Dialog, type DialogProps, type DialogSize } from "./components/Dialog";
+export { LiquidGlassFilter } from "./components/LiquidGlass";
 export { ExpandableText, type ExpandableTextProps } from "./components/ExpandableText";
 export { ModalPortal, type ModalPortalProps } from "./components/ModalPortal";
 export { Select, type SelectOption, type SelectProps } from "./components/Select";
@@ -19,20 +20,25 @@ export { Textarea, type TextareaProps } from "./components/Textarea";
 export { Tooltip, type TooltipProps } from "./components/Tooltip";
 
 // Patterns
+export { DatePicker, TimePicker, type DatePickerProps, type TimePickerProps } from "./patterns/DatePicker";
 export { MetricStrip, type Metric, type MetricStripControl, type MetricStripProps, type MetricTone } from "./patterns/MetricStrip";
 export { MonthPicker, type MonthChoice, type MonthPickerProps, type PickerMonth } from "./patterns/MonthPicker";
 export { PasswordMatchIndicator, PasswordRequirements, type PasswordMatchIndicatorProps, type PasswordRequirementStatus, type PasswordRequirementsProps } from "./patterns/PasswordRequirements";
 export { TopbarNavigation } from "./patterns/TopbarNavigation";
+export { UnsavedChangesBar, type UnsavedChangesBarProps } from "./patterns/UnsavedChangesBar";
 export { ViewSkeleton, type ViewSkeletonProps, type ViewSkeletonVariant } from "./patterns/ViewSkeleton";
 
 // Helpers
+export { formatCalendarDay, formatClockTime, philippineTodayIso, type PickerDateFormat, type PickerTimeFormat } from "./lib/calendarDate";
 export { cn } from "./lib/cn";
 export { DROPDOWN_SEARCH_MIN_OPTIONS, getNextDropdownIndex, shouldShowDropdownSearch, type DropdownKey } from "./lib/dropdown";
 export { useDialogFocus } from "./lib/focus-trap";
 export { initialsOf } from "./lib/initials";
+export { LIQUID_GLASS_FILTER_ID, refractionMode, supportsBackdropRefraction, useGlassMirror, useLiquidGlass, type LiquidGlass, type RefractionMode } from "./lib/liquidGlassMap";
 export { dialogIn, easeOut, fadeInDown, popIn } from "./lib/motion";
 export { usePageEnter } from "./lib/page-enter";
 export { hasVisualOverflow } from "./lib/overflow";
 export { useExclusivePopupDismissal } from "./lib/popup-dismissal";
 export { toSentenceCase } from "./lib/sentence-case";
+export { SAVED_NOTICE_MS, isFloating, savedJustNow, unsavedChangesLine, unsavedChangesStatus, type UnsavedChangesState, type UnsavedChangesStatus } from "./lib/unsavedChanges";
 export { SKELETON_WAIT_MS, SkeletonScreenReveal, syncSkeletonSweep, useSkeletonReveal, useSkeletonScreen } from "./lib/skeleton";

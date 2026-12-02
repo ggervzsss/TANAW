@@ -37,8 +37,11 @@ test("filters Staff guidance and supports title, keyword, content, empty, articl
   await mockPortal(page, "staff");
   await page.goto("/staff/help");
   await expect(page.getByRole("heading", { name: "Help Center" })).toBeVisible();
-  // Start here and Browse by topic both list it.
-  await expect(page.getByText("Review submissions for a reporting period").first()).toBeVisible();
+  // The home leads with Start here, then each topic once, then the questions asked most.
+  await expect(page.getByRole("list", { name: "Start here" }).getByText("Review submissions for a reporting period")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Browse by topic" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Report management/ })).toContainText(/\d+ guides/);
+  await expect(page.getByRole("navigation", { name: "Topics" })).toHaveCount(0);
   await expect(page.getByText("Navigate enterprises on the city map")).toHaveCount(0);
 
   const search = page.getByRole("searchbox", { name: "Search help articles" });
@@ -47,15 +50,18 @@ test("filters Staff guidance and supports title, keyword, content, empty, articl
   await search.focus();
   await search.fill("DOT reports");
   await expect(matchingGuides.getByText("Generate and download DOT reports")).toBeVisible();
+  // Results are grouped under their topics.
+  await expect(matchingGuides.getByRole("heading", { name: "Report management", level: 3 })).toBeVisible();
   await search.fill("VAR 3M");
   await expect(matchingGuides.getByText("Generate and download DOT reports")).toBeVisible();
   await search.fill("finalize it");
   await expect(matchingGuides.getByText("Generate and download DOT reports")).toBeVisible();
   await search.fill("quantum pineapple");
   await expect(page.getByText("No help articles found")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Common problems" }).getByRole("link").first()).toBeVisible();
   await page.getByRole("button", { name: "Clear help search" }).click();
 
-  await page.getByText("Review submissions for a reporting period").first().click();
+  await page.getByRole("list", { name: "Start here" }).getByText("Review submissions for a reporting period").click();
   await expect(page).toHaveURL(/\/staff\/help\/staff-submit-reports$/);
   await expect(page.getByRole("heading", { name: "Review submissions", exact: true })).toBeVisible();
   // The topic's guides beside the article and its previous and next links name guides too; follow the related one.
@@ -63,6 +69,12 @@ test("filters Staff guidance and supports title, keyword, content, empty, articl
   await expect(page).toHaveURL(/\/staff\/help\/staff-final-reports$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/staff\/help\/staff-submit-reports$/);
+  // The foot of an article leads on through its topic, and back to the whole topic.
+  const pager = page.getByRole("navigation", { name: "More in Report management" });
+  await expect(pager.getByRole("link", { name: /^Next/ })).toBeVisible();
+  await pager.getByRole("link", { name: "All guides in Report management" }).click();
+  await expect(page).toHaveURL(/\/staff\/help\?topic=report-management$/);
+  await expect(page.getByRole("heading", { name: "Report management", level: 2 })).toBeVisible();
 });
 
 test("offers the Requests path from Admin help", async ({ page }) => {
@@ -79,9 +91,12 @@ test("browses Admin topics, opens a question from the keyboard and highlights se
   await mockPortal(page, "admin");
   await page.goto("/admin/help");
   await expect(page.getByRole("heading", { name: "Start here" })).toBeVisible();
-  await page.getByRole("button", { name: /^Troubleshooting/ }).click();
+  await page.getByRole("link", { name: /^Troubleshooting/ }).click();
   await expect(page).toHaveURL(/\/admin\/help\?topic=troubleshooting$/);
   await expect(page.getByRole("heading", { name: "Troubleshooting", level: 2 })).toBeVisible();
+  // A topic has a trail back and the other topics beside it.
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Help Center");
+  await expect(page.getByRole("navigation", { name: "Topics" }).getByRole("link", { name: /^Troubleshooting/ })).toHaveAttribute("aria-current", "page");
   const question = page.getByRole("button", { name: "When does a place show as offline?" });
   await expect(question).toHaveAttribute("aria-expanded", "false");
   await question.press("Enter");
@@ -96,7 +111,16 @@ test("browses Admin topics, opens a question from the keyboard and highlights se
     .first()
     .click();
   await expect(page).toHaveURL(/\/admin\/help\/account-two-step$/);
-  await expect(page.getByRole("navigation", { name: "On this page" })).toBeVisible();
+  const outline = page.getByRole("navigation", { name: "On this page" });
+  await expect(outline).toBeVisible();
+  await expect(outline.getByRole("link").first()).toHaveAttribute("aria-current", "location");
+  // At the foot of the article the last section is marked, however short it is.
+  await page.evaluate(() => {
+    const scroller = document.querySelector("[data-page-scroller]");
+    scroller?.scrollTo({ top: scroller.scrollHeight });
+    window.scrollTo({ top: document.documentElement.scrollHeight });
+  });
+  await expect(outline.getByRole("link").last()).toHaveAttribute("aria-current", "location");
   await page.goBack();
   await expect(page.getByRole("searchbox", { name: "Search help articles" })).toHaveValue("recovery code");
 });

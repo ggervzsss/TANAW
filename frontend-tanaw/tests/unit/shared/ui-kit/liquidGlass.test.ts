@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { channelMatrix, displacementField, refractionMode, rimDepth, supportsBackdropRefraction } from "@/features/it-system/components/liquidGlassMap";
+import { channelMatrix, displacementField, refractionMode, rimDepth, supportsBackdropRefraction } from "@/shared/ui-kit/lib/liquidGlassMap";
 
 const pixel = (field: Uint8ClampedArray, width: number, x: number, y: number) => {
   const index = (y * width + x) * 4;
@@ -66,6 +66,11 @@ describe("refraction support", () => {
     stub(firefox, (property, value) => property === "backdrop-filter" || value.startsWith("-moz-element("));
     expect(supportsBackdropRefraction()).toBe(false);
     expect(refractionMode()).toBe("mirror");
+  });
+
+  it("shows clear glass in Firefox when the page names nothing to mirror", () => {
+    stub(firefox, (property, value) => property === "backdrop-filter" || value.startsWith("-moz-element("));
+    expect(refractionMode(false)).toBeNull();
   });
 
   it("falls back to clear glass where neither is possible", () => {

@@ -1,2 +1,2 @@
-export { confirmTwoFactorSetup, currentSessionQueryKey, disableTwoFactor, getCurrentSession, signOutOtherSessions, startTwoFactorSetup } from "./securityService";
-export type { CurrentSession, TwoFactorConfirmation, TwoFactorSetup } from "./securityService";
+export { activeSessionsQueryKey, confirmTwoFactorSetup, disableTwoFactor, listActiveSessions, signOutOtherSessions, signOutSession, startTwoFactorSetup } from "./securityService";
+export type { ActiveSessions, SessionsSignedOut, TwoFactorConfirmation, TwoFactorSetup } from "./securityService";

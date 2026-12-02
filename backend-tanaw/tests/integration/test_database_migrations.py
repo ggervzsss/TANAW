@@ -55,7 +55,7 @@ def test_canonical_schema_enforces_owned_record_relationships() -> None:
         for constraint in table.foreign_key_constraints
     }
 
-    assert len(relationships) == 25
+    assert len(relationships) == 26
     assert {
         ("enterprise_profiles", ("account_id",), ("accounts.id",)),
         (
@@ -102,6 +102,7 @@ def test_canonical_schema_enforces_owned_record_relationships() -> None:
             ("enterprise_profiles.account_id",),
         ),
         ("email_outbox", ("account_id",), ("accounts.id",)),
+        ("auth_sessions", ("account_id",), ("accounts.id",)),
     } <= relationships
 
     assert "dev_deliveries" not in Base.metadata.tables

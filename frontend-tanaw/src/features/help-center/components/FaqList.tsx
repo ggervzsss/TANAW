@@ -18,6 +18,8 @@ type FaqListProps = {
   currentArticleId?: string;
   /** Shown under the questions, such as a link to every question. */
   footer?: ReactNode;
+  /** Off for a short preview of a longer list, where the count would mislead. */
+  showCount?: boolean;
 };
 
 /**
@@ -26,7 +28,7 @@ type FaqListProps = {
  * jump to the first and last. Wide screens split the questions into two independent stacks, so
  * opening one never moves the other column.
  */
-export function FaqList({ title, faqs, articles, articlePath, query = "", initiallyOpen = [], headingLevel = 2, currentArticleId, footer }: FaqListProps) {
+export function FaqList({ title, faqs, articles, articlePath, query = "", initiallyOpen = [], headingLevel = 2, currentArticleId, footer, showCount = true }: FaqListProps) {
   const titleId = useId();
   const baseId = useId();
   const [open, setOpen] = useState<Set<string>>(() => new Set(initiallyOpen));
@@ -63,9 +65,11 @@ export function FaqList({ title, faqs, articles, articlePath, query = "", initia
           <Heading id={titleId} className="help-section-title">
             {title}
           </Heading>
-          <span className="help-section-count">
-            {faqs.length} {faqs.length === 1 ? "question" : "questions"}
-          </span>
+          {showCount && (
+            <span className="help-section-count">
+              {faqs.length} {faqs.length === 1 ? "question" : "questions"}
+            </span>
+          )}
         </div>
         {faqs.length > 1 && (
           <button type="button" className="help-quiet-button" onClick={() => setOpen(allOpen ? new Set() : new Set(faqs.map((faq) => faq.id)))}>

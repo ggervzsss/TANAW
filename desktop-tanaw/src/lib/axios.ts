@@ -1,5 +1,7 @@
 import axios from "axios";
 import { useAuthStore } from "../features/login/stores/auth-store";
+import { notifyWarning } from "../features/toasts/services/toast-service";
+import { sessionEndedMessage } from "../utils/session-ended";
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 
@@ -35,7 +37,12 @@ staffApi.interceptors.response.use(
   (error) => {
     // A 401 for an earlier session's request must not sign out the account in use now.
     if (error.response?.status === 401 && sentWithCurrentSession(error)) {
+      const wasSignedIn = useAuthStore.getState().isAuthenticated;
       useAuthStore.getState().logout();
+      // Signed out from another device, or the session ran out: say so on the sign-in screen.
+      // Cameras keep counting into this computer's local records meanwhile.
+      const message = sessionEndedMessage(error);
+      if (wasSignedIn && message) notifyWarning(message, "session-ended");
     }
 
     return Promise.reject(error);

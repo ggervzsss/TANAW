@@ -40,9 +40,9 @@ export type HelpArticle = {
   keywords: string[];
   sections: HelpArticleSection[];
   relatedArticleIds: string[];
-  /** Shown under "Start here", most useful first. */
+  /** Shown under "Start here" on the Help Center home, most useful first. */
   recommended?: boolean;
-  /** Listed under "Common issues" on the Help Center home. */
+  /** Offered when a search finds nothing, as the problems people look up most. */
   commonIssue?: boolean;
   /** The page the article is about, opened from beside its title. */
   page?: HelpPageLink;
@@ -58,6 +58,8 @@ export type HelpFaq = {
   keywords?: string[];
   /** The article that covers the answer in full. */
   articleId?: string;
+  /** Asked most often: shown on the Help Center home. */
+  featured?: boolean;
 };
 
 export type HelpSearchResult = { article: HelpArticle; score: number; snippet: string };
@@ -82,17 +84,58 @@ export const helpKindLabel: Record<HelpArticleKind, string> = {
   explainer: "Explained",
 };
 
+/** The topic that holds every question, grouped by topic. Kept in the address as ?topic=questions. */
+export const HELP_QUESTIONS_TOPIC = "Frequently asked questions";
+export const HELP_QUESTIONS_ANCHOR = "questions";
+
+/** How a topic's articles are grouped, in this order, and the heading each group takes. */
+export const HELP_KIND_ORDER: readonly HelpArticleKind[] = ["guide", "explainer", "troubleshooting"];
+export const helpKindGroupTitle: Record<HelpArticleKind, string> = {
+  guide: "Step-by-step guides",
+  explainer: "How it works",
+  troubleshooting: "Fix a problem",
+};
+
+/** A topic's articles in groups by kind (guides, explainers, fixes), each in its written order. */
+export function articlesByKind(articles: HelpArticle[]) {
+  return HELP_KIND_ORDER.map((kind) => ({ kind, articles: articles.filter((article) => article.kind === kind) })).filter((group) => group.articles.length > 0);
+}
+
+/** The article before and after this one in its topic, for the links at the foot of an article. */
+export function topicNeighbours(articles: HelpArticle[], article: HelpArticle) {
+  const topic = articles.filter((candidate) => candidate.category === article.category);
+  const index = topic.findIndex((candidate) => candidate.id === article.id);
+  return { previous: index > 0 ? topic[index - 1] : undefined, next: index >= 0 ? topic[index + 1] : undefined };
+}
+
+function categoryRank(name: string) {
+  const index = (HELP_CATEGORY_ORDER as readonly string[]).indexOf(name);
+  return index === -1 ? HELP_CATEGORY_ORDER.length : index;
+}
+
+function sortByCategory<T extends { category: string }>(items: T[]) {
+  return [...items].sort((left, right) => categoryRank(left.category) - categoryRank(right.category) || left.category.localeCompare(right.category));
+}
+
+/** The questions to show first: those marked featured, then the rest in topic order. */
+export function featuredFaqs(faqs: HelpFaq[], limit: number) {
+  const ordered = sortByCategory(faqs);
+  return [...ordered.filter((faq) => faq.featured), ...ordered.filter((faq) => !faq.featured)].slice(0, limit);
+}
+
+/** Questions grouped under their topics, in the Help Center order. */
+export function faqsByCategory(faqs: HelpFaq[]) {
+  const names = [...new Set(sortByCategory(faqs).map((faq) => faq.category))];
+  return names.map((category) => ({ category, faqs: faqs.filter((faq) => faq.category === category) }));
+}
+
 export type HelpCategory = { name: string; articleCount: number; faqCount: number };
 
 /** The categories the articles and FAQs fall in, in the Help Center order. */
 export function helpCategories(articles: HelpArticle[], faqs: HelpFaq[] = []): HelpCategory[] {
   const names = new Set([...articles.map((article) => article.category), ...faqs.map((faq) => faq.category)]);
-  const rank = (name: string) => {
-    const index = (HELP_CATEGORY_ORDER as readonly string[]).indexOf(name);
-    return index === -1 ? HELP_CATEGORY_ORDER.length : index;
-  };
   return [...names]
-    .sort((left, right) => rank(left) - rank(right) || left.localeCompare(right))
+    .sort((left, right) => categoryRank(left) - categoryRank(right) || left.localeCompare(right))
     .map((name) => ({
       name,
       articleCount: articles.filter((article) => article.category === name).length,
@@ -203,6 +246,22 @@ export function searchHelpFaqs(faqs: HelpFaq[], query: string): HelpFaqSearchRes
     })
     .filter((result) => result.score > 0)
     .sort((left, right) => right.score - left.score || left.faq.question.localeCompare(right.faq.question));
+}
+
+export type HelpResultGroup = { category: string; results: HelpSearchResult[] };
+
+/**
+ * Search results gathered under their topics. The topic holding the best match comes first, the
+ * rest follow in order of their own best match, and each keeps its results in rank order.
+ */
+export function groupResultsByCategory(results: HelpSearchResult[]): HelpResultGroup[] {
+  const groups = new Map<string, HelpSearchResult[]>();
+  for (const result of results) {
+    const group = groups.get(result.article.category);
+    if (group) group.push(result);
+    else groups.set(result.article.category, [result]);
+  }
+  return [...groups].map(([category, grouped]) => ({ category, results: grouped }));
 }
 
 const SNIPPET_LENGTH = 170;

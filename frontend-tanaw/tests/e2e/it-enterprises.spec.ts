@@ -492,7 +492,15 @@ test.describe("Manage an enterprise", () => {
 
     await expect(panel.getByText("Dec 25, 2026")).toBeVisible();
     await expect(panel.getByText("Christmas Day")).toBeVisible();
-    await panel.getByLabel("Date", { exact: true }).fill("2027-01-12");
+    // The closed day comes from the TANAW calendar: step to January 2027, pick the 12th, apply.
+    await panel.getByLabel("Date", { exact: true }).click();
+    const calendar = page.getByRole("dialog", { name: "Choose the closed day" });
+    for (let step = 0; step < 36 && !(await calendar.getByText("January 2027", { exact: true }).isVisible()); step += 1) {
+      await calendar.getByRole("button", { name: "Next month" }).click();
+    }
+    await calendar.getByRole("button", { name: /January 12, 2027/ }).click();
+    await calendar.getByRole("button", { name: "Apply" }).click();
+    await expect(panel.getByLabel("Date", { exact: true })).toContainText("Jan 12, 2027");
     await panel.getByLabel("Reason (optional)").fill("Pond cleaning");
     await panel.getByRole("button", { name: "Add closed day" }).click();
     await expect.poll(() => api.posts.find((post) => post.path.endsWith("/closures"))?.body).toEqual({ startDate: "2027-01-12", endDate: "2027-01-12", reason: "Pond cleaning" });
