@@ -44,7 +44,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "capture:design": "node scripts/run-design-capture.mjs",
-    "test:electron": "npm run build && playwright test --config=playwright.electron.config.ts",
+    "test:electron": "node scripts/run-electron-e2e.mjs",
     "type": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json"
   },
   "dependencies": {
