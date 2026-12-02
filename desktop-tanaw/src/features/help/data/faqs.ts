@@ -7,6 +7,7 @@ export const helpFaqs: HelpFaq[] = [
   {
     id: "faq-close-window",
     question: "Does TANAW keep counting when I close the window?",
+    featured: true,
     answer: [
       "Yes. Closing the window hides TANAW to the system tray, and every running camera keeps counting. To stop counting, use Stop Camera in Camera Setup, or Stop Monitoring or Quit TANAW in the tray.",
     ],
@@ -25,6 +26,7 @@ export const helpFaqs: HelpFaq[] = [
   {
     id: "faq-internet",
     question: "Does TANAW need the internet to count?",
+    featured: true,
     answer: [
       "No. Cameras count and the Dashboard works without the internet. TANAW needs the connection to send reports, requests and replies, and to receive notifications; it sends what is waiting once the connection is back.",
     ],
@@ -94,6 +96,7 @@ export const helpFaqs: HelpFaq[] = [
   {
     id: "faq-camera-limit",
     question: "How many cameras can I add?",
+    featured: true,
     answer: ["Up to 6, and up to 6 can count at the same time. When you reach the limit, Add Camera turns off and says so."],
     category: "Camera Setup",
     keywords: ["limit", "maximum", "how many cameras", "number of cameras"],
@@ -112,6 +115,7 @@ export const helpFaqs: HelpFaq[] = [
   {
     id: "faq-entry-exit-direction",
     question: "Which way round do the ENTRY and EXIT lines go?",
+    featured: true,
     answer: ["EXIT on the outside of the doorway, ENTRY on the inside. Someone who crosses EXIT and then ENTRY counts as an entry; ENTRY and then EXIT counts as an exit."],
     category: "Camera Setup",
     keywords: ["entry line", "exit line", "direction", "swapped", "tripwire"],
@@ -131,6 +135,7 @@ export const helpFaqs: HelpFaq[] = [
   {
     id: "faq-due-date",
     question: "When is the monthly report due?",
+    featured: true,
     answer: ["On the 10th of the following month, Philippine time, unless the City has set a different due day. After the due date the month shows as Missing, and you can still submit it."],
     category: "Reports",
     keywords: ["due", "deadline", "due date", "late", "missing", "10th"],
@@ -139,6 +144,7 @@ export const helpFaqs: HelpFaq[] = [
   {
     id: "faq-edit-sent-report",
     question: "Can I edit or resend a report after submitting it?",
+    featured: true,
     answer: ["No. Each month takes one report, and a report TANAW accepted is final. The only exception is a report TANAW did not accept: open its month and choose Fix and send again."],
     category: "Reports",
     keywords: ["edit report", "resend", "change report", "replace", "mistake"],

@@ -1,17 +1,16 @@
-import { CalendarClock, Cctv, Check, Database, FileClock, Globe2, LoaderCircle, ShieldCheck, Trash2, Wrench, type LucideIcon } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { CalendarClock, Cctv, Database, FileClock, Globe2, ShieldCheck, Trash2, Wrench, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { getRoleSettingsPath } from "@/app/routers/roleRoutes";
 import { MaintenanceBanner } from "@/features/system-notice";
 import { useSettingsDraft } from "@/shared/ui-kit/lib/settingsDraft";
 import { useSkeletonReveal } from "@/shared/ui-kit/lib/skeleton";
-import { GLASS_MIRROR_SOURCE_ID } from "./liquidGlassMap";
-import { Alert, Button, ConfirmDialog, easeOut, Input, SegmentedControl, Select, Skeleton, Switch, Textarea } from "@/shared/ui-kit";
+import { Alert, Button, ConfirmDialog, DatePicker, SegmentedControl, Select, Skeleton, Switch, Textarea, UnsavedChangesBar, splitDateTime } from "@/shared/ui-kit";
 import type { SystemDateFormat, SystemTimeFormat } from "@/shared/utils/dateTime";
 import { ordinalDay, philippineInputToIso } from "@/shared/utils/systemSettings";
 import {
+  activeSection,
   BUSY_ALERT_PERCENT_OPTIONS,
   CAMERA_WAIT_MINUTE_OPTIONS,
   categoriesWithErrors,
@@ -35,6 +34,7 @@ import {
   timeFormatOptions,
   unsavedChangesText,
   type ActivityCleanup,
+  type ScrollspyView,
   type SettingsCategoryId,
   type SystemSettingsForm,
 } from "../model";
@@ -84,6 +84,9 @@ type SettingsTabProps = {
 
 const sectionId = (id: SettingsCategoryId) => `settings-${id}`;
 
+/** The settings column: the content Save settings floats over, which Firefox's glass mirrors. */
+const SETTINGS_CONTENT_ID = "it-settings-content";
+
 function prefersReducedMotion() {
   return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
@@ -106,8 +109,7 @@ export function SettingsTab(props: SettingsTabProps) {
   const dirty = changed.length > 0;
   const draftMarker = useSettingsDraft(dirty);
   const ready = !isLoading && !isError && Boolean(saved && draft);
-  const [active, setActive] = useActiveSection(ready, section ?? "security");
-  const justSaved = useJustSaved(isSaving ? "saving" : dirty ? "dirty" : "saved");
+  const [active, followSection] = useActiveSection(ready && visible, section ?? "security");
   // The settings fade up in place of the skeleton when it was on screen long enough to be seen.
   const formRef = useRef<HTMLFormElement>(null);
   useSkeletonReveal(formRef, isLoading);
@@ -117,8 +119,9 @@ export function SettingsTab(props: SettingsTabProps) {
   useEffect(() => {
     if (!ready || !section || openedAt.current === section) return;
     openedAt.current = section;
+    followSection(section);
     requestAnimationFrame(() => document.getElementById(sectionId(section))?.scrollIntoView({ block: "start" }));
-  }, [ready, section]);
+  }, [ready, section, followSection]);
 
   if (isLoading) return <SettingsSkeleton />;
   if (isError || !saved || !draft) {
@@ -141,7 +144,7 @@ export function SettingsTab(props: SettingsTabProps) {
   const set = <K extends keyof SystemSettingsForm>(key: K, value: SystemSettingsForm[K]) => onDraftChange({ ...draft, [key]: value });
 
   const jump = (id: SettingsCategoryId) => {
-    setActive(id);
+    followSection(id);
     openedAt.current = id;
     onSectionChange(id);
     scrollToSection(id);
@@ -209,7 +212,7 @@ export function SettingsTab(props: SettingsTabProps) {
           </p>
         </aside>
 
-        <div id={GLASS_MIRROR_SOURCE_ID} className="it-settings__content">
+        <div id={SETTINGS_CONTENT_ID} className="it-settings__content">
           <SettingGroup id="security">
             <SettingRow title="Sign-in lockout" description="Stops password guessing." appliesTo="Every account, including enterprises">
               <div className={sentence}>
@@ -377,7 +380,16 @@ export function SettingsTab(props: SettingsTabProps) {
       {visible &&
         actionsSlot &&
         createPortal(
-          <SettingsActions formId={formId} status={status} justSaved={justSaved} changedText={unsavedChangesText(changed) ?? ""} isSaving={isSaving} onDiscard={discard} />,
+          <UnsavedChangesBar
+            status={status}
+            message={unsavedChangesText(changed) ?? ""}
+            savingMessage="Saving settings..."
+            savedMessage="Settings saved."
+            saveLabel="Save settings"
+            formId={formId}
+            onDiscard={discard}
+            mirrorSourceId={SETTINGS_CONTENT_ID}
+          />,
           actionsSlot,
         )}
 
@@ -416,116 +428,121 @@ export function SettingsTab(props: SettingsTabProps) {
   );
 }
 
-/**
- * Save settings at the right end of the System tabs row. It shows only while something is unsaved:
- * a gold dot with what changed, Discard and Save settings, sliding in from the right. Once a save
- * goes through the buttons leave and a green check says so for a moment, then that fades too.
- * The status line stays mounted as a live region, so screen readers hear each change.
- */
-function SettingsActions({
-  formId,
-  status,
-  justSaved,
-  changedText,
-  isSaving,
-  onDiscard,
-}: {
-  formId: string;
-  status: "saving" | "dirty" | "saved";
-  justSaved: boolean;
-  changedText: string;
-  isSaving: boolean;
-  onDiscard: () => void;
-}) {
-  const line = status === "saving" ? "Saving settings..." : status === "dirty" ? changedText : justSaved ? "Settings saved." : "";
-  const state = status === "saved" && justSaved ? "done" : status;
-  return (
-    <div className="it-settings__actions" data-status={state}>
-      <p role="status" className="it-settings__actions-status">
-        <AnimatePresence initial={false} mode="popLayout">
-          {line && (
-            <motion.span
-              key={state}
-              className="it-settings__actions-line"
-              title={line}
-              initial={{ opacity: 0, y: 4, filter: "blur(2px)" }}
-              animate={{ opacity: 1, y: 0, filter: "blur(0px)", transition: { duration: 0.2, ease: easeOut }, transitionEnd: { filter: "none" } }}
-              exit={{ opacity: 0, y: -4, filter: "blur(2px)", transition: { duration: 0.14, ease: easeOut } }}
-            >
-              <span className="it-settings__actions-mark" aria-hidden="true">
-                {state === "saving" ? <LoaderCircle size={14} className="animate-spin motion-reduce:animate-none" /> : state === "done" ? <Check size={14} strokeWidth={2.75} /> : <span className="it-settings__actions-dot" />}
-              </span>
-              <span className="it-settings__actions-text">{line}</span>
-            </motion.span>
-          )}
-        </AnimatePresence>
-      </p>
-      <AnimatePresence initial={false}>
-        {status !== "saved" && (
-          <motion.div
-            key="buttons"
-            className="it-settings__actions-buttons"
-            initial={{ opacity: 0, x: 8, scale: 0.97 }}
-            animate={{ opacity: 1, x: 0, scale: 1, transition: { duration: 0.22, ease: easeOut } }}
-            exit={{ opacity: 0, x: 8, scale: 0.97, transition: { duration: 0.16, ease: easeOut } }}
-          >
-            <Button type="button" variant="ghost" size="sm" onClick={onDiscard} disabled={isSaving}>
-              Discard
-            </Button>
-            <Button type="submit" form={formId} size="sm" loading={isSaving}>
-              Save settings
-            </Button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
-  );
+/** How long the page must rest after a jump before the next scroll counts as the person's own. */
+const JUMP_SETTLE_MS = 160;
+
+/** A section chosen in the list: it stays current until the page has settled and is scrolled again. */
+type JumpHold = { settled: boolean; timer: number };
+
+function armJumpHold(hold: JumpHold) {
+  window.clearTimeout(hold.timer);
+  hold.timer = window.setTimeout(() => {
+    hold.settled = true;
+  }, JUMP_SETTLE_MS);
 }
 
-/**
- * True for a moment after a save goes through (saving, then nothing left to save), so the tabs-row
- * actions can mark the finish with a green check before they leave. A failed save goes back
- * to unsaved changes and shows nothing.
- */
-function useJustSaved(status: "saving" | "dirty" | "saved") {
-  const [previous, setPrevious] = useState(status);
-  const [justSaved, setJustSaved] = useState(false);
-  if (previous !== status) {
-    setPrevious(status);
-    setJustSaved(previous === "saving" && status === "saved");
-  }
-  useEffect(() => {
-    if (!justSaved) return undefined;
-    const timer = window.setTimeout(() => setJustSaved(false), 2000);
-    return () => window.clearTimeout(timer);
-  }, [justSaved]);
-  return justSaved;
-}
+const pixels = (value: string) => {
+  const number = Number.parseFloat(value);
+  return Number.isFinite(number) ? number : 0;
+};
 
-/** The section nearest the top of the window, for the list; it follows the page as it scrolls. */
-function useActiveSection(ready: boolean, initial: SettingsCategoryId) {
-  const [active, setActive] = useState<SettingsCategoryId>(initial);
-  useEffect(() => {
-    if (!ready || typeof IntersectionObserver === "undefined") return undefined;
-    const visible = new Set<string>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) visible.add(entry.target.id);
-          else visible.delete(entry.target.id);
-        }
-        const first = SETTINGS_CATEGORIES.find((item) => visible.has(sectionId(item.id)));
-        if (first) setActive(first.id);
-      },
-      { rootMargin: "-12% 0px -62% 0px" },
-    );
-    for (const item of SETTINGS_CATEGORIES) {
-      const element = document.getElementById(sectionId(item.id));
-      if (element) observer.observe(element);
+/** The area the settings are read in: the page area on wide windows, the window at 920px and below. */
+function settingsScrollView(pageScroller: HTMLElement | null): ScrollspyView {
+  if (pageScroller) {
+    const style = getComputedStyle(pageScroller);
+    if ((style.overflowY === "auto" || style.overflowY === "scroll") && pageScroller.scrollHeight > pageScroller.clientHeight + 1) {
+      const top = pageScroller.getBoundingClientRect().top;
+      return {
+        // Below Save settings too while it floats (its scroll padding, UnsavedChangesBar.css).
+        top: top + pixels(style.scrollPaddingTop),
+        bottom: top + pageScroller.clientHeight,
+        scrolled: pageScroller.scrollTop,
+        remaining: pageScroller.scrollHeight - pageScroller.clientHeight - pageScroller.scrollTop,
+      };
     }
-    return () => observer.disconnect();
-  }, [ready]);
-  return [active, setActive] as const;
+  }
+  const root = document.documentElement;
+  const rootStyle = getComputedStyle(root);
+  const topbar = (Number.parseFloat(rootStyle.getPropertyValue("--tanaw-topbar-height")) || 4.25) * (Number.parseFloat(rootStyle.fontSize) || 16);
+  return {
+    top: Math.max(topbar, pixels(rootStyle.scrollPaddingTop)),
+    bottom: window.innerHeight,
+    scrolled: window.scrollY,
+    remaining: root.scrollHeight - window.innerHeight - window.scrollY,
+  };
+}
+
+/** A section's top and height in viewport pixels; no top while it has no layout. */
+function sectionBox(id: SettingsCategoryId) {
+  const element = document.getElementById(sectionId(id));
+  if (!element || element.getClientRects().length === 0) return { id, top: null, height: 0 };
+  const rect = element.getBoundingClientRect();
+  return { id, top: rect.top, height: rect.height };
+}
+
+/**
+ * The section in view, for the list: it follows the page as it scrolls (settingsScrollspy.ts).
+ * A section chosen in the list, or named by a link, is current at once and stays current while the
+ * page glides to it and until the person scrolls again, so the sections passed on the way never
+ * flash in the list and a short last section is not overruled at the bottom of the page.
+ */
+function useActiveSection(enabled: boolean, initial: SettingsCategoryId) {
+  const [active, setActive] = useState<SettingsCategoryId>(initial);
+  const hold = useRef<JumpHold | null>(null);
+
+  const follow = useCallback((id: SettingsCategoryId) => {
+    setActive(id);
+    if (hold.current) window.clearTimeout(hold.current.timer);
+    hold.current = { settled: false, timer: 0 };
+    armJumpHold(hold.current);
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const pageScroller = document.querySelector<HTMLElement>("[data-page-scroller]");
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      if (hold.current) return;
+      const next = activeSection(
+        SETTINGS_CATEGORIES.map((item) => sectionBox(item.id)),
+        settingsScrollView(pageScroller),
+      );
+      if (next) setActive(next);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    const release = () => {
+      if (hold.current) window.clearTimeout(hold.current.timer);
+      hold.current = null;
+      schedule();
+    };
+    const onScroll = () => {
+      // The glide to a chosen section: wait for it to come to rest.
+      if (hold.current && !hold.current.settled) armJumpHold(hold.current);
+      else release();
+    };
+    // A wheel turn or a swipe takes over from a glide at once.
+    const onUserScroll = () => {
+      if (hold.current) release();
+    };
+    const targets: (Window | HTMLElement)[] = pageScroller ? [window, pageScroller] : [window];
+    for (const target of targets) target.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("wheel", onUserScroll, { passive: true });
+    window.addEventListener("touchmove", onUserScroll, { passive: true });
+    window.addEventListener("resize", schedule);
+    schedule();
+    return () => {
+      cancelAnimationFrame(frame);
+      for (const target of targets) target.removeEventListener("scroll", onScroll);
+      window.removeEventListener("wheel", onUserScroll);
+      window.removeEventListener("touchmove", onUserScroll);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [enabled]);
+
+  return [active, follow] as const;
 }
 
 /** A section of the page: its name and what it covers on one line, then its settings. */
@@ -610,21 +627,33 @@ function MaintenanceRow({ draft, now, errors, onChange }: { draft: SystemSetting
           </Field>
           <div className="grid content-start gap-4">
             <Field label="Starts (optional)" htmlFor="maintenance-starts" error={errors.maintenanceStartsAt} hint="Philippine time. Leave empty for now.">
-              <Input
+              <DatePicker
                 id="maintenance-starts"
-                type="datetime-local"
+                withTime
+                clearable
+                ariaLabel="Choose when the maintenance notice starts"
+                placeholder="Now"
                 value={draft.maintenanceStartsAt}
+                dateFormat={draft.dateFormat}
+                timeFormat={draft.timeFormat}
                 invalid={Boolean(errors.maintenanceStartsAt)}
-                onChange={(event) => onChange({ maintenanceStartsAt: event.target.value })}
+                onChange={(value) => onChange({ maintenanceStartsAt: value })}
               />
             </Field>
             <Field label="Ends (optional)" htmlFor="maintenance-ends" error={errors.maintenanceEndsAt} hint="The notice hides itself after this.">
-              <Input
+              <DatePicker
                 id="maintenance-ends"
-                type="datetime-local"
+                withTime
+                clearable
+                align="right"
+                ariaLabel="Choose when the maintenance notice ends"
+                placeholder="No end time"
                 value={draft.maintenanceEndsAt}
+                min={splitDateTime(draft.maintenanceStartsAt).day || undefined}
+                dateFormat={draft.dateFormat}
+                timeFormat={draft.timeFormat}
                 invalid={Boolean(errors.maintenanceEndsAt)}
-                onChange={(event) => onChange({ maintenanceEndsAt: event.target.value })}
+                onChange={(value) => onChange({ maintenanceEndsAt: value })}
               />
             </Field>
           </div>

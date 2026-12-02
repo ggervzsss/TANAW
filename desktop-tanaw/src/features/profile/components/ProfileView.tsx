@@ -114,8 +114,9 @@ export function ProfileView() {
     if (hoursChanged) {
       const problem = validateOpeningHours(hours);
       if (problem) {
-        // The detail stays beside the hours; the summary sits by the save bar, and the hours scroll
-        // into view because the sticky bar can be far from them. Nothing is saved, the logo included.
+        // The detail stays beside the hours; the summary sits at the end of the form, and the hours
+        // scroll into view because the floating save bar can be far from them. Nothing is saved,
+        // the logo included.
         setHoursError(problem);
         setSaveError(HOURS_INVALID_MESSAGE);
         const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;

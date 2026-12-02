@@ -3,6 +3,7 @@ import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { cn } from "../lib/cn";
 import { MONTHS_LONG, MONTHS_SHORT, isMonthInRange, pickerMonthLabel, type PickerMonth } from "../lib/pickerMonth";
 import { useExclusivePopupDismissal } from "../lib/popup-dismissal";
+import { PickerPopover } from "./PickerPopover";
 
 export type MonthPickerProps = {
   value: PickerMonth;
@@ -98,18 +99,7 @@ export function MonthPicker({ value, onChange, label, hideLabel = false, min, ma
       </button>
 
       {open && (
-        <div
-          ref={panelRef}
-          role="dialog"
-          aria-label={`Choose the ${label.toLowerCase()}`}
-          className={cn("shadow-tanaw-dialog absolute top-full z-1100", align === "right" ? "right-0" : "left-0", "tanaw-picker-panel tanaw-enter mt-2 w-76 rounded-tanaw-lg border border-(--tanaw-border-soft) bg-(--tanaw-surface-raised) p-3.5 text-(--tanaw-text)")}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.stopPropagation();
-              close();
-            }
-          }}
-        >
+        <PickerPopover anchorRef={triggerRef} panelRef={panelRef} ariaLabel={`Choose the ${label.toLowerCase()}`} align={align} onClose={close} className="w-76">
           <div className="mb-2.5 flex items-center justify-between gap-2">
             <button type="button" aria-label="Previous year" disabled={!canYearBack} onClick={() => setYear(year - 1)} className={navButtonClass}>
               <ChevronLeft size={17} aria-hidden="true" />
@@ -152,7 +142,7 @@ export function MonthPicker({ value, onChange, label, hideLabel = false, min, ma
               {highlightLabel}: {pickerMonthLabel(highlight)}
             </p>
           )}
-        </div>
+        </PickerPopover>
       )}
     </div>
   );

@@ -10,6 +10,8 @@ from app.features.accounts.models import Account
 AUTH_SESSION_COOKIE = "tanaw_session"
 # OpenID Connect's name for the time the person authenticated.
 SIGNED_IN_AT_CLAIM = "auth_time"
+# The signed-in device (an ``auth_sessions`` row) this token belongs to.
+SESSION_ID_CLAIM = "sid"
 
 
 def set_auth_session_cookie(response: Response, token: str, *, remember: bool) -> None:
@@ -58,11 +60,25 @@ def token_signed_in_at(token: str) -> datetime | None:
     return datetime.fromtimestamp(signed_in_at, UTC)
 
 
+def token_session_id(token: str) -> str | None:
+    """The opaque id of the session ``token`` belongs to, or None when it has none."""
+    try:
+        session_id = decode_access_token(token).get(SESSION_ID_CLAIM)
+    except jwt.PyJWTError:
+        return None
+    return session_id if isinstance(session_id, str) and session_id else None
+
+
 def create_session_token(
-    account: Account, *, remember: bool, signed_in_at: datetime | None = None
+    account: Account,
+    *,
+    session_id: str,
+    remember: bool,
+    signed_in_at: datetime | None = None,
 ) -> str:
-    """A session token for ``account``. ``signed_in_at`` carries over from the token it replaces
-    (a refresh, a password change); a new sign-in starts now."""
+    """A session token for ``account`` on the signed-in device ``session_id``. ``signed_in_at``
+    carries over from the token it replaces (a refresh, a password change); a new sign-in starts
+    now."""
     started = signed_in_at or datetime.now(UTC)
     return create_access_token(
         account.id,
@@ -70,5 +86,6 @@ def create_session_token(
             "role": account.role.value,
             "remember": remember,
             SIGNED_IN_AT_CLAIM: started.timestamp(),
+            SESSION_ID_CLAIM: session_id,
         },
     )

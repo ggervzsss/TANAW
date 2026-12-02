@@ -11,7 +11,8 @@ declare module "axios" {
 type ApiClientAuthentication = {
   getAccountId: () => string | undefined;
   getAccessToken: () => string | null;
-  onAuthenticationFailure: () => void;
+  /** Called with the failed request when the server answers 401. */
+  onAuthenticationFailure: (error: unknown) => void;
 };
 
 const anonymousAuthentication: ApiClientAuthentication = {
@@ -54,7 +55,7 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401 && !error.config?.skipAuthFailureHandler) {
-      authentication.onAuthenticationFailure();
+      authentication.onAuthenticationFailure(error);
     }
 
     return Promise.reject(error);

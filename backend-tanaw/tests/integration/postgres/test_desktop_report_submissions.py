@@ -13,9 +13,9 @@ from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.requests import Request as StarletteRequest
 
 from app.core import security
-from app.core.security import create_access_token
 from app.db.session import get_db
 from app.features.accounts.models import (
     Account,
@@ -33,6 +33,7 @@ from app.features.reporting.models import (
     FinalReport,
     ReportSubmissionOperation,
 )
+from tests.support.auth_sessions import bearer_headers, ensure_bearer_session
 from tests.support.counting import counting_snapshot
 from tests.support.postgres import PostgresRuntime, open_postgres_runtime
 
@@ -171,7 +172,8 @@ def _create_test_app(runtime: PostgresRuntime) -> FastAPI:
     application = FastAPI()
     application.include_router(reporting_router.router)
 
-    async def test_db() -> AsyncIterator[AsyncSession]:
+    async def test_db(request: StarletteRequest) -> AsyncIterator[AsyncSession]:
+        await ensure_bearer_session(runtime.sessions, request)
         async with runtime.sessions() as db:
             try:
                 yield db
@@ -185,7 +187,7 @@ def _create_test_app(runtime: PostgresRuntime) -> FastAPI:
 
 
 def _authorization(account: CreatedAccount) -> dict[str, str]:
-    return {"Authorization": f"Bearer {create_access_token(account.id)}"}
+    return bearer_headers(account.id)
 
 
 def _submission(

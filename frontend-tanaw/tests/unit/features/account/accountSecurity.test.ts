@@ -1,37 +1,52 @@
 import { describe, expect, it } from "vitest";
-import { accountStanding, describeUserAgent, formatAuthenticatorKey, governanceRoleLabel, recoveryCodesFileText, signedInLabel, systemRoleLabel } from "@/features/account/model";
+import { accountStanding, formatAuthenticatorKey, governanceRoleLabel, lastActiveLabel, recoveryCodesFileText, sessionDetailLabel, sessionDeviceIcon, sessionDeviceLabel, signedInLabel, systemRoleLabel } from "@/features/account/model";
 
-const userAgents = {
-  chromeWindows: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-  edgeWindows: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0",
-  firefoxLinux: "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0",
-  safariMac: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
-  safariIphone: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
-  chromeIphone: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1",
-  chromeAndroid: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
-  samsungAndroid: "Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/26.0 Chrome/122.0.0.0 Mobile Safari/537.36",
-  operaWindows: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 OPR/115.0.0.0",
-  chromebook: "Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-};
+type Device = Parameters<typeof sessionDeviceLabel>[0];
+const device = (clientKind: Device["clientKind"], deviceType: Device["deviceType"], osName: string | null, browserName: string | null): Device => ({ clientKind, deviceType, osName, browserName });
 
 describe("active session device", () => {
-  it("names the browser and the system from the user agent", () => {
-    expect(describeUserAgent(userAgents.chromeWindows)).toBe("Chrome on Windows");
-    expect(describeUserAgent(userAgents.edgeWindows)).toBe("Edge on Windows");
-    expect(describeUserAgent(userAgents.firefoxLinux)).toBe("Firefox on Linux");
-    expect(describeUserAgent(userAgents.safariMac)).toBe("Safari on macOS");
-    expect(describeUserAgent(userAgents.safariIphone)).toBe("Safari on iPhone");
-    expect(describeUserAgent(userAgents.chromeIphone)).toBe("Chrome on iPhone");
-    expect(describeUserAgent(userAgents.chromeAndroid)).toBe("Chrome on Android");
-    expect(describeUserAgent(userAgents.samsungAndroid)).toBe("Samsung Internet on Android");
-    expect(describeUserAgent(userAgents.operaWindows)).toBe("Opera on Windows");
-    expect(describeUserAgent(userAgents.chromebook)).toBe("Chrome on ChromeOS");
+  it("names the browser or the desktop app and the system the server read at sign-in", () => {
+    expect(sessionDeviceLabel(device("browser", "desktop", "Windows", "Chrome"))).toBe("Chrome on Windows");
+    expect(sessionDeviceLabel(device("browser", "desktop", "Linux", "Firefox"))).toBe("Firefox on Linux");
+    expect(sessionDeviceLabel(device("browser", "mobile", "iOS", "Safari"))).toBe("Safari on iPhone");
+    expect(sessionDeviceLabel(device("browser", "tablet", "iPadOS", "Chrome"))).toBe("Chrome on iPad");
+    expect(sessionDeviceLabel(device("browser", "mobile", "Android", "Samsung Internet"))).toBe("Samsung Internet on Android");
+    expect(sessionDeviceLabel(device("desktop_app", "desktop", "Windows", null))).toBe("TANAW desktop app on Windows");
+    expect(sessionDeviceLabel(device("desktop_app", "desktop", null, null))).toBe("TANAW desktop app");
   });
 
   it("says less rather than guessing", () => {
-    expect(describeUserAgent("")).toBe("This browser");
-    expect(describeUserAgent("SomeBot/1.0")).toBe("This browser");
-    expect(describeUserAgent("Mozilla/5.0 (Windows NT 10.0) Unknown/1.0")).toBe("Browser on Windows");
+    expect(sessionDeviceLabel(device("browser", "desktop", null, "Edge"))).toBe("Edge");
+    expect(sessionDeviceLabel(device("unknown", "desktop", "Windows", null))).toBe("Browser on Windows");
+    expect(sessionDeviceLabel(device("unknown", "unknown", null, null))).toBe("Unknown device");
+  });
+
+  it("picks an icon by the kind of device", () => {
+    expect(sessionDeviceIcon(device("desktop_app", "desktop", "Windows", null))).toBe("app");
+    expect(sessionDeviceIcon(device("browser", "mobile", "iOS", "Safari"))).toBe("phone");
+    expect(sessionDeviceIcon(device("browser", "tablet", "iPadOS", "Safari"))).toBe("tablet");
+    expect(sessionDeviceIcon(device("browser", "desktop", "macOS", "Safari"))).toBe("computer");
+    expect(sessionDeviceIcon(device("unknown", "unknown", null, null))).toBe("computer");
+  });
+
+  it("says how long ago a device was last active", () => {
+    const now = Date.parse("2026-12-02T11:00:00Z");
+    expect(lastActiveLabel("2026-12-02T10:59:30Z", now, "MMM d, yyyy")).toBe("Active now");
+    expect(lastActiveLabel("2026-12-02T11:00:30Z", now, "MMM d, yyyy")).toBe("Active now");
+    expect(lastActiveLabel("2026-12-02T10:55:00Z", now, "MMM d, yyyy")).toBe("5 min ago");
+    expect(lastActiveLabel("2026-12-02T08:00:00Z", now, "MMM d, yyyy")).toBe("3 hr ago");
+    expect(lastActiveLabel("2026-11-28T03:00:00Z", now, "MMM d, yyyy")).toBe("Active Nov 28, 2026");
+    expect(lastActiveLabel("2026-11-27T20:00:00Z", now, "yyyy-MM-dd")).toBe("Active 2026-11-28");
+    expect(lastActiveLabel(null, now, "MMM d, yyyy")).toBeNull();
+    expect(lastActiveLabel("not a date", now, "MMM d, yyyy")).toBeNull();
+  });
+
+  it("joins the sign-in time and the last activity, Philippine time", () => {
+    const now = Date.parse("2026-12-02T11:30:00Z");
+    const signedInAt = "2026-12-02T11:01:00Z";
+    expect(sessionDetailLabel({ current: false, signedInAt, lastActiveAt: "2026-12-02T11:25:00Z" }, now, "MMM d, yyyy", "12-hour")).toBe("Signed in Dec 2, 2026 · 7:01 PM · 5 min ago");
+    // This device is in use right now, whatever its last saved activity says.
+    expect(sessionDetailLabel({ current: true, signedInAt, lastActiveAt: signedInAt }, now, "MMM d, yyyy", "24-hour")).toBe("Signed in Dec 2, 2026 · 19:01 · Active now");
   });
 
   it("shows when this device signed in in the system formats", () => {

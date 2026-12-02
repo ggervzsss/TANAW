@@ -5,6 +5,7 @@ import { changePassword } from "../../login/api/login";
 import { useAuthStore } from "../../login/stores/auth-store";
 import { notifyError, notifySuccess, notifyWarning } from "../../toasts/services/toast-service";
 import { CredentialControl, type PasswordChangeValues } from "./CredentialControl";
+import { SignedInDevices } from "./SignedInDevices";
 
 export function SecurityView() {
   const queryClient = useQueryClient();
@@ -41,5 +42,10 @@ export function SecurityView() {
     }
   };
 
-  return <CredentialControl isLoading={isPasswordLoading} onSubmit={handlePasswordUpdate} />;
+  return (
+    <>
+      <CredentialControl isLoading={isPasswordLoading} onSubmit={handlePasswordUpdate} />
+      <SignedInDevices />
+    </>
+  );
 }

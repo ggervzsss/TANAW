@@ -584,44 +584,60 @@
   outline-offset: 2px;
 }
 
-/* ---------- Sticky actions ---------- */
+/* ---------- Save bar: the floating unsaved-changes bar ---------- */
 
-.tanaw-settings-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 10;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  margin-top: auto;
-  padding: 0.85rem var(--settings-gutter);
-  border-top: 1px solid var(--settings-line);
-  background: color-mix(in srgb, var(--tanaw-surface) 86%, transparent);
-  backdrop-filter: blur(14px) saturate(1.2);
+/*
+ * A settings form saves through the UI kit's floating unsaved-changes bar (UnsavedChangesBar): a
+ * compact pill of liquid glass with the status dot, Discard and the save action that shows only
+ * while there is something to save. It takes no room, so nothing moves when it comes or goes, and
+ * it rests at the right end of a row that has room for it:
+ *  - Wide windows, where the section scrolls on its own: the section heading. It floats at the top
+ *    of the section as it scrolls; the heading and the first line under it keep clear of it.
+ *  - Smaller windows, where the whole page scrolls: the Back row. It floats under the topbar.
+ * GeneralSettings renders a slot for each (display: contents, so the bar is sticky across the whole
+ * page or section) and SettingsActions uses the one that fits the window.
+ */
+.tanaw-settings-bar-slot {
+  display: contents;
 }
-.tanaw-settings-action-status {
-  display: flex;
-  flex: 1 1 12rem;
-  align-items: center;
-  gap: 0.45rem;
-  color: var(--tanaw-text-secondary);
-  font-size: 0.8125rem;
+
+/* The pane centres on its row (--unsaved-bar-rest) and floats about 0.56rem below the top of
+   whatever scrolls. */
+.tanaw-settings-save-bar {
+  --unsaved-bar-shift: 0 -50%;
+  --unsaved-bar-end: var(--settings-gutter);
+  --unsaved-bar-stick: calc(2rem - var(--unsaved-bar-rest));
 }
-.tanaw-settings-action-status svg {
-  flex: none;
-  color: var(--tanaw-accent-ink);
+
+/* The Back row: the header's top padding and half the Back button. */
+.tanaw-settings-bar-slot--header .tanaw-settings-save-bar {
+  --unsaved-bar-rest: 1.875rem;
 }
-/* Keep persistent connection messages clear of Settings actions. */
-body:has(.tanaw-settings-actions) .tanaw-connection-notice {
-  inset-inline: 1rem auto;
-  max-width: calc(100vw - 2rem);
+
+/* The section heading: the section header's top padding and half the heading's line. */
+.tanaw-settings-bar-slot--panel .tanaw-settings-save-bar {
+  --unsaved-bar-rest: 2.775rem;
 }
-@media (width < 60rem) {
-  body:has(.tanaw-settings-actions) .tanaw-connection-notice {
-    bottom: 6.75rem;
+
+/* The heading and the first line of the description wrap short of the resting bar. */
+.tanaw-settings-panel:has(.tanaw-settings-bar-slot--panel .tanaw-unsaved-bar) .tanaw-settings-panel-header {
+  display: flow-root;
+}
+.tanaw-settings-panel:has(.tanaw-settings-bar-slot--panel .tanaw-unsaved-bar) .tanaw-settings-panel-header::before {
+  float: right;
+  width: 25rem;
+  height: 2.4rem;
+  content: "";
+}
+@container (width < 46rem) {
+  .tanaw-settings-panel:has(.tanaw-settings-bar-slot--panel .tanaw-unsaved-bar) .tanaw-settings-panel-header::before {
+    width: 17.5rem;
   }
+}
+
+/* While the bar floats over a page that scrolls as a whole, a field that takes focus lands below it. */
+.tanaw-settings-page:has(.tanaw-unsaved-bar[data-floating] .tanaw-unsaved-bar__buttons) {
+  scroll-padding-top: 4.5rem;
 }
 
 /* ---------- Theme: three previews, one gliding ring ---------- */
@@ -1006,6 +1022,9 @@ body:has(.tanaw-settings-actions) .tanaw-connection-notice {
   .tanaw-settings-panel-header {
     padding-top: 1.4rem;
   }
+  .tanaw-settings-bar-slot--panel .tanaw-settings-save-bar {
+    --unsaved-bar-rest: 2.275rem;
+  }
 }
 
 @media (width >= 60rem) and (height >= 44rem) {
@@ -1022,7 +1041,7 @@ body:has(.tanaw-settings-actions) .tanaw-connection-notice {
     overscroll-behavior: contain;
   }
   .tanaw-settings-panel {
-    scroll-padding: 0.5rem 0 4.5rem;
+    scroll-padding: 0.5rem 0;
   }
 }
 

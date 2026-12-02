@@ -1,55 +1,138 @@
 import { ChevronRight } from "lucide-react";
-import { useId } from "react";
+import { useId, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import type { UserRole } from "@/shared/types/role.types";
-import { categoryDescription } from "../data/support";
+import { categoryDescription, type HelpPortalGuide } from "../data/support";
 import {
   HELP_QUESTIONS_TOPIC,
   articlesByKind,
   faqsByCategory,
   featuredFaqs,
   helpKindGroupTitle,
+  helpTopicSearch,
   startHereArticles,
   type HelpArticle,
   type HelpCategory,
   type HelpFaq,
 } from "../model/helpArticles";
-import { ArticleRows, StartHere } from "./ArticleRows";
+import { ArticleRows } from "./ArticleRows";
+import { Breadcrumb } from "./Breadcrumb";
 import { FaqList } from "./FaqList";
+import { PortalGuide } from "./PortalGuide";
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-/** How many guides a topic shows in All topics before "See all". */
-const GROUP_PREVIEW = 4;
-/** How many common problems and questions the home shows before "See all". */
-const COMMON_PREVIEW = 6;
-const FAQ_PREVIEW = 8;
+/** How many guides the home offers under Start here, and how many questions it opens with. */
+const START_HERE_COUNT = 4;
+const HOME_FAQ_COUNT = 6;
 
-type TopicViewProps = {
+type HelpLandingProps = {
   role: UserRole;
-  category: string | null;
   categories: HelpCategory[];
   articles: HelpArticle[];
   faqs: HelpFaq[];
   articlePath: (id: string) => string;
-  onSelectCategory: (category: string) => void;
 };
 
-/** All topics (category null), or one topic: its guides grouped by kind, then its questions. */
-export function TopicView({ role, category, categories, articles, faqs, articlePath, onSelectCategory }: TopicViewProps) {
-  if (!category) return <AllTopics role={role} categories={categories} articles={articles} faqs={faqs} articlePath={articlePath} onSelectCategory={onSelectCategory} />;
-
-  const topicArticles = articles.filter((article) => article.category === category);
-  const topicFaqs = faqs.filter((faq) => faq.category === category);
-  // A long topic leads with the guides to read first; a short one is its own list.
-  const start = topicArticles.length > 5 ? startHereArticles(topicArticles.filter((article) => article.recommended), 4) : [];
-  const groups = articlesByKind(topicArticles.filter((article) => !start.includes(article)));
-  const description = categoryDescription(category, role);
+/**
+ * The Help Center home, under the search: a few guides to read first, every topic as one entry
+ * (its name, one line on what it covers, how many guides), then the questions asked most. Each
+ * thing appears once; a topic's guides and steps are a step further in.
+ */
+export function HelpLanding({ role, categories, articles, faqs, articlePath }: HelpLandingProps) {
+  const startId = useId();
+  const browseId = useId();
+  const start = startHereArticles(articles, START_HERE_COUNT);
+  const questions = featuredFaqs(faqs, HOME_FAQ_COUNT);
 
   return (
     <div className="help-view">
-      <TopicHeader category={category} description={description} articleCount={topicArticles.length} faqCount={topicFaqs.length} />
-      {start.length > 0 && <StartHereSection articles={start} articlePath={articlePath} title={`Start here in ${category}`} level={3} />}
+      {start.length > 0 && (
+        <section className="help-section" aria-labelledby={startId}>
+          <div className="help-section-header">
+            <h2 id={startId} className="help-section-title">
+              Start here
+            </h2>
+          </div>
+          <ArticleRows articles={start} articlePath={articlePath} label="Start here" columns compact />
+        </section>
+      )}
+
+      <section className="help-section" aria-labelledby={browseId}>
+        <div className="help-section-header">
+          <h2 id={browseId} className="help-section-title">
+            Browse by topic
+          </h2>
+        </div>
+        <CategoryIndex role={role} categories={categories} />
+      </section>
+
+      <FaqList
+        key="home"
+        title="Frequently asked questions"
+        faqs={questions}
+        articles={articles}
+        articlePath={articlePath}
+        showCount={false}
+        footer={
+          faqs.length > questions.length ? (
+            <Link to={{ search: helpTopicSearch(HELP_QUESTIONS_TOPIC) }} className="help-quiet-button help-more">
+              All {faqs.length} questions
+              <ChevronRight size={16} aria-hidden="true" />
+            </Link>
+          ) : null
+        }
+      />
+    </div>
+  );
+}
+
+/** Every topic as one entry: its name, one line on what it covers, and how many guides it holds. */
+function CategoryIndex({ role, categories }: { role: UserRole; categories: HelpCategory[] }) {
+  return (
+    <ul className="help-index" role="list">
+      {categories
+        .filter((category) => category.articleCount > 0)
+        .map((category, index) => (
+          <li key={category.name} style={{ "--help-row": index } as CSSProperties}>
+            <Link to={{ search: helpTopicSearch(category.name) }} className="help-index-item">
+              <span className="help-index-name">
+                {category.name}
+                <ChevronRight size={16} aria-hidden="true" className="help-row-arrow" />
+              </span>
+              <span className="help-index-description">{categoryDescription(category.name, role)}</span>
+              <span className="help-index-count">
+                {plural(category.articleCount, "guide")}
+                {category.faqCount > 0 && ` · ${plural(category.faqCount, "question")}`}
+              </span>
+            </Link>
+          </li>
+        ))}
+    </ul>
+  );
+}
+
+type TopicViewProps = {
+  role: UserRole;
+  category: string;
+  articles: HelpArticle[];
+  faqs: HelpFaq[];
+  basePath: string;
+  portalName: string;
+  guide?: HelpPortalGuide;
+  articlePath: (id: string) => string;
+};
+
+/** One topic: the way back, its name and line, its guides grouped by kind, then its questions. */
+export function TopicView({ role, category, articles, faqs, basePath, portalName, guide, articlePath }: TopicViewProps) {
+  const topicArticles = articles.filter((article) => article.category === category);
+  const topicFaqs = faqs.filter((faq) => faq.category === category);
+  const groups = articlesByKind(topicArticles);
+
+  return (
+    <div className="help-view">
+      <TopicHeader basePath={basePath} category={category} description={categoryDescription(category, role)} articleCount={topicArticles.length} faqCount={topicFaqs.length} />
+      {guide && category === "Getting started" && <PortalGuide portalName={portalName} guide={guide} />}
       {groups.map((group) => (
         <KindGroup key={group.kind} title={helpKindGroupTitle[group.kind]} articles={group.articles} articlePath={articlePath} />
       ))}
@@ -58,9 +141,10 @@ export function TopicView({ role, category, categories, articles, faqs, articleP
   );
 }
 
-function TopicHeader({ category, description, articleCount, faqCount }: { category: string; description?: string; articleCount: number; faqCount: number }) {
+function TopicHeader({ basePath, category, description, articleCount, faqCount }: { basePath: string; category: string; description?: string; articleCount: number; faqCount: number }) {
   return (
     <div className="help-view-header">
+      <Breadcrumb basePath={basePath} category={category} />
       <h2 className="help-view-title">{category}</h2>
       {description && <p className="help-view-description">{description}</p>}
       <p className="help-view-count">
@@ -69,24 +153,6 @@ function TopicHeader({ category, description, articleCount, faqCount }: { catego
         {faqCount > 0 && plural(faqCount, "question")}
       </p>
     </div>
-  );
-}
-
-function StartHereSection({ articles, articlePath, title, lede, level = 2 }: { articles: HelpArticle[]; articlePath: (id: string) => string; title: string; lede?: string; level?: 2 | 3 }) {
-  const titleId = useId();
-  const Heading = level === 2 ? "h2" : "h3";
-  return (
-    <section className="help-section" aria-labelledby={titleId}>
-      <div className="help-section-header">
-        <div className="help-section-heading help-section-heading--stack">
-          <Heading id={titleId} className="help-section-title">
-            {title}
-          </Heading>
-          {lede && <p className="help-section-lede">{lede}</p>}
-        </div>
-      </div>
-      <StartHere articles={articles} articlePath={articlePath} titleId={titleId} />
-    </section>
   );
 }
 
@@ -99,122 +165,20 @@ function KindGroup({ title, articles, articlePath }: { title: string; articles: 
           <h3 id={titleId} className="help-section-title">
             {title}
           </h3>
+          <span className="help-section-count">{plural(articles.length, "guide")}</span>
         </div>
       </div>
-      <ArticleRows articles={articles} articlePath={articlePath} columns />
-    </section>
-  );
-}
-
-const roleStartLede: Partial<Record<UserRole, string>> = {
-  admin: "Read these first: they cover the pages and figures an Admin uses most.",
-  it: "Read these first: they cover the work that reaches IT most often.",
-  staff: "Read these first: they cover each month's report review from start to finish.",
-};
-
-type AllTopicsProps = Omit<TopicViewProps, "category">;
-
-/** The home: what to read first, every topic with its first guides, common problems, and questions. */
-function AllTopics({ role, categories, articles, faqs, articlePath, onSelectCategory }: AllTopicsProps) {
-  const browseId = useId();
-  const commonId = useId();
-  const start = startHereArticles(articles, 4);
-  const common = articles.filter((article) => article.commonIssue && !start.includes(article));
-  const shownCommon = common.slice(0, COMMON_PREVIEW);
-  const questions = featuredFaqs(faqs, FAQ_PREVIEW);
-
-  return (
-    <div className="help-view">
-      {start.length > 0 && <StartHereSection articles={start} articlePath={articlePath} title="Start here" lede={roleStartLede[role]} />}
-
-      <section className="help-section" aria-labelledby={browseId}>
-        <div className="help-section-header">
-          <div className="help-section-heading">
-            <h2 id={browseId} className="help-section-title">
-              Browse by topic
-            </h2>
-          </div>
-        </div>
-        <div className="help-groups">
-          {categories
-            .filter((item) => item.articleCount > 0)
-            .map((item) => (
-              <TopicGroup
-                key={item.name}
-                category={item.name}
-                articles={articles.filter((article) => article.category === item.name)}
-                articlePath={articlePath}
-                onSeeAll={() => onSelectCategory(item.name)}
-              />
-            ))}
-        </div>
-      </section>
-
-      {shownCommon.length > 0 && (
-        <section className="help-section" aria-labelledby={commonId}>
-          <div className="help-section-header">
-            <div className="help-section-heading">
-              <h2 id={commonId} className="help-section-title">
-                Common problems
-              </h2>
-            </div>
-          </div>
-          <ArticleRows articles={shownCommon} articlePath={articlePath} columns compact />
-        </section>
-      )}
-
-      <FaqList
-        key="all"
-        title="Frequently asked questions"
-        faqs={questions}
-        articles={articles}
-        articlePath={articlePath}
-        footer={
-          faqs.length > questions.length ? (
-            <button type="button" className="help-quiet-button help-more" onClick={() => onSelectCategory(HELP_QUESTIONS_TOPIC)}>
-              See all {faqs.length} questions
-              <ChevronRight size={16} aria-hidden="true" />
-            </button>
-          ) : null
-        }
-      />
-    </div>
-  );
-}
-
-function TopicGroup({ category, articles, articlePath, onSeeAll }: { category: string; articles: HelpArticle[]; articlePath: (id: string) => string; onSeeAll: () => void }) {
-  const titleId = useId();
-  const shown = articles.slice(0, GROUP_PREVIEW);
-  return (
-    <section className="help-group" aria-labelledby={titleId}>
-      <h3 id={titleId} className="help-group-title">
-        {category}
-      </h3>
-      <ul className="help-group-list" role="list">
-        {shown.map((article) => (
-          <li key={article.id}>
-            <Link to={articlePath(article.id)} className="help-group-item">
-              {article.title}
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {articles.length > shown.length && (
-        <button type="button" className="help-quiet-button help-more" onClick={onSeeAll}>
-          See all {articles.length}
-          <ChevronRight size={16} aria-hidden="true" />
-        </button>
-      )}
+      <ArticleRows articles={articles} articlePath={articlePath} compact />
     </section>
   );
 }
 
 /** Every question the reader's role has, grouped under its topic. */
-export function QuestionsView({ faqs, articles, articlePath }: { faqs: HelpFaq[]; articles: HelpArticle[]; articlePath: (id: string) => string }) {
+export function QuestionsView({ basePath, faqs, articles, articlePath }: { basePath: string; faqs: HelpFaq[]; articles: HelpArticle[]; articlePath: (id: string) => string }) {
   const groups = faqsByCategory(faqs);
   return (
     <div className="help-view">
-      <TopicHeader category={HELP_QUESTIONS_TOPIC} description="Short answers to what people ask most, by topic. Each links to the guide with the full steps." articleCount={0} faqCount={faqs.length} />
+      <TopicHeader basePath={basePath} category={HELP_QUESTIONS_TOPIC} description="Short answers, by topic. Each links to the guide with the full steps." articleCount={0} faqCount={faqs.length} />
       {groups.map((group) => (
         <FaqList key={group.category} title={group.category} faqs={group.faqs} articles={articles} articlePath={articlePath} headingLevel={3} />
       ))}

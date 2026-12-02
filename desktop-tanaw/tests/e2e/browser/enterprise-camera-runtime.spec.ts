@@ -143,7 +143,7 @@ async function renderTestVideoFrames(page: Page) {
   });
 }
 
-test("themes the camera modal and keeps the minimized Tripwire toolbar draggable", async ({ page }) => {
+test("themes the camera modal and keeps the counting line tools under the video", async ({ page }) => {
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await renderTestVideoFrames(page);
@@ -221,37 +221,26 @@ test("themes the camera modal and keeps the minimized Tripwire toolbar draggable
   await page.getByRole("tab", { name: "Connection", exact: true }).click();
   await page.getByRole("tab", { name: "Counting Area", exact: true }).click();
   await page.getByRole("button", { name: "Edit Counting Area", exact: true }).click();
-  await page.getByRole("button", { name: "Hide tripwire toolbar" }).click();
-  const minimized = page.getByRole("button", { name: "Show tripwire toolbar" });
-  const toolbar = minimized.locator("..");
-  const overlay = toolbar.locator("..");
-  const before = await toolbar.boundingBox();
-  expect(before).not.toBeNull();
+  // The line tools sit in the footer under the video, never over it, and there is nothing to drag.
+  const editor = page.getByRole("dialog", { name: "Edit Counting Area" });
+  const tools = editor.getByRole("group", { name: "Counting area tools" });
+  const entry = tools.getByRole("button", { name: "Entry", exact: true });
+  await expect(entry).toHaveAttribute("aria-pressed", "true");
+  const preview = await editor.locator(".counting-editor-preview").boundingBox();
+  const toolsBox = await tools.boundingBox();
+  expect(preview).not.toBeNull();
+  expect(toolsBox).not.toBeNull();
+  expect(toolsBox!.y).toBeGreaterThanOrEqual(preview!.y + preview!.height);
+  await expect(page.getByRole("button", { name: /tripwire toolbar/i })).toHaveCount(0);
 
-  await page.mouse.move(before!.x + before!.width / 2, before!.y + before!.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(before!.x + before!.width / 2 + 120, before!.y + before!.height / 2 + 70, { steps: 5 });
-  await page.mouse.up();
-  const after = await toolbar.boundingBox();
-  expect(after).not.toBeNull();
-  expect(after!.x).toBeGreaterThan(before!.x + 80);
-  expect(after!.y).toBeGreaterThan(before!.y + 40);
-  await expect(minimized).toBeVisible();
-  await expect(page.getByRole("button", { name: "Move tripwire toolbar" })).toHaveCount(0);
-
-  const overlayBox = await overlay.boundingBox();
-  expect(overlayBox).not.toBeNull();
-  await page.mouse.move(after!.x + after!.width / 2, after!.y + after!.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(overlayBox!.x - 100, overlayBox!.y - 100, { steps: 5 });
-  await page.mouse.up();
-  const clamped = await toolbar.boundingBox();
-  expect(clamped).not.toBeNull();
-  expect(clamped!.x).toBeGreaterThanOrEqual(overlayBox!.x);
-  expect(clamped!.y).toBeGreaterThanOrEqual(overlayBox!.y);
-
-  await minimized.click();
-  await expect(page.getByRole("button", { name: "Move tripwire toolbar" })).toBeVisible();
+  await tools.getByRole("button", { name: "Exit", exact: true }).click();
+  await expect(tools.getByRole("button", { name: "Exit", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(entry).toHaveAttribute("aria-pressed", "false");
+  await expect(tools.getByRole("button", { name: "Delete point", exact: true })).toBeDisabled();
+  await tools.getByRole("button", { name: "Add point", exact: true }).click();
+  await expect(tools.getByRole("button", { name: "Delete point", exact: true })).toBeEnabled();
+  await tools.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(tools.getByRole("button", { name: "Delete point", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Use this Area", exact: true }).click();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();

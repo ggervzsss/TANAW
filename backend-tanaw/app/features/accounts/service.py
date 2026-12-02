@@ -470,11 +470,6 @@ async def get_enterprise_account_by_reference(db: AsyncSession, reference: str) 
     return cast(Account | None, await db.scalar(statement))
 
 
-async def invalidate_account_tokens(db: AsyncSession, account: Account) -> None:
-    account.token_invalid_before = datetime.now(UTC)
-    await db.flush()
-
-
 def account_role_from_value(value: str) -> AccountRole:
     return {
         "admin": AccountRole.ADMIN,

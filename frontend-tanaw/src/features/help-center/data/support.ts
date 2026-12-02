@@ -5,36 +5,36 @@ type PortalRole = Exclude<UserRole, "enterprise">;
 
 /** The one line under a topic's name when it is chosen, for any role. */
 export const helpCategoryDescriptions: Record<string, string> = {
-  "Getting started": "What TANAW is for, the pages your portal has, and who does what.",
-  "Account management": "Your invitation, profile, password, two-step verification, devices and appearance.",
-  "Dashboard and analytics": "The city map, visitor figures, peak occupancy and Recent Activity.",
-  Enterprises: "The registered places TANAW monitors: their details, accounts and opening hours.",
-  "Camera monitoring": "How cameras and desktop apps report to TANAW, and what their states mean.",
-  "Report management": "Monthly enterprise reports: when they are due, how they are reviewed, and the DOT forms.",
-  "Requests and IT support": "Where help requests come from, how IT settles them, and how to get help yourself.",
-  "LGU personnel": "Invite and look after the Admin, Staff and IT accounts of the LGU.",
+  "Getting started": "What TANAW is for, your portal's pages, and who does what.",
+  "Account management": "Your profile, password, two-step verification and appearance.",
+  "Dashboard and analytics": "The city map, visitor figures and Recent Activity.",
+  Enterprises: "The places TANAW monitors: their details, accounts and hours.",
+  "Camera monitoring": "How cameras and desktop apps report in, and what their states mean.",
+  "Report management": "Monthly reports: when they are due, how they are reviewed, and the DOT forms.",
+  "Requests and IT support": "Where requests come from, how IT settles them, and how to get help.",
+  "LGU personnel": "Invite and look after the LGU's Admin, Staff and IT accounts.",
   System: "The Activity record and the Email log in System.",
-  Notifications: "What each alert or notification means, and where selecting it takes you.",
-  Troubleshooting: "What to check, step by step, when something does not look right.",
+  Notifications: "What each alert means, and where it takes you.",
+  Troubleshooting: "What to check when something does not look right.",
 };
 
 /** Where a role's own work differs from the line above, its own line. */
 const roleCategoryDescriptions: Partial<Record<PortalRole, Record<string, string>>> = {
   admin: {
-    Enterprises: "Find a place, read its figures and cameras, and check its opening hours.",
-    "Camera monitoring": "Read camera and desktop app states, and get IT's help when a camera stops counting.",
-    "Report management": "Who sent their monthly report, where it is in Staff review, and each enterprise's history.",
-    "Requests and IT support": "See what people asked IT for, follow each request, and add a note telling IT what you need.",
+    Enterprises: "Find a place, read its figures and cameras, and check its hours.",
+    "Camera monitoring": "Read camera and desktop app states, and get IT's help when counting stops.",
+    "Report management": "Who sent their monthly report, and where it is in Staff review.",
+    "Requests and IT support": "Follow what people asked IT for, and add a note for IT.",
     Notifications: "The Alerts button, the camera pop-up and the alerts on the map.",
   },
   it: {
-    Enterprises: "Register enterprises, send invitations, and keep their details, accounts and hours right.",
-    "Camera monitoring": "Check a desktop app and its cameras, today's camera strip, and what to do when counting stops.",
-    "Requests and IT support": "Pick up, answer, approve and settle the requests that reach IT.",
+    Enterprises: "Register enterprises, send invitations, and keep their details and hours right.",
+    "Camera monitoring": "Check a desktop app and its cameras, and what to do when counting stops.",
+    "Requests and IT support": "Pick up, answer and settle the requests that reach IT.",
     Notifications: "The bell, the notification list, and where each notification takes you.",
   },
   staff: {
-    "Report management": "Review and accept enterprise reports, remind late senders, and make the DOT consolidated reports.",
+    "Report management": "Review enterprise reports, remind late senders, and make the DOT reports.",
     "Requests and IT support": "Who to ask when something in TANAW or your account needs IT.",
     Notifications: "The bell, report notifications, and where they take you.",
   },

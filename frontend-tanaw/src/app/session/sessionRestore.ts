@@ -5,7 +5,8 @@ export const SESSION_RESTORE_TIMEOUT_MS = 10_000;
 
 type RestoreHandlers = {
   onSession: (session: SessionResponse) => void;
-  onAnonymous: () => void;
+  /** No session, or the check failed or ran out of time; `error` says why, when the server said. */
+  onAnonymous: (error?: unknown) => void;
 };
 
 type PendingRestore = { id: number; controller: AbortController; settled: Promise<void> };
@@ -26,8 +27,8 @@ export function startSessionRestore({ onSession, onAnonymous }: RestoreHandlers)
     .then((session) => {
       if (id === generation) onSession(session);
     })
-    .catch(() => {
-      if (id === generation) onAnonymous();
+    .catch((error: unknown) => {
+      if (id === generation) onAnonymous(error);
     })
     .finally(() => {
       clearTimeout(timer);

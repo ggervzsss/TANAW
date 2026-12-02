@@ -1,0 +1,365 @@
+/*
+ * The floating unsaved-changes bar (UnsavedChangesBar.tsx). It shows only while something is
+ * unsaved: the gold dot and what changed, Discard and the save action; after a save a green check
+ * says so for a moment and leaves.
+ *
+ * It is one sticky element, never moved or copied, that takes no room in the page: it rests where
+ * the page puts it with no surface of its own, and as the page scrolls it stays just under the
+ * topbar (or the top of its scrolling panel), where its liquid glass fades in while it floats over
+ * the content. Its position and padding never change between the two, so nothing jumps; only the
+ * glass comes and goes.
+ *
+ * A page places it with these custom properties, set on the bar's class (defaults in brackets):
+ *  --unsaved-bar-stick  How far below the top of the scrolling area it floats (0.875rem).
+ *  --unsaved-bar-rest   The pane's top, from where the bar sits in the page (-0.3125rem).
+ *  --unsaved-bar-shift  A translate for the pane, such as "0 -50%" to centre it on the rest line (none).
+ *  --unsaved-bar-end    The pane's distance from the right edge (0).
+ */
+
+.tanaw-unsaved-bar-anchor {
+  display: block;
+  height: 0;
+}
+
+.tanaw-unsaved-bar {
+  position: sticky;
+  top: var(--unsaved-bar-stick, 0.875rem);
+  z-index: 40;
+  height: 0;
+}
+
+/* At 920px and below the window scrolls under the sticky topbar. */
+@media (max-width: 920px) {
+  .tanaw-unsaved-bar {
+    top: calc(var(--tanaw-topbar-height, 4.25rem) + var(--unsaved-bar-stick, 0.875rem));
+  }
+}
+
+.tanaw-unsaved-bar__pane {
+  --unsaved-bar-pad: 0.375rem;
+  position: absolute;
+  top: var(--unsaved-bar-rest, -0.3125rem);
+  right: var(--unsaved-bar-end, 0);
+  translate: var(--unsaved-bar-shift, none);
+  isolation: isolate;
+  max-width: calc(100% - var(--unsaved-bar-end, 0px));
+  padding: var(--unsaved-bar-pad) var(--unsaved-bar-pad) var(--unsaved-bar-pad) 1rem;
+  /* The buttons keep their 12px corners; the pane's radius is theirs plus the space around them. */
+  border-radius: calc(var(--radius-tanaw-md) + var(--unsaved-bar-pad) + 1px);
+}
+
+.tanaw-unsaved-bar__pane:not(:has(.tanaw-unsaved-bar__buttons, .tanaw-unsaved-bar__line)) {
+  pointer-events: none;
+}
+
+/*
+ * The floating surface: liquid glass, not frosted plastic. The pane is nearly clear and behaves
+ * like a lens over the page (lib/liquidGlassMap.ts):
+ *  - Bending: what is behind is bent along the rim, most in the bands along the long top and
+ *    bottom edges and around the rounded ends, and nearly true along a thin middle line. A faint
+ *    unevenness in the bend makes content flow through it like liquid as the page scrolls.
+ *  - Colour: red and blue separate very slightly where it bends, nowhere else.
+ *  - A light softening (about 2px in all) keeps it recognisable without competing with the text.
+ *  - Edges: a bright specular line along the top with a glow falling inside it; along the bottom a
+ *    line of reflected light with a darker band just inside it, which gives the pane its thickness;
+ *    a 1px rim of light (::after) brightest at the top left and again at the lower right, with a
+ *    hint of Civic Green; and a light, close shadow.
+ * Where it comes from: Chromium-based browsers bend the real backdrop ([data-refraction="backdrop"]);
+ * Firefox bends a live, scroll-aligned copy of the content (.tanaw-unsaved-bar__mirror); Safari shows
+ * the same clear pane and rim over a light blur, without the bending.
+ * The text keeps a soft halo of the page colour. The pane eases in as the bar starts to float and
+ * out when it settles back into place or leaves.
+ */
+.tanaw-unsaved-bar__pane::before,
+.tanaw-unsaved-bar__pane::after,
+.tanaw-unsaved-bar__mirror {
+  position: absolute;
+  border-radius: calc(var(--radius-tanaw-md) + var(--unsaved-bar-pad, 0.375rem) + 1px);
+  opacity: 0;
+  scale: 0.985;
+  transform-origin: right center;
+  pointer-events: none;
+  transition:
+    opacity var(--tanaw-duration-fast) var(--ease-tanaw-out),
+    scale var(--tanaw-duration-fast) var(--ease-tanaw-out);
+}
+
+.tanaw-unsaved-bar__pane::before,
+.tanaw-unsaved-bar__pane::after {
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+}
+
+.tanaw-unsaved-bar__pane::before {
+  --glass-fill: rgb(255 255 255 / 0.2);
+  --glass-top: rgb(255 255 255 / 0.9);
+  --glass-top-glow: rgb(255 255 255 / 0.7);
+  --glass-bottom: rgb(255 255 255 / 0.5);
+  --glass-bottom-depth: rgb(16 36 27 / 0.2);
+  z-index: -2;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(3.5px) saturate(1.8) brightness(1.04);
+  backdrop-filter: blur(3.5px) saturate(1.8) brightness(1.04);
+  box-shadow:
+    inset 0 1px 0 var(--glass-top),
+    inset 0 3px 10px -5px var(--glass-top-glow),
+    inset 0 -1px 0 var(--glass-bottom),
+    inset 0 -9px 12px -10px var(--glass-bottom-depth),
+    0 1px 1px rgb(16 36 27 / 0.05),
+    0 8px 22px -10px rgb(16 36 27 / 0.22);
+}
+
+/* Chromium-based browsers: the lens bends the real backdrop. */
+.tanaw-unsaved-bar__pane[data-refraction="backdrop"]::before {
+  -webkit-backdrop-filter: url(#tanaw-liquid-glass) blur(1px) saturate(1.7) brightness(1.05);
+  backdrop-filter: url(#tanaw-liquid-glass) blur(1px) saturate(1.7) brightness(1.05);
+}
+
+/* Firefox: the pane shows the bent mirror below it instead of blurring its own backdrop. */
+.tanaw-unsaved-bar__pane[data-refraction="mirror"]::before {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgb(255 255 255 / 0.1);
+}
+
+/*
+ * Firefox's mirror: a live image of the content (its background-image, set inline as
+ * -moz-element), kept lined up with what is really behind the pane (useGlassMirror), over the page
+ * colour, then bent by the lens and softened. It sits exactly under the pane.
+ */
+.tanaw-unsaved-bar__mirror {
+  top: var(--unsaved-bar-rest, -0.3125rem);
+  right: var(--unsaved-bar-end, 0);
+  translate: var(--unsaved-bar-shift, none);
+  background-color: var(--tanaw-page);
+  background-repeat: no-repeat;
+  filter: url(#tanaw-liquid-glass) blur(1px) saturate(1.5);
+  clip-path: inset(0 round calc(var(--radius-tanaw-md) + var(--unsaved-bar-pad, 0.375rem) + 1px));
+}
+
+/* The specular rim: a 1px ring of light drawn only along the edge. */
+.tanaw-unsaved-bar__pane::after {
+  z-index: -1;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.95) 0%,
+    rgb(255 255 255 / 0.35) 22%,
+    rgb(255 255 255 / 0.08) 48%,
+    color-mix(in srgb, var(--tanaw-accent-ink) 22%, transparent) 72%,
+    rgb(255 255 255 / 0.75) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+.dark .tanaw-unsaved-bar__pane::before {
+  --glass-fill: rgb(21 31 43 / 0.3);
+  --glass-top: rgb(255 255 255 / 0.2);
+  --glass-top-glow: rgb(255 255 255 / 0.12);
+  --glass-bottom: rgb(255 255 255 / 0.1);
+  --glass-bottom-depth: rgb(0 0 0 / 0.5);
+  box-shadow:
+    inset 0 1px 0 var(--glass-top),
+    inset 0 3px 10px -5px var(--glass-top-glow),
+    inset 0 -1px 0 var(--glass-bottom),
+    inset 0 -9px 12px -10px var(--glass-bottom-depth),
+    0 1px 1px rgb(0 0 0 / 0.3),
+    0 10px 24px -10px rgb(0 0 0 / 0.55);
+}
+
+.dark .tanaw-unsaved-bar__pane[data-refraction="mirror"]::before {
+  background: rgb(21 31 43 / 0.18);
+}
+
+.dark .tanaw-unsaved-bar__pane::after {
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.4) 0%,
+    rgb(255 255 255 / 0.12) 22%,
+    rgb(255 255 255 / 0.03) 48%,
+    color-mix(in srgb, var(--tanaw-accent-ink) 28%, transparent) 72%,
+    rgb(255 255 255 / 0.28) 100%
+  );
+}
+
+.tanaw-unsaved-bar[data-floating] .tanaw-unsaved-bar__pane:has(.tanaw-unsaved-bar__buttons, .tanaw-unsaved-bar__line)::before,
+.tanaw-unsaved-bar[data-floating] .tanaw-unsaved-bar__pane:has(.tanaw-unsaved-bar__buttons, .tanaw-unsaved-bar__line)::after,
+.tanaw-unsaved-bar[data-floating]:has(.tanaw-unsaved-bar__buttons, .tanaw-unsaved-bar__line) .tanaw-unsaved-bar__mirror {
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity var(--tanaw-duration-base) var(--ease-tanaw-out),
+    scale var(--tanaw-duration-base) var(--ease-tanaw-out);
+}
+
+/* Over the moving page the text keeps a soft halo of the page colour, so it never competes with
+   what passes beneath. */
+.tanaw-unsaved-bar[data-floating] .tanaw-unsaved-bar__status {
+  text-shadow:
+    0 0 6px color-mix(in srgb, var(--tanaw-page) 90%, transparent),
+    0 0 2px color-mix(in srgb, var(--tanaw-page) 90%, transparent);
+}
+
+/* While it floats, a control that takes focus (or a section jumped to) lands below it, never under
+   it (WCAG 2.4.11). A page whose bar floats over a panel of its own sets the same on that panel. */
+body:has(.tanaw-unsaved-bar[data-floating] .tanaw-unsaved-bar__buttons) [data-page-scroller] {
+  scroll-padding-top: 4.75rem;
+}
+
+@media (max-width: 920px) {
+  html:has(.tanaw-unsaved-bar[data-floating] .tanaw-unsaved-bar__buttons) {
+    scroll-padding-top: calc(var(--tanaw-topbar-height, 4.25rem) + 4.75rem);
+  }
+}
+
+/* A narrow page keeps the dot and the buttons; what changed is still read out (and pages mark it
+   where it changed). */
+@container (width < 46rem) {
+  .tanaw-unsaved-bar__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* On the glass, the save action sits on a soft green glow, and Discard tints with the pane. */
+.tanaw-unsaved-bar[data-floating] .tanaw-button[data-variant="primary"]:not(:disabled) {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 4px 12px -6px rgb(5 91 37 / 0.55);
+}
+
+.tanaw-unsaved-bar[data-floating] .tanaw-button[data-variant="ghost"]:not(:disabled):hover {
+  background: rgb(255 255 255 / 0.42);
+}
+
+.dark .tanaw-unsaved-bar[data-floating] .tanaw-button[data-variant="ghost"]:not(:disabled):hover {
+  background: rgb(255 255 255 / 0.08);
+}
+
+@media (forced-colors: active) {
+  .tanaw-unsaved-bar__pane::before {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .tanaw-unsaved-bar__pane::after,
+  .tanaw-unsaved-bar__mirror {
+    display: none;
+  }
+}
+
+.tanaw-unsaved-bar__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.tanaw-unsaved-bar__status {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+  margin: 0;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-meta, 0.875rem);
+  font-weight: 550;
+  line-height: 1.4;
+  letter-spacing: -0.003em;
+}
+
+.tanaw-unsaved-bar__line {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 30rem;
+}
+
+.tanaw-unsaved-bar__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tanaw-unsaved-bar__actions[data-status="dirty"] .tanaw-unsaved-bar__status {
+  color: var(--tanaw-text);
+}
+
+.tanaw-unsaved-bar__actions[data-status="done"] .tanaw-unsaved-bar__status {
+  color: var(--tanaw-accent-ink);
+}
+
+.tanaw-unsaved-bar__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  color: var(--tanaw-accent-ink);
+}
+
+/* Saved: the check sits in a solid Civic Green seal that swells a little and settles. */
+.tanaw-unsaved-bar__actions[data-status="done"] .tanaw-unsaved-bar__mark {
+  background: var(--tanaw-action);
+  color: var(--tanaw-on-action);
+  animation: tanaw-unsaved-seal-done 480ms var(--ease-tanaw-out) backwards;
+}
+
+@keyframes tanaw-unsaved-seal-done {
+  0% {
+    scale: 0.85;
+  }
+
+  55% {
+    scale: 1.12;
+  }
+
+  100% {
+    scale: 1;
+  }
+}
+
+.tanaw-unsaved-bar__dot {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 999px;
+  background: var(--tanaw-gold-line);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--tanaw-gold-line) 18%, transparent);
+}
+
+.tanaw-unsaved-bar__buttons {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  transform-origin: right center;
+}
+
+/* A short hairline, fading at both ends, sets what changed apart from what to do about it. */
+.tanaw-unsaved-bar__buttons::before {
+  width: 1px;
+  height: 1.375rem;
+  margin-inline: 0.125rem 0.375rem;
+  background: linear-gradient(180deg, transparent, var(--tanaw-border), transparent);
+  content: "";
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tanaw-unsaved-bar__actions[data-status="done"] .tanaw-unsaved-bar__mark {
+    animation: none;
+  }
+}

@@ -11,6 +11,7 @@ from app.features.accounts.models import Account, AccountRole, AccountStatus
 from app.features.auth import session_router
 from app.features.auth.schemas import LoginRequest, LoginResponse
 from app.features.mock_data.catalog import DEFAULT_ACCOUNT_PASSWORD, DESKTOP_ENTERPRISE
+from tests.support.auth_sessions import http_request, install_session_store
 
 
 @pytest.mark.asyncio
@@ -52,6 +53,7 @@ async def test_desktop_alias_signs_in_only_to_the_local_dataset_account(
     db = MagicMock()
     db.get = AsyncMock(return_value=account)
     db.scalar = AsyncMock(return_value=None)
+    store = install_session_store(monkeypatch, db)
     monkeypatch.setattr(
         session_router, "get_account_by_login_identifier", AsyncMock(return_value=None)
     )
@@ -66,13 +68,14 @@ async def test_desktop_alias_signs_in_only_to_the_local_dataset_account(
 
     if not authorized:
         with pytest.raises(HTTPException) as error:
-            await session_router.login(payload, Response(), db)
+            await session_router.login(payload, http_request(), Response(), db)
         assert error.value.status_code == 401
         db.get.assert_not_awaited()
         return
 
-    result = await session_router.login(payload, Response(), db)
+    result = await session_router.login(payload, http_request(), Response(), db)
     assert isinstance(result, LoginResponse)
     assert result.user.email == DESKTOP_ENTERPRISE.email
     assert result.user.role == AccountRole.ENTERPRISE
     db.get.assert_awaited_once_with(Account, account_id, with_for_update=True)
+    assert [session.account_id for session in store.sessions.values()] == [account_id]

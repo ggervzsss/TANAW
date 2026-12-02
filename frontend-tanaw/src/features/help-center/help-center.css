@@ -1,22 +1,24 @@
 /*
- * Help Center. One open page across the full portal width, no cards: the title carries the civic
- * line, the search is one prominent field, topics are a rail on the left, guides are quiet rows
- * split by hairlines that tint on hover, and the reader's own portal pages and support sit in a
- * column on the right where there is room. Articles read at a comfortable measure between the
- * other guides in their topic and the sections of the article itself.
+ * Help Center, organised like product documentation and revealed a step at a time. One open page
+ * across the portal width, no cards: the title carries the civic line and the search sits beside
+ * it. The home offers a few guides to start with, every topic as one entry with a line on what it
+ * covers, and the questions asked most. A topic lists its guides as quiet rows split by hairlines,
+ * with the other topics in a slim rail beside it. Steps live only on an article, which reads at a
+ * comfortable measure beside its own outline.
  *
  * Colour follows 60-30-10: the page surface carries most of the screen, ink and hairlines the
- * structure, and Civic Green only marks what is current or what can be acted on. Seal Gold is one
- * thin mark beside the reader's portal.
+ * structure, and Civic Green only marks what is current or what can be acted on. Seal Gold is the
+ * civic line under the title.
  *
  * Widths come from the page itself (a container), so the layout follows the room the portal gives
  * it rather than the window: rem in the queries follows the reader's text size.
  *
- *   Home      < 60rem  one column: topics as a row of chips, then the topic
- *             >= 60rem topics and your portal | the topic, Still stuck? at its foot
+ *   Home      one column: Start here, Browse by topic (one to three columns), questions
+ *   Topic     < 60rem  one column: the topics as a row of chips, then the topic
+ *             >= 60rem topics | the topic
+ *   Search    one column: results grouped by topic, then matching questions
  *   Article   < 60rem  one column, sections listed under the title
  *             >= 60rem article | on this page
- *             >= 80rem topic's guides | article | on this page
  *
  * Type uses the shared portal scale, with the values it stands for as fallbacks.
  */
@@ -173,13 +175,21 @@
   text-decoration: underline;
 }
 
-/* ---------- Layout: the topics and your portal, then the chosen topic ---------- */
+/* ---------- Layout: the view, and the topics beside a topic ---------- */
 
 .help-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 28px var(--help-gap);
+  gap: 24px var(--help-gap);
   padding-top: 32px;
+  scroll-margin-top: 24px;
+}
+@media (width <= 920px) {
+  /* The window scrolls on narrow screens, under the sticky top bar. */
+  .help-page,
+  .help-layout {
+    scroll-margin-top: calc(var(--tanaw-topbar-height, 88px) + 16px);
+  }
 }
 .help-sidebar {
   display: grid;
@@ -196,7 +206,7 @@
   container: help-main / inline-size;
 }
 @container help-page (width >= 60rem) {
-  .help-layout {
+  .help-layout[data-rail] {
     grid-template-columns: 15rem minmax(0, 1fr);
     align-items: start;
   }
@@ -243,6 +253,7 @@
   font-weight: 500;
   line-height: 1.35;
   text-align: left;
+  text-decoration: none;
   transition:
     background-color var(--tanaw-duration-fast) var(--help-ease),
     color var(--tanaw-duration-fast) var(--help-ease);
@@ -251,7 +262,7 @@
   background: var(--tanaw-control-hover);
   color: var(--tanaw-text);
 }
-.help-topic[aria-current="true"] {
+.help-topic[aria-current] {
   color: var(--tanaw-accent-ink);
   font-weight: 650;
 }
@@ -280,33 +291,7 @@
   background: var(--help-line);
 }
 
-/* Your portal: the reader's own pages as plain links. */
-.help-portal-pages {
-  display: grid;
-  gap: 1px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.help-portal-link {
-  display: flex;
-  align-items: center;
-  min-height: 34px;
-  padding: 5px 10px;
-  border-radius: 8px;
-  color: var(--tanaw-text-secondary);
-  font-size: var(--help-fs-meta);
-  text-decoration: none;
-  transition:
-    background-color var(--tanaw-duration-fast) var(--help-ease),
-    color var(--tanaw-duration-fast) var(--help-ease);
-}
-.help-portal-link:hover {
-  background: var(--tanaw-control-hover);
-  color: var(--tanaw-accent-ink);
-}
-
-/* Narrow: the topics are one row that scrolls sideways, as soft chips; your portal stays below. */
+/* Narrow: the topics are one row that scrolls sideways, as soft chips, above the topic. */
 @container help-page (width < 60rem) {
   .help-topics {
     display: flex;
@@ -333,9 +318,6 @@
   .help-topics-divider {
     display: none;
   }
-  .help-portal {
-    display: none;
-  }
 }
 
 /* ---------- Views and sections ---------- */
@@ -356,6 +338,9 @@
 .help-view-header {
   display: grid;
   gap: 4px;
+}
+.help-view-header .help-crumbs {
+  margin-bottom: 8px;
 }
 .help-view-title {
   color: var(--tanaw-text);
@@ -432,6 +417,7 @@ h3.help-section-title {
   color: var(--tanaw-accent-ink);
   font-size: var(--help-fs-meta);
   font-weight: 650;
+  text-decoration: none;
   transition: background-color var(--tanaw-duration-fast) var(--help-ease);
 }
 .help-quiet-button:hover {
@@ -492,28 +478,33 @@ h3.help-section-title {
   box-decoration-break: clone;
 }
 
-/* ---------- Start here: the guides to read first, numbered, two to a row ---------- */
+/* ---------- Browse by topic: each topic once, with a line on what it covers ---------- */
 
-.help-start {
+/* Entries bleed 12px past the column so their text lines up with the headings and the tint has room. */
+.help-index {
   display: grid;
-  column-gap: var(--help-gap);
+  column-gap: calc(var(--help-gap) - 24px);
   margin: 0 -12px;
   padding: 0;
   list-style: none;
-  border-top: 1px solid var(--help-line);
-  border-top-color: transparent;
 }
-@container help-main (width >= 44rem) {
-  .help-start {
+@container help-main (width >= 40rem) {
+  .help-index {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.help-start > li {
+@container help-main (width >= 68rem) {
+  .help-index {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.help-index > li {
   position: relative;
+  min-width: 0;
   animation: help-row-in 260ms var(--help-ease) both;
   animation-delay: calc(min(var(--help-row, 0), 8) * 30ms);
 }
-.help-start > li::before {
+.help-index > li::before {
   position: absolute;
   top: 0;
   right: 12px;
@@ -521,11 +512,12 @@ h3.help-section-title {
   height: 1px;
   background: var(--help-line);
   content: "";
+  pointer-events: none;
 }
-.help-start-item {
+.help-index-item {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 14px;
+  align-content: start;
+  gap: 4px;
   height: 100%;
   padding: 16px 12px;
   border-radius: var(--help-radius);
@@ -533,44 +525,44 @@ h3.help-section-title {
   text-decoration: none;
   transition: background-color var(--tanaw-duration-base) var(--help-ease);
 }
-.help-start-item:hover {
+.help-index-item:hover {
   background: var(--tanaw-control-hover);
 }
-.help-start-number {
-  color: var(--tanaw-accent-ink);
-  font-size: var(--help-fs-meta);
-  font-weight: 700;
-  line-height: 1.6;
-  font-variant-numeric: tabular-nums;
+.help-index-item:active {
+  background: var(--tanaw-selected-bg);
 }
-.help-start-text {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
+.help-page .help-index-item:focus-visible {
+  outline-offset: 0;
 }
-.help-start-title {
+.help-index-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   color: var(--tanaw-text);
   font-size: var(--help-fs-body);
   font-weight: 650;
   line-height: 1.4;
   transition: color var(--tanaw-duration-fast) var(--help-ease);
 }
-.help-start-item:hover .help-start-title {
+.help-index-item:hover .help-index-name {
   color: var(--tanaw-accent-ink);
 }
-.help-start-summary {
+.help-index-description {
   display: -webkit-box;
   overflow: hidden;
   color: var(--tanaw-text-secondary);
   font-size: var(--help-fs-meta);
-  line-height: 1.55;
+  line-height: 1.5;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
-.help-start-meta {
+.help-index-count {
+  margin-top: 2px;
   color: var(--tanaw-text-muted);
   font-size: var(--help-fs-caption);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- Guide rows: hairlines between, a soft tint on hover ---------- */
@@ -643,9 +635,7 @@ h3.help-section-title {
   background: var(--tanaw-selected-bg);
 }
 .help-page .help-row:focus-visible,
-.help-page .help-start-item:focus-visible,
 .help-page .help-topic:focus-visible,
-.help-page .help-portal-link:focus-visible,
 .help-page .help-pager-link:focus-visible {
   outline-offset: 0;
 }
@@ -698,9 +688,16 @@ h3.help-section-title {
 }
 .help-row:hover .help-row-arrow,
 .help-row:focus-visible .help-row-arrow,
-.help-portal-link:hover .help-row-arrow {
+.help-index-item:hover .help-row-arrow,
+.help-index-item:focus-visible .help-row-arrow {
   color: var(--tanaw-accent-ink);
-  translate: 2px 0;
+}
+/* The chevron nudges toward where it leads, for a pointer only. */
+@media (hover: hover) {
+  .help-row:hover .help-row-arrow,
+  .help-index-item:hover .help-row-arrow {
+    translate: 2px 0;
+  }
 }
 
 /* The short lists under each topic: a title and one line of summary. */
@@ -717,59 +714,22 @@ h3.help-section-title {
   line-clamp: 1;
 }
 
-/* ---------- Browse by topic: each topic's first guides as plain links, in columns ---------- */
+/* ---------- Search results: grouped by topic, the best match first ---------- */
 
-.help-groups {
+.help-results {
   display: grid;
-  gap: 28px var(--help-gap);
-  padding-top: 16px;
-  border-top: 1px solid var(--help-line);
+  gap: 32px;
 }
-@container help-main (width >= 40rem) {
-  .help-groups {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@container help-main (width >= 70rem) {
-  .help-groups {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.help-group {
-  display: grid;
-  align-content: start;
-  gap: 6px;
+.help-results-group {
   min-width: 0;
 }
-.help-group-title {
-  color: var(--tanaw-text);
-  font-size: var(--help-fs-body);
-  font-weight: 650;
-  line-height: 1.4;
+.help-results-group .help-section-header {
+  margin-bottom: 4px;
 }
-.help-group-list {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.help-group-item {
-  display: block;
-  padding: 3px 0;
-  color: var(--tanaw-text-secondary);
-  font-size: var(--help-fs-meta);
-  line-height: 1.5;
-  text-decoration: none;
-  text-underline-offset: 3px;
-  transition: color var(--tanaw-duration-fast) var(--help-ease);
-}
-.help-group-item:hover {
-  color: var(--tanaw-accent-ink);
-  text-decoration: underline;
-}
-.help-group .help-more {
-  margin-top: 0;
+
+/* "Pages in your portal" under Getting started. */
+.help-portal .help-section-lede {
+  margin-top: 2px;
 }
 
 /* ---------- Frequently asked questions: an accordion ---------- */
@@ -1036,6 +996,7 @@ h3.help-section-title {
   background: var(--tanaw-control-hover);
 }
 .help-crumbs-current span {
+  padding-inline: 6px;
   overflow: hidden;
   color: var(--tanaw-text-secondary);
   text-overflow: ellipsis;
@@ -1054,13 +1015,17 @@ h3.help-section-title {
   gap: 48px var(--help-gap);
   margin-top: 24px;
 }
-.help-topic-nav,
 .help-toc {
   display: none;
 }
+/* The article reads at a comfortable measure; its outline sits at the page's right edge. */
+.help-article {
+  max-width: 60rem;
+}
 @container help-page (width >= 60rem) {
   .help-article-layout[data-sections] {
-    grid-template-columns: minmax(0, 1fr) minmax(13rem, 16rem);
+    grid-template-columns: minmax(0, 60rem) minmax(13rem, 16rem);
+    justify-content: space-between;
     align-items: start;
   }
   .help-article-layout[data-sections] .help-toc {
@@ -1074,48 +1039,16 @@ h3.help-section-title {
     display: none;
   }
 }
-@container help-page (width >= 80rem) {
-  .help-article-layout,
-  .help-article-layout[data-sections] {
-    grid-template-columns: minmax(13rem, 16rem) minmax(0, 60rem) minmax(13rem, 16rem);
-    justify-content: space-between;
-    align-items: start;
-  }
-  .help-topic-nav {
-    position: sticky;
-    top: var(--help-sticky-top);
-    display: block;
-    grid-column: 1;
-    grid-row: 1;
-  }
-  .help-article {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .help-article-layout[data-sections] .help-toc {
-    grid-column: 3;
-  }
-}
-
 .help-article {
   display: grid;
   gap: 52px;
   min-width: 0;
   container: help-article / inline-size;
+  animation: help-view-in 240ms var(--help-ease) both;
 }
 .help-article-header {
   padding-bottom: 30px;
   border-bottom: 1px solid var(--help-line);
-}
-.help-article-eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-  color: var(--tanaw-accent-ink);
-  font-size: var(--help-fs-meta);
-  font-weight: 650;
-  line-height: 1.4;
 }
 .help-article-lede {
   max-width: 64ch;
@@ -1377,13 +1310,17 @@ h3.help-section-title {
   border-top: 1px solid var(--help-line);
 }
 
-/* Previous and next in the topic: two quiet rows, the next one aligned to the right. */
+/* What comes next: the guides before and after in the topic, then the way back to the topic. */
 .help-pager {
+  display: grid;
+  gap: 12px;
+  padding-top: 20px;
+  border-top: 1px solid var(--help-line);
+}
+.help-pager-links {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px var(--help-gap);
-  padding-top: 20px;
-  border-top: 1px solid var(--help-line);
 }
 /* Each link bleeds 12px past the column so its text lines up with the text above and the tint has room. */
 .help-pager-link {
@@ -1416,7 +1353,7 @@ h3.help-section-title {
 }
 .help-pager-title {
   color: var(--tanaw-text);
-  font-size: var(--help-fs-lead);
+  font-size: var(--help-fs-body);
   font-weight: 650;
   line-height: 1.4;
   text-wrap: balance;
@@ -1424,11 +1361,16 @@ h3.help-section-title {
 .help-pager-link:hover .help-pager-title {
   color: var(--tanaw-accent-ink);
 }
+.help-pager-topic {
+  justify-self: start;
+  min-height: 44px;
+  font-size: var(--help-fs-meta);
+}
 @container help-page (width < 40rem) {
-  .help-pager {
+  .help-pager-links {
     grid-template-columns: minmax(0, 1fr);
   }
-  .help-pager > span:empty {
+  .help-pager-links > span:empty {
     display: none;
   }
   .help-pager-link--next {
@@ -1436,23 +1378,14 @@ h3.help-section-title {
   }
 }
 
-/* The topic's guides and the article's sections, sticky beside the text on wide screens. */
-.help-topic-nav,
+/* The article's sections, sticky beside the text on wide screens. */
 .help-toc {
   max-height: calc(100dvh - var(--tanaw-topbar-height, 68px) - 48px);
+  padding: 2px 12px 2px 20px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-}
-/* Each keeps room inside its scroll area for the rows, which bleed 12px past the column. */
-.help-toc {
-  padding: 2px 12px 2px 20px;
   border-left: 1px solid var(--help-line);
-}
-.help-topic-nav {
-  margin-left: -12px;
-  padding: 2px 20px 2px 12px;
-  border-right: 1px solid var(--help-line);
+  scrollbar-width: thin;
 }
 .help-toc-title {
   margin-bottom: 10px;
@@ -1461,28 +1394,15 @@ h3.help-section-title {
   font-weight: 650;
   line-height: 1.4;
 }
-.help-topic-nav-home {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  color: var(--tanaw-accent-ink);
-  text-decoration: none;
-}
-.help-topic-nav-home:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.help-toc ol,
-.help-topic-nav ol {
+/* Rows bleed 12px past the column, inside the list's own padding. */
+.help-toc ol {
   display: grid;
   gap: 2px;
   margin: 0 -12px;
   padding: 0;
   list-style: none;
 }
-.help-toc a,
-.help-topic-nav ol a {
+.help-toc a {
   display: block;
   padding: 7px 12px;
   border-radius: var(--radius-tanaw-sm, 8px);
@@ -1491,19 +1411,20 @@ h3.help-section-title {
   line-height: 1.45;
   text-decoration: none;
   transition:
-    background-color var(--tanaw-duration-fast) var(--help-ease),
+    background-color var(--tanaw-duration-base) var(--help-ease),
     color var(--tanaw-duration-fast) var(--help-ease);
 }
-.help-toc a:hover,
-.help-topic-nav ol a:hover {
+.help-toc a:hover {
   background: var(--tanaw-control-hover);
   color: var(--tanaw-text);
 }
-.help-toc a[aria-current],
-.help-topic-nav ol a[aria-current] {
+.help-toc a[aria-current] {
   background: var(--tanaw-selected-bg);
   color: var(--tanaw-accent-ink);
   font-weight: 650;
+}
+.help-page .help-toc a:focus-visible {
+  outline-offset: -2px;
 }
 
 /* ---------- Accessibility ---------- */
@@ -1512,7 +1433,6 @@ h3.help-section-title {
 @media (forced-colors: active) {
   .help-topic[aria-current],
   .help-toc a[aria-current],
-  .help-topic-nav ol a[aria-current],
   .help-suggest-link[aria-pressed="true"] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
@@ -1536,8 +1456,9 @@ h3.help-section-title {
 
 @media (prefers-reduced-motion: reduce) {
   .help-view,
+  .help-article,
   .help-list > li,
-  .help-start > li,
+  .help-index > li,
   .help-faq-answer {
     animation: none;
   }
@@ -1547,14 +1468,12 @@ h3.help-section-title {
     transition: none !important;
   }
   .help-row:hover .help-row-arrow,
-  .help-row:focus-visible .help-row-arrow,
-  .help-portal-link:hover .help-row-arrow,
+  .help-index-item:hover .help-row-arrow,
   .help-inline-link:hover > svg,
   .help-quiet-button:hover > svg,
   .help-action:hover,
   .help-action:active,
-  .help-quiet-button:active,
-  .help-group-item:active {
+  .help-quiet-button:active {
     translate: none;
   }
 }
@@ -1565,11 +1484,10 @@ h3.help-section-title {
  */
 @media (hover: none) {
   .help-row:hover,
-  .help-start-item:hover,
+  .help-index-item:hover,
   .help-faq-question:hover,
   .help-search-clear:hover,
   .help-quiet-button:hover,
-  .help-portal-link:hover,
   .help-pager-link:hover {
     background: transparent;
   }
@@ -1577,8 +1495,7 @@ h3.help-section-title {
     background: transparent;
   }
   .help-row:hover .help-row-title,
-  .help-start-item:hover .help-start-title,
-  .help-portal-link:hover,
+  .help-index-item:hover .help-index-name,
   .help-pager-link:hover .help-pager-title {
     color: var(--tanaw-text);
   }
@@ -1586,8 +1503,11 @@ h3.help-section-title {
     color: var(--tanaw-text);
   }
   .help-row:hover .help-row-arrow,
-  .help-portal-link:hover .help-row-arrow {
+  .help-index-item:hover .help-row-arrow {
     color: var(--tanaw-text-muted);
+  }
+  .help-inline-link:hover > svg,
+  .help-quiet-button:hover > svg {
     translate: none;
   }
   .help-list:not([data-columns]) > li:hover::before,
@@ -1614,7 +1534,6 @@ h3.help-section-title {
   .help-sidebar,
   .help-search,
   .help-toc,
-  .help-topic-nav,
   .help-sections-inline,
   .help-pager,
   .help-print,
@@ -1667,8 +1586,9 @@ h3.help-section-title {
     break-inside: avoid;
   }
   .help-view,
+  .help-article,
   .help-list > li,
-  .help-start > li,
+  .help-index > li,
   .help-faq-answer {
     animation: none;
   }

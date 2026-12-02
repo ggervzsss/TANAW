@@ -15,9 +15,10 @@ from starlette.websockets import WebSocketState
 from app.core.security import decode_access_token
 from app.core.websocket_auth import receive_websocket_bearer_token
 from app.db.session import AsyncSessionLocal
-from app.features.accounts.dependencies import is_token_invalidated
+from app.features.accounts.dependencies import is_token_invalidated, load_token_session
 from app.features.accounts.models import Account, AccountRole, AccountStatus
 from app.features.accounts.service import get_account_by_id
+from app.features.auth.device_sessions import session_rejection
 from app.features.realtime.constants import REALTIME_HEARTBEAT_SECONDS
 from app.features.realtime.contracts import RealtimeHeartbeat, RealtimeReady
 from app.features.realtime.manager import RealtimeIdentity, realtime_manager
@@ -210,5 +211,9 @@ async def authenticate_websocket_account(db: AsyncSession, token: str) -> Accoun
         or account.activated_at is None
         or is_token_invalidated(payload, account)
     ):
+        return None
+    # A device signed out elsewhere loses its live connection at the next scheduled check.
+    session = await load_token_session(db, payload)
+    if session_rejection(session, account, datetime.now(UTC)) is not None:
         return None
     return account

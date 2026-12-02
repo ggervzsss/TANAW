@@ -1,39 +1,44 @@
-import { ChevronRight, Search, X } from "lucide-react";
-import { useId, useMemo, useRef, type ChangeEvent } from "react";
+import { Search, X } from "lucide-react";
+import { useId, useLayoutEffect, useMemo, useRef, type ChangeEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { helpArticles } from "../data/articles";
-import { helpCategoryDescriptions, helpQuickSearches } from "../data/categories";
+import { helpQuickSearches } from "../data/categories";
 import { helpFaqs } from "../data/faqs";
-import { helpCategories, searchHelpArticles, searchHelpFaqs, sectionAnchor, startHereArticles, type HelpArticle, type HelpCategory } from "../model/help-articles";
-import { HELP_PARAMS } from "../model/help-navigation";
-import { ArticleRows, StartHere } from "./ArticleRows";
+import { HELP_QUESTIONS_TOPIC, groupResultsByCategory, helpCategories, searchHelpArticles, searchHelpFaqs } from "../model/help-articles";
+import { HELP_PARAMS, topicFromParam } from "../model/help-navigation";
+import { ArticleRows } from "./ArticleRows";
 import { CategoryRail } from "./CategoryRail";
 import { FaqList } from "./FaqList";
 import { SupportBlock } from "./SupportBlock";
+import { HelpLanding, QuestionsView, TopicView } from "./TopicView";
 
 type HelpHomeProps = {
   onOpenArticle: (articleId: string) => void;
+  onOpenTopic: (category: string) => void;
+  onOpenHome: () => void;
   onOpenRequests: () => void;
 };
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
-
-/** How many guides a topic shows under Browse by topic before "See all". */
-const GROUP_PREVIEW = 4;
+/** How many common problems a search that finds nothing offers instead. */
+const COMMON_PROBLEMS = 5;
 
 /**
- * The Help Center home, laid out like documentation: a short header with the search beside the
- * title on wide pages, then two columns: the topics, and the chosen topic or the search results.
- * Where to get more help closes the page. The search and the topic live in the address (?q= and
- * ?topic=), so coming back from an article returns to the same results.
+ * The Help Center, search first. The title and the search stay at the top of every view, so typing
+ * never loses its place; under them is the home (Start here, the topics, the questions asked most),
+ * a topic with the other topics beside it, or the search results grouped by topic. Where to get
+ * more help closes each view. The search and the topic live in the address (?q= and ?topic=), so
+ * coming back from an article returns to the same place.
  */
-export function HelpHome({ onOpenArticle, onOpenRequests }: HelpHomeProps) {
+export function HelpHome({ onOpenArticle, onOpenTopic, onOpenHome, onOpenRequests }: HelpHomeProps) {
   const [params, setParams] = useSearchParams();
+  const pageRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
+  const firstTopic = useRef(true);
   const searchId = useId();
   const query = params.get(HELP_PARAMS.query) ?? "";
   const categories = useMemo(() => helpCategories(helpArticles, helpFaqs), []);
-  const category = categories.find((candidate) => sectionAnchor(candidate.name) === params.get(HELP_PARAMS.topic))?.name ?? null;
+  const category = topicFromParam(params.get(HELP_PARAMS.topic), categories);
   const trimmed = query.trim();
 
   const update = (patch: Partial<Record<"q" | "topic", string | null>>) => {
@@ -46,15 +51,20 @@ export function HelpHome({ onOpenArticle, onOpenRequests }: HelpHomeProps) {
     setParams(next, { replace: true, preventScrollReset: true });
   };
 
-  const selectCategory = (name: string | null) => {
-    update({ q: null, topic: name ? sectionAnchor(name) : null });
-    // Bring the start of the topic into view when the topics were used far down the page.
-    const layout = layoutRef.current;
-    if (layout && layout.getBoundingClientRect().top < 0) layout.scrollIntoView({ block: "start" });
-  };
+  // A topic opened far down the page starts at its top; the home starts at the search.
+  useLayoutEffect(() => {
+    if (firstTopic.current) {
+      firstTopic.current = false;
+      return;
+    }
+    const target = category ? layoutRef.current : pageRef.current;
+    if (target && target.getBoundingClientRect().top < 0) target.scrollIntoView({ block: "start" });
+  }, [category]);
+
+  const showRail = !trimmed && category !== null;
 
   return (
-    <div className="help-page help-page--home tanaw-enter">
+    <div ref={pageRef} className="help-page help-page--home tanaw-enter">
       <header className="help-masthead">
         <div className="help-header">
           <h1 className="help-title">Help Center</h1>
@@ -108,13 +118,17 @@ export function HelpHome({ onOpenArticle, onOpenRequests }: HelpHomeProps) {
         </div>
       </header>
 
-      <div ref={layoutRef} className="help-layout">
-        <CategoryRail categories={categories} totalArticles={helpArticles.length} current={trimmed ? null : category} onSelect={selectCategory} />
+      <div ref={layoutRef} className="help-layout" data-rail={showRail || undefined}>
+        {showRail && <CategoryRail categories={categories} totalFaqs={helpFaqs.length} current={category} onSelect={onOpenTopic} />}
         <div className="help-main">
           {trimmed ? (
             <SearchResults key="search" query={trimmed} onOpenArticle={onOpenArticle} onClear={() => update({ q: null })} />
+          ) : category === HELP_QUESTIONS_TOPIC ? (
+            <QuestionsView key="questions" onHome={onOpenHome} onOpenArticle={onOpenArticle} />
+          ) : category ? (
+            <TopicView key={category} category={category} onHome={onOpenHome} onOpenArticle={onOpenArticle} />
           ) : (
-            <TopicView key={category ?? "all"} category={category} categories={categories} onOpenArticle={onOpenArticle} onSelectCategory={selectCategory} />
+            <HelpLanding key="home" categories={categories} onOpenArticle={onOpenArticle} onOpenTopic={onOpenTopic} />
           )}
           <SupportBlock variant="home" onOpenRequests={onOpenRequests} />
         </div>
@@ -125,9 +139,11 @@ export function HelpHome({ onOpenArticle, onOpenRequests }: HelpHomeProps) {
 
 function SearchResults({ query, onOpenArticle, onClear }: { query: string; onOpenArticle: (id: string) => void; onClear: () => void }) {
   const articleResults = useMemo(() => searchHelpArticles(helpArticles, query), [query]);
+  const groups = useMemo(() => groupResultsByCategory(articleResults), [articleResults]);
   const faqResults = useMemo(() => searchHelpFaqs(helpFaqs, query).map((result) => result.faq), [query]);
   const snippets = Object.fromEntries(articleResults.map((result) => [result.article.id, result.snippet]));
   const total = articleResults.length + faqResults.length;
+  const common = total === 0 ? helpArticles.filter((article) => article.commonIssue).slice(0, COMMON_PROBLEMS) : [];
 
   return (
     <div className="help-view">
@@ -139,27 +155,41 @@ function SearchResults({ query, onOpenArticle, onClear }: { query: string; onOpe
         </p>
       </div>
       {total === 0 ? (
-        <div className="help-empty">
-          <span className="help-empty-icon" aria-hidden="true">
-            <Search size={22} />
-          </span>
-          <h3 className="help-empty-title">No help articles found</h3>
-          <p className="help-empty-text">Try a shorter search, or a word you see on the screen, such as camera, report or password. You can also browse the topics.</p>
-          <button type="button" className="help-quiet-button help-empty-action" onClick={onClear}>
-            Clear search
-          </button>
-        </div>
+        <>
+          <div className="help-empty">
+            <span className="help-empty-icon" aria-hidden="true">
+              <Search size={22} />
+            </span>
+            <h3 className="help-empty-title">No help articles found</h3>
+            <p className="help-empty-text">Try a shorter search, or a word you see on the screen, such as camera, report or password. You can also browse the topics.</p>
+            <button type="button" className="help-quiet-button help-empty-action" onClick={onClear}>
+              Clear search
+            </button>
+          </div>
+          {common.length > 0 && (
+            <section className="help-section" aria-label="Common problems">
+              <div className="help-section-header">
+                <h3 className="help-section-title">Common problems</h3>
+              </div>
+              <ArticleRows articles={common} onOpen={onOpenArticle} brief />
+            </section>
+          )}
+        </>
       ) : (
         <>
-          {articleResults.length > 0 && (
-            <section className="help-section" aria-label="Matching guides">
-              <div className="help-section-header">
-                <div className="help-section-heading">
-                  <h3 className="help-section-title">Guides</h3>
-                  <span className="help-section-count">{plural(articleResults.length, "guide")}</span>
+          {groups.length > 0 && (
+            <section className="help-section help-results" aria-label="Matching guides">
+              {groups.map((group) => (
+                <div key={group.category} className="help-results-group">
+                  <div className="help-section-header">
+                    <div className="help-section-heading">
+                      <h3 className="help-section-title">{group.category}</h3>
+                      <span className="help-section-count">{plural(group.results.length, "guide")}</span>
+                    </div>
+                  </div>
+                  <ArticleRows articles={group.results.map((result) => result.article)} onOpen={onOpenArticle} snippets={snippets} query={query} />
                 </div>
-              </div>
-              <ArticleRows articles={articleResults.map((result) => result.article)} onOpen={onOpenArticle} snippets={snippets} query={query} showCategory columns />
+              ))}
             </section>
           )}
           <FaqList
@@ -175,128 +205,5 @@ function SearchResults({ query, onOpenArticle, onClear }: { query: string; onOpe
         </>
       )}
     </div>
-  );
-}
-
-type TopicViewProps = {
-  category: string | null;
-  categories: HelpCategory[];
-  onOpenArticle: (id: string) => void;
-  onSelectCategory: (category: string) => void;
-};
-
-function TopicView({ category, categories, onOpenArticle, onSelectCategory }: TopicViewProps) {
-  const startTitleId = useId();
-  const issuesTitleId = useId();
-  const listTitleId = useId();
-  const topicArticles = category ? helpArticles.filter((article) => article.category === category) : helpArticles;
-  const topicFaqs = category ? helpFaqs.filter((faq) => faq.category === category) : helpFaqs;
-  // A short topic is its own list; a long one, and All topics, lead with the guides to read first,
-  // in an even number so they fill the two columns they sit in.
-  const startCount = !category ? 4 : topicArticles.length >= 7 ? 4 : topicArticles.length > 4 ? 2 : 0;
-  const start = startHereArticles(topicArticles, startCount);
-  const rest = category ? topicArticles.filter((article) => !start.includes(article)) : topicArticles;
-  const commonIssues = category ? [] : helpArticles.filter((article) => article.commonIssue);
-
-  return (
-    <div className="help-view">
-      {category && (
-        <div className="help-view-header">
-          <h2 className="help-view-title">{category}</h2>
-          {helpCategoryDescriptions[category] && <p className="help-view-description">{helpCategoryDescriptions[category]}</p>}
-          <p className="help-view-count">
-            {plural(topicArticles.length, "guide")}
-            {topicFaqs.length > 0 && ` · ${plural(topicFaqs.length, "question")}`}
-          </p>
-        </div>
-      )}
-
-      {start.length > 0 && (
-        <section className="help-section" aria-labelledby={startTitleId}>
-          <div className="help-section-header">
-            <h2 id={startTitleId} className="help-section-title">
-              Start here
-            </h2>
-          </div>
-          <StartHere articles={start} onOpen={onOpenArticle} titleId={startTitleId} />
-        </section>
-      )}
-
-      {commonIssues.length > 0 && (
-        <section className="help-section" aria-labelledby={issuesTitleId}>
-          <div className="help-section-header">
-            <h2 id={issuesTitleId} className="help-section-title">
-              Common issues
-            </h2>
-          </div>
-          <ArticleRows articles={commonIssues} onOpen={onOpenArticle} columns brief />
-        </section>
-      )}
-
-      {category ? (
-        rest.length > 0 && (
-          <section className="help-section" aria-labelledby={listTitleId}>
-            <div className="help-section-header">
-              <h2 id={listTitleId} className="help-section-title">
-                {start.length > 0 ? `More in ${category}` : "Guides"}
-              </h2>
-            </div>
-            <ArticleRows articles={rest} onOpen={onOpenArticle} columns />
-          </section>
-        )
-      ) : (
-        <section className="help-section" aria-labelledby={listTitleId}>
-          <div className="help-section-header">
-            <h2 id={listTitleId} className="help-section-title">
-              Browse by topic
-            </h2>
-          </div>
-          <div className="help-groups">
-            {categories
-              .filter((item) => item.articleCount > 0)
-              .map((item) => (
-                <TopicGroup
-                  key={item.name}
-                  category={item.name}
-                  articles={helpArticles.filter((article) => article.category === item.name)}
-                  onOpenArticle={onOpenArticle}
-                  onSeeAll={() => onSelectCategory(item.name)}
-                />
-              ))}
-          </div>
-        </section>
-      )}
-
-      <FaqList key={category ?? "all"} title={category ? `Questions about ${category}` : "Frequently asked questions"} faqs={topicFaqs} articles={helpArticles} onOpenArticle={onOpenArticle} />
-    </div>
-  );
-}
-
-/** One topic under Browse by topic: its name, its first guides as plain links, and See all. */
-function TopicGroup({ category, articles, onOpenArticle, onSeeAll }: { category: string; articles: HelpArticle[]; onOpenArticle: (id: string) => void; onSeeAll: () => void }) {
-  const titleId = useId();
-  const shown = articles.slice(0, GROUP_PREVIEW);
-  return (
-    <section className="help-group" aria-labelledby={titleId}>
-      <h3 id={titleId} className="help-group-title">
-        {category}
-      </h3>
-      <ul className="help-group-list" role="list">
-        {shown.map((article) => (
-          <li key={article.id}>
-            <button type="button" className="help-group-item" onClick={() => onOpenArticle(article.id)}>
-              {article.title}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {articles.length > shown.length && (
-        <button type="button" className="help-quiet-button help-more" onClick={onSeeAll}>
-          See all {articles.length}
-          <span className="sr-only"> in {category}</span>
-          <ChevronRight size={16} aria-hidden="true" />
-        </button>
-      )}
-    </section>
   );
 }

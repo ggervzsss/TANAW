@@ -5,7 +5,6 @@ import {
   CodeXml,
   Info,
   LifeBuoy,
-  LoaderCircle,
   LockKeyhole,
   Monitor,
   Moon,
@@ -16,18 +15,26 @@ import {
 } from "lucide-react";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import {
+  createContext,
+  useCallback,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
+  useState,
   type ChangeEvent,
   type ReactNode,
   type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "../components/Button";
+import { useIsPhone, useMediaQuery } from "../lib/media";
 import { useScrollFade } from "../lib/scroll-fade";
 import { getSettingsSaveBarState } from "../lib/settingsDraft";
 import type { AccountIdentity } from "./TopbarAccount";
+import { UnsavedChangesBar } from "./UnsavedChangesBar";
 import "./GeneralSettings.css";
 
 const settingsSections = {
@@ -49,6 +56,16 @@ type GeneralSettingsProps = {
   description: string;
   children: ReactNode;
 };
+
+/**
+ * Where a section's save bar shows (SettingsSaveBar): the slot that fits the window, null until
+ * the page has laid out, and the content the bar floats over (for Firefox's glass). Undefined
+ * outside General Settings, where the bar renders in place.
+ */
+const SaveBarPlace = createContext<{ slot: HTMLElement | null; mirrorSourceId: string } | undefined>(undefined);
+
+/** Wide windows, where the section scrolls on its own (GeneralSettings.css). */
+const WIDE_SETTINGS_QUERY = "(width >= 60rem) and (height >= 44rem)";
 
 /** One spring for every selection highlight in Settings, so they all glide the same way. */
 const railSpring = { type: "spring", stiffness: 520, damping: 44, mass: 0.9 } as const;
@@ -110,6 +127,23 @@ export function GeneralSettings({
   // The section heading stays put while the section below it fades up into place.
   useSectionEnter(body, active);
   const highlightMotion = useReducedMotion() ? noMotion : railSpring;
+  // The save bar rests where it covers nothing: the section heading on wide windows, the Back row
+  // where the page scrolls, the row of sections on phones (GeneralSettings.css).
+  const [headerSlot, setHeaderSlot] = useState<HTMLDivElement | null>(null);
+  const [railSlot, setRailSlot] = useState<HTMLDivElement | null>(null);
+  const [panelSlot, setPanelSlot] = useState<HTMLDivElement | null>(null);
+  const wide = useMediaQuery(WIDE_SETTINGS_QUERY);
+  const phone = useIsPhone();
+  const idBase = useId().replace(/[^\w-]/g, "");
+  const gridId = `tanaw-settings-grid-${idBase}`;
+  const bodyId = `tanaw-settings-body-${idBase}`;
+  const saveBarPlace = useMemo(
+    () =>
+      wide
+        ? { slot: panelSlot, mirrorSourceId: bodyId }
+        : { slot: phone ? railSlot : headerSlot, mirrorSourceId: gridId },
+    [wide, phone, panelSlot, railSlot, headerSlot, bodyId, gridId],
+  );
 
   return (
     <section
@@ -118,6 +152,7 @@ export function GeneralSettings({
       tabIndex={-1}
       className="tanaw-settings-workspace outline-none"
     >
+      <div ref={setHeaderSlot} className="tanaw-settings-bar-slot tanaw-settings-bar-slot--header" />
       <header className="tanaw-settings-header">
         <button
           type="button"
@@ -135,7 +170,8 @@ export function GeneralSettings({
         </p>
       </header>
 
-      <div className="tanaw-settings-grid">
+      <div ref={setRailSlot} className="tanaw-settings-bar-slot tanaw-settings-bar-slot--rail" />
+      <div id={gridId} className="tanaw-settings-grid">
         <nav ref={rail} aria-label="Settings sections" className="tanaw-settings-rail tanaw-scroll-x">
           <LayoutGroup id="settings-rail">
             {sections.map((section) => {
@@ -171,12 +207,13 @@ export function GeneralSettings({
           className="tanaw-settings-panel"
           data-form-scroll-container
         >
+          <div ref={setPanelSlot} className="tanaw-settings-bar-slot tanaw-settings-bar-slot--panel" />
           <header className="tanaw-settings-panel-header">
             <h2 id={sectionTitle}>{settingsSections[active].label}</h2>
             <p>{description}</p>
           </header>
-          <div ref={body} className="tanaw-settings-panel-body">
-            {children}
+          <div ref={body} id={bodyId} className="tanaw-settings-panel-body">
+            <SaveBarPlace.Provider value={saveBarPlace}>{children}</SaveBarPlace.Provider>
           </div>
         </section>
       </div>
@@ -368,14 +405,17 @@ type SettingsSaveBarProps = {
   saveDisabled?: boolean;
   onDiscard: () => void;
   busyLabel?: string;
+  /** Said with a green check for a moment after a save goes through. */
+  savedLabel?: string;
   /** The submit button's label. */
   children: ReactNode;
 };
 
 /**
- * The one save model for a settings form: a frosted bar pinned to the bottom of the settings
- * panel that appears while there are unsaved changes, with Discard and the submit action. It
- * sits in the form's flow, so the end of the form is never hidden behind it.
+ * The one save model for a settings form: the UI kit's floating unsaved-changes bar of liquid
+ * glass, with Discard and the submit action, shown only while there are unsaved changes (or while
+ * saving). Render it inside the form; it shows in the place General Settings keeps for it, where it
+ * covers nothing and takes no room, and stays in reach as the section scrolls.
  */
 export function SettingsSaveBar({
   dirty,
@@ -383,73 +423,51 @@ export function SettingsSaveBar({
   saveDisabled = false,
   onDiscard,
   busyLabel = "Saving changes...",
+  savedLabel = "Changes saved.",
   children,
 }: SettingsSaveBarProps) {
-  const slot = useRef<HTMLDivElement>(null);
-  const hadFocus = useRef(false);
-  const { status, visible, showDiscard } = getSettingsSaveBarState({
-    dirty,
-    busy,
-  });
-
-  // When the bar leaves after a save or discard, keep keyboard users in the form rather than
-  // dropping focus to the page.
+  const place = useContext(SaveBarPlace);
+  const generatedId = `tanaw-settings-form-${useId().replace(/[^\w-]/g, "")}`;
+  // A marker inside the form finds it: the bar shows elsewhere, so its submit button names the
+  // form, and keyboard focus returns to the form's first field when the bar leaves.
+  const [marker, setMarker] = useState<HTMLSpanElement | null>(null);
+  const form = marker?.closest("form") ?? null;
+  const formId = form ? form.id || generatedId : undefined;
   useEffect(() => {
-    if (visible || !hadFocus.current) return;
-    hadFocus.current = false;
-    const active = document.activeElement;
-    if (active && active !== document.body && active.isConnected) return;
-    slot.current
-      ?.closest("form")
-      ?.querySelector<HTMLElement>(firstEditableField)
-      ?.focus();
-  }, [visible]);
+    if (form && !form.id) form.setAttribute("id", generatedId);
+  }, [form, generatedId]);
+  const returnFocusTo = useCallback(
+    () => form?.querySelector<HTMLElement>(firstEditableField),
+    [form],
+  );
+  const { status, showDiscard } = getSettingsSaveBarState({ dirty, busy });
+
+  const bar = (
+    <UnsavedChangesBar
+      className="tanaw-settings-save-bar"
+      status={status === "idle" ? "saved" : status}
+      message="Unsaved changes"
+      savingMessage={busyLabel}
+      savedMessage={savedLabel}
+      saveLabel={children}
+      formId={formId}
+      saveDisabled={saveDisabled}
+      onDiscard={onDiscard}
+      showDiscard={showDiscard}
+      mirrorSourceId={place?.mirrorSourceId}
+      returnFocusTo={returnFocusTo}
+    />
+  );
 
   return (
-    <div
-      ref={slot}
-      className="tanaw-settings-save-slot"
-      onFocus={() => {
-        hadFocus.current = true;
-      }}
-      onBlur={(event) => {
-        const next = event.relatedTarget;
-        if (next instanceof Node && !event.currentTarget.contains(next))
-          hadFocus.current = false;
-      }}
-    >
-      <div className="tanaw-settings-actions" data-visible={visible}>
-        <p role="status" className="tanaw-settings-action-status">
-          {status === "saving" ? (
-            <>
-              <LoaderCircle
-                size={16}
-                className="motion-safe:animate-spin"
-                aria-hidden="true"
-              />
-              {busyLabel}
-            </>
-          ) : status === "dirty" ? (
-            <>
-              <CircleAlert size={16} aria-hidden="true" />
-              Unsaved changes
-            </>
-          ) : null}
-        </p>
-        {visible && (
-          <div className="tanaw-settings-action-buttons">
-            {showDiscard && (
-              <Button variant="secondary" disabled={busy} onClick={onDiscard}>
-                Discard
-              </Button>
-            )}
-            <Button type="submit" loading={busy} disabled={saveDisabled}>
-              {children}
-            </Button>
-          </div>
-        )}
-      </div>
-    </div>
+    <>
+      <span ref={setMarker} hidden />
+      {place === undefined
+        ? bar
+        : place.slot
+          ? createPortal(bar, place.slot)
+          : null}
+    </>
   );
 }
 

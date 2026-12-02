@@ -6,7 +6,7 @@ export const gettingStartedArticles: HelpArticle[] = [
   {
     id: "welcome-to-tanaw",
     title: "What TANAW does for your establishment",
-    summary: "TANAW counts the visitors at your establishment with your own cameras, and turns the counts into the monthly visitor report the City of San Pedro asks for.",
+    summary: "TANAW counts your visitors with your own cameras and turns the counts into the City's monthly report.",
     category: "Getting Started",
     kind: "explainer",
     keywords: ["about", "overview", "introduction", "what is tanaw", "enterprise portal", "desktop app", "city tourism office", "lgu"],
@@ -47,7 +47,7 @@ export const gettingStartedArticles: HelpArticle[] = [
   {
     id: "find-your-way",
     title: "Find your way around the Enterprise Portal",
-    summary: "The top bar, the three main pages, and where Notifications, General Settings and this Help Center live.",
+    summary: "The top bar, the three main pages, and where settings, notifications and help live.",
     category: "Getting Started",
     kind: "guide",
     keywords: ["navigation", "menu", "top bar", "account menu", "general settings", "where is", "layout", "sign out", "help center"],
@@ -93,7 +93,7 @@ export const gettingStartedArticles: HelpArticle[] = [
   {
     id: "first-day-checklist",
     title: "Set up TANAW for the first time",
-    summary: "A checklist for a new establishment: sign in, check your profile and hours, add and place your cameras, start counting, and know when the first report is due.",
+    summary: "A checklist for a new establishment, from signing in to your first monthly report.",
     category: "Getting Started",
     kind: "guide",
     keywords: ["first time", "setup", "set up", "getting started", "checklist", "new account", "onboarding", "install", "start"],
@@ -140,7 +140,7 @@ export const gettingStartedArticles: HelpArticle[] = [
   {
     id: "counting-on-this-computer",
     title: "How counting runs on this computer",
-    summary: "TANAW keeps counting when you close the window, starts your cameras again after a restart, and works offline. What keeps it running, and what stops it.",
+    summary: "What keeps TANAW counting through a closed window, a restart or a lost connection, and what stops it.",
     category: "Getting Started",
     kind: "explainer",
     keywords: ["tray", "system tray", "close window", "background", "quit", "restart", "sleep", "keep running", "ml service", "stop monitoring"],
@@ -302,7 +302,7 @@ export const accountArticles: HelpArticle[] = [
   {
     id: "profile-information",
     title: "Update your profile",
-    summary: "Keep your establishment's name, contacts, building capacity and logo current. Some details change at once; others wait for IT.",
+    summary: "Keep your name, contacts, capacity and logo current. Some details wait for IT.",
     category: "Account & Sign-in",
     kind: "guide",
     keywords: ["profile", "account details", "lead admin", "building capacity", "logo", "contact number", "enterprise name", "registration", "address", "edit profile"],
@@ -344,7 +344,7 @@ export const accountArticles: HelpArticle[] = [
   {
     id: "account-change-requests",
     title: "Change your business email, contact number or enterprise name",
-    summary: "These details need IT's approval. Send the change from Profile Information, verify a new email address, and follow it until IT approves or declines.",
+    summary: "Send a change that needs IT's approval, verify a new email, and follow it until IT decides.",
     category: "Account & Sign-in",
     kind: "guide",
     keywords: ["account change", "change request", "email change", "business email", "contact number", "enterprise name", "approval", "verify email", "verification link", "pending"],
@@ -382,7 +382,7 @@ export const accountArticles: HelpArticle[] = [
   {
     id: "opening-hours",
     title: "Set opening hours and temporary closures",
-    summary: "Tell TANAW when you are open, including breaks, all-day hours and planned closures, so it never shows your place as offline while you are closed.",
+    summary: "Tell TANAW when you are open and when you are closed, so it never shows you offline while closed.",
     category: "Account & Sign-in",
     kind: "guide",
     keywords: ["opening hours", "hours", "schedule", "closed", "closure", "holiday", "break", "24 hours", "vacation", "renovation"],
@@ -397,10 +397,11 @@ export const accountArticles: HelpArticle[] = [
         steps: [
           {
             text: "Open General Settings, Profile Information, and scroll to Opening hours.",
-            result: "Each day from Monday to Sunday has its own row. New accounts start at 08:00 to 17:00 every day.",
+            result: "Each day from Monday to Sunday has its own row. New accounts start at 8:00 AM to 5:00 PM every day.",
           },
           { text: "For each day, choose Open, Open 24 hours or Closed.", result: "Open shows a pair of times, Open 24 hours shows Open all day, and Closed shows Closed all day." },
-          { text: "For a midday break, select Add a break and enter the second opening time.", result: "A day can have up to four opening times." },
+          { text: "To change a time, select it, turn the hour and minute wheels, then select Apply.", result: "The time shows in the format the City chose, such as 8:00 AM." },
+          { text: "For a midday break, select Add a break and set the second opening time.", result: "A day can have up to four opening times." },
           { text: "Select Save changes in the bar at the bottom.", result: "Opening hours saved. appears." },
         ],
         callouts: [{ tone: "note", text: "If a time is missing or two times overlap, the day says what to fix, and Fix the opening hours before saving. No changes were saved. appears." }],
@@ -408,7 +409,8 @@ export const accountArticles: HelpArticle[] = [
       {
         heading: "Add a temporary closure",
         steps: [
-          { text: "Under Temporary closures, enter the From and To dates." },
+          { text: "Under Temporary closures, select From, choose the first closed day on the calendar and select Apply." },
+          { text: "For more than one day, choose the last closed day under To the same way. Leave To on Same day for a one-day closure." },
           { text: "Add a Reason (optional), such as Closed for renovation." },
           { text: "Select Add closure.", result: "Temporary closure saved. appears. Closures save at once, without Save changes." },
           { text: "To take one away, select Remove this closure beside it." },

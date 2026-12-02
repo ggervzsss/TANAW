@@ -6,7 +6,7 @@ export const cameraArticles: HelpArticle[] = [
   {
     id: "add-camera",
     title: "Add a camera",
-    summary: "Name the camera, choose its brand and mode, enter its connection details, and TANAW adds it once its video stream is verified.",
+    summary: "Name the camera, choose its brand and mode, and enter its connection details. TANAW checks the video first.",
     category: "Camera Setup",
     kind: "guide",
     keywords: ["add camera", "new camera", "connect camera", "camera brand", "tapo", "tp-link", "tenda", "dahua", "rtsp", "ip address", "username", "password", "setup"],
@@ -66,7 +66,7 @@ export const cameraArticles: HelpArticle[] = [
   {
     id: "camera-modes",
     title: "Choose a camera mode: Entry / Exit or Open Space",
-    summary: "Entry / Exit counts people crossing lines at a doorway; Open Space counts people inside an area. Pick the one that matches where the camera looks.",
+    summary: "Entry / Exit counts people crossing a doorway; Open Space counts people in an area.",
     category: "Camera Setup",
     kind: "explainer",
     keywords: ["camera mode", "entry exit", "open space", "tripwire", "zone", "doorway", "gate", "placement", "angle", "how counting works"],
@@ -138,8 +138,8 @@ export const cameraArticles: HelpArticle[] = [
         heading: "Entry / Exit lines",
         steps: [
           { text: "Drag the ENTRY line (green) and the EXIT line (red) across the path people walk.", result: "A new camera starts with two upright lines near the middle of the picture." },
-          { text: "Drag a point to bend a line. Double-click a line to add a point; select a point and press Delete to remove it." },
-          { text: "Use the toolbar to switch between ENTRY and EXIT, add or delete points, smooth a line, or reset the line you are editing." },
+          { text: "Drag a point to bend a line. Double-click the video to add a point to the selected line; select a point and press Delete to remove it." },
+          { text: "Use the tools under the video: choose Entry or Exit for the line you are editing, then Add point, Delete point, Smooth curve (on or off) or Reset line.", result: "Undo sits beside them; Ctrl+Z does the same." },
           { text: "Select Use this Area.", result: "The editor closes." },
           { text: "Select Save Changes.", result: "Counting configuration saved. appears and TANAW counts with the new lines." },
         ],
@@ -163,7 +163,7 @@ export const cameraArticles: HelpArticle[] = [
           { term: "Zone edges must not cross", definition: "Move the points so the area's edges do not cross each other." },
           { term: "Draw a larger monitored area", definition: "Make the area bigger." },
         ],
-        callouts: [{ tone: "note", text: "Undo reverses your last change. If you close the editor or Camera Settings without saving, TANAW asks Discard unsaved changes? first." }],
+        callouts: [{ tone: "note", text: "Undo (or Ctrl+Z) reverses your last change. If you close the editor or Camera Settings without saving, TANAW asks Discard unsaved changes? first." }],
       },
     ],
     relatedArticleIds: ["camera-modes", "counts-look-wrong", "camera-settings"],
@@ -219,7 +219,7 @@ export const cameraArticles: HelpArticle[] = [
   {
     id: "live-metrics",
     title: "Live Metrics and Performance",
-    summary: "What Entry, Exit, Live Occupancy and Visitors mean for each camera, and what the Performance line says about this computer.",
+    summary: "What each camera's figures mean, and what the Performance line says about this computer.",
     category: "Camera Setup",
     kind: "explainer",
     keywords: ["live metrics", "entry", "exit", "visitors", "live occupancy", "performance", "fps", "ai fps", "unique visitors", "provisional"],

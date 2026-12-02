@@ -12,6 +12,7 @@ from app.features.accounts.models import (
 from app.features.activity_logs.models import ActivityLog
 from app.features.auth.models import (
     AccountActivationToken,
+    AuthSession,
     PasswordResetChallenge,
     PasswordResetRateLimitBucket,
 )
@@ -44,6 +45,7 @@ __all__ = [
     "AccountRole",
     "AccountStatus",
     "ActivityLog",
+    "AuthSession",
     "Base",
     "DesktopLocalBackup",
     "EnterpriseClosure",

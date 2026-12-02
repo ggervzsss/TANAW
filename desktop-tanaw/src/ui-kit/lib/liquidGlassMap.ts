@@ -1,7 +1,8 @@
 import { useEffect, useState, type RefObject } from "react";
 
 /**
- * Liquid glass for the floating Save settings strip: the optics, shared by both ways of drawing it.
+ * Liquid glass for the floating unsaved-changes bar (patterns/UnsavedChangesBar.tsx): the optics,
+ * shared by both ways of drawing it.
  *
  * Frosted glass only blurs what is behind it. This pane behaves like a lens: what is seen through
  * it is bent along its rim, most along the long top and bottom edges and around the rounded ends,
@@ -9,20 +10,22 @@ import { useEffect, useState, type RefObject } from "react";
  * a faint unevenness in the warp gives it a liquid rather than machined feel, which shows as the
  * page scrolls through it.
  *
- * The bending is an SVG filter (LiquidGlass.tsx): a displacement map computed here for the pane's
- * exact size and corners moves each pixel inward from the rim by up to REFRACTION_PX / 2, and the
- * red and blue channels move a little more and a little less than green.
+ * The bending is an SVG filter (components/LiquidGlass.tsx): a displacement map computed here for
+ * the pane's exact size and corners moves each pixel inward from the rim by up to REFRACTION_PX / 2,
+ * and the red and blue channels move a little more and a little less than green.
  *
  * How the filter reaches what is behind the pane depends on the browser (refractionMode):
  *  - "backdrop": Chromium-based browsers apply it to the pane's backdrop-filter.
  *  - "mirror": Firefox cannot filter a backdrop, but it can paint a live copy of another element
- *    (-moz-element) and filter that; the pane shows a refracted, scroll-aligned copy of the settings.
- *  - null: elsewhere (Safari) the pane is clear glass with a light blur and the same rim.
+ *    (-moz-element) and filter that; the pane shows a refracted, scroll-aligned copy of the content
+ *    the page names as the mirror source.
+ *  - null: elsewhere (Safari), or in Firefox when the page names no mirror source, the pane is
+ *    clear glass with a light blur and the same rim.
+ *
+ * A page shows one unsaved-changes bar at a time, so the filter keeps one fixed id.
  */
 
-export const LIQUID_GLASS_FILTER_ID = "it-settings-liquid-glass";
-/** The element whose live image the Firefox mirror shows: the settings column (SettingsTab). */
-export const GLASS_MIRROR_SOURCE_ID = "it-settings-content";
+export const LIQUID_GLASS_FILTER_ID = "tanaw-liquid-glass";
 
 /** The filter's displacement scale: the rim moves what is behind it by up to half of this, in CSS px. */
 export const REFRACTION_PX = 26;
@@ -44,10 +47,13 @@ export function supportsBackdropRefraction(): boolean {
   return /\b(?:Chrome|Chromium)\/\d/.test(navigator.userAgent) && !/\bFirefox\//.test(navigator.userAgent);
 }
 
-/** How this browser can show refraction: through the backdrop, through a live mirror, or not at all. */
-export function refractionMode(): RefractionMode {
+/**
+ * How this browser can show refraction: through the backdrop, through a live mirror (only when the
+ * page names an element to mirror, `mirror`), or not at all.
+ */
+export function refractionMode(mirror = true): RefractionMode {
   if (supportsBackdropRefraction()) return "backdrop";
-  if (typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("background-image", `-moz-element(#${GLASS_MIRROR_SOURCE_ID})`)) return "mirror";
+  if (mirror && typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("background-image", `-moz-element(#${LIQUID_GLASS_FILTER_ID})`)) return "mirror";
   return null;
 }
 
@@ -132,13 +138,14 @@ export function channelMatrix(keep: 0 | 1 | 2) {
 }
 
 /**
- * Measures the pane (`element`) and keeps a lens computed for its size: the strip grows as more
- * sections change, so the lens follows its shape. Null where the browser cannot refract.
+ * Measures the pane (`element`) and keeps a lens computed for its size: the bar grows and shrinks
+ * as its status line changes, so the lens follows its shape. Null where the browser cannot refract;
+ * Firefox's mirror is used only when the page names an element to mirror (`mirror`).
  */
-export function useLiquidGlass(element: HTMLElement | null): LiquidGlass | null {
+export function useLiquidGlass(element: HTMLElement | null, { mirror = true }: { mirror?: boolean } = {}): LiquidGlass | null {
   const [glass, setGlass] = useState<LiquidGlass | null>(null);
   useEffect(() => {
-    const mode = refractionMode();
+    const mode = refractionMode(mirror);
     if (!element || !mode || typeof ResizeObserver === "undefined") return undefined;
     const observer = new ResizeObserver(() => {
       const width = element.offsetWidth;
@@ -146,27 +153,30 @@ export function useLiquidGlass(element: HTMLElement | null): LiquidGlass | null 
       const radius = Number.parseFloat(getComputedStyle(element).borderTopLeftRadius) || 0;
       if (width < 1 || height < 1) return;
       setGlass((current) =>
-        current && current.width === width && current.height === height && current.radius === radius ? current : { width, height, radius, mode, map: fieldImage({ width, height, radius }) },
+        current && current.width === width && current.height === height && current.radius === radius && current.mode === mode
+          ? current
+          : { width, height, radius, mode, map: fieldImage({ width, height, radius }) },
       );
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [element]);
+  }, [element, mirror]);
   return glass?.map ? glass : null;
 }
 
 /**
- * Firefox's mirror: keeps the live copy of the settings in the mirror layer lined up with what is
- * really behind the pane, as the page scrolls or resizes, while the pane floats.
+ * Firefox's mirror: keeps the live copy of the content (the element `sourceId` names) in the mirror
+ * layer lined up with what is really behind the pane, as the page scrolls or resizes, while the
+ * pane floats.
  */
-export function useGlassMirror(mirrorRef: RefObject<HTMLElement | null>, active: boolean) {
+export function useGlassMirror(mirrorRef: RefObject<HTMLElement | null>, active: boolean, sourceId: string | undefined) {
   useEffect(() => {
-    if (!active) return undefined;
+    if (!active || !sourceId) return undefined;
     let frame = 0;
     const align = () => {
       frame = 0;
       const mirror = mirrorRef.current;
-      const source = document.getElementById(GLASS_MIRROR_SOURCE_ID);
+      const source = document.getElementById(sourceId);
       if (!mirror || !source) return;
       const from = source.getBoundingClientRect();
       const to = mirror.getBoundingClientRect();
@@ -183,5 +193,5 @@ export function useGlassMirror(mirrorRef: RefObject<HTMLElement | null>, active:
       window.removeEventListener("scroll", schedule, { capture: true });
       window.removeEventListener("resize", schedule);
     };
-  }, [active, mirrorRef]);
+  }, [active, mirrorRef, sourceId]);
 }

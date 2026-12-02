@@ -11,6 +11,13 @@ from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.features.accounts.models import Account, AccountStatus
 from app.features.accounts.service import get_account_by_id
+from app.features.auth.device_sessions import (
+    SessionRejection,
+    load_auth_session,
+    note_session_activity,
+    session_rejection,
+)
+from app.features.auth.models import AuthSession
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -51,7 +58,34 @@ async def get_account_from_access_token(token: str, db: AsyncSession) -> Account
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token."
         )
 
+    now = datetime.now(UTC)
+    session = await load_token_session(db, payload)
+    rejection = session_rejection(session, account, now)
+    if rejection is not None or session is None:
+        raise session_rejected(rejection)
+    # Committed with the request; written at most once a minute per session.
+    note_session_activity(session, now)
     return account
+
+
+async def load_token_session(db: AsyncSession, payload: dict) -> AuthSession | None:
+    """The signed-in device a token belongs to; tokens without one are not accepted."""
+    session_id = payload.get("sid")
+    if not isinstance(session_id, str) or not session_id:
+        return None
+    return await load_auth_session(db, session_id)
+
+
+def session_rejected(rejection: SessionRejection | None) -> HTTPException:
+    """A 401 that tells the client why its session ended, so it can say so on sign-in."""
+    if rejection is None:
+        return HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token."
+        )
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail={"code": rejection.code, "message": rejection.message},
+    )
 
 
 def is_token_invalidated(payload: dict, account: Account) -> bool:

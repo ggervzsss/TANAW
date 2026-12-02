@@ -1,0 +1,43 @@
+/* Active Sessions in Password & Security: an open list of devices split by hairlines, no cards. */
+
+.tanaw-account-sessions {
+  margin-top: 0.5rem;
+}
+
+.tanaw-account-session-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+}
+
+.tanaw-account-session-row + .tanaw-account-session-row {
+  border-top: 1px solid var(--settings-line);
+}
+
+/* A quiet text action: it only takes a tint when hovered. */
+.tanaw-account-session-signout {
+  flex: none;
+  margin-inline-end: -0.5rem;
+  padding-inline: 0.75rem;
+}
+
+.tanaw-account-sessions-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-top: 0.75rem;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-meta);
+  line-height: 1.45;
+}
+
+.tanaw-account-sessions-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--settings-line);
+}

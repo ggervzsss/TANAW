@@ -2428,6 +2428,116 @@ body:has(.camera-dialog) [aria-label="Current system issues"] {
   width: 100%;
 }
 
+/*
+ * Edit Counting Area tools: an open row under the video (never over it), grouped by what they
+ * change and split by hairlines, with the one action, Use this Area, on the right. Controls are
+ * quiet until hovered; Civic Green marks only what is on, Entry keeps green and Exit red.
+ */
+.camera-area-dialog > footer {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 24px;
+  padding-top: 16px;
+}
+.camera-area-dialog > footer > .design-button.primary {
+  margin-left: auto;
+}
+.counting-tools {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 28rem;
+}
+.counting-tools__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 42px;
+}
+.counting-tools__slot {
+  display: contents;
+}
+.counting-tools__lines,
+.counting-tools__group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.counting-tools__divider {
+  width: 1px;
+  height: 24px;
+  margin-inline: 8px;
+  background: var(--tanaw-border-soft);
+}
+.camera-area-dialog :is(.counting-tools__line, .counting-tools__icon, .counting-tools__undo) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  border: 0;
+  border-radius: var(--radius-tanaw-md);
+  background: transparent;
+  color: var(--tanaw-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition:
+    background-color var(--tanaw-duration-fast) var(--ease-tanaw-out),
+    color var(--tanaw-duration-fast) var(--ease-tanaw-out),
+    scale 100ms var(--ease-tanaw-out);
+}
+.camera-area-dialog .counting-tools__line,
+.camera-area-dialog .counting-tools__undo {
+  gap: 8px;
+  padding: 0 14px;
+}
+.camera-area-dialog .counting-tools__icon {
+  width: 40px;
+}
+.counting-tools__line-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+}
+/* The same green and red as the lines drawn on the video. */
+.counting-tools__line--entry .counting-tools__line-dot {
+  background: #22c55e;
+}
+.counting-tools__line--exit .counting-tools__line-dot {
+  background: #ef4444;
+}
+.camera-area-dialog .counting-tools__line--entry[aria-pressed="true"] {
+  background: var(--tanaw-selected-bg);
+  color: var(--tanaw-accent-ink);
+}
+.camera-area-dialog .counting-tools__line--exit[aria-pressed="true"] {
+  background: var(--tanaw-danger-bg);
+  color: var(--tanaw-danger-text);
+}
+.camera-area-dialog .counting-tools__icon[aria-pressed="true"] {
+  background: var(--tanaw-selected-bg);
+  color: var(--tanaw-accent-ink);
+}
+@media (hover: hover) {
+  .camera-area-dialog :is(.counting-tools__line[aria-pressed="false"], .counting-tools__icon[aria-pressed="false"], .counting-tools__icon:not([aria-pressed]), .counting-tools__undo):hover:enabled {
+    background: var(--tanaw-control-hover);
+    color: var(--tanaw-text);
+  }
+}
+.camera-area-dialog :is(.counting-tools__line, .counting-tools__icon, .counting-tools__undo):active:enabled {
+  scale: var(--tanaw-press-scale);
+}
+.camera-area-dialog :is(.counting-tools__icon, .counting-tools__undo):disabled {
+  opacity: 0.4;
+}
+.counting-tools__hint {
+  max-width: 68ch;
+  color: var(--tanaw-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
 /* In a short window the heading and tabs can scroll too, leaving room for the form. */
 @media (max-height: 450px) {
   .camera-settings {

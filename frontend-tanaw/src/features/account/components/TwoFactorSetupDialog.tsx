@@ -1,4 +1,4 @@
-import { Copy, Download, ShieldCheck } from "lucide-react";
+import { Copy, Download, ShieldCheck, Smartphone } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import toast from "react-hot-toast/headless";
 import { useAuthStore } from "@/app/store/authStore";
@@ -8,8 +8,9 @@ import { SettingsNote } from "@/shared/ui-kit/patterns/GeneralSettings";
 import { getApiErrorMessage } from "@/shared/utils/apiErrors";
 import { formatPhilippineDateAndTime } from "@/shared/utils/dateTime";
 import { isCompleteAuthenticatorCode, normalizeAuthenticatorCode } from "@/shared/utils/twoFactorCodes";
-import { RECOVERY_CODES_FILE_NAME, formatAuthenticatorKey, recoveryCodesFileText } from "../model";
+import { RECOVERY_CODES_FILE_NAME, browserLaunchEnvironment, formatAuthenticatorKey, recoveryCodesFileText, watchAuthenticatorLaunch } from "../model";
 import { confirmTwoFactorSetup, startTwoFactorSetup, type TwoFactorSetup } from "../services";
+import { AuthenticatorQrCode } from "./AuthenticatorQrCode";
 
 type Step = "key" | "code" | "codes";
 
@@ -85,6 +86,17 @@ export function TwoFactorSetupDialog({ onClose }: { onClose: () => void }) {
     started.current = true;
     requestKey();
   }, [requestKey]);
+
+  // The setup link opens an authenticator app only where one is installed. When none takes over,
+  // the page stays in front, and the person is pointed to the QR code or the key instead.
+  const [noApp, setNoApp] = useState(false);
+  const cancelLaunchWatch = useRef<(() => void) | null>(null);
+  const openInApp = () => {
+    setNoApp(false);
+    cancelLaunchWatch.current?.();
+    cancelLaunchWatch.current = watchAuthenticatorLaunch(browserLaunchEnvironment(), () => setNoApp(true));
+  };
+  useEffect(() => () => cancelLaunchWatch.current?.(), []);
 
   const retryKey = () => {
     setLoadError("");
@@ -162,40 +174,59 @@ export function TwoFactorSetupDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog title={titles[step]} description={descriptions[step]} accent="thread" size="md" onClose={close} closeOnBackdrop={step === "key" && !isConfirming} footer={footer}>
-      {step === "key" && (
-        <div className="tanaw-two-factor-steps">
-          <ol>
-            <li>Open your authenticator app and choose to add an account.</li>
-            <li>Pick the option to enter a setup key, and use this key. Name the account TANAW and keep it time-based.</li>
-          </ol>
-          {loadError ? (
-            <SettingsNote tone="danger">
-              {loadError}{" "}
-              <Button variant="link" size="sm" onClick={retryKey}>
-                Try again
-              </Button>
-            </SettingsNote>
-          ) : setup ? (
-            <>
-              <div className="tanaw-two-factor-key">
-                <code aria-label="Setup key">{formatAuthenticatorKey(setup.secret)}</code>
-                <Button variant="secondary" size="sm" leadingIcon={<Copy size={15} aria-hidden="true" />} onClick={() => void copyText(setup.secret, "Setup key copied.")}>
-                  Copy key
-                </Button>
-              </div>
-              <p>
-                On this phone or a computer with an authenticator app, you can also{" "}
-                <a className="tanaw-two-factor-link" href={setup.otpauthUri}>
-                  open the setup link
-                </a>{" "}
-                to add TANAW in one step.
+      {step === "key" &&
+        (loadError ? (
+          <SettingsNote tone="danger">
+            {loadError}{" "}
+            <Button variant="link" size="sm" onClick={retryKey}>
+              Try again
+            </Button>
+          </SettingsNote>
+        ) : (
+          <div className="tanaw-two-factor-setup">
+            {/* On a phone the code cannot be scanned from its own screen, so the app link leads there. */}
+            {setup && (
+              <a className="tanaw-two-factor-open tanaw-two-factor-open--touch" href={setup.otpauthUri} onClick={openInApp}>
+                <Smartphone size={17} aria-hidden="true" />
+                Open in authenticator app
+              </a>
+            )}
+            <div className="tanaw-two-factor-scan">
+              {setup ? <AuthenticatorQrCode uri={setup.otpauthUri} className="tanaw-two-factor-qr" /> : <Skeleton className="tanaw-two-factor-qr" label="Getting your QR code" />}
+              <ol className="tanaw-two-factor-list">
+                <li>Open your authenticator app and choose to add an account.</li>
+                <li>Scan this QR code. TANAW appears in the app with a 6-digit code.</li>
+              </ol>
+            </div>
+
+            <section className="tanaw-two-factor-manual" aria-labelledby={`${formId}-manual`}>
+              <h3 id={`${formId}-manual`}>Can’t scan the code?</h3>
+              <p>Enter this setup key in the app instead, as a time-based account named TANAW.</p>
+              {setup ? (
+                <div className="tanaw-two-factor-key">
+                  <code aria-label="Setup key">{formatAuthenticatorKey(setup.secret)}</code>
+                  <Button variant="secondary" size="sm" leadingIcon={<Copy size={15} aria-hidden="true" />} onClick={() => void copyText(setup.secret, "Setup key copied.")}>
+                    Copy key
+                  </Button>
+                </div>
+              ) : (
+                <Skeleton className="rounded-tanaw-md h-13 w-full" label="Getting your setup key" />
+              )}
+              {setup && (
+                <p className="tanaw-two-factor-open--pointer">
+                  Authenticator app on this computer?{" "}
+                  <a className="tanaw-two-factor-link" href={setup.otpauthUri} onClick={openInApp}>
+                    Open it with the setup link
+                  </a>
+                  .
+                </p>
+              )}
+              <p role="status" className="tanaw-two-factor-no-app">
+                {noApp ? "No authenticator app opened on this device. Scan the QR code with your phone, or enter the setup key." : ""}
               </p>
-            </>
-          ) : (
-            <Skeleton className="rounded-tanaw-md h-13 w-full" label="Getting your setup key" />
-          )}
-        </div>
-      )}
+            </section>
+          </div>
+        ))}
 
       {step === "code" && (
         <form id={formId} noValidate onSubmit={confirm} className="tanaw-two-factor-steps">

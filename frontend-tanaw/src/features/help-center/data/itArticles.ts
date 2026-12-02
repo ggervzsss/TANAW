@@ -262,7 +262,7 @@ export const itArticles: HelpArticle[] = [
   {
     id: "it-request-statuses",
     title: "Request types and statuses explained",
-    summary: "The five request types, where each comes from, the statuses a request moves through, and what each part of the details means.",
+    summary: "The five request types, where each comes from, its statuses, and what its details show.",
     roles: ["it"],
     category: "Requests and IT support",
     kind: "explainer",
@@ -314,7 +314,7 @@ export const itArticles: HelpArticle[] = [
   {
     id: "it-enterprise-list",
     title: "Find the enterprises that need attention",
-    summary: "Read the three figures on Enterprises, filter by Account Status, and read each enterprise's account, desktop app and cameras.",
+    summary: "Read the figures on Enterprises, filter by Account Status, and check each place's app and cameras.",
     roles: ["it"],
     category: "Enterprises",
     kind: "guide",
@@ -357,7 +357,7 @@ export const itArticles: HelpArticle[] = [
   {
     id: "it-enterprises",
     title: "Register an enterprise",
-    summary: "Enter the enterprise's details, pin its entrance on the map, set its hours, and send its owner the sign-in invitation.",
+    summary: "Enter its details, pin its entrance, set its hours, and send the owner the sign-in invitation.",
     roles: ["it"],
     category: "Enterprises",
     kind: "guide",
@@ -495,7 +495,7 @@ export const itArticles: HelpArticle[] = [
   {
     id: "it-enterprise-hours",
     title: "Set opening hours and closed days",
-    summary: "Set each day's hours and breaks, and mark holidays and one-off closures, so a closed place is never flagged as offline.",
+    summary: "Set each day's hours and mark closed days, so a closed place is never flagged as offline.",
     roles: ["it"],
     category: "Enterprises",
     kind: "guide",
@@ -511,7 +511,7 @@ export const itArticles: HelpArticle[] = [
         heading: "Set the weekly hours",
         steps: [
           { text: "Open the enterprise and choose Opening hours.", result: "Weekly hours shows Monday to Sunday. With none saved, the usual 8:00 AM to 5:00 PM is shown." },
-          { text: "For each day, choose Open, Open 24 hours or Closed. For Open, set the two times.", result: "A day can have a midday break: select Add a break for a second opening time." },
+          { text: "For each day, choose Open, Open 24 hours or Closed. For Open, select each time, turn the hour and minute wheels, then select Apply.", result: "A day can have a midday break: select Add a break for a second opening time." },
           { text: "Select Save hours.", result: "TANAW confirms Hours saved. TANAW uses them at once to tell a closed place from an offline one." },
         ],
         callouts: [{ tone: "note", text: "If the attraction type, barangay or address is missing, TANAW asks you to add them on the Details tab first." }],
@@ -519,7 +519,7 @@ export const itArticles: HelpArticle[] = [
       {
         heading: "Add a closed day",
         steps: [
-          { text: "Under Closed days, choose the Date. For several days in a row, choose the Last day too.", result: "Last day and Reason are optional." },
+          { text: "Under Closed days, select Date, choose the day on the calendar and select Apply. For several days in a row, choose the Last day the same way.", result: "Last day and Reason are optional; with no Last day, the closure is one day." },
           { text: "Add a Reason, such as Pond cleaning, and select Add closed day.", result: "TANAW confirms Closed day added, and the day is listed." },
           { text: "To undo one, select Remove beside it.", result: "TANAW confirms Closed day removed: it is a normal day again." },
         ],
@@ -563,7 +563,7 @@ export const itArticles: HelpArticle[] = [
   {
     id: "it-connection",
     title: "Check a desktop app and its cameras",
-    summary: "Read an enterprise's Connection tab: the desktop app, today's camera record hour by hour, and the requests from the place.",
+    summary: "The Connection tab: the desktop app, today's camera record by hour, and the place's requests.",
     roles: ["it"],
     category: "Camera monitoring",
     kind: "guide",
@@ -721,7 +721,7 @@ export const itArticles: HelpArticle[] = [
   {
     id: "it-email-change",
     title: "Approve a new sign-in email",
-    summary: "How a change to an LGU account's sign-in email is verified and approved, and why a second IT account has to approve it.",
+    summary: "How a new sign-in email for an LGU account is verified, and why a second IT account approves it.",
     roles: ["it"],
     category: "LGU personnel",
     kind: "guide",
@@ -881,7 +881,7 @@ export const itArticles: HelpArticle[] = [
   {
     id: "it-system-settings",
     title: "Change system settings",
-    summary: "Set the rules every account follows: sign-in lockout, automatic sign-out, camera and busy alerts, the report due day, how long activity is kept, date and time, and the maintenance notice.",
+    summary: "Set the rules every account follows, from sign-in lockout and alerts to the report due day and maintenance notice.",
     roles: ["it"],
     category: "System",
     kind: "guide",
@@ -935,7 +935,7 @@ export const itArticles: HelpArticle[] = [
         heading: "Tell everyone about planned maintenance",
         steps: [
           "In the Maintenance section, write the message people will see, up to 240 characters.",
-          { text: "Optionally choose when it starts and ends, in Philippine time.", result: "A preview shows the notice as everyone will see it." },
+          { text: "Optionally select Starts and Ends, choose the day on the calendar and the time on the hour and minute wheels, then select Apply. Times are Philippine time.", result: "A preview shows the notice as everyone will see it." },
           { text: "Turn on Show the maintenance notice, then select Save settings.", result: "A gold notice appears under the top bar for every account, on the sign-in pages and in the desktop app. It reads Scheduled maintenance before the start and Maintenance under way after it." },
         ],
         callouts: [

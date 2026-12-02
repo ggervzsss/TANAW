@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock
@@ -11,6 +11,7 @@ from starlette.datastructures import URL
 from app.core.http_security import websocket_security_headers
 from app.core.websocket_auth import is_websocket_origin_allowed
 from app.features.accounts.models import Account, AccountRole, AccountStatus
+from app.features.auth.models import AuthSession
 from app.features.realtime import router as realtime_router
 
 TRUSTED_FRONTEND_ORIGIN = "https://tanaw-sanpedro.vercel.app"
@@ -175,3 +176,36 @@ async def test_realtime_authentication_rejects_pending_inactive_and_revoked_acco
         )
         is None
     )
+
+
+@pytest.mark.asyncio
+async def test_realtime_authentication_follows_the_signed_in_device(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A device signed out elsewhere loses its live connection at the next check."""
+    now = datetime.now(UTC)
+    account = active_it_account()
+    session = AuthSession(
+        id="websocket-session",
+        account_id=account.id,
+        remember=False,
+        client_kind="browser",
+        device_type="desktop",
+        signed_in_at=now,
+        token_issued_at=now,
+        last_active_at=now,
+        expires_at=now + timedelta(days=1),
+    )
+    monkeypatch.setattr(
+        realtime_router,
+        "decode_access_token",
+        lambda _token: {"sub": account.id, "sid": session.id},
+    )
+    monkeypatch.setattr(realtime_router, "get_account_by_id", AsyncMock(return_value=account))
+    monkeypatch.setattr(realtime_router, "load_token_session", AsyncMock(return_value=session))
+    db = cast(AsyncSession, MagicMock())
+
+    assert await realtime_router.authenticate_websocket_account(db, "access-token") is account
+
+    session.revoked_at = now
+    assert await realtime_router.authenticate_websocket_account(db, "access-token") is None

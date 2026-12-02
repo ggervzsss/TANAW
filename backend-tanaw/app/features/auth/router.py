@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from app.features.auth.activation_router import router as activation_router
+from app.features.auth.devices_router import router as devices_router
 from app.features.auth.http_session import (
     set_auth_session_cookie,
     token_remember_preference,
@@ -21,6 +22,7 @@ from app.features.auth.two_factor_router import router as two_factor_router
 router = APIRouter()
 router.include_router(activation_router)
 router.include_router(session_router)
+router.include_router(devices_router)
 router.include_router(password_router)
 router.include_router(support_router)
 router.include_router(profile_router)

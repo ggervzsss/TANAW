@@ -51,6 +51,7 @@ from app.features.auth.schemas import (
 from app.features.auth.secret_values import derive_password_reset_code
 from app.features.mail import service as mail_service
 from app.features.mail.models import EmailDeliveryAttempt, EmailOutbox, EmailOutboxStatus
+from tests.support.auth_sessions import http_request
 from tests.support.postgres import PostgresRuntime, open_postgres_runtime
 
 TEST_EMAIL_PATTERN = "tanaw-recovery-pg-%@example.com"
@@ -731,6 +732,7 @@ async def test_password_reset_serializes_before_old_password_login(
                         password=account.password,
                         loginScope="web",
                     ),
+                    http_request(),
                     Response(),
                     db,
                 )

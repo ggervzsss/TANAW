@@ -580,84 +580,86 @@
   outline-offset: 2px;
 }
 
-/* ---------- Save bar: frosted, sticky, only while there is something to save ---------- */
+/* ---------- Save bar: the floating unsaved-changes bar ---------- */
 
-/* The save bar sits in the form's flow, so it reserves its own space and never covers the
-   end of the form; sticky keeps it in view while the panel scrolls. */
-.tanaw-settings-save-slot {
-  --settings-gutter-fallback: var(--settings-gutter, 1.25rem);
-  position: sticky;
-  bottom: 0;
-  z-index: 10;
-  margin-top: auto;
+/*
+ * A settings form saves through the UI kit's floating unsaved-changes bar (UnsavedChangesBar): a
+ * compact pill of liquid glass with the status dot, Discard and the save action that shows only
+ * while there is something to save. It takes no room, so nothing moves when it comes or goes, and
+ * it rests at the right end of a row that has room for it:
+ *  - Wide windows, where the section scrolls on its own: the section heading. It floats at the top
+ *    of the section as it scrolls; the heading and the first line under it keep clear of it.
+ *  - Narrower windows, where the page scrolls: the Back row. It floats under the topbar.
+ *  - Phones: the row of sections, which scrolls under it (as the IT System tabs do).
+ * GeneralSettings renders a slot for each (display: contents, so the bar is sticky across the whole
+ * page or section) and SettingsSaveBar uses the one that fits the window.
+ */
+.tanaw-settings-bar-slot {
+  display: contents;
 }
 
-.tanaw-settings-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  padding: 0.85rem var(--settings-gutter-fallback);
-  border-top: 1px solid var(--settings-line, var(--tanaw-border-soft));
-  background: color-mix(in srgb, var(--tanaw-surface) 86%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
+/* The pane centres on its row (--unsaved-bar-rest) and floats about 0.56rem below the top of
+   whatever scrolls, as on IT System. */
+.tanaw-settings-save-bar {
+  --unsaved-bar-shift: 0 -50%;
+  --unsaved-bar-end: var(--settings-gutter);
+  --unsaved-bar-stick: calc(2.1875rem - var(--unsaved-bar-rest));
 }
 
-.tanaw-settings-actions[data-visible="true"] {
-  animation: tanaw-save-bar-in var(--tanaw-duration-base) var(--ease-tanaw-out);
+/* The Back row: the header's top padding and half the Back button. */
+.tanaw-settings-bar-slot--header .tanaw-settings-save-bar {
+  --unsaved-bar-rest: 2rem;
 }
 
-/* Hidden, the bar keeps only its live status so screen readers still hear when edits begin. */
-.tanaw-settings-actions[data-visible="false"] {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  padding: 0;
-  border: 0;
-  clip-path: inset(50%);
-  white-space: nowrap;
+/* The sections row on phones: its top padding and half a section pill. */
+.tanaw-settings-bar-slot--rail .tanaw-settings-save-bar {
+  --unsaved-bar-rest: 2.1875rem;
 }
 
-@keyframes tanaw-save-bar-in {
-  from {
-    opacity: 0;
-    transform: translateY(0.5rem);
+/* The section heading: the section header's top padding and half the heading's line. */
+.tanaw-settings-bar-slot--panel .tanaw-settings-save-bar {
+  --unsaved-bar-rest: 2.9rem;
+}
+
+/* The heading and the first line of the description wrap short of the resting bar. */
+.tanaw-settings-panel:has(.tanaw-settings-bar-slot--panel .tanaw-unsaved-bar) .tanaw-settings-panel-header {
+  display: flow-root;
+}
+.tanaw-settings-panel:has(.tanaw-settings-bar-slot--panel .tanaw-unsaved-bar) .tanaw-settings-panel-header::before {
+  float: right;
+  width: 27rem;
+  height: 2.7rem;
+  content: "";
+}
+@container (width < 46rem) {
+  .tanaw-settings-panel:has(.tanaw-settings-bar-slot--panel .tanaw-unsaved-bar) .tanaw-settings-panel-header::before {
+    width: 19.5rem;
   }
 }
 
-.tanaw-settings-action-status {
-  display: flex;
-  flex: 1 1 12rem;
-  align-items: center;
-  gap: 0.45rem;
-  color: var(--tanaw-text-secondary);
-  font-size: var(--tanaw-fs-meta);
-  font-weight: 550;
-}
-.tanaw-settings-action-status svg {
-  flex: none;
-  color: var(--tanaw-accent-ink);
+/* On phones the sections scroll clear of the bar while it shows. */
+.tanaw-settings-workspace:has(.tanaw-settings-bar-slot--rail .tanaw-unsaved-bar__buttons) .tanaw-settings-rail {
+  padding-inline-end: calc(var(--settings-gutter) + 19.5rem);
 }
 
-.tanaw-settings-action-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  margin-inline-start: auto;
+/* Where the page scrolls, a narrow window keeps the dot and the buttons; the status is still read out. */
+@media (width < 46rem) {
+  .tanaw-settings-bar-slot:not(.tanaw-settings-bar-slot--panel) .tanaw-unsaved-bar__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
-/* Keep persistent connection messages clear of the Settings save bar. */
-body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice {
-  inset-inline: 1rem auto;
-  max-width: calc(100vw - 2rem);
-}
-@media (width < 60rem) {
-  body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice {
-    bottom: 6.75rem;
+@media (pointer: coarse) {
+  .tanaw-settings-bar-slot--header .tanaw-settings-save-bar {
+    --unsaved-bar-rest: 2.125rem;
+  }
+  .tanaw-settings-panel:has(.tanaw-settings-bar-slot--panel .tanaw-unsaved-bar) .tanaw-settings-panel-header::before {
+    height: 2.8rem;
   }
 }
 
@@ -1106,8 +1108,7 @@ body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice 
 }
 /*
  * Phones: 16px gutters, and the sections become one row of pills that scrolls sideways (its cut-off
- * edge fades, the current section stays in view). The save bar spans the width with its buttons
- * side by side, clear of the home indicator.
+ * edge fades, the current section stays in view).
  */
 @media (width < 40rem) {
   .tanaw-settings-workspace {
@@ -1143,15 +1144,6 @@ body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice 
   }
   .tanaw-settings-group-actions {
     justify-content: flex-start;
-  }
-  .tanaw-settings-actions {
-    padding-bottom: max(0.85rem, calc(env(safe-area-inset-bottom) + 0.5rem));
-  }
-  .tanaw-settings-action-buttons {
-    flex: 1 1 100%;
-  }
-  .tanaw-settings-action-buttons > * {
-    flex: 1 1 0;
   }
 }
 
@@ -1190,6 +1182,9 @@ body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice 
   .tanaw-settings-panel-header {
     padding-top: 1.4rem;
   }
+  .tanaw-settings-bar-slot--panel .tanaw-settings-save-bar {
+    --unsaved-bar-rest: 2.4rem;
+  }
 }
 
 @media (width >= 60rem) and (height >= 44rem) {
@@ -1211,7 +1206,11 @@ body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice 
   }
   .tanaw-settings-panel {
     scrollbar-gutter: stable;
-    scroll-padding: 0.5rem 0 4.5rem;
+    scroll-padding: 0.5rem 0;
+  }
+  /* While the save bar floats at the top of the section, a field that takes focus lands below it. */
+  .tanaw-settings-panel:has(.tanaw-unsaved-bar[data-floating] .tanaw-unsaved-bar__buttons) {
+    scroll-padding-top: 4.75rem;
   }
 }
 
@@ -1240,15 +1239,6 @@ body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice 
 @container (width >= 48rem) {
   .tanaw-ticket-layout {
     grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-  }
-}
-
-@container (width < 26rem) {
-  .tanaw-settings-action-buttons {
-    flex: 1 1 100%;
-  }
-  .tanaw-settings-action-buttons > * {
-    flex: 1 1 0;
   }
 }
 
@@ -1308,9 +1298,6 @@ body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice 
   .tanaw-settings-note {
     border-inline-start: 3px solid CanvasText;
   }
-  .tanaw-settings-actions {
-    border-top-color: CanvasText;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1331,9 +1318,6 @@ body:has(.tanaw-settings-actions[data-visible="true"]) .tanaw-connection-notice 
   .tanaw-choice::before,
   .tanaw-display-retry {
     transition: none;
-  }
-  .tanaw-settings-actions[data-visible="true"] {
-    animation: none;
   }
   .tanaw-settings-return:active,
   .tanaw-settings-return:hover > svg,

@@ -1,16 +1,25 @@
 import { Search, X } from "lucide-react";
-import { useId, useMemo, useRef, type ChangeEvent } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, type ChangeEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import type { UserRole } from "@/shared/types/role.types";
 import { PortalPageHeader } from "@/shared/ui-kit";
 import type { HelpPortalGuide, HelpSupport } from "../data/support";
-import { HELP_QUESTIONS_ANCHOR, HELP_QUESTIONS_TOPIC, helpCategories, searchHelpArticles, searchHelpFaqs, sectionAnchor, type HelpArticle, type HelpFaq } from "../model/helpArticles";
+import {
+  HELP_QUESTIONS_TOPIC,
+  groupResultsByCategory,
+  helpCategories,
+  helpTopicSearch,
+  searchHelpArticles,
+  searchHelpFaqs,
+  topicFromParam,
+  type HelpArticle,
+  type HelpFaq,
+} from "../model/helpArticles";
 import { ArticleRows } from "./ArticleRows";
 import { CategoryRail } from "./CategoryRail";
 import { FaqList } from "./FaqList";
-import { PortalGuide } from "./PortalGuide";
 import { SupportBlock } from "./SupportBlock";
-import { QuestionsView, TopicView } from "./TopicView";
+import { HelpLanding, QuestionsView, TopicView } from "./TopicView";
 
 type HelpHomeProps = {
   role: UserRole;
@@ -19,26 +28,31 @@ type HelpHomeProps = {
   faqs: HelpFaq[];
   support?: HelpSupport;
   guide?: HelpPortalGuide;
+  basePath: string;
   articlePath: (articleId: string) => string;
 };
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+/** How many common problems a search that finds nothing offers instead. */
+const COMMON_PROBLEMS = 5;
 
 /**
- * The Help Center home, laid out like documentation: a short header with the search beside the
- * title on wide screens, then two columns: the topics (with the reader's own portal pages under
- * them) and the chosen topic. Where to get more help closes the page. The search and the topic
- * are kept in the address (?q= and ?topic=), so coming back from an article returns to the same
- * place.
+ * The Help Center, search first. The title and the search stay at the top of every view, so typing
+ * never loses its place; under them is the home (Start here, the topics, the questions asked most),
+ * a topic with the other topics beside it, or the search results grouped by topic. Where to get
+ * more help closes each view. The search and the topic are kept in the address (?q= and ?topic=),
+ * so coming back from an article returns to the same place.
  */
-export function HelpHome({ role, portalName, articles, faqs, support, guide, articlePath }: HelpHomeProps) {
+export function HelpHome({ role, portalName, articles, faqs, support, guide, basePath, articlePath }: HelpHomeProps) {
   const [params, setParams] = useSearchParams();
+  const pageRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
+  const firstTopic = useRef(true);
   const searchId = useId();
   const query = params.get("q") ?? "";
   const categories = useMemo(() => helpCategories(articles, faqs), [articles, faqs]);
   const topicParam = params.get("topic");
-  const category = topicParam === HELP_QUESTIONS_ANCHOR ? HELP_QUESTIONS_TOPIC : (categories.find((candidate) => sectionAnchor(candidate.name) === topicParam)?.name ?? null);
+  const category = topicFromParam(topicParam, categories);
   const trimmed = query.trim();
 
   const update = (patch: { q?: string | null; topic?: string | null }) => {
@@ -50,15 +64,20 @@ export function HelpHome({ role, portalName, articles, faqs, support, guide, art
     setParams(next, { replace: true, preventScrollReset: true });
   };
 
-  const selectCategory = (name: string | null) => {
-    update({ q: null, topic: name === HELP_QUESTIONS_TOPIC ? HELP_QUESTIONS_ANCHOR : name ? sectionAnchor(name) : null });
-    // Bring the start of the topic into view when the list was used far down a long page.
-    const layout = layoutRef.current;
-    if (layout && layout.getBoundingClientRect().top < 0) layout.scrollIntoView({ block: "start" });
-  };
+  // A topic opened far down the page starts at its top; the home starts at the search.
+  useLayoutEffect(() => {
+    if (firstTopic.current) {
+      firstTopic.current = false;
+      return;
+    }
+    const target = category ? layoutRef.current : pageRef.current;
+    if (target && target.getBoundingClientRect().top < 0) target.scrollIntoView({ block: "start" });
+  }, [category]);
+
+  const showRail = !trimmed && category !== null;
 
   return (
-    <div className="help-page help-page--home">
+    <div ref={pageRef} className="help-page help-page--home">
       <div className="help-masthead">
         <PortalPageHeader title="Help Center" description={`Guides and answers for the ${portalName}, written for your role.`} className="help-header" />
 
@@ -111,18 +130,21 @@ export function HelpHome({ role, portalName, articles, faqs, support, guide, art
         </div>
       </div>
 
-      <div ref={layoutRef} className="help-layout">
-        <aside className="help-sidebar" aria-label="Help topics and your portal">
-          <CategoryRail categories={categories} totalArticles={articles.length} totalFaqs={faqs.length} current={trimmed ? null : category} onSelect={selectCategory} />
-          {guide && <PortalGuide portalName={portalName} guide={guide} />}
-        </aside>
+      <div ref={layoutRef} className="help-layout" data-rail={showRail || undefined}>
+        {showRail && (
+          <aside className="help-sidebar" aria-label="Help topics">
+            <CategoryRail categories={categories} totalFaqs={faqs.length} current={category} topicSearch={helpTopicSearch} />
+          </aside>
+        )}
         <div className="help-main">
           {trimmed ? (
             <SearchResults query={trimmed} articles={articles} faqs={faqs} articlePath={articlePath} onClear={() => update({ q: null })} />
           ) : category === HELP_QUESTIONS_TOPIC ? (
-            <QuestionsView key="questions" faqs={faqs} articles={articles} articlePath={articlePath} />
+            <QuestionsView key="questions" basePath={basePath} faqs={faqs} articles={articles} articlePath={articlePath} />
+          ) : category ? (
+            <TopicView key={category} role={role} category={category} articles={articles} faqs={faqs} basePath={basePath} portalName={portalName} guide={guide} articlePath={articlePath} />
           ) : (
-            <TopicView key={category ?? "all"} role={role} category={category} categories={categories} articles={articles} faqs={faqs} articlePath={articlePath} onSelectCategory={selectCategory} />
+            <HelpLanding key="home" role={role} categories={categories} articles={articles} faqs={faqs} articlePath={articlePath} />
           )}
           {support && <SupportBlock support={support} />}
         </div>
@@ -134,9 +156,11 @@ export function HelpHome({ role, portalName, articles, faqs, support, guide, art
 function SearchResults({ query, articles, faqs, articlePath, onClear }: { query: string; articles: HelpArticle[]; faqs: HelpFaq[]; articlePath: (id: string) => string; onClear: () => void }) {
   const titleId = useId();
   const articleResults = useMemo(() => searchHelpArticles(articles, query), [articles, query]);
+  const groups = useMemo(() => groupResultsByCategory(articleResults), [articleResults]);
   const faqResults = useMemo(() => searchHelpFaqs(faqs, query).map((result) => result.faq), [faqs, query]);
   const snippets = Object.fromEntries(articleResults.map((result) => [result.article.id, result.snippet]));
   const total = articleResults.length + faqResults.length;
+  const common = total === 0 ? articles.filter((article) => article.commonIssue).slice(0, COMMON_PROBLEMS) : [];
 
   return (
     <div className="help-view">
@@ -150,27 +174,41 @@ function SearchResults({ query, articles, faqs, articlePath, onClear }: { query:
         </p>
       </div>
       {total === 0 ? (
-        <div className="help-empty">
-          <span className="help-empty-icon" aria-hidden="true">
-            <Search size={22} />
-          </span>
-          <h3 className="help-empty-title">No help articles found</h3>
-          <p className="help-empty-text">Try a shorter search, or a word you see on the screen, such as offline, report or password. You can also browse the topics.</p>
-          <button type="button" className="help-quiet-button help-empty-action" onClick={onClear}>
-            Clear search
-          </button>
-        </div>
+        <>
+          <div className="help-empty">
+            <span className="help-empty-icon" aria-hidden="true">
+              <Search size={22} />
+            </span>
+            <h3 className="help-empty-title">No help articles found</h3>
+            <p className="help-empty-text">Try a shorter search, or a word you see on the screen, such as offline, report or password. You can also browse the topics.</p>
+            <button type="button" className="help-quiet-button help-empty-action" onClick={onClear}>
+              Clear search
+            </button>
+          </div>
+          {common.length > 0 && (
+            <section className="help-section" aria-label="Common problems">
+              <div className="help-section-header">
+                <h3 className="help-section-title">Common problems</h3>
+              </div>
+              <ArticleRows articles={common} articlePath={articlePath} compact />
+            </section>
+          )}
+        </>
       ) : (
         <>
-          {articleResults.length > 0 && (
-            <section className="help-section" aria-label="Matching guides">
-              <div className="help-section-header">
-                <div className="help-section-heading">
-                  <h3 className="help-section-title">Guides</h3>
-                  <span className="help-section-count">{plural(articleResults.length, "guide")}</span>
+          {groups.length > 0 && (
+            <section className="help-section help-results" aria-label="Matching guides">
+              {groups.map((group) => (
+                <div key={group.category} className="help-results-group">
+                  <div className="help-section-header">
+                    <div className="help-section-heading">
+                      <h3 className="help-section-title">{group.category}</h3>
+                      <span className="help-section-count">{plural(group.results.length, "guide")}</span>
+                    </div>
+                  </div>
+                  <ArticleRows articles={group.results.map((result) => result.article)} articlePath={articlePath} snippets={snippets} query={query} />
                 </div>
-              </div>
-              <ArticleRows articles={articleResults.map((result) => result.article)} articlePath={articlePath} snippets={snippets} query={query} showCategory columns />
+              ))}
             </section>
           )}
           <FaqList

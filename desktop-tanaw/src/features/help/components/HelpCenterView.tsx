@@ -2,14 +2,15 @@ import { useLayoutEffect, useRef } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { routePaths } from "../../../app/router/routePaths";
 import { findHelpArticle } from "../data/articles";
-import { sectionAnchor, type HelpDestination } from "../model/help-articles";
-import { HELP_PARAMS, helpArticleSearch, helpDestinationLocation, helpReturnState, helpScrollState, readHelpReturn, readHelpScroll } from "../model/help-navigation";
+import type { HelpDestination } from "../model/help-articles";
+import { HELP_PARAMS, helpArticleSearch, helpDestinationLocation, helpReturnState, helpScrollState, helpTopicSearch, readHelpReturn, readHelpScroll } from "../model/help-navigation";
 import { HelpArticleView } from "./HelpArticleView";
 import { HelpHome } from "./HelpHome";
 import "../help-center.css";
 
 /**
- * The Enterprise Help Center: the home with its search and topics, or one article (?article=).
+ * The Enterprise Help Center: the home with its search, a topic (?topic=) or the search results
+ * (?q=), or one article (?article=).
  * An article opens at its top; Back to Help Center returns to the search, topic and place it
  * was opened from.
  */
@@ -54,7 +55,11 @@ export function HelpCenterView() {
   };
 
   const openTopic = (category: string) => {
-    navigate({ search: `?${HELP_PARAMS.topic}=${sectionAnchor(category)}` });
+    navigate({ search: helpTopicSearch(category) });
+  };
+
+  const openHome = () => {
+    navigate({ search: "" });
   };
 
   const openPage = (destination: HelpDestination) => {
@@ -69,7 +74,7 @@ export function HelpCenterView() {
       {articleId ? (
         <HelpArticleView article={article} scrollerRef={scrollerRef} onBack={backToHome} onOpenTopic={openTopic} onOpenArticle={openArticle} onOpenPage={openPage} onOpenRequests={openRequests} />
       ) : (
-        <HelpHome onOpenArticle={openArticle} onOpenRequests={openRequests} />
+        <HelpHome onOpenArticle={openArticle} onOpenTopic={openTopic} onOpenHome={openHome} onOpenRequests={openRequests} />
       )}
     </div>
   );

@@ -243,7 +243,7 @@ export const staffArticles: HelpArticle[] = [
   {
     id: "staff-final-reports",
     title: "Generate and download DOT reports",
-    summary: "Combine the month's accepted reports into the city's VAR 2M, then download or print it, and the annual VAR 3M, for DOT.",
+    summary: "Combine accepted reports into the monthly VAR 2M and the annual VAR 3M, then download or print them for DOT.",
     roles: ["staff"],
     category: "Report management",
     kind: "guide",
@@ -273,7 +273,7 @@ export const staffArticles: HelpArticle[] = [
       {
         heading: "How a month becomes final",
         paragraphs: [
-          "There is no separate finalize button. When you generate or update the report once every expected enterprise has sent its report and every one is accepted, TANAW makes it final. A final month counts in the annual VAR 3M, and takes no more reports.",
+          "Once every expected enterprise has sent its report and every one is accepted, the button reads Generate consolidated report, or Finalize consolidated report when the month already has a draft. Confirm it and TANAW makes the month final. A final month counts in the annual VAR 3M, and takes no more reports.",
         ],
       },
       {
@@ -292,7 +292,7 @@ export const staffArticles: HelpArticle[] = [
   {
     id: "staff-draft",
     title: "Make a draft before every report is in",
-    summary: "Generate a Draft monthly report while some enterprises are late, update it as their reports are accepted, and see it become final.",
+    summary: "Make a Draft monthly report while some enterprises are late, and update it until it is final.",
     roles: ["staff"],
     category: "Report management",
     kind: "guide",
@@ -401,7 +401,7 @@ export const staffArticles: HelpArticle[] = [
   {
     id: "staff-report-statuses",
     title: "Report statuses explained",
-    summary: "What Pending, Missing and Submitted, Waiting, Reviewing, Accepted and Consolidated, and the consolidated report statuses mean.",
+    summary: "What each enterprise report status and consolidated report status means.",
     roles: ["staff"],
     category: "Report management",
     kind: "explainer",

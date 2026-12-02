@@ -11,7 +11,7 @@ import {
   updateEnterpriseAccount,
   type EnterpriseClosure,
 } from "@/features/enterprise-accounts/services/enterpriseAccountService";
-import { Button, EmptyState, Input, Skeleton } from "@/shared/ui-kit";
+import { Button, DatePicker, EmptyState, Input, Skeleton } from "@/shared/ui-kit";
 import { getApiErrorMessage } from "@/shared/utils/apiErrors";
 import { formatPhilippineDate, type SystemDateFormat } from "@/shared/utils/dateTime";
 import { hoursPayload } from "../model/accountPayload";
@@ -196,13 +196,14 @@ function ClosedDays({ accountId, dateFormat }: { accountId: string; dateFormat: 
         <div className="grid grid-cols-2 gap-2.5">
           <div>
             <FieldLabel htmlFor={startId}>Date</FieldLabel>
-            <Input
+            <DatePicker
               id={startId}
-              type="date"
+              ariaLabel="Choose the closed day"
               value={start}
+              dateFormat={dateFormat}
               invalid={Boolean(error) && !start}
-              onChange={(event) => {
-                setStart(event.target.value);
+              onChange={(value) => {
+                setStart(value);
                 setError(null);
               }}
             />
@@ -211,13 +212,17 @@ function ClosedDays({ accountId, dateFormat }: { accountId: string; dateFormat: 
             <FieldLabel htmlFor={endId} optional>
               Last day
             </FieldLabel>
-            <Input
+            <DatePicker
               id={endId}
-              type="date"
+              clearable
+              align="right"
+              ariaLabel="Choose the last closed day"
+              placeholder="Same day"
               value={end}
               min={start || undefined}
-              onChange={(event) => {
-                setEnd(event.target.value);
+              dateFormat={dateFormat}
+              onChange={(value) => {
+                setEnd(value);
                 setError(null);
               }}
             />

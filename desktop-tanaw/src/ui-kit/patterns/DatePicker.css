@@ -1,0 +1,449 @@
+/*
+ * The kit's date and time pickers. They draw the same calendar as the dashboard's date range
+ * picker (round day chips, a solid Civic Green chosen day, a dot under today, one flat popover
+ * sheet), so every calendar in the app looks and moves alike.
+ */
+
+/* The colours live on the field and on its popover, which floats in a layer of its own. */
+.tanaw-cal,
+.tanaw-cal-popover {
+  --cal-line: #e3ebe5;
+  --cal-line-strong: var(--tanaw-border);
+  --cal-soft: rgb(5 91 37 / 0.07);
+  --cal-soft-strong: rgb(5 91 37 / 0.12);
+  --cal-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --cal-wash: rgb(227 240 231 / 0.85);
+}
+.tanaw-cal {
+  position: relative;
+  min-width: 0;
+}
+.dark .tanaw-cal,
+.dark .tanaw-cal-popover {
+  --cal-line: rgb(174 188 201 / 0.12);
+  --cal-line-strong: rgb(174 188 201 / 0.24);
+  --cal-soft: rgb(110 231 183 / 0.08);
+  --cal-soft-strong: rgb(110 231 183 / 0.14);
+  --cal-wash: rgb(23 67 47 / 0.55);
+}
+
+/* The field: the settings control's tint and edge, with a calendar or clock icon and the value. */
+.tanaw-cal-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.25rem;
+  padding: 0.35rem 0.6rem 0.35rem 0.7rem;
+  border: 1px solid var(--tanaw-control-border);
+  border-radius: var(--radius-tanaw-md);
+  background: var(--tanaw-control-bg);
+  color: var(--tanaw-text);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition:
+    border-color 150ms var(--cal-ease),
+    background-color 150ms var(--cal-ease),
+    box-shadow 150ms var(--cal-ease),
+    transform 120ms var(--cal-ease);
+}
+.tanaw-cal-trigger:hover:not(:disabled) {
+  border-color: var(--tanaw-control-border-hover);
+}
+.tanaw-cal-trigger:focus-visible,
+.tanaw-cal-trigger[aria-expanded="true"] {
+  border-color: var(--tanaw-accent-ink);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tanaw-focus-ring) 22%, transparent);
+}
+.tanaw-cal-trigger:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.tanaw-cal-trigger[aria-invalid="true"] {
+  border-color: var(--tanaw-error);
+}
+.tanaw-cal-trigger:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.tanaw-cal-trigger > svg:first-child {
+  flex: none;
+  color: var(--tanaw-accent-ink);
+}
+.tanaw-cal-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tanaw-cal-value[data-empty] {
+  color: var(--tanaw-text-placeholder);
+}
+.tanaw-cal-chevron {
+  flex: none;
+  color: var(--tanaw-text-muted);
+  transition: transform 200ms var(--cal-ease);
+}
+.tanaw-cal-trigger[aria-expanded="true"] .tanaw-cal-chevron {
+  transform: rotate(180deg);
+}
+
+/*
+ * One flat sheet: a hairline edge and a light shadow so it floats, no inner panels. It sits over the
+ * page in a layer of its own; anchoredPosition.ts sets its top and left beside the field, below or
+ * above it and inside the window.
+ */
+.tanaw-cal-popover {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1100;
+  max-width: calc(100vw - 1.5rem);
+  overscroll-behavior: contain;
+  overflow: hidden;
+  border: 1px solid var(--cal-line-strong);
+  border-radius: var(--radius-tanaw-2xl);
+  background:
+    linear-gradient(180deg, var(--cal-wash) 0, transparent 8.5rem),
+    var(--tanaw-surface);
+  color: var(--tanaw-text);
+  box-shadow:
+    0 1px 2px rgb(16 36 27 / 0.06),
+    0 14px 32px rgb(16 36 27 / 0.12);
+  transform-origin: top center;
+  animation: tanaw-cal-pop 180ms var(--cal-ease);
+}
+.tanaw-cal-popover[data-side="above"] {
+  transform-origin: bottom center;
+  animation-name: tanaw-cal-pop-up;
+}
+.dark .tanaw-cal-popover {
+  background:
+    linear-gradient(180deg, var(--cal-wash) 0, transparent 8.5rem),
+    #121d28;
+  box-shadow: 0 14px 32px rgb(0 0 0 / 0.5);
+}
+.tanaw-cal-popover[data-kind="date"] {
+  width: 22.5rem;
+}
+.tanaw-cal-popover[data-kind="date-time"] {
+  width: 36rem;
+}
+
+.tanaw-cal-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.tanaw-cal-popover[data-kind="date-time"] .tanaw-cal-body {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.tanaw-cal-month {
+  padding: 1rem 1.25rem 0.75rem;
+}
+.tanaw-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.625rem;
+}
+.tanaw-cal-title {
+  font-family: var(--font-display);
+  font-size: var(--tanaw-fs-lead);
+  font-weight: 600;
+}
+.tanaw-cal-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--tanaw-text-secondary);
+  cursor: pointer;
+  transition: background-color 150ms var(--cal-ease);
+}
+.tanaw-cal-nav:hover:not(:disabled) {
+  background: var(--cal-soft);
+}
+.tanaw-cal-nav:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.tanaw-cal-weekdays,
+.tanaw-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+.tanaw-cal-weekdays abbr {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.75rem;
+  font-size: var(--tanaw-fs-caption);
+  font-weight: 600;
+  color: var(--tanaw-text-muted);
+  text-decoration: none;
+}
+
+.tanaw-cal-day {
+  position: relative;
+  height: 2.875rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-control);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.tanaw-cal-day span {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.625rem;
+  height: 2.625rem;
+  border-radius: 50%;
+  transition:
+    background-color 120ms var(--cal-ease),
+    color 120ms var(--cal-ease),
+    transform 120ms var(--cal-ease);
+}
+.tanaw-cal-day:hover:not(:disabled) span {
+  background: var(--cal-soft-strong);
+}
+.tanaw-cal-day:active:not(:disabled) span {
+  transform: scale(0.94);
+}
+.tanaw-cal-day:disabled {
+  color: var(--tanaw-text-muted);
+  opacity: 0.4;
+  cursor: default;
+}
+.tanaw-cal-day[aria-pressed="true"] span,
+.tanaw-cal-day[aria-pressed="true"]:hover:not(:disabled) span {
+  background: var(--tanaw-action);
+  color: #fff;
+  font-weight: 600;
+}
+.tanaw-cal-day[aria-current="date"] span::after {
+  position: absolute;
+  bottom: 0.3125rem;
+  left: 50%;
+  width: 0.25rem;
+  height: 0.25rem;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--tanaw-accent-ink);
+  content: "";
+}
+.tanaw-cal-day[aria-current="date"][aria-pressed="true"] span::after {
+  background: #fff;
+}
+.tanaw-cal-blank {
+  height: 2.875rem;
+}
+
+/*
+ * Hour, minute and AM / PM as wheels on a tinted inset: no visible scrollbar, values snap to the
+ * middle band, the column fades out above and below, and the value resting in the band is chosen.
+ */
+.tanaw-cal-time {
+  display: flex;
+  align-self: start;
+  gap: 0.25rem;
+  margin: 0.75rem 0.75rem 0 0;
+  padding: 0.25rem 0.375rem 0.375rem;
+  border-radius: var(--radius-tanaw-md);
+  background: var(--cal-soft);
+}
+.tanaw-cal-popover[data-kind="time"] .tanaw-cal-time {
+  justify-content: center;
+  margin: 0.75rem 0.75rem 0;
+}
+.tanaw-cal-time-column {
+  display: flex;
+  flex-direction: column;
+  width: 3.75rem;
+}
+.tanaw-cal-time-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.75rem;
+  font-size: var(--tanaw-fs-caption);
+  font-weight: 600;
+  color: var(--tanaw-text-muted);
+}
+.tanaw-time-wheel-frame {
+  --tanaw-wheel-item: 2.5rem;
+  --tanaw-wheel-height: 15rem;
+
+  position: relative;
+}
+.tanaw-time-wheel {
+  position: relative;
+  display: grid;
+  height: var(--tanaw-wheel-height);
+  padding-block: calc((var(--tanaw-wheel-height) - var(--tanaw-wheel-item)) / 2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 30%, #000 70%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 30%, #000 70%, transparent 100%);
+}
+.tanaw-time-wheel::-webkit-scrollbar {
+  display: none;
+}
+.tanaw-time-wheel-band {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(50% - var(--tanaw-wheel-item) / 2);
+  height: var(--tanaw-wheel-item);
+  border-radius: 10px;
+  background: var(--cal-soft-strong);
+  pointer-events: none;
+}
+.tanaw-time-wheel-option {
+  height: var(--tanaw-wheel-item);
+  scroll-snap-align: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-control);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--cal-ease),
+    color 150ms var(--cal-ease),
+    transform 100ms var(--cal-ease);
+}
+.tanaw-time-wheel-option:hover {
+  color: var(--tanaw-text);
+}
+.tanaw-time-wheel-option:active {
+  transform: scale(0.97);
+}
+.tanaw-time-wheel-option[aria-pressed="true"],
+.tanaw-time-wheel-option[aria-pressed="true"]:hover {
+  background: var(--tanaw-action);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgb(4 56 23 / 0.22);
+}
+
+/* A new month slides in from the side it came from; the chosen day settles in with a small pop. */
+.tanaw-cal-swap {
+  animation: tanaw-cal-swap 220ms var(--cal-ease) both;
+}
+.tanaw-cal-day[aria-pressed="true"] span {
+  box-shadow:
+    0 1px 2px rgb(4 56 23 / 0.22),
+    0 6px 14px -6px rgb(4 56 23 / 0.55);
+  animation: tanaw-cal-pick 220ms var(--cal-ease);
+}
+.tanaw-cal-nav > svg {
+  transition: transform 180ms var(--cal-ease);
+}
+@media (hover: hover) {
+  .tanaw-cal-nav:hover:not(:disabled) {
+    color: var(--tanaw-accent-ink);
+  }
+  .tanaw-cal-nav:hover:not(:disabled) > svg {
+    transform: translateX(calc(var(--tanaw-cal-nudge, 1) * 2px));
+  }
+}
+@keyframes tanaw-cal-swap {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--tanaw-cal-direction, 1) * 10px));
+  }
+}
+@keyframes tanaw-cal-pick {
+  from {
+    transform: scale(0.86);
+  }
+}
+
+.tanaw-cal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.875rem 1.25rem;
+  border-top: 1px solid var(--cal-line);
+}
+.tanaw-cal-draft {
+  min-width: 0;
+  font-size: var(--tanaw-fs-control);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tanaw-cal-note {
+  margin-top: 0.125rem;
+  font-size: var(--tanaw-fs-caption);
+  font-weight: 400;
+  color: var(--tanaw-text-muted);
+}
+.tanaw-cal-actions {
+  display: flex;
+  flex: none;
+  gap: 0.5rem;
+}
+
+@keyframes tanaw-cal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+@keyframes tanaw-cal-pop-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@media (max-width: 760px) {
+  .tanaw-cal-popover {
+    position: fixed;
+    top: auto;
+    right: 1rem;
+    bottom: 1rem;
+    left: 1rem;
+    width: auto !important;
+  }
+  .tanaw-cal-popover[data-kind="date-time"] .tanaw-cal-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tanaw-cal-time {
+    justify-content: center;
+    margin: 0 0.75rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tanaw-cal-popover,
+  .tanaw-cal-swap,
+  .tanaw-cal-day[aria-pressed="true"] span {
+    animation: none;
+  }
+  .tanaw-cal-nav > svg,
+  .tanaw-time-wheel-option,
+  .tanaw-cal-trigger,
+  .tanaw-cal-day span,
+  .tanaw-cal-chevron {
+    transition: none;
+  }
+}

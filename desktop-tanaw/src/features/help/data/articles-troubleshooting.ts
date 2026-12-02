@@ -242,7 +242,7 @@ export const troubleshootingArticles: HelpArticle[] = [
   {
     id: "camera-service",
     title: "The local camera service will not start",
-    summary: "Dashboard, Camera Setup and Reports wait for TANAW's counting service on this computer. What each message means and how to recover.",
+    summary: "What the counting service messages on this computer mean, and how to recover.",
     category: "Troubleshooting",
     kind: "troubleshooting",
     keywords: ["camera service", "ml service", "starting the local camera service", "service unavailable", "local data", "reset local data", "restart service", "not ready"],

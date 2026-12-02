@@ -1,17 +1,20 @@
 import { ChevronDown, Plus, X } from "lucide-react";
-import { cn, controlClassName } from "@/shared/ui-kit";
+import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
+import { TimePicker, cn, controlClassName } from "@/shared/ui-kit";
 import { MAX_PERIODS_PER_DAY, WEEKDAYS, dayHours, setDayHours, weekdayLabels, type DayMode, type OpeningHours, type Weekday } from "../model/openingHours";
 
 /** The kit's soft tinted field, compact for a row of times. */
 const control = cn(controlClassName, "rounded-tanaw-sm h-10 w-auto px-2.5 text-(length:--tanaw-fs-body,1rem) tabular-nums");
 /** On phones each time takes half the row, at a full thumb's height. */
-const timeOnPhone = "max-sm:h-11 max-sm:min-w-0 max-sm:flex-1";
+const timeOnPhone = "max-sm:min-w-0 max-sm:flex-1";
+const timeTrigger = "w-32 max-sm:h-11 max-sm:w-full pointer-coarse:h-11";
 
 /**
  * Opening hours, day by day: closed, open 24 hours, or one or more opening periods. TANAW only
  * shows a place as offline during these hours.
  */
 export function OpeningHoursField({ value, onChange, error }: { value: OpeningHours; onChange: (value: OpeningHours) => void; error?: string }) {
+  const { timeFormat } = useSystemDisplayPreferences();
   const update = (day: Weekday, mode: DayMode, periods = dayHours(value, day).periods ?? []) =>
     onChange(setDayHours(value, { day, mode, periods: mode === "hours" ? (periods.length ? periods : [{ open: "08:00", close: "17:00" }]) : [] }));
 
@@ -50,32 +53,35 @@ export function OpeningHoursField({ value, onChange, error }: { value: OpeningHo
                 <div className="flex flex-wrap items-center gap-2 max-sm:col-span-2">
                   {periods.map((period, index) => (
                     <span key={index} className="inline-flex items-center gap-1.5 max-sm:flex max-sm:w-full max-sm:gap-2">
-                      <input
-                        type="time"
-                        aria-label={`${weekdayLabels[day]} opening time ${index + 1}`}
+                      <TimePicker
+                        ariaLabel={`${weekdayLabels[day]} opening time ${index + 1}`}
                         value={period.open}
-                        onChange={(event) =>
+                        timeFormat={timeFormat}
+                        className={timeOnPhone}
+                        triggerClassName={timeTrigger}
+                        onChange={(clock) =>
                           update(
                             day,
                             "hours",
-                            periods.map((item, at) => (at === index ? { ...item, open: event.target.value } : item)),
+                            periods.map((item, at) => (at === index ? { ...item, open: clock } : item)),
                           )
                         }
-                        className={cn(control, timeOnPhone)}
                       />
                       <span className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">to</span>
-                      <input
-                        type="time"
-                        aria-label={`${weekdayLabels[day]} closing time ${index + 1}`}
+                      <TimePicker
+                        ariaLabel={`${weekdayLabels[day]} closing time ${index + 1}`}
                         value={period.close}
-                        onChange={(event) =>
+                        timeFormat={timeFormat}
+                        align="right"
+                        className={timeOnPhone}
+                        triggerClassName={timeTrigger}
+                        onChange={(clock) =>
                           update(
                             day,
                             "hours",
-                            periods.map((item, at) => (at === index ? { ...item, close: event.target.value } : item)),
+                            periods.map((item, at) => (at === index ? { ...item, close: clock } : item)),
                           )
                         }
-                        className={cn(control, timeOnPhone)}
                       />
                       {periods.length > 1 && (
                         <button
