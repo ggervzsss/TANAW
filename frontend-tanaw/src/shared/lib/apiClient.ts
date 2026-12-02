@@ -1,6 +1,13 @@
 import axios from "axios";
 import { API_BASE_URL } from "@/shared/config/api.config";
 
+declare module "axios" {
+  interface AxiosRequestConfig {
+    /** A 401 on this request is handled by its caller instead of signing the account out. */
+    skipAuthFailureHandler?: boolean;
+  }
+}
+
 type ApiClientAuthentication = {
   getAccountId: () => string | undefined;
   getAccessToken: () => string | null;
@@ -46,7 +53,7 @@ apiClient.interceptors.request.use((config) => {
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !error.config?.skipAuthFailureHandler) {
       authentication.onAuthenticationFailure();
     }
 

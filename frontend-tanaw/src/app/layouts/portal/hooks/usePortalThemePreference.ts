@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import toast from "react-hot-toast/headless";
 import { getApiAccountId } from "@/shared/lib/apiClient";
-import { getAccountPreferences, updateAccountPreferences } from "@/shared/services/accountService";
+import { loadAccountPreferences, updateAccountPreferences } from "@/shared/services/accountService";
 import {
   applyThemePreference,
   chooseAuthenticatedThemePreference,
@@ -24,7 +24,7 @@ export function usePortalThemePreference() {
 
   useEffect(() => {
     let disposed = false;
-    void getAccountPreferences()
+    void loadAccountPreferences()
       .then((preferences) => {
         if (disposed || userSelectedThemeRef.current) return;
         const nextTheme = chooseAuthenticatedThemePreference(storedThemeAtMount, preferences.theme);

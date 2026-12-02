@@ -10,7 +10,7 @@ import { StaffReportsTable } from "../components/StaffReportsTable";
 import { StaffTableSkeleton, type StaffTableSkeletonColumn } from "../components/StaffTableSkeleton";
 import { useStaffReports } from "../hooks/useStaffReports";
 import { currentReportingMonth, monthIndexOf } from "../model/reportStatuses";
-import { formatReportingMonth, monthKey, parseMonthKey, reportingMonth, reportingMonthOptions, type ReportingMonth } from "../model/reportingMonth";
+import { formatReportingMonth, monthKey, parseMonthKey, reportingMonth, reportingMonthOptionsFromKeys, type ReportingMonth } from "../model/reportingMonth";
 import {
   consolidateButton,
   draftReportNote,
@@ -27,6 +27,7 @@ import {
   type StaffReportFilters,
   type StaffReportRow,
 } from "../model/staffReports";
+import "../reports.css";
 
 /** The columns of StaffReportsTable, for its loading rows. */
 const STAFF_REPORT_COLUMNS: readonly StaffTableSkeletonColumn[] = [
@@ -66,7 +67,7 @@ export function StaffReportsPage() {
   const visibleRows = filterStaffReportRows(data.rows, filters);
   const filtered = hasStaffReportFilters(filters);
   // Any month from the oldest report up to the newest (at least the current reporting month).
-  const knownMonths = reportingMonthOptions(data.reports, current);
+  const knownMonths = reportingMonthOptionsFromKeys(data.months, current);
 
   const updateParams = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -79,7 +80,7 @@ export function StaffReportsPage() {
   const closeReport = () => updateParams({ report: null });
   const changeFilters = (patch: Partial<StaffReportFilters>) => updateParams(staffReportFilterParams({ ...filters, ...patch }));
   const clearFilters = () => updateParams(staffReportFilterParams(EMPTY_STAFF_REPORT_FILTERS));
-  const ready = !data.isLoading && !data.isError;
+  const ready = !data.isLoading && !data.isFinalLoading && !data.isError;
   const canGenerate = button.enabled && ready;
   // A quiet line under the caption: the month's draft, and why Generate cannot be pressed.
   const hasNote = ready && Boolean(draft || button.reason);

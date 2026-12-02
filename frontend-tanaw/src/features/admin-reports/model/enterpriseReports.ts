@@ -1,28 +1,8 @@
-import {
-  formatShortDate,
-  reportDueDate,
-  reportSentAt,
-  reviewStatus,
-  submissionNote,
-  submissionStatus,
-  type ReviewStatus,
-  type SubmissionStatus,
-} from "@/features/reports/model/reportStatuses";
+import { formatShortDate, reportDueDate, reportSentAt, reviewStatus, submissionNote, submissionStatus, type ReviewStatus, type SubmissionStatus } from "@/features/reports/model/reportStatuses";
 import type { AccountSummary, FinalReport, IntakeReport, MapEnterprise, ReportEnterprise, SystemLog } from "@/shared/types";
 import { getReportDueDay } from "@/shared/utils/reportDueDay";
 
-import {
-  addMonths,
-  minMonth,
-  monthKeyId,
-  monthName,
-  monthOfDate,
-  monthOrdinal,
-  parseTimestamp,
-  periodLabel,
-  reportMonthOf,
-  type MonthKey,
-} from "./reportMonths";
+import { addMonths, minMonth, monthFromKeyId, monthKeyId, monthName, monthOfDate, monthOrdinal, parseTimestamp, periodLabel, reportMonthOf, type MonthKey } from "./reportMonths";
 
 /** One enterprise as the Enterprise Reports page shows it, joined from the report, account and map lists. */
 export type EnterpriseReportProfile = {
@@ -200,9 +180,7 @@ export function buildReportRows(
   today: Date,
   dueDay = getReportDueDay(),
 ): EnterpriseReportRow[] {
-  const rows = profiles
-    .filter((profile) => isRegisteredBy(profile, month))
-    .map((enterprise) => ({ enterprise, entry: buildMonthEntry(enterprise.id, month, reports, reviewers, today, dueDay) }));
+  const rows = profiles.filter((profile) => isRegisteredBy(profile, month)).map((enterprise) => ({ enterprise, entry: buildMonthEntry(enterprise.id, month, reports, reviewers, today, dueDay) }));
   if (allSubmitted(rows)) return rows.sort((left, right) => sentTime(left) - sentTime(right) || byName(left, right));
   return rows.sort((left, right) => SUBMISSION_ORDER[left.entry.submission] - SUBMISSION_ORDER[right.entry.submission] || byName(left, right));
 }
@@ -289,4 +267,28 @@ export function needsAllMonths(months: readonly MonthKey[], focus: MonthKey | nu
   if (!focus) return false;
   const position = months.findIndex((month) => month.year === focus.year && month.monthIndex === focus.monthIndex);
   return position >= HISTORY_PREVIEW_MONTHS;
+}
+
+/**
+ * The reports the page reads: every report of the viewed month from the month's own list (complete,
+ * however many there are), and the other months from the list of all reports, which arrives later
+ * and holds only the newest reports. Before it arrives, only the viewed month is known.
+ */
+export function mergeMonthReports(allReports: readonly IntakeReport[] | undefined, monthReports: readonly IntakeReport[], month: MonthKey): IntakeReport[] {
+  const id = monthKeyId(month);
+  const otherMonths = (allReports ?? []).filter((report) => {
+    const reportMonth = reportMonthOf(report);
+    return !reportMonth || monthKeyId(reportMonth) !== id;
+  });
+  return [...monthReports, ...otherMonths];
+}
+
+/** The earliest month any report covers, from the months that have reports ("2026-10"). */
+export function earliestReportMonth(months: readonly { month: string }[]): MonthKey | null {
+  return months.reduce<MonthKey | null>((first, entry) => minMonth(first, monthFromKeyId(entry.month)), null);
+}
+
+/** Whether a row's reviewer is still loading: only a sent report can have one. */
+export function reviewerPending(entry: Pick<ReportMonthEntry, "report" | "reviewedBy">, reviewersLoading: boolean) {
+  return reviewersLoading && Boolean(entry.report) && !entry.reviewedBy;
 }

@@ -1,5 +1,5 @@
 import { apiClient } from "../lib/apiClient";
-import { apiPaths, type ApiNotification, type ApiSchemas, type ApiVisitorRanking } from "@/contracts/api";
+import { apiPaths, type ApiIntakeReportMonth, type ApiNotification, type ApiSchemas, type ApiVisitorRanking } from "@/contracts/api";
 import type { FinalReport, FinalReportStatus, IntakeReport, MapEnterprise, ReportStatus, VisitorInsightRange, VisitorInsights } from "../types";
 
 export type BackendNotificationSeverity = ApiNotification["severity"];
@@ -23,6 +23,18 @@ export type FinalReportStatusPayload = Omit<ApiSchemas["FinalReportStatusUpdate"
 
 export async function listIntakeReports() {
   const response = await apiClient.get<IntakeReport[]>(apiPaths.intakeReports);
+  return response.data;
+}
+
+/** Every report sent for one reporting month, such as "October 2026", however many there are. */
+export async function listIntakeReportsForPeriod(period: string) {
+  const response = await apiClient.get<IntakeReport[]>(apiPaths.intakeReports, { params: { period } });
+  return response.data;
+}
+
+/** The reporting months that have reports, newest first. */
+export async function listIntakeReportMonths() {
+  const response = await apiClient.get<ApiIntakeReportMonth[]>(apiPaths.intakeReportMonths);
   return response.data;
 }
 

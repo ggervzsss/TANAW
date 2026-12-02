@@ -120,4 +120,19 @@ describe("deployment origin configuration", () => {
       expect(rule?.headers).toContainEqual({ key: "Referrer-Policy", value: "no-referrer" });
     }
   });
+
+  it("caches fingerprinted build files for a year and keeps the app shell uncached", () => {
+    const config = JSON.parse(readFileSync(new URL("../../../vercel.json", import.meta.url), "utf8")) as {
+      headers: VercelHeaderRule[];
+    };
+    const cacheFor = (source: string) => config.headers.find((rule) => rule.source === source)?.headers.find((header) => header.key === "Cache-Control")?.value;
+
+    // Vite names every file under /assets after its content, so a new build never reuses a name.
+    expect(cacheFor("/assets/(.*)")).toBe("public, max-age=31536000, immutable");
+    // Photos and fonts keep their names across builds, so they are only cached for a day.
+    expect(cacheFor("/images/(.*)")).toBe("public, max-age=86400, stale-while-revalidate=604800");
+    expect(cacheFor("/fonts/(.*)")).toBe("public, max-age=86400, stale-while-revalidate=604800");
+    expect(cacheFor("/index.html")).toBe("no-cache, no-store, must-revalidate, private");
+    expect(cacheFor("/")).toBe("no-cache, no-store, must-revalidate, private");
+  });
 });

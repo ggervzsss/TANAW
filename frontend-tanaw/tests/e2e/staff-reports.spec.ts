@@ -27,6 +27,24 @@ function intakeReport(overrides: Record<string, unknown> = {}) {
   };
 }
 
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** Serves the reporting API's month filter and month list from a fixture list, as the backend would. */
+function intakeResponse(url: URL, intake: readonly Record<string, unknown>[]) {
+  if (url.pathname.endsWith("/reports/intake/months")) {
+    const counts = new Map<string, number>();
+    for (const report of intake) counts.set(String(report.period), (counts.get(String(report.period)) ?? 0) + 1);
+    return [...counts]
+      .map(([period, reportCount]) => {
+        const [name, year] = period.split(" ");
+        return { period, month: `${year}-${String(MONTH_NAMES.indexOf(name) + 1).padStart(2, "0")}`, reportCount };
+      })
+      .sort((left, right) => right.month.localeCompare(left.month));
+  }
+  const period = url.searchParams.get("period");
+  return period ? intake.filter((report) => report.period === period) : intake;
+}
+
 async function mockReports(
   page: Page,
   options: { theme?: PortalTheme; now: string; intake?: Record<string, unknown>[]; final?: Record<string, unknown>[]; notifications?: Record<string, unknown>[] },
@@ -44,7 +62,7 @@ async function mockReports(
       state.intake = state.intake.map((report) => (report.id === status[1] ? { ...report, ...request.postDataJSON() } : report));
       return route.fulfill(json(state.intake.find((report) => report.id === status[1])));
     }
-    if (path.endsWith("/reports/intake")) return route.fulfill(json(state.intake));
+    if (path.endsWith("/reports/intake") || path.endsWith("/reports/intake/months")) return route.fulfill(json(intakeResponse(new URL(request.url()), state.intake)));
     if (path.endsWith("/reports/final")) return route.fulfill(json(options.final ?? []));
     if (path.endsWith("/notifications")) return route.fulfill(json(options.notifications ?? []));
     const read = /\/notifications\/([^/]+)$/.exec(path);

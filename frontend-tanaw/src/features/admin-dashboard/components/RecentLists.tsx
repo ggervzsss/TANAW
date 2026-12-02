@@ -1,15 +1,31 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { routes } from "@/app/routers/routes";
 import { useAuthStore } from "@/app/store/authStore";
 import { activityLogsQueryKey } from "@/features/system-logs/hooks/useActivityLogs";
-import { listActivityLogs } from "@/features/system-logs/services/activityLogService";
 import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
-import { listRequests, requestsQueryKey } from "@/shared/services/requests";
+import { requestsQueryKey } from "@/shared/services/requests";
 import { Skeleton, recordStatusTextClass } from "@/shared/ui-kit";
 import { activityTag, latestActivity, latestRequests, requestProgressTone } from "../model/recent";
 import { formatDayAndTime, formatRecentTime } from "../model/time";
+import { RECENT_ROWS, recentActivityQuery, recentRequestsQuery } from "../services/recentLists";
+
+/**
+ * A short list read with its own small query. When the full list is already cached (Activity or
+ * Requests was opened first), it starts from those rows, which hold the newest ones, and refreshes
+ * only if they are stale.
+ */
+function useRecentList<T>(query: { queryKey: QueryKey; queryFn: () => Promise<T[]> }, fullListKey: QueryKey) {
+  const token = useAuthStore((state) => state.token);
+  const queryClient = useQueryClient();
+  return useQuery({
+    ...query,
+    enabled: Boolean(token),
+    initialData: () => queryClient.getQueryData<T[]>(fullListKey),
+    initialDataUpdatedAt: () => queryClient.getQueryState(fullListKey)?.dataUpdatedAt,
+  });
+}
 
 function RecentSection({ titleId, title, description, link, children }: { titleId: string; title: string; description: string; link: ReactNode; children: ReactNode }) {
   return (
@@ -68,10 +84,9 @@ function ListSkeleton({ label, twoLines = false }: { label: string; twoLines?: b
 }
 
 export function RecentActivity() {
-  const token = useAuthStore((state) => state.token);
   const { timeFormat } = useSystemDisplayPreferences();
-  const query = useQuery({ queryKey: activityLogsQueryKey, queryFn: listActivityLogs, enabled: Boolean(token) });
-  const logs = latestActivity(query.data ?? []);
+  const query = useRecentList(recentActivityQuery, activityLogsQueryKey);
+  const logs = latestActivity(query.data ?? [], RECENT_ROWS);
 
   return (
     <RecentSection
@@ -126,10 +141,9 @@ export function RecentActivity() {
 }
 
 export function RecentRequests() {
-  const token = useAuthStore((state) => state.token);
   const { timeFormat } = useSystemDisplayPreferences();
-  const requestsQuery = useQuery({ queryKey: requestsQueryKey, queryFn: listRequests, enabled: Boolean(token) });
-  const requests = latestRequests(requestsQuery.data ?? []);
+  const requestsQuery = useRecentList(recentRequestsQuery, requestsQueryKey);
+  const requests = latestRequests(requestsQuery.data ?? [], RECENT_ROWS);
   const now = new Date();
 
   return (

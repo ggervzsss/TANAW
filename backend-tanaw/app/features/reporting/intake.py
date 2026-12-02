@@ -2,7 +2,7 @@ import json
 from collections.abc import Mapping
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +16,7 @@ from app.features.reporting.errors import (
     InvalidReportWorkflowError,
 )
 from app.features.reporting.models import EnterpriseReportSubmission
+from app.features.reporting.periods import reporting_period_key
 from app.features.reporting.policies import (
     duplicate_report_period_message,
     validate_new_report_submission,
@@ -23,6 +24,7 @@ from app.features.reporting.policies import (
 )
 from app.features.reporting.schemas import (
     DesktopReportSubmissionIngest,
+    IntakeReportMonth,
     IntakeReportSummary,
     ReportDemographicsSummary,
     ReportStatusUpdate,
@@ -133,6 +135,27 @@ async def list_intake_reports(
 
     reports = (await db.scalars(statement)).all()
     return [to_intake_report_summary(report) for report in reports]
+
+
+# A month's reports: one per enterprise plus any resubmissions, far below this in practice.
+PERIOD_REPORT_LIMIT = 5000
+
+
+async def list_intake_report_months(
+    db: AsyncSession, account: Account | None
+) -> list[IntakeReportMonth]:
+    """Every month with at least one report, newest first. Enterprises see only their own."""
+    statement = select(EnterpriseReportSubmission.period, func.count()).group_by(
+        EnterpriseReportSubmission.period
+    )
+    if account is not None and account.role == AccountRole.ENTERPRISE:
+        statement = statement.where(EnterpriseReportSubmission.enterprise_profile_id == account.id)
+    months: list[IntakeReportMonth] = []
+    for period, count in (await db.execute(statement)).tuples():
+        key = reporting_period_key(period)
+        if key is not None:
+            months.append(IntakeReportMonth(period=period, month=key, reportCount=count))
+    return sorted(months, key=lambda item: item.month, reverse=True)
 
 
 async def update_report_status(

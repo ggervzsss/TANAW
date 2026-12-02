@@ -98,4 +98,12 @@ describe("API client authentication failures", () => {
       user: authenticatedUser,
     });
   });
+
+  it("leaves the session alone when a request handles its own 401, like a late session restore", async () => {
+    const error = Object.assign(responseError(401), { config: { skipAuthFailureHandler: true } });
+
+    await expect(requestRejectingWith(error)).rejects.toBe(error);
+
+    expect(useAuthStore.getState()).toMatchObject({ status: "authenticated", token: "valid-session-token", user: authenticatedUser });
+  });
 });

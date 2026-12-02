@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { MapPin } from "lucide-react";
 import { TANAW_LOGO } from "@/shared/constants/branding";
 import { cn } from "@/shared/ui-kit";
@@ -21,15 +21,15 @@ type AuthStageLayoutProps = {
 /**
  * The sign-in and account screens: the San Pedro photo across the stage and, at the right, one
  * full-height pane of frosted glass that holds the form (auth.css). Inside the pane everything is
- * open rows and hairlines; its content fades up row by row once, when the photos are ready.
+ * open rows and hairlines; its content settles in row by row when the screen opens, without
+ * waiting for the photo.
  */
 export function AuthStageLayout({ hero, children, panelClassName, showParticles = false }: AuthStageLayoutProps) {
   const { cursorRef, stageRef } = useAuthStageGlow<HTMLElement>();
-  const [isBackgroundReady, setIsBackgroundReady] = useState(false);
 
   return (
-    <section ref={stageRef} className="tanaw-login-stage tanaw-auth-stage relative min-h-svh w-full bg-(--tanaw-bg) text-(--tanaw-text)" data-auth-background-ready={isBackgroundReady}>
-      <LoginBackground className="absolute inset-0 w-full" onReady={() => setIsBackgroundReady(true)} />
+    <section ref={stageRef} className="tanaw-login-stage tanaw-auth-stage relative min-h-svh w-full bg-(--tanaw-bg) text-(--tanaw-text)">
+      <LoginBackground className="absolute inset-0 w-full" />
       <div className="tanaw-login-color-grade absolute inset-0" aria-hidden="true" />
       <div className="tanaw-login-edge-blur absolute inset-0" aria-hidden="true" />
       <AuthStageGlow cursorRef={cursorRef} />

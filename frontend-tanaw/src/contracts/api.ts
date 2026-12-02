@@ -9,6 +9,7 @@ export const apiPaths = {
   authSession: "/auth/session",
   finalReports: "/operational/reports/final",
   intakeReports: "/operational/reports/intake",
+  intakeReportMonths: "/operational/reports/intake/months",
   notifications: "/operational/notifications",
   requests: "/operational/requests",
   alerts: "/operational/alerts",
@@ -27,6 +28,7 @@ export type ApiAuthUser = ApiSchemas["AuthUser"];
 export type ApiLoginResponse = ApiSchemas["LoginResponse"];
 export type ApiFinalReport = ApiSchemas["FinalReportSummary"];
 export type ApiIntakeReport = ApiSchemas["IntakeReportSummary"];
+export type ApiIntakeReportMonth = ApiSchemas["IntakeReportMonth"];
 export type ApiNotification = ApiSchemas["UserNotificationSummary"];
 export type ApiRequest = ApiSchemas["RequestSummary"];
 export type ApiRequestDetail = ApiSchemas["RequestDetail"];

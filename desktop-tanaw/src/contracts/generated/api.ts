@@ -1288,6 +1288,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/operational/reports/intake/months": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Intake Report Months With Reports
+         * @description The reporting months that have reports, newest first, for choosing a month.
+         */
+        get: operations["list_intake_report_months_with_reports_operational_reports_intake_months_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/operational/reports/intake/{report_id}/status": {
         parameters: {
             query?: never;
@@ -3188,6 +3208,27 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /**
+         * IntakeReportMonth
+         * @description A reporting month that has at least one enterprise report, for month pickers.
+         */
+        IntakeReportMonth: {
+            /**
+             * Month
+             * @description The same month as YYYY-MM.
+             */
+            month: string;
+            /**
+             * Period
+             * @description The reporting month as reports name it, for example October 2026.
+             */
+            period: string;
+            /**
+             * Reportcount
+             * @description Reports sent for the month, resubmissions included.
+             */
+            reportCount: number;
+        };
         /** IntakeReportSummary */
         IntakeReportSummary: {
             attraction: components["schemas"]["AttractionClassification"];
@@ -4673,7 +4714,10 @@ export interface operations {
     };
     list_activity_logs_activity_logs_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description At most this many records, newest first (default and maximum 250). */
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4687,6 +4731,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityLogSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -6560,7 +6613,10 @@ export interface operations {
     };
     list_intake_report_submissions_operational_reports_intake_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only this reporting month, for example October 2026: every report sent for it. Without it, the newest reports of every month. */
+                period?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -6574,6 +6630,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntakeReportSummary"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_intake_report_months_with_reports_operational_reports_intake_months_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeReportMonth"][];
                 };
             };
         };
@@ -6618,6 +6703,8 @@ export interface operations {
             query?: {
                 /** @description Only this enterprise's requests: its enterprise ID or account id. */
                 enterpriseId?: string | null;
+                /** @description At most this many requests, newest first (default and maximum 200). */
+                limit?: number;
             };
             header?: never;
             path?: never;

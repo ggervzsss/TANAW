@@ -29,6 +29,12 @@ import { useTopbarNavFits } from "./hooks/useTopbarNavFits";
 import { getPortalNavigation, getTopbarEntries } from "./portalNavigationModel";
 import "./portal-topbar-glass.css";
 
+/** The topbar's building artwork, cropped to the band it can show and compressed (public/images). */
+const TOPBAR_ARTWORK: Record<ResolvedTheme, string> = {
+  light: "/images/optimized/it-topbar-building.webp",
+  dark: "/images/optimized/it-topbar-building-night.webp",
+};
+
 /** IT has no map: a camera pop-up opens the enterprise's page in Enterprises instead. */
 function itCameraAlertLink(alert: LiveAlert) {
   return alert.enterpriseId ? `${routes.it.enterprises}/${encodeURIComponent(alert.enterpriseId)}` : routes.it.enterprises;
@@ -190,6 +196,11 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
   const topbarItems = useMemo(() => getTopbarEntries(role, navigation), [navigation, role]);
   const navigationBadges = useNavigationBadges(role);
 
+  // Only the active theme's artwork is requested; the other joins it the first time the theme
+  // changes, so later switches crossfade at once. Until it loads, the gradient shows.
+  const [artworkShown, setArtworkShown] = useState<ResolvedTheme[]>(() => [resolvedTheme]);
+  if (!artworkShown.includes(resolvedTheme)) setArtworkShown([...artworkShown, resolvedTheme]);
+
   const isDarkTopbar = resolvedTheme === "dark";
   const topbarThemeClasses = getPortalTopbarThemeClasses(resolvedTheme);
   const topbarIconButton = isDarkTopbar
@@ -213,12 +224,12 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
           <div
             data-topbar-image="day"
             className={`absolute inset-0 bg-cover bg-center mix-blend-screen transition-opacity duration-350 motion-reduce:transition-none ${topbarThemeClasses.imageTreatment} ${topbarThemeClasses.dayImage}`}
-            style={{ backgroundImage: "url('/images/it-topbar-building.png')" }}
+            style={artworkShown.includes("light") ? { backgroundImage: `url('${TOPBAR_ARTWORK.light}')` } : undefined}
           />
           <div
             data-topbar-image="night"
             className={`absolute inset-0 bg-cover bg-center mix-blend-screen transition-opacity duration-350 motion-reduce:transition-none ${topbarThemeClasses.imageTreatment} ${topbarThemeClasses.nightImage}`}
-            style={{ backgroundImage: "url('/images/it-topbar-building-night.png')" }}
+            style={artworkShown.includes("dark") ? { backgroundImage: `url('${TOPBAR_ARTWORK.dark}')` } : undefined}
           />
         </div>
         <div className={`pointer-events-none absolute inset-0 ${topbarThemeClasses.overlay}`} />

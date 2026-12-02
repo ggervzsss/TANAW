@@ -69,7 +69,7 @@ async function signInAsStaff(page: Page) {
   await page.route("**/operational/reports/intake", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
   await page.route("**/operational/reports/enterprises", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
   await page.route("**/operational/notifications", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
-  await page.route("**/activity-logs", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+  await page.route(/\/activity-logs(\?.*)?$/, (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
   await page.goto("/login");
   await page.getByLabel("Email", { exact: true }).fill(staffUser.email);
   await page.getByLabel("Password", { exact: true }).fill("UI verification passphrase 2026");
@@ -82,13 +82,18 @@ test("uses the night topbar, keyboard month filter, and wide report preview", as
 
   const topbar = page.locator('[data-topbar-theme="dark"]');
   await expect(topbar).toBeVisible();
-  await expect(page.locator('[style*="it-topbar-building-night.png"]')).toBeVisible();
+  // Only the active theme's artwork is requested on landing.
+  await expect(page.locator('[style*="optimized/it-topbar-building-night.webp"]')).toHaveCount(1);
+  await expect(page.locator('[style*="optimized/it-topbar-building.webp"]')).toHaveCount(0);
   await page.getByRole("button", { name: "Open account menu" }).click();
   await page.getByRole("button", { name: "General Settings" }).click();
   await page.getByRole("button", { name: "Appearance" }).click();
   await page.getByRole("radio", { name: "Light Mode" }).click();
   await expect(page.locator('[data-topbar-theme="light"]')).toBeVisible();
-  await expect(page.locator('[style*="it-topbar-building.png"]')).toBeVisible();
+  await expect(page.locator('[style*="optimized/it-topbar-building.webp"]')).toHaveCount(1);
+  // The day artwork fades in over the gradient (a soft layer, never fully opaque) and the night one out.
+  await expect(page.locator('[data-topbar-image="day"]')).not.toHaveCSS("opacity", "0");
+  await expect(page.locator('[data-topbar-image="night"]')).toHaveCSS("opacity", "0");
   await page.getByRole("radio", { name: "Dark Mode" }).click();
 
   await page.goto("/staff/batch-reports");

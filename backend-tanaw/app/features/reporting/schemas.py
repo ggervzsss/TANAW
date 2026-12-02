@@ -123,6 +123,18 @@ class IntakeReportSummary(BaseModel):
     demographics: ReportDemographicsSummary | None = None
 
 
+class IntakeReportMonth(BaseModel):
+    """A reporting month that has at least one enterprise report, for month pickers."""
+
+    period: str = Field(
+        description="The reporting month as reports name it, for example October 2026."
+    )
+    month: str = Field(description="The same month as YYYY-MM.")
+    reportCount: int = Field(
+        ge=1, description="Reports sent for the month, resubmissions included."
+    )
+
+
 FinalReportArchivedFromStatus = Literal["Draft", "Finalized"]
 FinalReportStatus = Literal["Draft", "Finalized", "Archived"]
 OperationalAlertUrgency = Literal["Normal", "Important", "Urgent"]

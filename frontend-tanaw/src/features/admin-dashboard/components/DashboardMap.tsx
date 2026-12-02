@@ -8,6 +8,7 @@ import type { MapEnterprise } from "@/shared/types";
 import { barangayKey, barangayLeaders, enterprisesInBarangay, pinAriaLabel, visiblePins } from "../model/mapPins";
 import { MapAlerts } from "./MapAlerts";
 import { MapLegend } from "./MapLegend";
+import "@/features/mapview/map-styles";
 
 const MAP_LABELS_PREFERENCE = "tanaw-admin-map-labels";
 

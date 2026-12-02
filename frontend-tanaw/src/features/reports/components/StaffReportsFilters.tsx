@@ -4,6 +4,7 @@ import { SearchField, Select, cn } from "@/shared/ui-kit";
 import { usePhoneWidth } from "../hooks/usePhoneWidth";
 import type { StaffReportFilters, StaffReportRow } from "../model/staffReports";
 import { activeStaffReportFilterCount, staffReportFilterOptions, staffReportFiltersButtonLabel } from "../model/staffReports";
+import "../reports.css";
 
 type StaffReportsFiltersProps = {
   rows: readonly StaffReportRow[];

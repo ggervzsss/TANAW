@@ -138,9 +138,21 @@ async function openEnterpriseReports(page: Page, path = "/admin/reports", theme:
   await page.clock.setFixedTime(new Date("2026-11-24T10:00:00+08:00"));
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.route("**/operational/**", (route) => {
-    const pathname = new URL(route.request().url()).pathname;
+    const url = new URL(route.request().url());
+    const pathname = url.pathname;
     if (pathname.endsWith("/reports/enterprises")) return route.fulfill(json(enterprises));
-    if (pathname.endsWith("/reports/intake")) return route.fulfill(json(reports));
+    // The month's table reads `?period=October 2026`; other months come from the list of all reports.
+    if (pathname.endsWith("/reports/intake/months")) {
+      const months = [...new Set(reports.map((report) => report.period))].map((period) => {
+        const monthIndex = MONTHS.indexOf(period.split(" ")[0]);
+        return { period, month: `2026-${String(monthIndex + 1).padStart(2, "0")}`, reportCount: reports.filter((report) => report.period === period).length };
+      });
+      return route.fulfill(json(months.sort((left, right) => right.month.localeCompare(left.month))));
+    }
+    if (pathname.endsWith("/reports/intake")) {
+      const period = url.searchParams.get("period");
+      return route.fulfill(json(period ? reports.filter((report) => report.period === period) : reports));
+    }
     if (pathname.endsWith("/reports/final")) return route.fulfill(json(finalReports));
     if (pathname.endsWith("/map-enterprises")) return route.fulfill(json(mapEnterprises));
     return route.fulfill(json([]));

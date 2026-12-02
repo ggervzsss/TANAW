@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 
 const webPortals = [
   { role: "it", path: "/it/requests", label: "IT Portal" },
@@ -40,7 +40,7 @@ async function mockAuthenticatedPortal(page: Page, role: WebPortalRole, onLogout
   await page.route("**/auth/preferences", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ theme: "dark" }) }));
   await page.route("**/operational/alerts", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
   await page.route("**/operational/notifications", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
-  await page.route("**/activity-logs", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+  await page.route(/\/activity-logs(\?.*)?$/, (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
 }
 
 for (const portal of webPortals) {
@@ -113,9 +113,73 @@ test("synchronizes a server-rejected authenticated session to another browser ta
   await secondTab.goto("/admin/requests");
   await expect(secondTab.getByRole("heading", { name: "Requests", exact: true })).toBeVisible();
 
-  await page.route("**/auth/me", (route) => route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ detail: "Session revoked" }) }));
+  // The server accepts the session restore but rejects the next signed-in read, as it would right
+  // after revoking the session (the profile itself now comes with the restore, not from /auth/me).
+  const revoked = (route: Route) => route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ detail: "Session revoked" }) });
+  await page.route("**/auth/me", revoked);
+  await page.route("**/auth/preferences", revoked);
   await page.reload();
 
   await expect(page).toHaveURL(/\/login$/);
   await expect(secondTab).toHaveURL(/\/login$/);
+});
+
+test("keeps sign-in usable while the session check is slow, and a late 401 cannot undo the new sign-in", async ({ page }) => {
+  const user = createPortalUser("admin");
+  let answerRestore: () => void = () => undefined;
+  const restoreHeld = new Promise<void>((resolve) => {
+    answerRestore = resolve;
+  });
+  await mockAuthenticatedPortal(page, "admin", () => undefined);
+  // Registered after the portal mocks, so it wins: the check hangs, then answers 401.
+  await page.route("**/auth/session", async (route) => {
+    await restoreHeld;
+    await route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ detail: "Not authenticated" }) }).catch(() => undefined);
+  });
+  await page.route("**/auth/login", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ token: "admin-new-token", user }) }));
+  await page.route("**/operational/**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "[]" }));
+
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByLabel("Email", { exact: true }).fill(user.email);
+  await page.getByLabel("Password", { exact: true }).fill("Session ordering passphrase 2026");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/admin\/dashboard$/);
+
+  answerRestore();
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(/\/admin\/dashboard$/);
+  await expect(page.locator("[data-portal-role-label]")).toHaveText("Admin Portal");
+});
+
+test("keeps a protected deep link behind the guard while the session check is pending", async ({ page }) => {
+  let answerRestore: () => void = () => undefined;
+  const restoreHeld = new Promise<void>((resolve) => {
+    answerRestore = resolve;
+  });
+  const privateRequests: string[] = [];
+  await mockAuthenticatedPortal(page, "admin", () => undefined);
+  await page.route("**/auth/session", async (route) => {
+    await restoreHeld;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ token: "admin-session-token", user: createPortalUser("admin") }) });
+  });
+  await page.route("**/operational/**", (route) => {
+    privateRequests.push(route.request().url());
+    return route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+  });
+
+  await page.goto("/admin/requests");
+  await expect(page.getByText("Restoring your TANAW session...")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Requests", exact: true })).toHaveCount(0);
+  expect(privateRequests).toEqual([]);
+
+  answerRestore();
+  await expect(page.getByRole("heading", { name: "Requests", exact: true })).toBeVisible();
+});
+
+test("shows the sign-in form at once when the session check fails", async ({ page }) => {
+  await page.route("**/auth/session", (route) => route.abort());
+  await page.goto("/login");
+  await expect(page.getByLabel("Email", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
 });

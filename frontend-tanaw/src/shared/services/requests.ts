@@ -140,3 +140,9 @@ function getBlobMediaType(value: string | undefined) {
 function safeTimestamp(value: number) {
   return Number.isFinite(value) ? value : 0;
 }
+
+/** The newest `limit` requests (by when they were sent), for short lists such as the Admin Dashboard's. */
+export async function listLatestRequests(limit: number) {
+  const response = await apiClient.get<Request[]>(apiPaths.requests, { params: { limit } });
+  return response.data;
+}

@@ -49,6 +49,7 @@ from app.features.requests.service import (
 router = APIRouter(prefix="/operational", tags=["requests"])
 
 REQUEST_SOURCE_TYPE = "request"
+MAX_REQUEST_SUMMARIES = 200
 ReaderAccount = Annotated[Account, Depends(require_roles({"admin", "it", "enterprise"}))]
 ConversationAccount = Annotated[Account, Depends(require_roles({"it", "enterprise"}))]
 EnterpriseAccount = Annotated[Account, Depends(require_roles({"enterprise"}))]
@@ -161,8 +162,16 @@ async def list_request_summaries(
             description="Only this enterprise's requests: its enterprise ID or account id.",
         ),
     ] = None,
+    limit: Annotated[
+        int,
+        Query(
+            ge=1,
+            le=MAX_REQUEST_SUMMARIES,
+            description="At most this many requests, newest first (default and maximum 200).",
+        ),
+    ] = MAX_REQUEST_SUMMARIES,
 ) -> list[RequestSummary]:
-    return await list_requests(db, account, enterprise_id=enterprise_id)
+    return await list_requests(db, account, limit, enterprise_id=enterprise_id)
 
 
 @router.get("/requests/{request_id}", response_model=RequestDetail)

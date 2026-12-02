@@ -3,8 +3,15 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import toast from "react-hot-toast/headless";
 import { useAuthStore } from "@/app/store/authStore";
-import { operationalFinalReportsQueryKey, operationalReportsQueryKey, useOperationalFinalReports, useOperationalReports } from "@/app/hooks/useOperationalSync";
+import {
+  operationalFinalReportsQueryKey,
+  operationalPeriodReportsQueryKey,
+  operationalReportMonthsQueryKey,
+  operationalReportsQueryKey,
+  useOperationalFinalReports,
+} from "@/app/hooks/useOperationalSync";
 import { createFinalReport, listReportEnterprises, notifyEnterprise, updateIntakeReportStatus } from "@/shared/services/reporting";
+import { listIntakeReportMonths, listIntakeReportsForPeriod } from "@/shared/services/operationalSync";
 import type { FinalReport, IntakeReport, ReportEnterprise } from "@/shared/types";
 import { formatShortDate, reportDueDate } from "../model/reportStatuses";
 import { formatReportingMonth, type ReportingMonth } from "../model/reportingMonth";
@@ -14,6 +21,7 @@ import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPre
 const EMPTY_ENTERPRISES: ReportEnterprise[] = [];
 const EMPTY_REPORTS: IntakeReport[] = [];
 const EMPTY_FINAL_REPORTS: FinalReport[] = [];
+const EMPTY_MONTHS: { month: string }[] = [];
 
 export const reportEnterprisesQueryKey = ["report-enterprises"];
 
@@ -27,13 +35,18 @@ export function apiErrorMessage(error: unknown, fallback: string) {
 
 /**
  * Enterprise reports for one month, with the accept, reminder and generate actions, and the month's
- * consolidated report (a Draft or the final report) if there is one.
+ * consolidated report (a Draft or the final report) if there is one. Only the chosen month's reports
+ * are loaded (every one of them), and the months that have reports fill the month picker.
  */
 export function useStaffReports(month: ReportingMonth, today: Date) {
   const queryClient = useQueryClient();
+  const token = useAuthStore((state) => state.token);
   const preparedBy = useAuthStore((state) => state.user?.displayName) ?? "LGU Staff";
+  const monthLabel = formatReportingMonth(month);
+  const periodKey = operationalPeriodReportsQueryKey(monthLabel);
   const enterprisesQuery = useQuery({ queryKey: reportEnterprisesQueryKey, queryFn: listReportEnterprises });
-  const reportsQuery = useOperationalReports();
+  const reportsQuery = useQuery({ queryKey: periodKey, queryFn: () => listIntakeReportsForPeriod(monthLabel), enabled: Boolean(token) });
+  const monthsQuery = useQuery({ queryKey: operationalReportMonthsQueryKey, queryFn: listIntakeReportMonths, enabled: Boolean(token) });
   const finalReportsQuery = useOperationalFinalReports();
   const enterprises = enterprisesQuery.data ?? EMPTY_ENTERPRISES;
   const reports = reportsQuery.data ?? EMPTY_REPORTS;
@@ -42,12 +55,15 @@ export function useStaffReports(month: ReportingMonth, today: Date) {
   const rows = useMemo(() => staffReportRows(enterprises, reports, month, today, reportDueDay), [enterprises, reports, month, today, reportDueDay]);
   const progress = useMemo(() => staffReportsProgress(rows), [rows]);
   const [remindedIds, setRemindedIds] = useState<ReadonlySet<string>>(() => new Set());
-  const monthLabel = formatReportingMonth(month);
+  // A change shows at once in this month's list and in the all-months list other pages keep.
+  const patchReports = (update: (reports: IntakeReport[]) => IntakeReport[]) => {
+    for (const key of [periodKey, operationalReportsQueryKey]) queryClient.setQueryData<IntakeReport[]>(key, (current) => (current ? update(current) : current));
+  };
 
   const accept = useMutation({
     mutationFn: (report: IntakeReport) => updateIntakeReportStatus(report.id, { status: "Ready to Consolidate", remarks: "Accepted for consolidation." }),
     onSuccess: (updated) => {
-      queryClient.setQueryData<IntakeReport[]>(operationalReportsQueryKey, (current = []) => current.map((report) => (report.id === updated.id ? updated : report)));
+      patchReports((current) => current.map((report) => (report.id === updated.id ? updated : report)));
       void queryClient.invalidateQueries({ queryKey: operationalReportsQueryKey });
       toast.success(`${updated.enterprise}'s report was accepted.`);
     },
@@ -61,7 +77,7 @@ export function useStaffReports(month: ReportingMonth, today: Date) {
     onMutate: () => ({ hadDraft: consolidatedReport?.status === "Draft" }),
     onSuccess: (finalReport, _, context) => {
       const sourceIds = new Set(finalReport.sources.map((source) => source.id));
-      queryClient.setQueryData<IntakeReport[]>(operationalReportsQueryKey, (current) => current?.map((report) => (sourceIds.has(report.id) ? { ...report, status: "Consolidated" } : report)));
+      patchReports((current) => current.map((report) => (sourceIds.has(report.id) ? { ...report, status: "Consolidated" } : report)));
       queryClient.setQueryData<FinalReport[]>(operationalFinalReportsQueryKey, (current) => (current ? [finalReport, ...current.filter((report) => report.id !== finalReport.id)] : current));
       void queryClient.invalidateQueries({ queryKey: operationalReportsQueryKey });
       void queryClient.invalidateQueries({ queryKey: operationalFinalReportsQueryKey });
@@ -101,7 +117,11 @@ export function useStaffReports(month: ReportingMonth, today: Date) {
     rows,
     progress,
     consolidatedReport,
-    isLoading: enterprisesQuery.isLoading || reportsQuery.isLoading || finalReportsQuery.isLoading,
+    months: monthsQuery.data ?? EMPTY_MONTHS,
+    /** The table can show once the enterprises and this month's reports are in. */
+    isLoading: enterprisesQuery.isLoading || reportsQuery.isLoading,
+    /** Generating waits for the month's consolidated report, so it never starts a second one. */
+    isFinalLoading: finalReportsQuery.isLoading,
     isError: enterprisesQuery.isError || reportsQuery.isError || finalReportsQuery.isError,
     accept,
     generate,

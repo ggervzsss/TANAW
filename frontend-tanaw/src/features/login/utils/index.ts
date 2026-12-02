@@ -1,1 +1,1 @@
-export { preloadLoginBackgroundImages, SAN_PEDRO_GATEWAY_IMAGE, SAN_PEDRO_GATEWAY_NIGHT_IMAGE } from "./loginAssets";
+export { LOGIN_PHOTOS, NARROW_STAGE_MEDIA } from "./loginAssets";

@@ -1,62 +1,46 @@
-import { useRef, useState, type SyntheticEvent } from "react";
-import { SAN_PEDRO_GATEWAY_IMAGE, SAN_PEDRO_GATEWAY_NIGHT_IMAGE } from "../utils/loginAssets";
+import { useState } from "react";
+import type { ResolvedTheme } from "@/shared/utils/theme";
+import { useDocumentTheme } from "../hooks/useDocumentTheme";
+import { LOGIN_PHOTOS, NARROW_STAGE_MEDIA } from "../utils/loginAssets";
 
 type LoginBackgroundProps = {
   className?: string;
-  onReady: () => void;
 };
 
-export function LoginBackground({ className = "", onReady }: LoginBackgroundProps) {
-  const [isReady, setIsReady] = useState(false);
-  const hasSignaledReady = useRef(false);
-  const preparedThemes = useRef(new Set<string>());
+/**
+ * The stage photo. Only the active theme's photo is requested; the other is requested the first
+ * time the theme changes, then both stay so later switches crossfade at once. Each photo fades in
+ * on its own when it loads. Nothing else on the stage waits for it.
+ */
+export function LoginBackground({ className = "" }: LoginBackgroundProps) {
+  const theme = useDocumentTheme();
+  const [requested, setRequested] = useState<ResolvedTheme[]>(() => [theme]);
+  const [loaded, setLoaded] = useState<ResolvedTheme[]>([]);
+  if (!requested.includes(theme)) setRequested([...requested, theme]);
 
-  const handleLoad = async (event: SyntheticEvent<HTMLImageElement>) => {
-    const image = event.currentTarget;
-    await image.decode().catch(() => undefined);
-    markThemePrepared(image.dataset.authBackgroundTheme);
-  };
-
-  const handleError = (event: SyntheticEvent<HTMLImageElement>) => {
-    markThemePrepared(event.currentTarget.dataset.authBackgroundTheme);
-  };
-
-  const markThemePrepared = (theme: string | undefined) => {
-    if (theme) preparedThemes.current.add(theme);
-    if (preparedThemes.current.size === 2) markReady();
-  };
-
-  const markReady = () => {
-    if (hasSignaledReady.current) return;
-    hasSignaledReady.current = true;
-    setIsReady(true);
-    onReady();
-  };
+  const markLoaded = (photo: ResolvedTheme) => setLoaded((current) => (current.includes(photo) ? current : [...current, photo]));
 
   return (
-    <div className={`tanaw-login-photo ${className}`} data-ready={isReady} aria-hidden="true">
-      <img
-        src={SAN_PEDRO_GATEWAY_IMAGE}
-        alt=""
-        className="tanaw-login-photo__image tanaw-login-photo__image--day"
-        data-auth-background-theme="light"
-        decoding="sync"
-        fetchPriority="high"
-        loading="eager"
-        onLoad={handleLoad}
-        onError={handleError}
-      />
-      <img
-        src={SAN_PEDRO_GATEWAY_NIGHT_IMAGE}
-        alt=""
-        className="tanaw-login-photo__image tanaw-login-photo__image--night"
-        data-auth-background-theme="dark"
-        decoding="sync"
-        fetchPriority="high"
-        loading="eager"
-        onLoad={handleLoad}
-        onError={handleError}
-      />
+    <div className={`tanaw-login-photo ${className}`} data-ready={loaded.includes(theme)} aria-hidden="true">
+      {requested.map((photo) => {
+        const { src, narrowSrc } = LOGIN_PHOTOS[photo];
+        return (
+          <picture key={photo}>
+            {narrowSrc && <source media={NARROW_STAGE_MEDIA} srcSet={narrowSrc} type="image/webp" />}
+            <img
+              src={src}
+              alt=""
+              className={`tanaw-login-photo__image tanaw-login-photo__image--${photo === "dark" ? "night" : "day"}`}
+              data-auth-background-theme={photo}
+              data-loaded={loaded.includes(photo)}
+              decoding="async"
+              fetchPriority={photo === theme ? "high" : "low"}
+              loading="eager"
+              onLoad={() => markLoaded(photo)}
+            />
+          </picture>
+        );
+      })}
     </div>
   );
 }

@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { routes } from "@/app/routers/routes";
 import { isRoleSettingsPath } from "@/app/routers/roleRoutes";
-import { scheduleAuthorizedRoutePreload } from "@/app/routers/routeModules";
 import { useAuthStore } from "@/app/store/authStore";
 import { PageHeaderProvider } from "@/shared/components/layout";
 import { usePageEnter } from "@/shared/ui-kit/lib/page-enter";
@@ -60,11 +59,16 @@ export function AccountLayout({ role }: AccountLayoutProps) {
   usePageEnter(mainRef, isSettings ? "settings" : pathname, { rise: isSettings ? 0 : 4 });
   const scrollStateKey = useMemo(() => createPageStateKey({ portal: "web", role: user?.role ?? role, userId: user?.id ?? "anonymous" }, pathname, "scroll"), [pathname, role, user?.id, user?.role]);
 
+  const userReceivedAt = useAuthStore((state) => state.userReceivedAt);
+  // Sign-in and session restore already return the user, so the profile read starts from that and
+  // asks the server again only once it is older than the usual minute.
   const currentUserQuery = useQuery({
     queryKey: [...currentUserQueryKey, token],
     queryFn: getCurrentUser,
     enabled: Boolean(token),
     staleTime: 60_000,
+    initialData: user ?? undefined,
+    initialDataUpdatedAt: userReceivedAt ?? 0,
   });
 
   useEffect(() => {
@@ -72,8 +76,6 @@ export function AccountLayout({ role }: AccountLayoutProps) {
       updateUser(currentUserQuery.data);
     }
   }, [currentUserQuery.data, updateUser]);
-
-  useEffect(() => scheduleAuthorizedRoutePreload(role, pathname), [pathname, role]);
 
   useEffect(() => {
     if (currentUserQuery.isError) {

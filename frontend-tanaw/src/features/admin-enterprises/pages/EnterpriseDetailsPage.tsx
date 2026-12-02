@@ -1,5 +1,5 @@
 import { ChevronRight, SearchX, TriangleAlert } from "lucide-react";
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useOperationalReports, useVisitorInsights, useVisitorRanking } from "@/app/hooks/useOperationalSync";
 import { routes } from "@/app/routers/routes";
@@ -28,7 +28,8 @@ import { busiestDay, busiestHour, dailyTrend, formatCount, hourlyTrend, monthlyT
 import { readVisitorRanking } from "@/features/admin-dashboard/model/mostVisited";
 import { EnterprisePhoto } from "../components/EnterprisePhoto";
 import { HoursAndClosures, HoursAndClosuresSkeleton } from "../components/HoursAndClosures";
-import { TrendChart } from "../components/TrendChart";
+import { TrendChart, TrendPlotSkeleton } from "../components/TrendChart";
+import { loadTrendChartPlot } from "../components/trendChartPlot";
 import "../adminEnterprises.css";
 
 const PERIOD_LABELS: Record<TrendPeriod, string> = { hourly: "Hourly", daily: "Daily", monthly: "Monthly" };
@@ -142,6 +143,10 @@ function EnterpriseDetails({ row, now, back }: { row: EnterpriseRow; now: Date; 
   const ranking = useVisitorRanking({ start: range.start, end: range.end }, !live);
   const rankingData = useMemo(() => readVisitorRanking(ranking.data), [ranking.data]);
   const reports = useOperationalReports();
+  // Fetch the chart library alongside the trend data, not after it.
+  useEffect(() => {
+    void loadTrendChartPlot();
+  }, []);
 
   const hourly = useMemo(() => (history && oneDay ? hourlyTrend(insights.data, trendTitle("hourly", range, today)) : null), [history, oneDay, insights.data, range, today]);
   const daily = useMemo(() => (history && !oneDay ? dailyTrend(insights.data, history) : null), [history, oneDay, insights.data]);
@@ -278,17 +283,7 @@ function TrendSkeleton({ label }: { label?: string }) {
   return (
     <div role={label ? "status" : undefined} aria-label={label} className="mt-4">
       <span aria-hidden="true" className="block h-5.25" />
-      <div className="relative grid h-65 grid-rows-4">
-        {[0, 1, 2, 3].map((index) => (
-          <span key={index} aria-hidden="true" className="border-t border-(--tanaw-chart-grid)" />
-        ))}
-        <Skeleton className="absolute right-2 bottom-7 left-14 h-[58%] rounded-t-tanaw-md rounded-b-none" />
-        <span aria-hidden="true" className="absolute right-2 bottom-0 left-14 flex justify-between">
-          {[0, 1, 2, 3, 4, 5].map((index) => (
-            <Skeleton key={index} className="h-3 w-8" />
-          ))}
-        </span>
-      </div>
+      <TrendPlotSkeleton />
     </div>
   );
 }

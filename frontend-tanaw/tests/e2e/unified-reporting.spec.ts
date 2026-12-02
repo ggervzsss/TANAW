@@ -4,6 +4,24 @@ import { expect, test } from "@playwright/test";
 // Report due dates and "Submitted Nov 2" are local calendar days in San Pedro, Laguna.
 test.use({ timezoneId: "Asia/Manila" });
 
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** Serves the reporting API's month filter and month list from a fixture list, as the backend would. */
+function intakeResponse(url: URL, intake: readonly Record<string, unknown>[]) {
+  if (url.pathname.endsWith("/reports/intake/months")) {
+    const counts = new Map<string, number>();
+    for (const report of intake) counts.set(String(report.period), (counts.get(String(report.period)) ?? 0) + 1);
+    return [...counts]
+      .map(([period, reportCount]) => {
+        const [name, year] = period.split(" ");
+        return { period, month: `${year}-${String(MONTH_NAMES.indexOf(name) + 1).padStart(2, "0")}`, reportCount };
+      })
+      .sort((left, right) => right.month.localeCompare(left.month));
+  }
+  const period = url.searchParams.get("period");
+  return period ? intake.filter((report) => report.period === period) : intake;
+}
+
 test("Staff reviews, accepts and consolidates the frozen Open Space establishment report once", async ({ page }, testInfo) => {
   test.setTimeout(60_000);
   const saved = JSON.parse(readFileSync(new URL("../../../desktop-tanaw/ml-service/tests/fixtures/reports/open-space-establishment-report.json", import.meta.url), "utf8"));
@@ -82,7 +100,7 @@ test("Staff reviews, accepts and consolidates the frozen Open Space establishmen
       intake = { ...intake, ...route.request().postDataJSON() };
       return route.fulfill({ json: intake });
     }
-    if (path.endsWith("/reports/intake")) return route.fulfill({ json: [intake] });
+    if (path.endsWith("/reports/intake") || path.endsWith("/reports/intake/months")) return route.fulfill({ json: intakeResponse(new URL(route.request().url()), [intake]) });
     if (path.endsWith("/reports/final") && route.request().method() === "POST") {
       expect(route.request().postDataJSON()).toEqual({ reportIds: ["source-one"], preparedBy: "Staff Reviewer", period: "October 2026" });
       generations += 1;

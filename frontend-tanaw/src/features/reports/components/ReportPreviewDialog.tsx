@@ -1,6 +1,7 @@
 import { Download, Printer } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, Dialog } from "@/shared/ui-kit";
+import "../reports.css";
 
 type ReportPreviewDialogProps = {
   title: string;

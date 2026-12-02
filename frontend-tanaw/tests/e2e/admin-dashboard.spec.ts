@@ -149,7 +149,8 @@ async function mockRecentData(page: Page) {
     updated: false,
     ...overrides,
   });
-  await page.route("**/operational/requests", (route) =>
+  // The dashboard asks for its newest requests only (?limit=…).
+  await page.route(/\/operational\/requests(\?.*)?$/, (route) =>
     route.fulfill(
       json([
         request({ id: "request-1", code: "REQ-000001", title: "Entrance camera keeps disconnecting", status: "In Progress", createdAt: daysAgo(3).toISOString(), updatedAt: daysAgo(1).toISOString() }),

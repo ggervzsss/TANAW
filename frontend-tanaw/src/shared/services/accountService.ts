@@ -1,9 +1,18 @@
 import { queryKeys } from "../constants/queryKeys";
 import { apiClient, getApiAccountId } from "../lib/apiClient";
+import { queryClient } from "../lib/queryClient";
 import type { AccountSummary, AuthUser } from "../types";
 
 export const currentUserQueryKey = queryKeys.currentUser;
 export const accountPreferencesQueryKey = ["account-preferences"] as const;
+
+/** The signed-in account's preferences entry in the query cache. */
+export function accountPreferencesKey(accountId: string | undefined) {
+  return [...accountPreferencesQueryKey, accountId ?? "anonymous"] as const;
+}
+
+/** Saved preferences are read again after this long; until then every reader shares one answer. */
+const ACCOUNT_PREFERENCES_FRESH_MS = 30_000;
 
 export type AccountPreferences = {
   theme: "light" | "dark" | "system";
@@ -41,6 +50,18 @@ export async function getAccountPreferences() {
   return normalizeAccountPreferences(response.data);
 }
 
+/**
+ * The account's preferences through one shared, account-scoped query: the theme and the display
+ * settings ask at the same time on sign-in, and they share a single request.
+ */
+export function loadAccountPreferences() {
+  return queryClient.fetchQuery({
+    queryKey: accountPreferencesKey(getApiAccountId()),
+    queryFn: getAccountPreferences,
+    staleTime: ACCOUNT_PREFERENCES_FRESH_MS,
+  });
+}
+
 // The API merges partial updates into one account record. Send theme and display changes in order.
 let preferenceWrites = Promise.resolve();
 
@@ -49,7 +70,10 @@ export function updateAccountPreferences(preferences: Partial<AccountPreferences
   const write = preferenceWrites.then(async () => {
     if (!accountId || getApiAccountId() !== accountId) throw new Error("Account changed before preferences could be saved.");
     const response = await apiClient.patch<AccountPreferences>("/auth/preferences", preferences);
-    return normalizeAccountPreferences(response.data);
+    const saved = normalizeAccountPreferences(response.data);
+    // The next reader sees what the server saved rather than the answer from before the change.
+    if (getApiAccountId() === accountId) queryClient.setQueryData(accountPreferencesKey(accountId), saved);
+    return saved;
   });
   preferenceWrites = write.then(() => undefined, () => undefined);
   return write;

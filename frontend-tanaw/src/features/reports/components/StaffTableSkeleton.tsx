@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Skeleton, cn } from "@/shared/ui-kit";
+import "../reports.css";
 
 /** One column of the table that is loading, as its header declares it. */
 export type StaffTableSkeletonColumn = {

@@ -12,6 +12,11 @@ import {
 
 export const operationalReportsQueryKey = ["operational", "reports", "intake"];
 export const operationalFinalReportsQueryKey = ["operational", "reports", "final"];
+/** One month's reports. Starts with the reports key, so realtime refreshes reach it too. */
+export function operationalPeriodReportsQueryKey(period: string) {
+  return [...operationalReportsQueryKey, "period", period];
+}
+export const operationalReportMonthsQueryKey = [...operationalReportsQueryKey, "months"];
 export const operationalMapEnterprisesQueryKey = ["operational", "map-enterprises"];
 export const operationalNotificationsQueryKey = ["operational", "notifications"];
 export const visitorInsightsQueryKey = ["operational", "visitor-insights"];

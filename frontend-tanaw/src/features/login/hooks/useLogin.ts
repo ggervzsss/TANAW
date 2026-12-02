@@ -6,6 +6,7 @@ import toast from "react-hot-toast/headless";
 import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/app/store/authStore";
 import { getRoleDashboardPath } from "@/app/routers/roleRoutes";
+import { supersedeSessionRestore } from "@/app/session/sessionRestore";
 import { isTwoFactorLoginChallenge, loginService, verifyTwoFactorLogin, type LoginServiceResponse } from "../services";
 
 type PendingTwoFactor = { challengeToken: string; rememberMe: boolean };
@@ -25,6 +26,7 @@ export function useLogin() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const setSession = useAuthStore((state) => state.setSession);
+  const markAnonymous = useAuthStore((state) => state.markAnonymous);
   const [lockoutSeconds, setLockoutSeconds] = useState(0);
   const [loginMessage, setLoginMessage] = useState("");
   const [twoFactor, setTwoFactor] = useState<PendingTwoFactor | null>(null);
@@ -55,6 +57,10 @@ export function useLogin() {
     const encryptionKey = String(formData.get("encryptionKey") ?? "");
     const rememberMe = formData.get("rememberMe") === "on";
     setLoginMessage("");
+    // A session restore still on the way is stopped first, so its late answer (and its cookie)
+    // cannot replace or clear the session this sign-in is about to start.
+    await supersedeSessionRestore();
+    if (useAuthStore.getState().status === "checking") markAnonymous();
 
     try {
       const result = await loginService({ clientId, encryptionKey, rememberMe });

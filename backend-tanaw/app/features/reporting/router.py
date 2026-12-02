@@ -34,7 +34,9 @@ from app.features.reporting.idempotency import (
     complete_report_submission,
 )
 from app.features.reporting.intake import (
+    PERIOD_REPORT_LIMIT,
     ingest_report_submission,
+    list_intake_report_months,
     list_intake_reports,
     update_report_status,
 )
@@ -43,11 +45,17 @@ from app.features.reporting.schemas import (
     FinalReportCreate,
     FinalReportStatusUpdate,
     FinalReportSummary,
+    IntakeReportMonth,
     IntakeReportSummary,
     ReportStatusUpdate,
 )
 
 router = APIRouter(prefix="/operational", tags=["reporting"])
+
+REPORTING_PERIOD_PATTERN = (
+    r"^(January|February|March|April|May|June|July|August|September|October|November|December)"
+    r" \d{4}$"
+)
 
 OperationalReadAccount = Annotated[
     Account, Depends(require_roles({"admin", "it", "staff", "enterprise"}))
@@ -116,8 +124,29 @@ async def list_desktop_report_submissions(
 async def list_intake_report_submissions(
     account: OperationalReadAccount,
     db: Annotated[AsyncSession, Depends(get_db)],
+    period: Annotated[
+        str | None,
+        Query(
+            pattern=REPORTING_PERIOD_PATTERN,
+            description=(
+                "Only this reporting month, for example October 2026: every report sent for it. "
+                "Without it, the newest reports of every month."
+            ),
+        ),
+    ] = None,
 ) -> list[IntakeReportSummary]:
+    if period is not None:
+        return await list_intake_reports(db, account, PERIOD_REPORT_LIMIT, period=period)
     return await list_intake_reports(db, account)
+
+
+@router.get("/reports/intake/months", response_model=list[IntakeReportMonth])
+async def list_intake_report_months_with_reports(
+    account: OperationalReadAccount,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> list[IntakeReportMonth]:
+    """The reporting months that have reports, newest first, for choosing a month."""
+    return await list_intake_report_months(db, account)
 
 
 @router.patch("/reports/intake/{report_id}/status", response_model=IntakeReportSummary)

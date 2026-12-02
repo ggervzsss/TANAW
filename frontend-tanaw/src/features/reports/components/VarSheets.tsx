@@ -14,6 +14,7 @@ import {
   type Var3Form,
   type VarCell,
 } from "../model/varForms";
+import "../reports.css";
 
 function Cells({ values }: { values: readonly VarCell[] }) {
   return values.map((value, index) => <td key={index}>{formatVarCell(value)}</td>);

@@ -57,6 +57,16 @@ export function intakeReportMonth(report: Pick<IntakeReport, "month" | "period" 
 }
 
 /** The months that have reports, plus the current reporting month, newest first. */
+/** The months that have reports ("YYYY-MM" from the server) and the current one, newest first. */
+export function reportingMonthOptionsFromKeys(months: readonly { month: string }[], current: ReportingMonth): ReportingMonth[] {
+  const byKey = new Map<string, ReportingMonth>([[monthKey(current), current]]);
+  for (const { month } of months) {
+    const parsed = parseMonthKey(month);
+    if (parsed) byKey.set(monthKey(parsed), parsed);
+  }
+  return [...byKey.values()].sort((a, b) => compareMonths(b, a));
+}
+
 export function reportingMonthOptions(reports: readonly IntakeReport[], current: ReportingMonth): ReportingMonth[] {
   const byKey = new Map<string, ReportingMonth>([[monthKey(current), current]]);
   for (const report of reports) {

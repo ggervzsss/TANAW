@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { MONTH_NAMES, submissionTone } from "@/features/reports/model/reportStatuses";
-import { PortalPageHeader, StatusPill, cn } from "@/shared/ui-kit";
+import { PortalPageHeader, Skeleton, StatusPill, cn } from "@/shared/ui-kit";
 import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
 import type { FinalReport, SystemLog } from "@/shared/types";
 import { buildMonthEntry, historyMonths, historyYears, needsAllMonths, summarizeYear, type EnterpriseReportProfile, type ReportIndex } from "../model/enterpriseReports";
@@ -18,6 +18,12 @@ type EnterpriseReportDetailProps = {
   today: Date;
   /** Where "Enterprise Reports" above the title goes: the list, on the same reporting month. */
   backTo: string;
+  /** Every month's reports are still loading: the report history waits for them. */
+  historyLoading?: boolean;
+  /** The activity log and city summaries are still loading: reviewers and report logs wait. */
+  reviewersLoading?: boolean;
+  /** The map is still loading: the cameras line waits. */
+  camerasLoading?: boolean;
 };
 
 function locationLine(barangay: string) {
@@ -37,25 +43,26 @@ function formatMonthYear(date: Date) {
  * the one the enterprise was opened on from the list (or named in a link), so the status line, the
  * year's figures and the opened month always agree; another month's report log opens from its row.
  */
-export function EnterpriseReportDetail({ profile, viewedMonth, reportIndex, reviewers, logs, finalReports, today, backTo }: EnterpriseReportDetailProps) {
+export function EnterpriseReportDetail({
+  profile,
+  viewedMonth,
+  reportIndex,
+  reviewers,
+  logs,
+  finalReports,
+  today,
+  backTo,
+  historyLoading = false,
+  reviewersLoading = false,
+  camerasLoading = false,
+}: EnterpriseReportDetailProps) {
   const { reportDueDay } = useSystemDisplayPreferences();
-
-  const years = useMemo(() => historyYears(profile, today), [profile, today]);
-  const year = years.includes(viewedMonth.year) ? viewedMonth.year : years[0];
-  const months = useMemo(() => historyMonths(profile, year, today), [profile, today, year]);
-  const entries = useMemo(() => months.map((month) => buildMonthEntry(profile.id, month, reportIndex, reviewers, today, reportDueDay)), [months, profile.id, reportIndex, reviewers, today, reportDueDay]);
-  const summary = useMemo(() => summarizeYear(year, entries), [entries, year]);
-  const [expandedKey, setExpandedKey] = useState<string | null>(() => {
-    const key = monthKeyId(viewedMonth);
-    return months.some((month) => monthKeyId(month) === key) ? key : null;
-  });
-  const [showAll, setShowAll] = useState(() => needsAllMonths(months, viewedMonth));
 
   // The viewed month, not the expanded row, sets the status line: expanding other months does not change it.
   const viewed = useMemo(() => buildMonthEntry(profile.id, viewedMonth, reportIndex, reviewers, today, reportDueDay), [profile.id, reportIndex, reviewers, today, viewedMonth, reportDueDay]);
   const showContact = viewed.submission === "Submitted";
 
-  const facts: { label: string; value: string | null; wrap?: boolean }[] = [
+  const facts: { label: string; value: string | null; wrap?: boolean; loading?: boolean }[] = [
     ...(showContact
       ? [
           { label: "Contact person", value: profile.contactPerson },
@@ -63,7 +70,7 @@ export function EnterpriseReportDetail({ profile, viewedMonth, reportIndex, revi
           { label: "Phone", value: profile.phone },
         ]
       : []),
-    { label: "Cameras monitoring", value: profile.cameras },
+    { label: "Cameras monitoring", value: profile.cameras, loading: camerasLoading && !profile.cameras },
     { label: "Registered", value: profile.registeredAt ? formatMonthYear(profile.registeredAt) : null },
   ];
 
@@ -100,7 +107,15 @@ export function EnterpriseReportDetail({ profile, viewedMonth, reportIndex, revi
           {facts.map((fact) => (
             <div key={fact.label} className="min-w-0">
               <dt>{fact.label}</dt>
-              <dd className={cn("tabular-nums", fact.wrap && "wrap-anywhere", !fact.value && "text-(--tanaw-text-muted)")}>{fact.value ?? <span aria-label="Not available">—</span>}</dd>
+              <dd className={cn("tabular-nums", fact.wrap && "wrap-anywhere", !fact.value && "text-(--tanaw-text-muted)")}>
+                {fact.loading ? (
+                  <span className="flex h-6 items-center">
+                    <Skeleton className="h-4 w-12" label={`${fact.label} loading`} />
+                  </span>
+                ) : (
+                  (fact.value ?? <span aria-label="Not available">—</span>)
+                )}
+              </dd>
             </div>
           ))}
           {!showContact && (
@@ -111,19 +126,95 @@ export function EnterpriseReportDetail({ profile, viewedMonth, reportIndex, revi
           )}
         </dl>
 
-        <ReportHistory
-          year={year}
-          summary={summary}
-          entries={entries}
-          expandedKey={expandedKey}
-          showAll={showAll}
-          enterpriseName={profile.name}
-          logs={logs}
-          finalReports={finalReports}
-          onToggleMonth={(key) => setExpandedKey((current) => (current === key ? null : key))}
-          onToggleShowAll={() => setShowAll((current) => !current)}
-        />
+        {historyLoading ? (
+          <ReportHistorySkeleton />
+        ) : (
+          <EnterpriseReportHistory
+            profile={profile}
+            viewedMonth={viewedMonth}
+            reportIndex={reportIndex}
+            reviewers={reviewers}
+            logs={logs}
+            finalReports={finalReports}
+            today={today}
+            reviewersLoading={reviewersLoading}
+          />
+        )}
       </div>
     </div>
+  );
+}
+
+type EnterpriseReportHistoryProps = Pick<EnterpriseReportDetailProps, "profile" | "viewedMonth" | "reportIndex" | "reviewers" | "logs" | "finalReports" | "today"> & {
+  reviewersLoading: boolean;
+};
+
+/**
+ * The report history for the viewed month's year. It opens once every month's reports are in, since
+ * its years and its opened month come from the enterprise's first month, chosen once.
+ */
+function EnterpriseReportHistory({ profile, viewedMonth, reportIndex, reviewers, logs, finalReports, today, reviewersLoading }: EnterpriseReportHistoryProps) {
+  const { reportDueDay } = useSystemDisplayPreferences();
+  const years = useMemo(() => historyYears(profile, today), [profile, today]);
+  const year = years.includes(viewedMonth.year) ? viewedMonth.year : years[0];
+  const months = useMemo(() => historyMonths(profile, year, today), [profile, today, year]);
+  const entries = useMemo(
+    () => months.map((month) => buildMonthEntry(profile.id, month, reportIndex, reviewers, today, reportDueDay)),
+    [months, profile.id, reportIndex, reviewers, today, reportDueDay],
+  );
+  const summary = useMemo(() => summarizeYear(year, entries), [entries, year]);
+  const [expandedKey, setExpandedKey] = useState<string | null>(() => {
+    const key = monthKeyId(viewedMonth);
+    return months.some((month) => monthKeyId(month) === key) ? key : null;
+  });
+  const [showAll, setShowAll] = useState(() => needsAllMonths(months, viewedMonth));
+
+  return (
+    <ReportHistory
+      year={year}
+      summary={summary}
+      entries={entries}
+      expandedKey={expandedKey}
+      showAll={showAll}
+      enterpriseName={profile.name}
+      logs={logs}
+      finalReports={finalReports}
+      reviewersLoading={reviewersLoading}
+      onToggleMonth={(key) => setExpandedKey((current) => (current === key ? null : key))}
+      onToggleShowAll={() => setShowAll((current) => !current)}
+    />
+  );
+}
+
+/** The report history's shape while every month's reports load: the heading, the three figures, then month rows. */
+function ReportHistorySkeleton() {
+  return (
+    <section role="status" aria-label="Loading report history" className="mt-2 border-t border-(--tanaw-border-soft) pt-6">
+      <span className="flex h-7 items-center">
+        <Skeleton className="h-5 w-64 max-w-full" />
+      </span>
+      <span className="mt-1 flex h-5.25 items-center">
+        <Skeleton className="h-3 w-80 max-w-full" />
+      </span>
+      <div aria-hidden="true" className="tanaw-er-figures">
+        {[0, 1, 2].map((index) => (
+          <div key={index} className="tanaw-er-figure">
+            <Skeleton className="h-4 w-32" />
+            <Skeleton className="mt-1.5 h-3 w-40 max-w-full" />
+            <Skeleton className="mt-3 h-7 w-16" />
+          </div>
+        ))}
+      </div>
+      <div aria-hidden="true" className="mt-5 border-t border-(--tanaw-border-soft)">
+        {[0, 1, 2, 3, 4, 5].map((index) => (
+          <div key={index} className="flex items-center gap-6 border-b border-(--tanaw-border-soft) px-3 py-3.5">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-3.5 w-16 max-sm:hidden" />
+            <Skeleton shape="pill" className="h-6.5 w-24" />
+            <Skeleton shape="pill" className="h-6.5 w-24 max-sm:hidden" />
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

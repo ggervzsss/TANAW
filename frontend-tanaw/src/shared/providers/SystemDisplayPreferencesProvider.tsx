@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { getAccountPreferences, updateAccountPreferences } from "../services/accountService";
+import { loadAccountPreferences, updateAccountPreferences } from "../services/accountService";
 import { getSystemSettings } from "../services/systemSettingsService";
 import { resolveSystemDateFormat, resolveSystemTimeFormat } from "../utils/dateTime";
 import { resolveCameraAlertRecipients, resolveIdleSignOutMinutes, resolveReportDueDay } from "../utils/systemSettings";
@@ -54,7 +54,7 @@ export function SystemDisplayPreferencesProvider({ authenticated, accountId, chi
     if (!authenticated || !accountId) return undefined;
     let disposed = false;
     const interactionVersion = interactionVersionRef.current;
-    void getAccountPreferences()
+    void loadAccountPreferences()
       .then((preferences) => {
         if (disposed || activeAccountIdRef.current !== accountId || interactionVersionRef.current !== interactionVersion) return;
         const display = normalizeDisplayPreferences(preferences);

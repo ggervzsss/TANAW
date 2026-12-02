@@ -1,14 +1,16 @@
 import { lazy } from "react";
-import type { UserRole } from "@/shared/types/role.types";
 import { routes } from "./routes";
 
 const modules = {
   settings: () => import("@/features/account/pages/GeneralSettingsPage"),
   adminDashboard: () => import("@/features/admin-dashboard"),
-  adminEnterprises: () => import("@/features/admin-enterprises"),
+  // Directories and their detail pages load apart, so a directory skips the detail's charts and forms.
+  adminEnterprises: () => import("@/features/admin-enterprises/pages/RegisteredEnterprisesPage"),
+  adminEnterpriseDetails: () => import("@/features/admin-enterprises/pages/EnterpriseDetailsPage"),
   adminReports: () => import("@/features/admin-reports"),
   alerts: () => import("@/features/alerts-monitor"),
-  itEnterprises: () => import("@/features/it-enterprises"),
+  itEnterprises: () => import("@/features/it-enterprises/pages/ITEnterprisesPage"),
+  itEnterpriseManage: () => import("@/features/it-enterprises/pages/ITEnterpriseManagePage"),
   itPersonnel: () => import("@/features/it-personnel"),
   itRequests: () => import("@/features/it-requests"),
   itSystem: () => import("@/features/it-system"),
@@ -22,13 +24,13 @@ const modules = {
 export const GeneralSettingsPage = lazy(() => modules.settings().then((module) => ({ default: module.GeneralSettingsPage })));
 export const AdminDashboardPage = lazy(() => modules.adminDashboard().then((module) => ({ default: module.AdminDashboardPage })));
 export const RegisteredEnterprisesPage = lazy(() => modules.adminEnterprises().then((module) => ({ default: module.RegisteredEnterprisesPage })));
-export const EnterpriseDetailsPage = lazy(() => modules.adminEnterprises().then((module) => ({ default: module.EnterpriseDetailsPage })));
+export const EnterpriseDetailsPage = lazy(() => modules.adminEnterpriseDetails().then((module) => ({ default: module.EnterpriseDetailsPage })));
 export const AdminEnterpriseReportsPage = lazy(() => modules.adminReports().then((module) => ({ default: module.AdminEnterpriseReportsPage })));
 export const AdminRecentActivityPage = lazy(() => modules.systemLogs().then((module) => ({ default: module.AdminRecentActivityPage })));
 export const AdminRequestsPage = lazy(() => modules.alerts().then((module) => ({ default: module.AdminRequestsPage })));
 export const ITRequestsPage = lazy(() => modules.itRequests().then((module) => ({ default: module.ITRequestsPage })));
 export const ITEnterprisesPage = lazy(() => modules.itEnterprises().then((module) => ({ default: module.ITEnterprisesPage })));
-export const ITEnterpriseManagePage = lazy(() => modules.itEnterprises().then((module) => ({ default: module.ITEnterpriseManagePage })));
+export const ITEnterpriseManagePage = lazy(() => modules.itEnterpriseManage().then((module) => ({ default: module.ITEnterpriseManagePage })));
 export const ITPersonnelPage = lazy(() => modules.itPersonnel().then((module) => ({ default: module.ITPersonnelPage })));
 export const ITSystemPage = lazy(() => modules.itSystem().then((module) => ({ default: module.ITSystemPage })));
 export const ActivateAccountPage = lazy(() => modules.login().then((module) => ({ default: module.ActivateAccountPage })));
@@ -59,30 +61,10 @@ const portalModuleByPath: Partial<Record<string, () => Promise<unknown>>> = {
   [routes.staff.generalSettings]: modules.settings,
 };
 
-const authorizedPaths: Partial<Record<UserRole, string[]>> = {
-  admin: Object.values(routes.admin).filter((path) => !path.includes(":")),
-  it: Object.values(routes.it).filter((path) => !path.includes(":")),
-  staff: Object.values(routes.staff),
-};
-
+/**
+ * Loads a page's code when someone points at, focuses or touches its link (PortalNavigation), so it
+ * is usually ready by the click. Nothing is preloaded in the background while a page is loading.
+ */
 export function preloadPortalRoute(path: string) {
   return portalModuleByPath[path]?.().then(() => undefined) ?? Promise.resolve();
-}
-
-export function scheduleAuthorizedRoutePreload(role: UserRole, activePath: string) {
-  const preload = () => {
-    for (const path of authorizedPaths[role] ?? []) {
-      if (path !== activePath) void preloadPortalRoute(path);
-    }
-  };
-  const idleWindow = window as Window & {
-    cancelIdleCallback?: (handle: number) => void;
-    requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number;
-  };
-  if (idleWindow.requestIdleCallback) {
-    const handle = idleWindow.requestIdleCallback(preload, { timeout: 1800 });
-    return () => idleWindow.cancelIdleCallback?.(handle);
-  }
-  const handle = window.requestAnimationFrame(preload);
-  return () => window.cancelAnimationFrame(handle);
 }

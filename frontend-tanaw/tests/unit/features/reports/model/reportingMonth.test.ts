@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareMonths, formatReportingMonth, intakeReportMonth, monthKey, parseApiDate, parseMonthKey, parseReportingPeriod, reportingMonthOptions } from "@/features/reports/model/reportingMonth";
+import { compareMonths, formatReportingMonth, intakeReportMonth, monthKey, parseApiDate, parseMonthKey, parseReportingPeriod, reportingMonthOptions, reportingMonthOptionsFromKeys } from "@/features/reports/model/reportingMonth";
 import type { IntakeReport } from "@/shared/types";
 
 function report(month: string, period: string, submittedAt = "2026-11-02T09:00:00+08:00") {
@@ -33,5 +33,10 @@ describe("reporting months", () => {
     expect(parseApiDate("2026-11-03")?.toDateString()).toBe(new Date(2026, 10, 3).toDateString());
     expect(parseApiDate("not a date")).toBeNull();
     expect(parseApiDate(undefined)).toBeNull();
+  });
+
+  it("builds the month picker from the months the server says have reports", () => {
+    const options = reportingMonthOptionsFromKeys([{ month: "2026-09" }, { month: "2025-12" }, { month: "not-a-month" }, { month: "2026-09" }], { month: "October", year: 2026 });
+    expect(options.map(formatReportingMonth)).toEqual(["October 2026", "September 2026", "December 2025"]);
   });
 });

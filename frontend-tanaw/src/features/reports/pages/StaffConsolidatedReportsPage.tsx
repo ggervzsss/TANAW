@@ -20,6 +20,7 @@ import {
   parseYear,
   type AnnualReportRow,
 } from "../model/consolidatedReports";
+import "../reports.css";
 
 const EMPTY_REPORTS: FinalReport[] = [];
 const formatCount = (value: number | null) => (value === null ? "Not recorded" : value.toLocaleString("en-US"));

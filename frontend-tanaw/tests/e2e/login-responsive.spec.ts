@@ -193,38 +193,66 @@ test("uses application-controlled login input states in dark and light mode", as
   await expect(page.getByLabel("Email", { exact: true }).locator("..")).toHaveCSS("background-color", "rgba(18, 52, 35, 0.055)");
 });
 
-test("prepares complete light and dark login backgrounds before revealing the page", async ({ page }) => {
+test("shows a usable sign-in form at once and requests only the active theme's photo", async ({ page }) => {
+  const photoRequests: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/images/")) photoRequests.push(new URL(request.url()).pathname);
+  });
+  // Hold the night photo so the form is checked while its artwork is still on the way.
+  let releaseNight: () => void = () => undefined;
+  const nightHeld = new Promise<void>((resolve) => {
+    releaseNight = resolve;
+  });
+  await page.route("**/images/optimized/dsc00386-night.webp", async (route) => {
+    await nightHeld;
+    await route.continue();
+  });
   await page.addInitScript(() => window.localStorage.setItem("tanaw-web-theme", "dark"));
   await page.goto("/login");
 
-  const stage = page.locator("[data-auth-background-ready]");
   const card = page.locator(".tanaw-auth-card");
-  await expect(stage).toHaveAttribute("data-auth-background-ready", "true");
+  const email = page.getByLabel("Email", { exact: true });
+  const submit = page.getByRole("button", { name: "Sign in" });
   await expect(card).toBeVisible();
-  await expect(page.locator("[data-auth-background-theme]")).toHaveCount(2);
-  expect(
-    await page.locator("[data-auth-background-theme]").evaluateAll((images) =>
-      images.every((image) => {
-        const element = image as HTMLImageElement;
-        return element.complete && element.naturalWidth > 0 && element.naturalHeight > 0;
-      }),
-    ),
-  ).toBe(true);
+  await expect(email).toBeVisible();
+  await expect(submit).toBeVisible();
+  await expect(card).toHaveCSS("opacity", "1");
+  await email.fill("staff-theme@example.com");
+  await expect(email).toHaveValue("staff-theme@example.com");
+  await expect(page.locator("[data-auth-background-theme]")).toHaveCount(1);
+  await expect(page.locator("[data-auth-background-theme='dark']")).toHaveCSS("opacity", "0");
+  expect(photoRequests).toEqual(["/images/optimized/dsc00386-night.webp"]);
 
+  // Once it arrives, the night photo fades in on its own.
+  releaseNight();
+  await expect(page.locator("[data-auth-background-theme='dark']")).toHaveAttribute("data-loaded", "true");
+  await expect(page.locator("[data-auth-background-theme='dark']")).toHaveCSS("opacity", "1");
+
+  // The day photo is requested the first time the theme changes, and the pane does not move.
   await expect(card).toHaveCSS("transform", "none");
   const before = await card.boundingBox();
   await page.getByRole("button", { name: "Switch to light mode" }).click();
   await expect(page.locator("[data-auth-background-theme='light']")).toHaveCSS("opacity", "1");
   await expect(page.locator("[data-auth-background-theme='dark']")).toHaveCSS("opacity", "0");
+  expect(photoRequests).toContain("/images/optimized/dsc00386.webp");
   const after = await card.boundingBox();
   expect(after?.x).toBeCloseTo(before?.x ?? 0, 0);
   expect(after?.y).toBeCloseTo(before?.y ?? 0, 0);
   expect(after?.width).toBeCloseTo(before?.width ?? 0, 0);
   expect(after?.height).toBeCloseTo(before?.height ?? 0, 0);
+});
 
-  await page.reload();
-  await expect(stage).toHaveAttribute("data-auth-background-ready", "true");
-  await expect(card).toBeVisible();
+test("keeps the sign-in form usable when the photo fails to load", async ({ page }) => {
+  await page.route("**/images/optimized/**", (route) => route.abort());
+  await page.addInitScript(() => window.localStorage.setItem("tanaw-web-theme", "light"));
+  await page.goto("/login");
+
+  await expect(page.locator(".tanaw-auth-card")).toHaveCSS("opacity", "1");
+  await page.getByLabel("Email", { exact: true }).fill("staff-theme@example.com");
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
+  // The failed photo stays hidden and the stage keeps its canopy green behind the form.
+  await expect(page.locator("[data-auth-background-theme='light']")).toHaveCSS("opacity", "0");
+  await expect(page.locator(".tanaw-login-photo")).toHaveCSS("background-color", /rgb\(/);
 });
 
 test("keeps every web login card corner rounded in light and dark responsive layouts", async ({ page }) => {
@@ -363,7 +391,7 @@ test("pauses decorative effects and pointer updates while the page is hidden", a
   await page.goto("/login");
   const stage = page.locator(".tanaw-login-stage");
   const cursor = page.locator(".tanaw-stage-glow__cursor");
-  await expect(stage).toHaveAttribute("data-auth-background-ready", "true");
+  await expect(page.locator(".tanaw-auth-card")).toBeVisible();
   await page.mouse.move(300, 200);
   await expect.poll(() => cursor.evaluate((element) => (element as HTMLElement).style.transform)).not.toBe("");
   await page.evaluate(() => {

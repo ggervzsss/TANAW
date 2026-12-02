@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast/headless";
 import { useSearchParams } from "react-router-dom";
 import { retryEmailDelivery } from "@/features/email-deliveries/services/emailDeliveryService";
-import { systemSettingsQueryKey, useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
-import { getSystemSettings, updateSystemSettings } from "@/shared/services/systemSettingsService";
+import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
+import { getSystemSettings, systemSettingsQueryKey, updateSystemSettings } from "@/shared/services/systemSettingsService";
 import { PortalPageHeader, Tabs } from "@/shared/ui-kit";
 import { getApiErrorMessage } from "@/shared/utils/apiErrors";
 import { ActivityTab } from "../components/ActivityTab";
@@ -24,6 +24,7 @@ import {
   SYSTEM_ACTIVITY_PARAM,
   SYSTEM_TAB_PARAM,
   SYSTEM_TABS,
+  systemTabQueries,
   type EmailLogEntry,
   type SettingsCategoryId,
   type SystemSettingsForm,
@@ -52,10 +53,13 @@ export function ITSystemPage() {
   const sectionParam = searchParams.get(SETTINGS_SECTION_PARAM);
   const section = sectionParam ? parseSettingsSection(sectionParam) : null;
 
-  const activityQuery = useQuery({ queryKey: systemActivityQueryKey, queryFn: listSystemActivity });
-  const emailQuery = useQuery({ queryKey: emailLogQueryKey, queryFn: listEmailLog });
+  // Each tab loads its own list when it opens; the Email log also feeds the tab bar's count of emails
+  // not delivered, and Settings are the app-wide settings every page shares.
+  const load = systemTabQueries(tab);
+  const activityQuery = useQuery({ queryKey: systemActivityQueryKey, queryFn: listSystemActivity, enabled: load.activity });
+  const emailQuery = useQuery({ queryKey: emailLogQueryKey, queryFn: listEmailLog, enabled: load.emailLog });
   const settingsQuery = useQuery({ queryKey: systemSettingsQueryKey, queryFn: getSystemSettings });
-  const cleanupQuery = useQuery({ queryKey: activityCleanupQueryKey, queryFn: getActivityCleanup });
+  const cleanupQuery = useQuery({ queryKey: activityCleanupQueryKey, queryFn: getActivityCleanup, enabled: load.cleanup });
 
   const deliveries = emailQuery.data ?? EMPTY;
   const failedCount = failedEmailCount(deliveries);

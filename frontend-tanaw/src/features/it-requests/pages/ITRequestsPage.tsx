@@ -7,17 +7,18 @@ import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPre
 import type { Request } from "@/shared/services/requests";
 import { Alert, Button, PortalPageHeader, SearchField, Select, Skeleton, cn } from "@/shared/ui-kit";
 import { ITRequestDetail, ITRequestTable } from "../components";
-import { useScrollEdges, useStartRequest } from "../hooks";
+import { useLinkedRequest, useScrollEdges, useStartRequest } from "../hooks";
 import {
   REQUEST_PARAM,
   activeFilterCount,
   defaultFilters,
   filterItRequests,
   filtersToParams,
-  findSelectedRequest,
   formatReceived,
   formatWhen,
+  linkedRequestToFetch,
   parseFilters,
+  resolveSelectedRequest,
   statusFilterOptions,
   typeFilterOptions,
   typeFromSlug,
@@ -84,10 +85,15 @@ export function ITRequestsPage() {
 
   const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
   const visible = useMemo(() => filterItRequests(requests, filters), [filters, requests]);
+  // A linked request is fetched by its ID alongside the list, which holds only the newest 200, so
+  // one outside it still opens (and one in it opens before the list arrives).
+  const linkedQuery = useLinkedRequest(linkedRequestToFetch(requests, searchParams, !isLoading && !isError));
+  const linkedLoading = linkedQuery.isLoading;
   // Only a request someone opened (a row click or a link) is shown, and only it counts as read.
-  const selected = useMemo(() => findSelectedRequest(requests, searchParams), [requests, searchParams]);
+  const selected = useMemo(() => resolveSelectedRequest(requests, searchParams, linkedQuery.data), [linkedQuery.data, requests, searchParams]);
   const requestOpen = searchParams.has(REQUEST_PARAM);
-  const linkMissing = requestOpen && !selected && !isLoading && !isError;
+  const linkMissing = requestOpen && !selected && !isLoading && !isError && !linkedLoading;
+  const detailPending = isLoading || linkedLoading;
   const requestScreen = narrow && requestOpen;
   // Beside the table, a closed request stays drawn while it slides out.
   const shown = useLingering(selected, narrow || reduceMotion ? 0 : PANEL_EXIT_MS);
@@ -186,7 +192,7 @@ export function ITRequestsPage() {
 
   const when = (value: string) => formatWhen(value, now, dateFormat, timeFormat);
   const received = (value: string) => formatReceived(value, now, dateFormat, timeFormat);
-  const missingAlert = linkMissing && <Alert tone="warning" className="mb-4" title="That request is not in the list. It may have been withdrawn." />;
+  const missingAlert = linkMissing && <Alert tone="warning" className="mb-4" title="That request could not be found. It may have been withdrawn." />;
 
   const renderDetail = (request: Request, onClose?: () => void) => (
     <ITRequestDetail
@@ -216,7 +222,7 @@ export function ITRequestsPage() {
         </button>
         <div className="mt-2 min-w-0">
           {missingAlert}
-          {selected ? renderDetail(selected) : isLoading ? <DetailSkeleton /> : null}
+          {selected ? renderDetail(selected) : detailPending ? <DetailSkeleton /> : null}
         </div>
       </div>
     );
@@ -329,7 +335,7 @@ export function ITRequestsPage() {
                 Close
               </Button>
             )}
-            {shown ? renderDetail(shown, closeRequest) : panelOpen && isLoading && <DetailSkeleton />}
+            {shown ? renderDetail(shown, closeRequest) : panelOpen && detailPending && <DetailSkeleton />}
           </aside>
         )}
       </div>

@@ -22,6 +22,7 @@ import {
 } from "@/features/mapview/utils";
 import type { EnterpriseLocationSuggestion, LocationDraft } from "../types";
 import { LocationSearch } from "./LocationSearch";
+import "@/features/mapview/map-styles";
 
 const defaultMapContainerId = "enterprise-location-picker";
 

@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
@@ -19,6 +19,8 @@ from app.features.activity_logs.service import (
 
 router = APIRouter(prefix="/activity-logs", tags=["activity-logs"])
 
+MAX_ACTIVITY_LOGS = 250
+
 
 def _require_it(account: Account) -> None:
     if account.role != AccountRole.IT:
@@ -32,13 +34,21 @@ def _require_it(account: Account) -> None:
 async def list_activity_logs(
     account: Annotated[Account, Depends(get_current_operational_account)],
     db: Annotated[AsyncSession, Depends(get_db)],
+    limit: Annotated[
+        int,
+        Query(
+            ge=1,
+            le=MAX_ACTIVITY_LOGS,
+            description="At most this many records, newest first (default and maximum 250).",
+        ),
+    ] = MAX_ACTIVITY_LOGS,
 ) -> list[ActivityLogSummary]:
     if account.role not in {AccountRole.ADMIN, AccountRole.IT}:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Admin or IT Personnel access required.",
         )
-    return await list_activity_logs_for_account(db, account)
+    return await list_activity_logs_for_account(db, account, limit)
 
 
 @router.get("/cleanup", response_model=ActivityLogCleanupStatus)

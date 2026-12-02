@@ -1,9 +1,9 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import { formatShortDate, reviewTone, submissionTone } from "@/features/reports/model/reportStatuses";
-import { StatusPill, cn } from "@/shared/ui-kit";
+import { Skeleton, StatusPill, cn } from "@/shared/ui-kit";
 import type { FinalReport, SystemLog } from "@/shared/types";
-import { HISTORY_PREVIEW_MONTHS, missingNote, pendingNote, type ReportMonthEntry, type YearSummary } from "../model/enterpriseReports";
+import { HISTORY_PREVIEW_MONTHS, missingNote, pendingNote, reviewerPending, type ReportMonthEntry, type YearSummary } from "../model/enterpriseReports";
 import { buildReportLog } from "../model/reportLog";
 
 type ReportHistoryProps = {
@@ -15,6 +15,8 @@ type ReportHistoryProps = {
   enterpriseName: string;
   logs: readonly SystemLog[];
   finalReports: readonly FinalReport[];
+  /** The activity log and city summaries are still loading: reviewers and report logs show placeholders. */
+  reviewersLoading?: boolean;
   onToggleMonth: (key: string) => void;
   onToggleShowAll: () => void;
 };
@@ -31,18 +33,7 @@ function sentLine(entry: ReportMonthEntry) {
  * label above its number), and the year's months as a one-open-at-a-time list. The table, header
  * included, scrolls with the page as one piece, and an opened month scrolls its report log into view.
  */
-export function ReportHistory({
-  year,
-  summary,
-  entries,
-  expandedKey,
-  showAll,
-  enterpriseName,
-  logs,
-  finalReports,
-  onToggleMonth,
-  onToggleShowAll,
-}: ReportHistoryProps) {
+export function ReportHistory({ year, summary, entries, expandedKey, showAll, enterpriseName, logs, finalReports, reviewersLoading = false, onToggleMonth, onToggleShowAll }: ReportHistoryProps) {
   const headingId = useId();
   const visible = showAll ? entries : entries.slice(0, HISTORY_PREVIEW_MONTHS);
   const hasMore = entries.length > HISTORY_PREVIEW_MONTHS;
@@ -105,10 +96,7 @@ export function ReportHistory({
       </dl>
 
       <div className="mt-5">
-        <div
-          aria-hidden="true"
-          className="tanaw-er-month-cols tanaw-er-month-head tanaw-er-head border-b border-(--tanaw-border-soft) px-3 py-2.5"
-        >
+        <div aria-hidden="true" className="tanaw-er-month-cols tanaw-er-month-head tanaw-er-head border-b border-(--tanaw-border-soft) px-3 py-2.5">
           <span />
           <span>Period</span>
           <span className="tanaw-er-optional">Report ID</span>
@@ -124,7 +112,10 @@ export function ReportHistory({
             {visible.map((entry) => {
               const open = entry.key === expandedKey;
               const logId = `er-log-${entry.key}`;
-              const events = open ? buildReportLog(entry, enterpriseName, logs, finalReports) : [];
+              // A sent report's log reads the activity log, so it waits for it; a month without one shows its due date.
+              const logLoading = open && reviewersLoading && Boolean(entry.report);
+              const events = open && !logLoading ? buildReportLog(entry, enterpriseName, logs, finalReports) : [];
+              const reviewerLoading = reviewerPending(entry, reviewersLoading);
               const sent = sentLine(entry);
               return (
                 <li key={entry.key} data-month={entry.key} className="tanaw-er-month-item" data-open={open}>
@@ -151,27 +142,49 @@ export function ReportHistory({
                         {entry.review}
                       </StatusPill>
                     </span>
-                    <span className={cn("tanaw-er-optional truncate", !entry.reviewedBy && "text-(--tanaw-text-muted)")}>
-                      <span className="sr-only">Reviewed by </span>
-                      {entry.reviewedBy ?? "—"}
-                    </span>
+                    {reviewerLoading ? (
+                      <span className="tanaw-er-optional flex items-center">
+                        <span className="sr-only">Reviewer loading</span>
+                        <Skeleton className="h-3.5 w-24" />
+                      </span>
+                    ) : (
+                      <span className={cn("tanaw-er-optional truncate", !entry.reviewedBy && "text-(--tanaw-text-muted)")}>
+                        <span className="sr-only">Reviewed by </span>
+                        {entry.reviewedBy ?? "—"}
+                      </span>
+                    )}
                   </button>
                   {open && (
                     <div id={logId} className="tanaw-er-log pt-1 pr-4.5 pb-2 pl-10.5 max-sm:pl-4">
                       <p className="m-0 text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-secondary)">
                         Report log · <span>{entry.period}</span>
                       </p>
-                      <ol aria-label={`${entry.period} report log`} className="m-0 mt-3 list-none py-0 pr-0 pl-1.5">
-                        {events.map((event) => (
-                          <li key={event.id} className="tanaw-er-log-item">
-                            <span aria-hidden="true" className="tanaw-er-log-dot" data-tone={event.tone} />
-                            <p className="m-0 text-(length:--tanaw-fs-body,1rem) font-semibold">
-                              {event.title} <span className="ml-1.5 text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-text-muted)">{event.when}</span>
-                            </p>
-                            <p className="m-0 mt-1 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{event.detail}</p>
-                          </li>
-                        ))}
-                      </ol>
+                      {logLoading ? (
+                        <div role="status" aria-label={`Loading the ${entry.period} report log`} className="mt-3 pl-1.5">
+                          {[0, 1].map((index) => (
+                            <div key={index} className="pb-4">
+                              <span className="flex h-6 items-center">
+                                <Skeleton className="h-4 w-48 max-w-full" />
+                              </span>
+                              <span className="mt-1 flex h-5.25 items-center">
+                                <Skeleton className="h-3 w-72 max-w-full" />
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <ol aria-label={`${entry.period} report log`} className="m-0 mt-3 list-none py-0 pr-0 pl-1.5">
+                          {events.map((event) => (
+                            <li key={event.id} className="tanaw-er-log-item">
+                              <span aria-hidden="true" className="tanaw-er-log-dot" data-tone={event.tone} />
+                              <p className="m-0 text-(length:--tanaw-fs-body,1rem) font-semibold">
+                                {event.title} <span className="ml-1.5 text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-text-muted)">{event.when}</span>
+                              </p>
+                              <p className="m-0 mt-1 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{event.detail}</p>
+                            </li>
+                          ))}
+                        </ol>
+                      )}
                     </div>
                   )}
                 </li>
@@ -185,7 +198,7 @@ export function ReportHistory({
               type="button"
               aria-expanded={showAll}
               onClick={onToggleShowAll}
-              className="tanaw-er-more inline-flex min-h-11 items-center gap-1.5 rounded-tanaw-md px-3 text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-accent-ink) hover:bg-(--tanaw-control-bg-hover) focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring)"
+              className="tanaw-er-more rounded-tanaw-md inline-flex min-h-11 items-center gap-1.5 px-3 text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-accent-ink) hover:bg-(--tanaw-control-bg-hover) focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring)"
             >
               {showAll ? "Show fewer months" : `Show all ${entries.length} months of ${year}`}
               <ChevronDown size={15} aria-hidden="true" className={cn(showAll && "rotate-180")} />

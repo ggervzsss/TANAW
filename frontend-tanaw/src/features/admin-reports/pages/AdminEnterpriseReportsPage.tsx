@@ -10,7 +10,7 @@ import { useEnterpriseReportsData } from "../hooks/useEnterpriseReportsData";
 import { buildReportRows, filterReportRows, type SubmissionFilter } from "../model/enterpriseReports";
 import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
 import { readReportLink, withReportClosed, withReportMonth, withReportOpen } from "../model/reportLinks";
-import { minMonth, monthFromKeyId, monthKeyId, monthOfDate, periodLabel, type MonthKey } from "../model/reportMonths";
+import { monthFromKeyId, monthKeyId, monthOfDate, periodLabel, type MonthKey } from "../model/reportMonths";
 import { routes } from "@/app/routers/routes";
 import { useAssistantPageContext } from "@/features/admin-assistant";
 import "../admin-reports.css";
@@ -53,7 +53,8 @@ export function AdminEnterpriseReportsPage() {
   const [submission, setSubmission] = useState<SubmissionFilter>("all");
   const [page, setPage] = useState(1);
 
-  const { profiles, reportIndex, reviewers, logs, finalReports, isLoading, isError, retry } = useEnterpriseReportsData();
+  // The month's table loads first; cameras, other months and the activity log follow (see the hook).
+  const { profiles, reportIndex, reviewers, logs, finalReports, firstMonth, isLoading, isError, retry, historyLoading, reviewersLoading, camerasLoading } = useEnterpriseReportsData(month);
 
   const { reportDueDay } = useSystemDisplayPreferences();
   const allRows = useMemo(() => buildReportRows(profiles, reportIndex, reviewers, month, today, reportDueDay), [month, profiles, reportIndex, reviewers, today, reportDueDay]);
@@ -70,8 +71,6 @@ export function AdminEnterpriseReportsPage() {
   const currentPage = Math.min(page, pageCount);
   const pageRows = rows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
-  // Months can be chosen from the first month any enterprise reports for, up to this month.
-  const firstMonth = useMemo(() => profiles.reduce<MonthKey | null>((first, profile) => minMonth(first, profile.firstMonth), null), [profiles]);
   const openProfile = link.enterpriseId ? profiles.find((profile) => profile.id === link.enterpriseId) : undefined;
   const period = periodLabel(month);
   const filtered = query.trim() !== "" || enterpriseId !== "all" || submission !== "all";
@@ -116,8 +115,9 @@ export function AdminEnterpriseReportsPage() {
   }, [link.enterpriseId]);
 
   if (link.enterpriseId && (openProfile || isLoading)) {
-    // The page waits for every source: its year and opened month come from the enterprise's first
-    // month, which the reports and accounts set, and are chosen once when the page opens.
+    // The page waits for the enterprises, accounts and the month's reports. Its report history
+    // waits for every report (its years come from the enterprise's first month), and cameras and
+    // reviewers show placeholders until they arrive.
     return openProfile && !isLoading ? (
       <EnterpriseReportDetail
         key={`${openProfile.id}-${monthId}`}
@@ -129,6 +129,9 @@ export function AdminEnterpriseReportsPage() {
         finalReports={finalReports}
         today={today}
         backTo={backToList}
+        historyLoading={historyLoading}
+        reviewersLoading={reviewersLoading}
+        camerasLoading={camerasLoading}
       />
     ) : (
       <ReportDetailSkeleton backTo={backToList} />
@@ -210,7 +213,7 @@ export function AdminEnterpriseReportsPage() {
         />
       ) : (
         <>
-          <EnterpriseReportList rows={pageRows} onOpen={openEnterprise} />
+          <EnterpriseReportList rows={pageRows} onOpen={openEnterprise} reviewersLoading={reviewersLoading} />
           <Pagination
             page={currentPage}
             pageCount={pageCount}

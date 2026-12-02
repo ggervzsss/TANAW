@@ -156,6 +156,29 @@ export function findSelectedRequest(requests: readonly Request[], params: URLSea
   return id ? (requests.find((request) => request.id === id || request.code === id) ?? null) : null;
 }
 
+/**
+ * The `?request=` value to fetch on its own, or null. The list holds only the newest requests (the
+ * server stops at 200), so a linked request is fetched by its ID alongside the list. Once the list
+ * has arrived and already holds it, no separate fetch is needed.
+ */
+export function linkedRequestToFetch(requests: readonly Request[], params: URLSearchParams, listReady: boolean) {
+  const id = params.get(REQUEST_PARAM)?.trim();
+  if (!id) return null;
+  if (listReady && findSelectedRequest(requests, params)) return null;
+  return id;
+}
+
+/**
+ * The open request: the one in the list when it is there (it carries the latest read marks and
+ * status), or else the linked request fetched on its own, when it is the one the address names.
+ */
+export function resolveSelectedRequest(requests: readonly Request[], params: URLSearchParams, linked: Request | null | undefined) {
+  const fromList = findSelectedRequest(requests, params);
+  if (fromList) return fromList;
+  const id = params.get(REQUEST_PARAM)?.trim();
+  return id && linked && (linked.id === id || linked.code === id) ? linked : null;
+}
+
 // Days and times
 
 /** "Just now", "3:15 PM" today, or the date and time on other days. */

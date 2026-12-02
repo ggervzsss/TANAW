@@ -2,6 +2,7 @@ import { BellRing, Check, ChevronRight } from "lucide-react";
 import { Button, StatusPill, openRowFromClick } from "@/shared/ui-kit";
 import { reviewTone, submissionTone } from "../model/reportStatuses";
 import { reminderButton, type StaffReportRow } from "../model/staffReports";
+import "../reports.css";
 
 type StaffReportsTableProps = {
   rows: readonly StaffReportRow[];
