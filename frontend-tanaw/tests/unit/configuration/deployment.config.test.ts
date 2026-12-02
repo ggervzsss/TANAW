@@ -128,6 +128,21 @@ describe("deployment origin configuration", () => {
     }
   });
 
+  it("forbids framing and cross-site reads of every portal file", () => {
+    const config = JSON.parse(readFileSync(new URL("../../../vercel.json", import.meta.url), "utf8")) as {
+      headers: VercelHeaderRule[];
+    };
+    const everyFile = config.headers.find((rule) => rule.source === "/(.*)")?.headers ?? [];
+
+    // A <meta> CSP cannot carry frame-ancestors, so it is sent as a header beside X-Frame-Options.
+    expect(everyFile).toContainEqual({ key: "Content-Security-Policy", value: "frame-ancestors 'none'" });
+    expect(everyFile).toContainEqual({ key: "X-Frame-Options", value: "DENY" });
+    // Vercel's default is "*"; the portal's own origin replaces it, which same-origin loads never need.
+    const allowOrigin = everyFile.find((header) => header.key === "Access-Control-Allow-Origin")?.value;
+    expect(allowOrigin).toBeDefined();
+    expect(allowOrigin).not.toBe("*");
+  });
+
   it("caches fingerprinted build files for a year and keeps the app shell uncached", () => {
     const config = JSON.parse(readFileSync(new URL("../../../vercel.json", import.meta.url), "utf8")) as {
       headers: VercelHeaderRule[];

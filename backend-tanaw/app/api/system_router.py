@@ -7,13 +7,20 @@ from app.core.config import Settings
 from app.features.mail.runtime import email_runtime_ready
 from app.features.mail.worker import email_outbox_worker_ready
 from app.features.maintenance.runtime import retention_cleanup_worker_ready
-from app.features.realtime.runtime import realtime_runtime_health, realtime_runtime_ready
+from app.features.realtime.runtime import realtime_runtime_ready
 
 router = APIRouter()
 
 
 def _settings(request: Request) -> Settings:
     return cast(Settings, request.app.state.settings)
+
+
+def _readiness(ready: bool) -> JSONResponse:
+    return JSONResponse(
+        status_code=status.HTTP_200_OK if ready else status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={"status": "ready" if ready else "not_ready"},
+    )
 
 
 @router.get("/health")
@@ -25,33 +32,19 @@ async def health() -> dict[str, str]:
 @router.get("/ready/email")
 @router.head("/ready/email")
 async def email_readiness(request: Request) -> JSONResponse:
-    settings = _settings(request)
-    ready = email_runtime_ready(settings) and email_outbox_worker_ready()
-    return JSONResponse(
-        status_code=status.HTTP_200_OK if ready else status.HTTP_503_SERVICE_UNAVAILABLE,
-        content={
-            "status": "ready" if ready else "not_ready",
-            "mode": settings.email_delivery_mode,
-            "provider": "brevo" if settings.email_delivery_mode == "brevo" else "local",
-        },
-    )
+    # Readiness is public, so it says only whether the service is ready: no provider, delivery
+    # mode or connection counts for an outsider to learn from.
+    ready = email_runtime_ready(_settings(request)) and email_outbox_worker_ready()
+    return _readiness(ready)
 
 
 @router.get("/ready/maintenance")
 @router.head("/ready/maintenance")
 async def maintenance_readiness() -> JSONResponse:
-    ready = retention_cleanup_worker_ready()
-    return JSONResponse(
-        status_code=status.HTTP_200_OK if ready else status.HTTP_503_SERVICE_UNAVAILABLE,
-        content={"status": "ready" if ready else "not_ready"},
-    )
+    return _readiness(retention_cleanup_worker_ready())
 
 
 @router.get("/ready/realtime")
 @router.head("/ready/realtime")
 async def realtime_readiness() -> JSONResponse:
-    ready = realtime_runtime_ready()
-    return JSONResponse(
-        status_code=status.HTTP_200_OK if ready else status.HTTP_503_SERVICE_UNAVAILABLE,
-        content=realtime_runtime_health(),
-    )
+    return _readiness(realtime_runtime_ready())
