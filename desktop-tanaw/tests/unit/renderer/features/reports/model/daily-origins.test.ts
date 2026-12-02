@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  confirmAllThisCity,
   mergeMissingOriginDays,
   dailyOriginsError,
   formatReportDate,
@@ -28,15 +29,23 @@ const metrics = {
 } as unknown as Metrics;
 
 describe("daily visitor origins", () => {
-  it("puts every visitor in This City until the user enters other origins, with nothing to confirm", () => {
+  it("asks for the visitor details of every day with visitors before the report can be submitted", () => {
     const days = reportDays("November 2026", metrics, {}, "2026-11-16");
     expect(days.slice(0, 3).map((item) => [item.thisCity, item.status])).toEqual([
-      [12, "complete"],
+      [12, "missing"],
       [0, "no-visitors"],
-      [5, "complete"],
+      [5, "missing"],
     ]);
     expect(days[3].status).toBe("no-visitors");
     expect(days[20].status).toBe("upcoming");
+    expect(missingDays(days).map((item) => item.date)).toEqual(["2026-11-01", "2026-11-03"]);
+    expect(dailyOriginsError(days)).toBe("Enter the visitor details for 2 days, or choose All from This City.");
+  });
+
+  it("marks a day entered once the user confirms all its visitors came from This City", () => {
+    const origins = confirmAllThisCity(confirmAllThisCity({}, "2026-11-01"), "2026-11-03");
+    const days = reportDays("November 2026", metrics, origins, "2026-11-16");
+    expect([days[0].status, days[0].thisCity, days[2].status]).toEqual(["complete", 12, "complete"]);
     expect(missingDays(days)).toEqual([]);
     expect(dailyOriginsError(days)).toBeNull();
   });
@@ -60,10 +69,20 @@ describe("daily visitor origins", () => {
 
   it("flags a confirmed day again when a recount drops below its entered origins", () => {
     const origins: DailyOrigins = { "2026-11-03": { otherCity: { male: 4, female: 3 }, otherProvince: { male: 0, female: 0 }, foreign: { male: 0, female: 0 } } };
-    const days = reportDays("November 2026", metrics, origins, "2026-11-16");
-    expect(days[2].status).toBe("missing");
+    const days = reportDays("November 2026", metrics, { ...origins, ...confirmAllThisCity({}, "2026-11-01") }, "2026-11-16");
+    expect(days[2].status).toBe("over-count");
     expect(days[2].thisCity).toBe(0);
+    expect(missingDays(days).map((item) => item.date)).toEqual(["2026-11-03"]);
     expect(dailyOriginsError(days)).toBe("Lower the visitor origins for 1 day: they add up to more than TANAW counted.");
+  });
+
+  it("names both problems when days are over the count and others still need their details", () => {
+    const origins: DailyOrigins = { "2026-11-03": { otherCity: { male: 6, female: 0 }, otherProvince: { male: 0, female: 0 }, foreign: { male: 0, female: 0 } } };
+    const days = reportDays("November 2026", metrics, origins, "2026-11-16");
+    expect([days[0].status, days[2].status]).toEqual(["missing", "over-count"]);
+    expect(dailyOriginsError(days)).toBe(
+      "Lower the visitor origins for 1 day: they add up to more than TANAW counted. Enter the visitor details for 1 day, or choose All from This City.",
+    );
   });
 
   it("reads saved origins and ignores malformed entries", () => {

@@ -257,10 +257,14 @@ for (const mode of ["open_space", "entrance_exit", "mixed"] as const) {
     // TANAW's male/female estimate of the day's unique visitors fills This City.
     await expect(page.getByLabel("This City Male", { exact: true })).toHaveText("1");
     await expect(page.getByLabel("This City Female", { exact: true })).toHaveText("1");
-    // A day needs nothing confirmed: until other origins are entered, all its visitors are This City.
-    await expect(page.getByText("All visitors count as This City unless you enter other origins.", { exact: true })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Submit Report", exact: true })).toBeEnabled();
+    // A day with visitors needs its visitor details before the report can be submitted.
+    await expect(page.getByText("Enter visitors from other origins, or confirm that all came from This City.", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "All from This City", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Submit Report", exact: true })).toHaveAttribute("aria-disabled", "true");
+    await expect(page.locator(".report-submit-note")).toContainText("Enter the visitor details for 1 day, or choose All from This City.");
     await page.getByRole("textbox", { name: "Other City Male", exact: true }).fill("1");
+    await expect(page.getByRole("button", { name: "All from This City", exact: true })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Submit Report", exact: true })).not.toHaveAttribute("aria-disabled");
     await expect(page.getByLabel("This City Total", { exact: true })).toHaveText("1");
     await expect(page.getByLabel("This City Male", { exact: true })).toHaveText("0");
     await expect(page.getByLabel("This City Female", { exact: true })).toHaveText("1");
@@ -531,10 +535,39 @@ test("a staff reminder opens the month's report form, ready to send", async ({ p
   await expect(form).toBeVisible();
   await expect(form).toContainText("October 2026");
   await expect(form.getByRole("button", { name: "Submit Form" })).toBeVisible();
+  await expect(form.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
   for (const theme of ["light", "dark"] as const) {
     await switchTheme(page, theme);
     await page.screenshot({ path: testInfo.outputPath(`reminder-opens-form-${theme}.png`), animations: "disabled" });
   }
+
+  // Edit closes the form and opens its month in Create Reports, with the Tourism Period chosen.
+  await form.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Create Reports", exact: true })).toHaveAttribute("aria-selected", "true");
+  const picker = page.getByRole("button", { name: /Selected day: October 10, 2026/ });
+  await expect(picker).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Other City Male", exact: true })).toBeEditable();
+
+  // The calendar marks the day still without visitor details with a red dot, and its legend says what each mark means.
+  await expect(picker).toHaveAccessibleName(/1 day needs visitor details/);
+  await picker.click();
+  const calendar = page.getByRole("group", { name: "Days of October 2026" });
+  await expect(calendar.getByRole("button", { name: "October 10, 2026, visitor details not entered yet" })).toBeVisible();
+  await expect(page.getByText("1 day needs visitor details", { exact: true })).toBeVisible();
+  const legend = page.getByRole("list", { name: "Legend" });
+  await expect(legend.getByRole("listitem")).toHaveText(["Visitor details entered", "Visitor details not entered yet", "No visitors counted (date in grey)"]);
+  for (const theme of ["light", "dark"] as const) {
+    await switchTheme(page, theme);
+    await page.locator(".report-day-popover").screenshot({ path: testInfo.outputPath(`calendar-legend-${theme}.png`), animations: "disabled" });
+  }
+
+  // All from This City enters the day's details: its red dot gives way to a check.
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "All from This City", exact: true }).click();
+  await picker.click();
+  await expect(calendar.getByRole("button", { name: "October 10, 2026, visitor details entered" })).toBeVisible();
+  await expect(page.getByText("All visitor details entered", { exact: true })).toBeVisible();
 });
 
 test("a reminder for a month this computer has no counts for says so", async ({ page }) => {

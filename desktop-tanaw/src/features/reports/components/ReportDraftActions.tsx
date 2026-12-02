@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { CircleAlert, LoaderCircle, Send } from "lucide-react";
+import { CircleAlert, LoaderCircle, PencilLine, Send } from "lucide-react";
 
 type ReportDraftActionsProps = {
   isReadOnly: boolean;
@@ -13,6 +13,8 @@ type ReportDraftActionsProps = {
   onSubmitPrompt: () => void;
   /** The button text: Submit Report in Create Reports, Submit Form in the form preview. */
   label?: string;
+  /** Edit beside the button, in the form preview: opens the month in Create Reports to change it. */
+  onEdit?: () => void;
 };
 
 /**
@@ -29,6 +31,7 @@ export function ReportDraftActions({
   fixDay = null,
   onSubmitPrompt,
   label = "Submit Report",
+  onEdit,
 }: ReportDraftActionsProps) {
   const warning = metricsError ?? validationError;
   const noteId = useId();
@@ -37,22 +40,36 @@ export function ReportDraftActions({
 
   if (isReadOnly) return null;
 
+  const submit = (
+    <button
+      type="button"
+      disabled={isPeriodChanging}
+      aria-disabled={Boolean(warning) || undefined}
+      aria-describedby={warning ? noteId : undefined}
+      onClick={() => {
+        if (warning) setAttention((value) => value + 1);
+        else onSubmitPrompt();
+      }}
+      className="reports-button reports-primary report-submit-button"
+    >
+      <Send size={14} aria-hidden="true" />
+      {label}
+    </button>
+  );
+
   return (
     <div className="report-submit-action">
-      <button
-        type="button"
-        disabled={isPeriodChanging}
-        aria-disabled={Boolean(warning) || undefined}
-        aria-describedby={warning ? noteId : undefined}
-        onClick={() => {
-          if (warning) setAttention((value) => value + 1);
-          else onSubmitPrompt();
-        }}
-        className="reports-button reports-primary report-submit-button"
-      >
-        <Send size={14} aria-hidden="true" />
-        {label}
-      </button>
+      {onEdit ? (
+        <div className="report-submit-buttons">
+          <button type="button" className="reports-button report-edit-button" onClick={onEdit}>
+            <PencilLine size={14} aria-hidden="true" />
+            Edit
+          </button>
+          {submit}
+        </div>
+      ) : (
+        submit
+      )}
       {warning && (
         <div
           key={attention}

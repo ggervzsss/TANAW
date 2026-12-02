@@ -29,6 +29,18 @@ describe("ReportDraftActions", () => {
     expect(markup).not.toContain(BLOCKED);
   });
 
+  it("puts Edit before Submit Form in the form preview, and only there", () => {
+    const preview = render({ label: "Submit Form", onEdit: () => undefined });
+    expect(preview).toMatch(/report-submit-buttons.*Edit<\/button>.*Submit Form<\/button>/s);
+    expect(render()).not.toContain("Edit</button>");
+  });
+
+  it("keeps Edit available while Submit Form is blocked", () => {
+    const markup = render({ label: "Submit Form", validationError: BLOCKED, onEdit: () => undefined });
+    expect(markup).toMatch(/<button type="button" class="reports-button report-edit-button">/);
+    expect(markup).toContain('aria-disabled="true"');
+  });
+
   it("shows nothing for a report already sent", () => {
     expect(render({ isReadOnly: true })).toBe("");
   });

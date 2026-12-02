@@ -1,20 +1,13 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
 import { formatShortDate, reviewTone, submissionTone } from "@/features/reports/model/reportStatuses";
-import { MonthPicker, StatusPill, cn } from "@/shared/ui-kit";
+import { StatusPill, cn } from "@/shared/ui-kit";
 import type { FinalReport, SystemLog } from "@/shared/types";
 import { HISTORY_PREVIEW_MONTHS, missingNote, pendingNote, type ReportMonthEntry, type YearSummary } from "../model/enterpriseReports";
-import type { MonthKey } from "../model/reportMonths";
 import { buildReportLog } from "../model/reportLog";
 
 type ReportHistoryProps = {
   year: number;
-  /** The month the page shows, chosen in the month dropdown. */
-  month: MonthKey;
-  minMonth: MonthKey;
-  maxMonth: MonthKey;
-  /** The latest month whose report is due, marked in the dropdown. */
-  latestDue: MonthKey;
   summary: YearSummary;
   entries: readonly ReportMonthEntry[];
   expandedKey: string | null;
@@ -22,7 +15,6 @@ type ReportHistoryProps = {
   enterpriseName: string;
   logs: readonly SystemLog[];
   finalReports: readonly FinalReport[];
-  onMonthChange: (month: MonthKey) => void;
   onToggleMonth: (key: string) => void;
   onToggleShowAll: () => void;
 };
@@ -35,16 +27,12 @@ function sentLine(entry: ReportMonthEntry) {
 }
 
 /**
- * Report Submission History: a month dropdown at the upper right, the year's three figures (each
+ * Report Submission History: the year's three figures (each
  * label above its number), and the year's months as a one-open-at-a-time list. The table, header
  * included, scrolls with the page as one piece, and an opened month scrolls its report log into view.
  */
 export function ReportHistory({
   year,
-  month,
-  minMonth,
-  maxMonth,
-  latestDue,
   summary,
   entries,
   expandedKey,
@@ -52,7 +40,6 @@ export function ReportHistory({
   enterpriseName,
   logs,
   finalReports,
-  onMonthChange,
   onToggleMonth,
   onToggleShowAll,
 }: ReportHistoryProps) {
@@ -95,23 +82,11 @@ export function ReportHistory({
 
   return (
     <section aria-labelledby={headingId} className="mt-2 border-t border-(--tanaw-border-soft) pt-6">
-      <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
-        <div className="min-w-0">
-          <h2 id={headingId} className="text-(length:--tanaw-fs-heading,1.25rem) leading-snug font-[650] tracking-[-0.01em]">
-            Report Submission History
-          </h2>
-          <p className="mt-1 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">Monthly reports sent by this enterprise. Select a month to see its report log.</p>
-        </div>
-        <MonthPicker
-          label="Reporting month"
-          value={month}
-          onChange={onMonthChange}
-          min={minMonth}
-          max={maxMonth}
-          highlight={latestDue}
-          highlightLabel="Latest month due"
-          className="w-64 max-sm:w-full"
-        />
+      <div className="min-w-0">
+        <h2 id={headingId} className="text-(length:--tanaw-fs-heading,1.25rem) leading-snug font-[650] tracking-[-0.01em]">
+          Report Submission History
+        </h2>
+        <p className="mt-1 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">Monthly reports sent by this enterprise. Select a month to see its report log.</p>
       </div>
 
       <dl className="tanaw-er-figures">

@@ -113,19 +113,19 @@ export function AdminEnterpriseReportsPage() {
   }, [link.enterpriseId]);
 
   if (link.enterpriseId && (openProfile || isLoading)) {
-    return openProfile ? (
+    // The page waits for every source: its year and opened month come from the enterprise's first
+    // month, which the reports and accounts set, and are chosen once when the page opens.
+    return openProfile && !isLoading ? (
       <EnterpriseReportDetail
         key={`${openProfile.id}-${monthId}`}
         profile={openProfile}
         viewedMonth={month}
-        latestDue={latestDue}
         reportIndex={reportIndex}
         reviewers={reviewers}
         logs={logs}
         finalReports={finalReports}
         today={today}
         backTo={backToList}
-        onMonthChange={(next) => setSearchParams(withReportMonth(searchParams, next), { replace: true })}
       />
     ) : (
       <ReportDetailSkeleton backTo={backToList} />

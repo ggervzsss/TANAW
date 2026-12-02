@@ -424,7 +424,7 @@ export const adminArticles: HelpArticle[] = [
         heading: "Open the history",
         steps: [
           { text: "In Enterprise Reports, select an enterprise's row.", result: "Its report page opens, with Report Submission History below." },
-          { text: "To see another month, choose it from Reporting month at the right of Report Submission History.", result: "The page shows that month, and the figures show how many reports were submitted, pending and missing that year." },
+          { text: "To see another year, go back to Enterprise Reports, choose a month of that year in Reporting month, and open the enterprise again.", result: "The page shows that month, and the figures show how many reports were submitted, pending and missing that year." },
           {
             text: "If only some months show, select Show all months of the year (such as Show all 10 months of 2026).",
             result: "Every reporting month of the year is listed, with its report ID, when it was sent, its statuses and who reviewed it.",

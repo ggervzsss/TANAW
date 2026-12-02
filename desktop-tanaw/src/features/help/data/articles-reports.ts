@@ -70,9 +70,9 @@ export const reportArticles: HelpArticle[] = [
         paragraphs: ["Visitor counted by TANAW shows the month's visitors. It is Read only, because it is loaded automatically from your cameras."],
       },
       {
-        heading: "Add visitor details (optional)",
+        heading: "Add visitor details",
         paragraphs: [
-          "Choose a day in the Tourism Period calendar to open its Visitor Details. Everyone counts as This City unless you enter visitors from Other City, Other Provinces or Foreign. See Enter where visitors came from.",
+          "Choose a day in the Tourism Period calendar to open its Visitor Details. Each day with visitors needs its details before you can submit: enter visitors from Other City, Other Provinces or Foreign, or select All from This City. See Enter where visitors came from.",
         ],
       },
       {
@@ -83,7 +83,7 @@ export const reportArticles: HelpArticle[] = [
       {
         heading: "Review and submit",
         steps: [
-          { text: "Select Review Report Form.", result: "The VAR 1 form opens as it will be sent. Use Zoom In, Zoom Out, Fit to Page or Actual Size (100%) to read it." },
+          { text: "Select Review Report Form.", result: "The VAR 1 form opens as it will be sent. Use Zoom In, Zoom Out, Fit to Page or Actual Size (100%) to read it. To change something, select Edit: the month opens in Create Reports." },
           {
             text: "Select Submit Form in the preview, or close it and select Submit Report.",
             result: "A window asks you to confirm sending the month's report to the LGU, with the visitors counted, where they came from and the days included.",
@@ -111,7 +111,7 @@ export const reportArticles: HelpArticle[] = [
   {
     id: "visitor-details",
     title: "Enter where visitors came from",
-    summary: "TANAW counts every visitor as This City. Enter visitors from other cities, other provinces and abroad, day by day, when you know them.",
+    summary: "Each day with visitors needs its visitor details: enter visitors from other cities, other provinces and abroad, or confirm that all came from This City.",
     category: "Reports",
     kind: "guide",
     keywords: ["visitor details", "origin", "origins", "this city", "other city", "other provinces", "foreign", "male", "female", "demographics", "day picker", "calendar"],
@@ -127,23 +127,24 @@ export const reportArticles: HelpArticle[] = [
         heading: "Enter a day",
         steps: [
           { text: "In Create Reports, open the Tourism Period and choose a day.", result: "Visitor Details shows that day, and says what its total must equal." },
-          { text: "Enter the Male and Female visitors for Other City, Other Provinces and Foreign. Leave a box empty for none." },
+          { text: "Enter the Male and Female visitors for Other City, Other Provinces and Foreign. Leave a box empty for none. If everyone came from This City, select All from This City." },
           { text: "Choose the next day.", result: "Your figures save on this computer as you type." },
         ],
       },
       {
         heading: "Read the calendar",
-        paragraphs: ["The calendar's heading says All days ready, or how many days need fixing. Days after today cannot be chosen."],
+        paragraphs: ["The calendar's heading says All visitor details entered, or how many days still need them. Days after today cannot be chosen. The legend under the calendar explains each mark."],
         terms: [
-          { term: "Ready", definition: "The day needs nothing more." },
-          { term: "No visitors", definition: "TANAW recorded no visitors on this day." },
-          { term: "Origins over the count", definition: "The origins entered for the day add up to more than TANAW counted. Lower them." },
+          { term: "Check", definition: "Visitor details entered. The day needs nothing more." },
+          { term: "Red dot", definition: "Visitor details not entered yet. Enter them, or select All from This City, before you submit." },
+          { term: "Grey date", definition: "No visitors counted. TANAW recorded no visitors on this day." },
+          { term: "Red ring", definition: "The origins entered for the day add up to more than TANAW counted. Lower them." },
         ],
       },
       {
         heading: "If the origins add up to too much",
         paragraphs: [
-          "These origins add up to more than the visitors TANAW counted can appear when the counts change after you typed. Lower the numbers for that day. Under Submit Report, the Show button takes you to the first day to fix.",
+          "These origins add up to more than the visitors TANAW counted can appear when the counts change after you typed. Lower the numbers for that day. Under Submit Report, the Show button takes you to the first day to fix. It also takes you to a day still without visitor details.",
         ],
         callouts: [{ tone: "note", text: "Reports sent before daily entry show their monthly origins only." }],
       },
@@ -217,7 +218,7 @@ export const reportArticles: HelpArticle[] = [
         callouts: [
           {
             tone: "note",
-            text: "Print and Download PDF appear once TANAW holds the report (Submitted or Consolidated). A month not sent yet shows Submit Form instead, which opens it in Create Reports.",
+            text: "Print and Download PDF appear once TANAW holds the report (Submitted or Consolidated). A month not sent yet shows Submit Form instead, which opens it in Create Reports, and Edit, which opens it there to change it.",
           },
         ],
       },

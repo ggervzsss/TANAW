@@ -15,10 +15,10 @@ export function useSelectedReportDay(days: ReportDay[], period: string): Selecte
   return { day, select: (date: string) => setSelection({ period, date }) };
 }
 
-/** The day shown first: one that needs fixing, else the latest day with visitors, else today. */
+/** The day shown first: one over the count, else one without visitor details, else the latest day with visitors, else today. */
 function defaultDay(days: ReportDay[]) {
   const today = reportingDateKey();
   const reached = days.filter((day) => day.status !== "upcoming");
   const latestVisited = [...reached].reverse().find((day) => Boolean(day.unique));
-  return days.find((day) => day.status === "missing") ?? latestVisited ?? reached.find((day) => day.date === today) ?? reached[reached.length - 1] ?? days[0];
+  return days.find((day) => day.status === "over-count") ?? days.find((day) => day.status === "missing") ?? latestVisited ?? reached.find((day) => day.date === today) ?? reached[reached.length - 1] ?? days[0];
 }
