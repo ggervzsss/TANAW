@@ -43,9 +43,15 @@
   line-height: 1.4;
   color: var(--reports-muted);
 }
+/*
+ * The two views sit side by side, each as wide as its label, on the row's hairline. The chosen one
+ * takes the soft green tint chosen rows have across the app; the other is quiet ink that tints on
+ * hover. Icons sit a touch closer to the left edge than the label to the right, so each reads as
+ * centred.
+ */
 .reports-tabs {
   display: flex;
-  gap: 4rem;
+  gap: 0.375rem;
   margin: 1.25rem var(--reports-inline) 0;
   padding-bottom: 0.625rem;
   border-bottom: 1px solid var(--reports-border);
@@ -54,40 +60,42 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.625rem;
-  width: 13.5rem;
-  height: 3.125rem;
-  border-radius: var(--reports-radius);
-  color: var(--tanaw-text-muted);
+  gap: 0.5rem;
+  height: 2.75rem;
+  padding: 0 1rem 0 0.875rem;
+  border-radius: var(--radius-tanaw-md);
+  color: var(--tanaw-text-secondary);
   font-size: var(--tanaw-fs-control);
   font-weight: 600;
+  white-space: nowrap;
   transition:
-    background-color 200ms var(--reports-ease),
-    color 200ms var(--reports-ease),
-    box-shadow 200ms var(--reports-ease),
-    transform 150ms var(--reports-ease);
+    background-color var(--tanaw-duration-fast) var(--reports-ease),
+    color var(--tanaw-duration-fast) var(--reports-ease),
+    transform var(--tanaw-duration-press) var(--reports-ease);
 }
 .reports-tabs > button svg {
-  width: 1.25rem;
-  height: 1.25rem;
-  color: var(--tanaw-text-placeholder);
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--tanaw-text-muted);
   flex: 0 0 auto;
-  transition: color 200ms var(--reports-ease);
+  transition: color var(--tanaw-duration-fast) var(--reports-ease);
 }
 .reports-tabs > button[aria-selected="true"] {
   background: var(--tanaw-selected-bg);
   color: var(--tanaw-accent-ink);
-  box-shadow: inset 0 0 0 1px rgb(6 95 70 / 10%);
 }
 .reports-tabs > button[aria-selected="true"] svg {
   color: var(--tanaw-accent-ink);
 }
 .reports-tabs > button:hover:not([aria-selected="true"]) {
   background: var(--tanaw-control-hover);
-  color: var(--reports-green);
+  color: var(--tanaw-text);
+}
+.reports-tabs > button:hover:not([aria-selected="true"]) svg {
+  color: var(--tanaw-text-secondary);
 }
 .reports-tabs > button:active {
-  transform: scale(0.98);
+  transform: scale(var(--tanaw-press-scale));
 }
 .reports-tab-panel[hidden] {
   display: none !important;
@@ -1297,29 +1305,9 @@
   height: 5rem;
   border-radius: 12px;
 }
-.enterprise-shell .report-notes textarea {
-  display: block;
-  width: 100%;
-  min-height: 5rem;
-  padding: 0.75rem 0.875rem;
-  resize: vertical;
-  border: 1px solid var(--tanaw-control-border);
-  border-radius: 12px;
+/* The notes field is the kit's growing Textarea, on the report's surface colour. */
+.enterprise-shell .report-notes .tanaw-textarea:not([data-disabled]) {
   background: var(--tanaw-surface);
-  color: var(--tanaw-text);
-  font-size: var(--tanaw-fs-control);
-  line-height: 1.3125rem;
-  transition:
-    border-color 180ms var(--reports-ease),
-    box-shadow 180ms var(--reports-ease);
-}
-.enterprise-shell .report-notes textarea::placeholder {
-  color: var(--tanaw-text-placeholder);
-}
-.enterprise-shell .report-notes textarea:disabled {
-  background: var(--tanaw-control-disabled);
-  color: var(--tanaw-text-secondary);
-  cursor: not-allowed;
 }
 .report-audit-trail h4 {
   display: flex;
@@ -1491,7 +1479,7 @@
   overflow: auto;
   background: var(--tanaw-surface-raised);
   border: 1px solid var(--reports-border);
-  border-radius: 14px;
+  border-radius: var(--radius-tanaw-lg);
   box-shadow: var(--shadow-tanaw-raised);
   animation: reports-popover-enter 200ms var(--reports-ease);
 }
@@ -1819,13 +1807,11 @@
   font-family: var(--font-sans);
   border-color: var(--tanaw-border) !important;
   background: var(--tanaw-surface) !important;
-  border-radius: 14px !important;
   box-shadow: var(--shadow-tanaw-raised) !important;
   animation: reports-popover-enter 200ms var(--reports-ease, cubic-bezier(0.2, 0.8, 0.2, 1));
 }
 .reports-dropdown-menu [role="option"] {
   min-height: 2.5rem;
-  border-radius: 8px;
 }
 
 /*
@@ -1858,9 +1844,6 @@
 :root.dark .enterprise-shell .tanaw-reports-workspace .report-origin-table tbody tr:hover > :is(th, td) {
   background: rgb(110 231 183 / 4%);
 }
-:root.dark .enterprise-shell .tanaw-reports-workspace .reports-tabs > button[aria-selected="true"] {
-  box-shadow: inset 0 0 0 1px rgb(110 231 183 / 14%);
-}
 :root.dark .enterprise-shell .tanaw-reports-workspace :is(.report-step-indicator, .report-day-picker > button) {
   background: var(--tanaw-surface-inset);
 }
@@ -1879,7 +1862,7 @@
 :root.dark .enterprise-shell .tanaw-reports-workspace .reports-button:hover:not(:disabled, [aria-disabled="true"], .reports-primary) {
   background: var(--tanaw-control-hover);
 }
-:root.dark .report-notes textarea {
+:root.dark .report-notes .tanaw-textarea:not([data-disabled]) {
   background: var(--tanaw-surface-inset);
 }
 .tanaw-var1-viewer {

@@ -2,7 +2,7 @@ import logging
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
@@ -31,10 +31,12 @@ from app.features.accounts.schemas import (
     EnterpriseLocationSuggestion,
 )
 from app.features.accounts.service import (
+    DISPLAY_IMAGE_MEDIA_TYPES,
     create_account_with_activation,
     generate_enterprise_id,
     get_account_by_email,
     get_account_by_id,
+    get_display_image,
     get_enterprise_account_by_reference,
     list_accounts_by_roles,
     to_account_summaries_with_requests,
@@ -50,6 +52,7 @@ logger = logging.getLogger(__name__)
 
 ITAccount = Annotated[Account, Depends(require_roles({"it"}))]
 EnterpriseReadAccount = Annotated[Account, Depends(require_roles({"it", "admin"}))]
+DISPLAY_IMAGE_RESPONSE_MEDIA_TYPES = sorted(set(DISPLAY_IMAGE_MEDIA_TYPES.values()))
 
 router = APIRouter(prefix="/accounts", tags=["enterprise accounts"])
 
@@ -103,6 +106,59 @@ async def get_enterprise_account(
             status_code=status.HTTP_404_NOT_FOUND, detail="Enterprise account not found."
         )
     return await to_account_summary_with_requests(db, account, viewer=actor)
+
+
+@router.get(
+    "/enterprises/{account_or_enterprise_id}/display-image",
+    response_class=Response,
+    responses={
+        status.HTTP_200_OK: {
+            "content": {media_type: {} for media_type in DISPLAY_IMAGE_RESPONSE_MEDIA_TYPES},
+            "description": "The enterprise's profile logo.",
+        },
+        status.HTTP_404_NOT_FOUND: {"description": "No such enterprise, or it has no logo."},
+    },
+)
+async def get_enterprise_display_image(
+    account_or_enterprise_id: str,
+    _: EnterpriseReadAccount,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    version: Annotated[
+        str | None,
+        Query(
+            alias="v",
+            max_length=64,
+            description=(
+                "The displayImageVersion from the account summary. It gives each upload its own "
+                "address so a cached older logo is never reused; the current logo is returned."
+            ),
+        ),
+    ] = None,
+) -> Response:
+    account = await get_enterprise_account_by_reference(db, account_or_enterprise_id)
+    if account is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Enterprise account not found."
+        )
+    image = get_display_image(account)
+    if image is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="This enterprise has no logo."
+        )
+    # Only an address naming this exact upload may be cached for good; any other address could
+    # serve a newer logo later, so the browser checks back each time.
+    cache_control = (
+        "private, max-age=31536000, immutable" if version == image.version else "private, no-cache"
+    )
+    return Response(
+        content=image.content,
+        media_type=image.media_type,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "ETag": f'"{image.version}"',
+            "Cache-Control": cache_control,
+        },
+    )
 
 
 @router.post("/enterprises", response_model=AccountSummary, status_code=status.HTTP_201_CREATED)

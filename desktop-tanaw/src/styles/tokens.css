@@ -63,10 +63,25 @@
   --shadow-tanaw-raised: 0 4px 12px rgb(16 36 27 / 0.06), 0 22px 48px rgb(16 36 27 / 0.12);
   --shadow-tanaw-banner: 0 16px 40px rgb(2 20 8 / 0.34);
 
-  /* Motion: ease-out curves only; enter 200-280ms, hover and press 150ms. */
+  /* Motion: enter 200-280ms, hover 150ms, press 100ms. Things that enter and leave ease out;
+     things that move from one place on screen to another ease in and out. */
   --ease-tanaw: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-tanaw-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-tanaw-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* A small overshoot for feedback that should land with a little life: a check that pops, a
+     switch knob settling. Use it on scale only, never on position or size. */
+  --ease-tanaw-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/*
+ * Concentric corners: a rounded element inside a padded rounded container takes the container's
+ * radius minus the padding between them (never below 0), so both curves share one centre. Set
+ * --tanaw-radius-outer and --tanaw-inset on the container (or on the element itself) and give the
+ * inner element `rounded-concentric`. The calc mixes px radii with rem padding, so it stays true
+ * as the root size grows.
+ */
+@utility rounded-concentric {
+  border-radius: max(0px, calc(var(--tanaw-radius-outer, 12px) - var(--tanaw-inset, 0px)));
 }
 
 /* ---- Semantic tokens: what components read. Light theme. */
@@ -199,16 +214,24 @@
   --tanaw-content-max: 117.5rem;
 
   /* Motion timing, read by component CSS (Tailwind utilities use duration-150/200/300). */
-  --tanaw-duration-fast: 150ms; /* hover, press, focus */
-  --tanaw-duration-base: 220ms; /* menus, popovers, switches */
+  /* Frequent actions (typing, tabbing, arrowing through a list) are not animated at all. */
+  --tanaw-duration-press: 100ms; /* a button or option settling under the pointer */
+  --tanaw-duration-fast: 150ms; /* hover, focus, tooltips */
+  --tanaw-duration-base: 220ms; /* menus, popovers, switches, status changes */
   --tanaw-duration-slow: 280ms; /* dialogs, page enter */
+  /* Pressed controls settle to 97%; things that appear grow from 97%, never from nothing. */
+  --tanaw-press-scale: 0.97;
+  --tanaw-enter-scale: 0.97;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --tanaw-duration-press: 1ms;
     --tanaw-duration-fast: 1ms;
     --tanaw-duration-base: 1ms;
     --tanaw-duration-slow: 1ms;
+    --tanaw-press-scale: 1;
+    --tanaw-enter-scale: 1;
   }
 }
 

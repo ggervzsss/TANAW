@@ -1,5 +1,6 @@
 import { Bell, CheckCheck } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import type { CSSProperties } from "react";
 import type { PortalNotification } from "../hooks/usePortalNotifications";
 import { NotificationEmptyState, NotificationRow, NotificationSkeleton } from "./NotificationList";
 
@@ -38,7 +39,7 @@ export function PortalNotificationDropdown({
         aria-label={unreadCount > 0 ? `${unreadCount} unread notifications` : "Notifications"}
         aria-expanded={isOpen}
         onClick={onToggle}
-        className={`relative flex h-11 w-11 items-center justify-center rounded-full border shadow-sm backdrop-blur-md transition-[background-color,border-color,color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(3,38,16,0.34)] active:translate-y-0 ${triggerClassName}`}
+        className={`relative flex h-11 w-11 items-center justify-center rounded-full border shadow-sm backdrop-blur-md transition-[background-color,border-color,color,box-shadow,transform] duration-200 hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 hover:shadow-[0_10px_24px_rgba(3,38,16,0.34)] active:translate-y-0 ${triggerClassName}`}
       >
         <Bell size={18} />
         {unreadCount > 0 && (
@@ -51,9 +52,9 @@ export function PortalNotificationDropdown({
       <AnimatePresence>
         {isOpen && (
           <motion.div
-            initial={{ opacity: 0, y: 6, scale: 0.98 }}
+            initial={{ opacity: 0, y: 6, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 6, scale: 0.98 }}
+            exit={{ opacity: 0, y: 6, scale: 0.97 }}
             transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
             className="absolute top-full right-0 z-1002 mt-4 flex w-[min(26rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] max-md:fixed max-md:top-20 max-md:right-4 max-md:left-4 max-md:mt-0 max-md:w-auto max-md:max-h-[calc(100dvh-6rem)] origin-top-right flex-col overflow-hidden rounded-tanaw-lg border border-(--tanaw-border-soft) bg-(--tanaw-surface-raised) text-(--tanaw-text) shadow-tanaw-raised"
           >
@@ -66,14 +67,18 @@ export function PortalNotificationDropdown({
                 type="button"
                 disabled={notifications.length === 0 || unreadCount === 0}
                 onClick={onMarkAllRead}
-                className="group inline-flex min-h-8 items-center gap-1.5 rounded-tanaw-sm px-2.5 text-(length:--tanaw-fs-meta,0.875rem) max-md:min-h-11 font-semibold text-(--tanaw-accent-ink) transition-[background-color,color,scale] duration-200 ease-tanaw-out hover:bg-(--tanaw-control-bg-hover) enabled:active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring) disabled:cursor-not-allowed disabled:text-(--tanaw-interactive-disabled-text) disabled:hover:bg-transparent"
+                className="group inline-flex min-h-8 items-center gap-1.5 rounded-tanaw-sm px-2.5 text-(length:--tanaw-fs-meta,0.875rem) max-md:min-h-11 pointer-coarse:min-h-11 font-semibold text-(--tanaw-accent-ink) transition-[background-color,color,scale] duration-200 ease-tanaw-out hover:bg-(--tanaw-control-bg-hover) enabled:active:scale-(--tanaw-press-scale) motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring) disabled:cursor-not-allowed disabled:text-(--tanaw-interactive-disabled-text) disabled:hover:bg-transparent"
               >
                 <CheckCheck size={14} aria-hidden="true" className="transition-transform duration-200 ease-tanaw-out group-enabled:group-hover:scale-110 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
                 Mark all read
               </button>
             </div>
 
-            <div className="max-h-[min(28rem,calc(100dvh-15rem))] overflow-y-auto p-1.5">
+            {/* Rows are concentric with the panel: its radius less the list's padding and the 1px edge. */}
+            <div
+              style={{ "--tanaw-radius-outer": "var(--radius-tanaw-lg)", "--tanaw-inset": "calc(0.375rem + 1px)" } as CSSProperties}
+              className="max-h-[min(28rem,calc(100dvh-15rem))] overflow-y-auto p-1.5"
+            >
               {notifications.length === 0 ? (
                 isLoading ? (
                   <NotificationSkeleton rows={3} compact />
@@ -96,7 +101,7 @@ export function PortalNotificationDropdown({
                 type="button"
                 disabled={!viewAllPath}
                 onClick={onViewAll}
-                className="inline-flex min-h-9 items-center rounded-tanaw-sm px-3 text-(length:--tanaw-fs-meta,0.875rem) max-md:min-h-11 font-semibold text-(--tanaw-accent-ink) transition-[background-color,color,scale] duration-200 ease-tanaw-out hover:bg-(--tanaw-control-bg-hover) enabled:active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring) disabled:cursor-not-allowed disabled:text-(--tanaw-interactive-disabled-text) disabled:hover:bg-transparent"
+                className="inline-flex min-h-9 items-center rounded-tanaw-sm px-3 text-(length:--tanaw-fs-meta,0.875rem) max-md:min-h-11 pointer-coarse:min-h-11 font-semibold text-(--tanaw-accent-ink) transition-[background-color,color,scale] duration-200 ease-tanaw-out hover:bg-(--tanaw-control-bg-hover) enabled:active:scale-(--tanaw-press-scale) motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring) disabled:cursor-not-allowed disabled:text-(--tanaw-interactive-disabled-text) disabled:hover:bg-transparent"
               >
                 View all notifications
               </button>

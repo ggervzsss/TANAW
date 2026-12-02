@@ -730,12 +730,36 @@ html.dark .tanaw-auth-brand-logo {
   box-shadow: var(--tanaw-auth-input-ring-error);
 }
 
-.tanaw-auth-control--textarea {
+/* The support message is the kit's growing Textarea in the sign-in field's colours. The field look
+   is on its shell, so focus and invalid read from the text area inside it. */
+.tanaw-textarea.tanaw-auth-control--textarea {
   height: auto;
-  min-height: 6rem;
-  padding-block: 0.75rem;
+  padding: 0.25rem 0.125rem 0.25rem 0.25rem;
+  cursor: text;
+}
+
+.tanaw-textarea.tanaw-auth-control--textarea .tanaw-textarea__input {
+  padding: 0.5rem 0.75rem;
   line-height: 1.5;
-  resize: none;
+}
+
+.tanaw-textarea.tanaw-auth-control--textarea .tanaw-textarea__input::placeholder {
+  color: var(--tanaw-auth-input-placeholder);
+  opacity: 1;
+}
+
+.tanaw-textarea.tanaw-auth-control--textarea:focus-within {
+  border-color: var(--tanaw-auth-input-border-focus);
+  background: var(--tanaw-auth-input-bg-focus);
+  box-shadow: var(--tanaw-auth-input-ring);
+}
+
+.tanaw-textarea.tanaw-auth-control--textarea[data-invalid] {
+  border-color: var(--tanaw-error);
+}
+
+.tanaw-textarea.tanaw-auth-control--textarea[data-invalid]:focus-within {
+  box-shadow: var(--tanaw-auth-input-ring-error);
 }
 
 /* Electron paints saved credentials inside the input. Keep that paint scoped to the sign-in

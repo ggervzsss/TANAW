@@ -5,7 +5,7 @@
  */
 
 .it-system__head {
-  border-radius: 10px;
+  border-radius: var(--radius-tanaw-md);
   background: color-mix(in srgb, var(--tanaw-accent-ink) 6%, transparent);
 }
 
@@ -14,11 +14,11 @@
 }
 
 .it-system__table thead th:first-child {
-  border-radius: 10px 0 0 10px;
+  border-radius: var(--radius-tanaw-md) 0 0 var(--radius-tanaw-md);
 }
 
 .it-system__table thead th:last-child {
-  border-radius: 0 10px 10px 0;
+  border-radius: 0 var(--radius-tanaw-md) var(--radius-tanaw-md) 0;
 }
 
 .it-system__table tbody :is(th, td) {
@@ -114,7 +114,7 @@
   gap: 0.375rem;
   padding: 0.25rem 0.5rem 0.25rem 0.75rem;
   border-color: transparent;
-  border-radius: 10px;
+  border-radius: var(--radius-tanaw-sm);
   background: var(--tanaw-control-bg);
   box-shadow: none;
   color: var(--tanaw-text);
@@ -363,7 +363,7 @@
   gap: 0.625rem;
   min-height: 2.5rem;
   padding: 0.5rem 0.75rem;
-  border-radius: 10px;
+  border-radius: var(--radius-tanaw-md);
   color: var(--tanaw-text-secondary);
   font-size: 0.9375rem;
   font-weight: 500;
@@ -621,63 +621,406 @@
   font-weight: 650;
 }
 
-/* ---------- The save bar: always at the foot of the window ---------- */
+/* ---------- Save settings in the tabs row ---------- */
 
 /*
- * Fixed to the foot of the window over the page area, whatever the scroll: a solid page-colour
- * band with a faint green tint and a hairline above it. The page keeps room for it under the last
- * setting, so it never covers one. It sits under the topbar's menus and every dialog.
+ * Save settings and Discard sit at the right end of the System tabs row, over the row rather than
+ * in it, so they never push the tabs. They show only while something is unsaved (SettingsActions):
+ * the gold dot and what changed, Discard and Save settings; after a save a green check says so for
+ * a moment and leaves. "Last changed" sits under the settings list.
+ *
+ * They are one sticky element, never moved or copied: at the top of the page they rest in the tabs
+ * row with no surface of their own, and as the page scrolls they stay just under the topbar, where
+ * a soft frosted surface fades in behind them while they float over the settings. Their position
+ * and padding never change between the two, so nothing jumps; only the surface comes and goes.
  */
-.it-settings__bar {
-  position: fixed;
-  bottom: 0;
-  z-index: 900;
-  border-top: 1px solid var(--tanaw-border-soft);
-  background: color-mix(in srgb, var(--tanaw-accent-ink) 3%, var(--tanaw-page-bg));
-  box-shadow: 0 -10px 24px -22px rgb(3 32 16 / 0.35);
+.it-system {
+  container: it-system / inline-size;
 }
 
-.it-settings__footer {
+.it-system__pinned {
+  position: sticky;
+  top: 0.875rem;
+  z-index: 40;
+  height: 0;
+}
+
+/* At 920px and below the window scrolls under the sticky topbar. */
+@media (max-width: 920px) {
+  .it-system__pinned {
+    top: calc(var(--tanaw-topbar-height, 4.25rem) + 0.875rem);
+  }
+}
+
+.it-system__pinned-actions {
+  --pinned-pad: 0.375rem;
+  position: absolute;
+  /* Centred on the tab labels (the row is ~2.7rem above its underline). */
+  top: -0.3125rem;
+  right: 0;
+  isolation: isolate;
+  max-width: 100%;
+  padding: var(--pinned-pad) var(--pinned-pad) var(--pinned-pad) 1rem;
+  /* The buttons keep their 12px corners; the strip's radius is theirs plus the space around them. */
+  border-radius: calc(var(--radius-tanaw-md) + var(--pinned-pad) + 1px);
+}
+
+.it-system__pinned-actions:not(:has(.it-settings__actions-buttons, .it-settings__actions-line)) {
+  pointer-events: none;
+}
+
+/*
+ * The floating surface: liquid glass, not frosted plastic. The pane is nearly clear and behaves
+ * like a lens over the page (liquidGlassMap.ts):
+ *  - Bending: what is behind is bent along the rim, most in the bands along the long top and
+ *    bottom edges and around the rounded ends, and nearly true along a thin middle line. A faint
+ *    unevenness in the bend makes content flow through it like liquid as the page scrolls.
+ *  - Colour: red and blue separate very slightly where it bends, nowhere else.
+ *  - A light softening (about 2px in all) keeps it recognisable without competing with the text.
+ *  - Edges: a bright specular line along the top with a glow falling inside it; along the bottom a
+ *    line of reflected light with a darker band just inside it, which gives the pane its thickness;
+ *    a 1px rim of light (::after) brightest at the top left and again at the lower right, with a
+ *    hint of Civic Green; and a light, close shadow.
+ * Where it comes from: Chromium-based browsers bend the real backdrop ([data-refraction="backdrop"]);
+ * Firefox bends a live, scroll-aligned copy of the settings (.it-system__glass-mirror); Safari shows
+ * the same clear pane and rim over a light blur, without the bending.
+ * The text keeps a soft halo of the page colour. The pane eases in as the actions start to float
+ * and out when they settle back into the tabs row or leave.
+ */
+.it-system__pinned-actions::before,
+.it-system__pinned-actions::after,
+.it-system__glass-mirror {
+  position: absolute;
+  border-radius: calc(var(--radius-tanaw-md) + var(--pinned-pad, 0.375rem) + 1px);
+  opacity: 0;
+  scale: 0.985;
+  transform-origin: right center;
+  pointer-events: none;
+  transition:
+    opacity var(--tanaw-duration-fast) var(--ease-tanaw-out),
+    scale var(--tanaw-duration-fast) var(--ease-tanaw-out);
+}
+
+.it-system__pinned-actions::before,
+.it-system__pinned-actions::after {
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+}
+
+.it-system__pinned-actions::before {
+  --glass-fill: rgb(255 255 255 / 0.2);
+  --glass-top: rgb(255 255 255 / 0.9);
+  --glass-top-glow: rgb(255 255 255 / 0.7);
+  --glass-bottom: rgb(255 255 255 / 0.5);
+  --glass-bottom-depth: rgb(16 36 27 / 0.2);
+  z-index: -2;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(3.5px) saturate(1.8) brightness(1.04);
+  backdrop-filter: blur(3.5px) saturate(1.8) brightness(1.04);
+  box-shadow:
+    inset 0 1px 0 var(--glass-top),
+    inset 0 3px 10px -5px var(--glass-top-glow),
+    inset 0 -1px 0 var(--glass-bottom),
+    inset 0 -9px 12px -10px var(--glass-bottom-depth),
+    0 1px 1px rgb(16 36 27 / 0.05),
+    0 8px 22px -10px rgb(16 36 27 / 0.22);
+}
+
+/* Chromium-based browsers: the lens bends the real backdrop. */
+.it-system__pinned-actions[data-refraction="backdrop"]::before {
+  -webkit-backdrop-filter: url(#it-settings-liquid-glass) blur(1px) saturate(1.7) brightness(1.05);
+  backdrop-filter: url(#it-settings-liquid-glass) blur(1px) saturate(1.7) brightness(1.05);
+}
+
+/* Firefox: the pane shows the bent mirror below it instead of blurring its own backdrop. */
+.it-system__pinned-actions[data-refraction="mirror"]::before {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgb(255 255 255 / 0.1);
+}
+
+/*
+ * Firefox's mirror: a live image of the settings column (its background-image, set inline as
+ * -moz-element), kept lined up with what is really behind the pane (useGlassMirror), over the page
+ * colour, then bent by the lens and softened. It sits exactly under the pane.
+ */
+.it-system__glass-mirror {
+  top: -0.3125rem;
+  right: 0;
+  background-color: var(--tanaw-page);
+  background-repeat: no-repeat;
+  filter: url(#it-settings-liquid-glass) blur(1px) saturate(1.5);
+  clip-path: inset(0 round calc(var(--radius-tanaw-md) + var(--pinned-pad, 0.375rem) + 1px));
+}
+
+/* The specular rim: a 1px ring of light drawn only along the edge. */
+.it-system__pinned-actions::after {
+  z-index: -1;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.95) 0%,
+    rgb(255 255 255 / 0.35) 22%,
+    rgb(255 255 255 / 0.08) 48%,
+    color-mix(in srgb, var(--tanaw-accent-ink) 22%, transparent) 72%,
+    rgb(255 255 255 / 0.75) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+.dark .it-system__pinned-actions::before {
+  --glass-fill: rgb(21 31 43 / 0.3);
+  --glass-top: rgb(255 255 255 / 0.2);
+  --glass-top-glow: rgb(255 255 255 / 0.12);
+  --glass-bottom: rgb(255 255 255 / 0.1);
+  --glass-bottom-depth: rgb(0 0 0 / 0.5);
+  box-shadow:
+    inset 0 1px 0 var(--glass-top),
+    inset 0 3px 10px -5px var(--glass-top-glow),
+    inset 0 -1px 0 var(--glass-bottom),
+    inset 0 -9px 12px -10px var(--glass-bottom-depth),
+    0 1px 1px rgb(0 0 0 / 0.3),
+    0 10px 24px -10px rgb(0 0 0 / 0.55);
+}
+
+.dark .it-system__pinned-actions[data-refraction="mirror"]::before {
+  background: rgb(21 31 43 / 0.18);
+}
+
+.dark .it-system__pinned-actions::after {
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.4) 0%,
+    rgb(255 255 255 / 0.12) 22%,
+    rgb(255 255 255 / 0.03) 48%,
+    color-mix(in srgb, var(--tanaw-accent-ink) 28%, transparent) 72%,
+    rgb(255 255 255 / 0.28) 100%
+  );
+}
+
+.it-system__pinned[data-stuck] .it-system__pinned-actions:has(.it-settings__actions-buttons, .it-settings__actions-line)::before,
+.it-system__pinned[data-stuck] .it-system__pinned-actions:has(.it-settings__actions-buttons, .it-settings__actions-line)::after,
+.it-system__pinned[data-stuck]:has(.it-settings__actions-buttons, .it-settings__actions-line) .it-system__glass-mirror {
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity var(--tanaw-duration-base) var(--ease-tanaw-out),
+    scale var(--tanaw-duration-base) var(--ease-tanaw-out);
+}
+
+/* Over the moving page the text keeps a soft halo of the page colour, so it never competes with
+   what passes beneath. */
+.it-system__pinned[data-stuck] .it-settings__actions-status {
+  text-shadow:
+    0 0 6px color-mix(in srgb, var(--tanaw-page) 90%, transparent),
+    0 0 2px color-mix(in srgb, var(--tanaw-page) 90%, transparent);
+}
+
+/* While the actions show, the tabs keep clear of them (and scroll under them on a phone). */
+.it-system:has(.it-system__pinned .it-settings__actions-buttons) .tanaw-tabs {
+  padding-inline-end: 16rem;
+}
+
+/* While they float, a control that takes focus (or a section jumped to) lands below them, never
+   under them (WCAG 2.4.11). */
+body:has(.it-system__pinned[data-stuck] .it-settings__actions-buttons) [data-page-scroller] {
+  scroll-padding-top: 4.75rem;
+}
+
+@media (max-width: 920px) {
+  html:has(.it-system__pinned[data-stuck] .it-settings__actions-buttons) {
+    scroll-padding-top: calc(var(--tanaw-topbar-height, 4.25rem) + 4.75rem);
+  }
+}
+
+/* A narrow page keeps the dot and the buttons; what changed is still read out and marked in the list. */
+@container it-system (width < 46rem) {
+  .it-system__pinned-actions .it-settings__actions-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .it-system:has(.it-system__pinned .it-settings__actions-buttons) .tanaw-tabs {
+    padding-inline-end: 12rem;
+  }
+}
+
+/* On the glass, Save settings sits on a soft green glow, and Discard tints with the pane. */
+.it-system__pinned[data-stuck] .tanaw-button[data-variant="primary"]:not(:disabled) {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 4px 12px -6px rgb(5 91 37 / 0.55);
+}
+
+.it-system__pinned[data-stuck] .tanaw-button[data-variant="ghost"]:not(:disabled):hover {
+  background: rgb(255 255 255 / 0.42);
+}
+
+.dark .it-system__pinned[data-stuck] .tanaw-button[data-variant="ghost"]:not(:disabled):hover {
+  background: rgb(255 255 255 / 0.08);
+}
+
+@media (forced-colors: active) {
+  .it-system__pinned-actions::before {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .it-system__pinned-actions::after,
+  .it-system__glass-mirror {
+    display: none;
+  }
+}
+
+/* The unsaved mark on the Settings tab, seen from the other tabs too. */
+.it-system__tab-dot {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 999px;
+  background: var(--tanaw-gold-line);
+  animation: it-settings-dot-in var(--tanaw-duration-slow) var(--ease-tanaw-spring) backwards;
+}
+
+.it-settings__actions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem 1.25rem;
-  padding-block: 0.875rem max(0.875rem, env(safe-area-inset-bottom));
+  gap: 0.75rem;
+  min-width: 0;
 }
 
-.it-settings__footer-status {
+.it-settings__actions-status {
+  position: relative;
   display: flex;
-  flex: 1 1 18rem;
+  justify-content: flex-end;
+  min-width: 0;
+  margin: 0;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-meta, 0.875rem);
+  font-weight: 550;
+  line-height: 1.4;
+  letter-spacing: -0.003em;
+}
+
+.it-settings__actions-line {
+  display: inline-flex;
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
-  margin: 0;
-  color: var(--tanaw-text-muted);
-  font-size: var(--tanaw-fs-meta, 0.875rem);
-  line-height: 1.45;
+  max-width: 30rem;
 }
 
-.it-settings__footer[data-status="dirty"] .it-settings__footer-status {
+.it-settings__actions-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.it-settings__actions[data-status="dirty"] .it-settings__actions-status {
   color: var(--tanaw-text);
-  font-weight: 600;
 }
 
-.it-settings__footer-dot {
+.it-settings__actions[data-status="done"] .it-settings__actions-status {
+  color: var(--tanaw-accent-ink);
+}
+
+.it-settings__actions-mark {
+  display: grid;
   flex: none;
-  width: 0.5rem;
-  height: 0.5rem;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  color: var(--tanaw-accent-ink);
+}
+
+/* Saved: the check sits in a solid Civic Green seal that swells a little and settles. */
+.it-settings__actions[data-status="done"] .it-settings__actions-mark {
+  background: var(--tanaw-action);
+  color: var(--tanaw-on-action);
+  animation: it-settings-seal-done 480ms var(--ease-tanaw-out) backwards;
+}
+
+@keyframes it-settings-seal-done {
+  0% {
+    scale: 0.85;
+  }
+
+  55% {
+    scale: 1.12;
+  }
+
+  100% {
+    scale: 1;
+  }
+}
+
+.it-settings__actions-dot {
+  width: 0.4375rem;
+  height: 0.4375rem;
   border-radius: 999px;
   background: var(--tanaw-gold-line);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tanaw-gold-line) 22%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--tanaw-gold-line) 18%, transparent);
 }
 
-.it-settings__footer-actions {
+@keyframes it-settings-dot-in {
+  from {
+    opacity: 0;
+    scale: 0.5;
+  }
+}
+
+.it-settings__actions-buttons {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 0.5rem;
-  margin-left: auto;
+  gap: 0.25rem;
+  transform-origin: right center;
+}
+
+/* A short hairline, fading at both ends, sets what changed apart from what to do about it. */
+.it-settings__actions-buttons::before {
+  width: 1px;
+  height: 1.375rem;
+  margin-inline: 0.125rem 0.375rem;
+  background: linear-gradient(180deg, transparent, var(--tanaw-border), transparent);
+  content: "";
+}
+
+/* "Last changed", under the settings list: the record of who changed the rules, kept in view. */
+.it-settings__last-changed {
+  margin: 0;
+  padding: 0.75rem 0.75rem 0;
+  border-top: 1px solid var(--tanaw-border-soft);
+  color: var(--tanaw-text-muted);
+  font-size: var(--tanaw-fs-meta, 0.875rem);
+  line-height: 1.55;
+}
+
+@container it-settings (width < 60rem) {
+  .it-settings__last-changed {
+    padding: 0;
+    border-top: 0;
+  }
+}
+
+/* A narrow row keeps the dot and the buttons; what changed is still read out and marked in the list. */
+@media (prefers-reduced-motion: reduce) {
+  .it-system__tab-dot,
+  .it-settings__actions[data-status="done"] .it-settings__actions-mark {
+    animation: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

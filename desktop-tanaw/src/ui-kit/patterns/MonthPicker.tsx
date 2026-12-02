@@ -145,7 +145,7 @@ export function MonthPicker({
             if (next && !panelRef.current?.contains(next) && !triggerRef.current?.contains(next)) close(false);
           }}
           className={cn(
-            "tanaw-month-picker-panel absolute top-full z-1600 mt-2 w-76 max-w-[calc(100vw-2rem)] rounded-[14px] border border-(--tanaw-border) bg-(--tanaw-surface-raised) p-3.5 text-(--tanaw-text) shadow-tanaw-raised",
+            "tanaw-month-picker-panel absolute top-full z-1600 mt-2 w-76 max-w-[calc(100vw-2rem)] rounded-tanaw-lg border border-(--tanaw-border) bg-(--tanaw-surface-raised) p-3.5 text-(--tanaw-text) shadow-tanaw-raised",
             align === "right" ? "right-0" : "left-0",
             panelClassName,
           )}
@@ -214,7 +214,8 @@ export function MonthPicker({
   );
 }
 
+/* Previous and next year: quiet tinted squares like the kit's other quiet controls, not bordered boxes. */
 const navButtonClass =
-  "grid size-9 place-items-center rounded-[10px] border border-(--tanaw-border) text-(--tanaw-text-secondary) hover:bg-(--tanaw-control-hover) disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
+  "grid size-9 place-items-center rounded-tanaw-sm bg-(--tanaw-control-hover) text-(--tanaw-text-secondary) transition-[background-color,color,scale] duration-150 ease-tanaw-out hover:bg-(--tanaw-selected-bg) hover:text-(--tanaw-accent-ink) active:scale-(--tanaw-press-scale) disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-(--tanaw-control-hover) disabled:active:scale-100 motion-reduce:transition-none";
 
-const choiceButtonClass = "min-h-9 flex-1 rounded-lg border border-(--tanaw-border) px-3 text-sm font-semibold whitespace-nowrap transition-colors";
+const choiceButtonClass = "min-h-9 flex-1 rounded-tanaw-sm border border-(--tanaw-border) px-3 text-sm font-semibold whitespace-nowrap transition-colors duration-150 ease-tanaw-out";

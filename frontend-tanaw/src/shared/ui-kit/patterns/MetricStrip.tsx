@@ -1,9 +1,10 @@
-import { Fragment, useId } from "react";
+import { Fragment, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { Skeleton } from "../components/Spinner";
 import { cn } from "../lib/cn";
+import { useSkeletonReveal } from "../lib/skeleton";
 import { fadeInDown } from "../lib/motion";
 
 /** The category tone colours a figure's icon, dot and detail line; the count stays Ink unless emphasized. */
@@ -164,6 +165,8 @@ function MetricSegment({ metric, labelId, grid }: { metric: Metric; labelId: str
   const tone = toneClasses[metric.tone ?? "neutral"];
   const Icon = metric.icon;
   const value = normalizedMetricValue(metric.value);
+  const valueRef = useRef<HTMLParagraphElement>(null);
+  useSkeletonReveal(valueRef, Boolean(metric.isLoading));
   const interactiveClassName = metric.href || metric.onClick ? "focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-(--tanaw-focus-ring)" : "";
   const content = (
     <>
@@ -182,11 +185,12 @@ function MetricSegment({ metric, labelId, grid }: { metric: Metric; labelId: str
             </div>
           ) : (
             <p
+              ref={valueRef}
               className={`tanaw-unified-metrics__value mt-3 max-w-full text-4xl leading-none max-sm:text-[1.75rem] font-semibold tracking-tight text-(--tanaw-text) tabular-nums sm:text-[2.5rem] ${metric.emphasizeValue ? tone.value : ""}`}
               aria-labelledby={labelId}
               title={metric.valueTitle}
             >
-              {value}
+              <RollingValue value={value} />
             </p>
           )}
           {metric.description && (
@@ -222,6 +226,25 @@ function MetricSegment({ metric, labelId, grid }: { metric: Metric; labelId: str
         <div className={segmentClassName}>{content}</div>
       )}
     </li>
+  );
+}
+
+/**
+ * A figure that changes rolls the new reading up into place (Controls.css, .tanaw-roll) instead of
+ * swapping it in a blink. The first reading shows as it is; only text and numbers roll.
+ */
+function RollingValue({ value }: { value: ReactNode }) {
+  const [shown, setShown] = useState(value);
+  const [changed, setChanged] = useState(false);
+  if (shown !== value) {
+    setShown(value);
+    setChanged(true);
+  }
+  if (!changed || (typeof value !== "string" && typeof value !== "number")) return <>{value}</>;
+  return (
+    <span key={value} className="tanaw-roll">
+      {value}
+    </span>
   );
 }
 

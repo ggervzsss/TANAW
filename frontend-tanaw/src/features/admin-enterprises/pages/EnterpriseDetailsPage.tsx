@@ -3,7 +3,7 @@ import { useMemo, type ReactNode } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useOperationalReports, useVisitorInsights, useVisitorRanking } from "@/app/hooks/useOperationalSync";
 import { routes } from "@/app/routers/routes";
-import { Alert, Button, DateRangePicker, EmptyState, PortalPageHeader, SegmentedControl, Skeleton, cn, initialsOf, parseIsoDate, toIsoDate, type DateRange } from "@/shared/ui-kit";
+import { Alert, Button, DateRangePicker, EmptyState, PortalPageHeader, SegmentedControl, Skeleton, cn, parseIsoDate, toIsoDate, type DateRange } from "@/shared/ui-kit";
 import { useEnterpriseDirectory, useNow } from "../hooks/useEnterpriseDirectory";
 import { cameraWarning, formatSince, isSameDayAs, monitoredLocations, plural, type LocationState, type MonitoredLocation } from "../model/cameraStatus";
 import type { EnterpriseRow } from "../model/enterpriseDirectory";
@@ -25,6 +25,7 @@ import {
 } from "../model/enterpriseRange";
 import { busiestDay, busiestHour, dailyTrend, formatCount, hourlyTrend, monthlyTrend, trendNote, type Trend, type TrendPeriod } from "../model/enterpriseTrend";
 import { readVisitorRanking } from "@/features/admin-dashboard/model/mostVisited";
+import { EnterprisePhoto } from "../components/EnterprisePhoto";
 import { HoursAndClosures, HoursAndClosuresSkeleton } from "../components/HoursAndClosures";
 import { TrendChart } from "../components/TrendChart";
 import "../adminEnterprises.css";
@@ -57,7 +58,7 @@ export function EnterpriseDetailsPage() {
         {/* The real header frame (back link, photo, title, civic line, address, tags, date range) with bars where the text goes. */}
         <PortalPageHeader
           back={back}
-          leading={<Skeleton className="h-28 w-42 shrink-0 rounded-tanaw-lg max-sm:hidden" />}
+          leading={<Skeleton className="min-h-28 w-44 shrink-0 self-stretch rounded-tanaw-lg max-sm:hidden" />}
           title={
             <>
               <span className="sr-only">Loading enterprise</span>
@@ -162,7 +163,7 @@ function EnterpriseDetails({ row, now, back }: { row: EnterpriseRow; now: Date; 
         back={back}
         title={row.name}
         description={row.address ?? `Barangay ${row.barangay}, San Pedro, Laguna`}
-        leading={<EnterprisePhoto name={row.name} />}
+        leading={<EnterprisePhoto row={row} />}
         actions={<DateRangePicker value={range} onChange={changeRange} today={today} variant="pill" ariaLabel={`Choose a date range for ${row.name}`} />}
       >
         <Tags row={row} now={now} />
@@ -292,21 +293,6 @@ function TrendSkeleton({ label }: { label?: string }) {
 function trendCaption(trend: Trend | null, source: string) {
   const note = trend ? trendNote(trend) : null;
   return note ? `${note}. ${source}` : source;
-}
-
-function EnterprisePhoto({ name }: { name: string }) {
-  return (
-    <span
-      role="img"
-      aria-label={`${name}: no photo on record`}
-      className="grid h-28 w-42 shrink-0 place-items-center rounded-tanaw-lg bg-(--tanaw-surface-inset) text-center text-(--tanaw-accent-ink) max-sm:hidden"
-    >
-      <span>
-        <span className="block font-display text-[1.625rem] font-bold">{initialsOf(name)}</span>
-        <span className="mt-0.5 block text-(length:--tanaw-fs-caption,0.8125rem) text-(--tanaw-text-muted)">Enterprise photo</span>
-      </span>
-    </span>
-  );
 }
 
 const tagClass = "inline-flex min-h-8 items-center gap-1.5 rounded-tanaw-sm bg-(--tanaw-surface-inset) px-2.5 text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-secondary)";

@@ -112,6 +112,20 @@ describe("joining monitoring data with accounts", () => {
     expect(byId("ENT-PLAZA")).toMatchObject({ attractionCode: "411", attractionCategory: "Parks", attractionType: "Sports and Recreational Facilities", address: null });
   });
 
+  it("carries the account id and its logo version, so the details page can load the logo", () => {
+    const withLogo = buildEnterpriseRows(map, [account("ENT-SPORTS", { hasDisplayImage: true, displayImageVersion: "0123456789abcdef" })], now);
+
+    expect(withLogo.find((row) => row.id === "ENT-SPORTS")).toMatchObject({ accountId: "account-ENT-SPORTS", hasDisplayImage: true, displayImageVersion: "0123456789abcdef" });
+    expect(byId("ENT-SPORTS")).toMatchObject({ accountId: "account-ENT-SPORTS", hasDisplayImage: false, displayImageVersion: null });
+  });
+
+  it("has no logo without an account, or when the account names no logo version", () => {
+    const rowsWithoutVersion = buildEnterpriseRows(map, [account("ENT-SPORTS", { hasDisplayImage: true, displayImageVersion: null })], now);
+
+    expect(byId("ENT-PLAZA")).toMatchObject({ accountId: null, hasDisplayImage: false, displayImageVersion: null });
+    expect(rowsWithoutVersion.find((row) => row.id === "ENT-SPORTS")).toMatchObject({ hasDisplayImage: false, displayImageVersion: null });
+  });
+
   it("shows an account-only enterprise with unknown camera status", () => {
     expect(byId("ENT-NOMAP")).toMatchObject({ name: "Riverside Market", barangay: "Unassigned", attractionType: "Shopping" });
     expect(byId("ENT-NOMAP").camera.state).toBe("unknown");

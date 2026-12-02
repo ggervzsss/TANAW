@@ -31,7 +31,7 @@
   --dash-shadow-pop: 0 2px 4px rgb(16 36 27 / 0.06), 0 24px 56px rgb(16 36 27 / 0.18);
   --dash-shadow-control: 0 1px 2px rgb(16 36 27 / 0.12), 0 1px 1px rgb(16 36 27 / 0.04);
   --dash-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --dash-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --dash-ease: var(--ease-tanaw-out);
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
   color: var(--tanaw-text);
@@ -83,7 +83,6 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 .dash :focus-visible {
   outline: 2px solid var(--tanaw-focus-ring);
   outline-offset: 3px;
-  border-radius: 8px;
 }
 
 .dash-main {
@@ -303,7 +302,7 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   max-width: calc(100vw - 3rem);
   overflow: hidden;
   border: 1px solid var(--dash-line-strong);
-  border-radius: 12px;
+  border-radius: var(--radius-tanaw-lg);
   background: var(--tanaw-surface);
   box-shadow: 0 1px 2px rgb(16 36 27 / 0.06), 0 14px 32px rgb(16 36 27 / 0.12);
   transform-origin: top right;
@@ -333,7 +332,7 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
   height: 2.5rem;
   padding: 0 1.125rem;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--radius-tanaw-sm);
   background: transparent;
   color: var(--tanaw-text-secondary);
   text-align: left;
@@ -349,24 +348,13 @@ html.dark .enterprise-shell .enterprise-content:has(.dash) {
 }
 .dash .dash-date-preset:focus-visible {
   outline-offset: -3px;
-  border-radius: 8px;
 }
-.dash-date-preset[aria-checked="true"] {
+/* The chosen preset is a soft green tint, as chosen rows are across the app; no side bar. */
+.dash-date-preset[aria-checked="true"],
+.dash-date-preset[aria-checked="true"]:hover {
+  background: var(--tanaw-selected-bg);
   color: var(--tanaw-accent-ink);
   font-weight: 600;
-}
-.dash-date-preset[aria-checked="true"]::before {
-  position: absolute;
-  top: 0.625rem;
-  bottom: 0.625rem;
-  left: 0;
-  width: 0.1875rem;
-  border-radius: 0 3px 3px 0;
-  background: var(--tanaw-action);
-  content: "";
-}
-.dark .dash-date-preset[aria-checked="true"]::before {
-  background: #6ee7b7;
 }
 
 .dash-calendar {

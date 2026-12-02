@@ -108,13 +108,15 @@ test("uses the preview toolbar and keeps the selected stream aligned while resiz
       })
       .toBeLessThan(2);
   };
+  // The controls ride inside the stage along its top edge, inset 0.5rem from its corner.
   const assertToolbarEdge = async () => {
     await expect
       .poll(() =>
         preview.evaluate((element) => {
           const stage = element.querySelector(".camera-video-preview")!.getBoundingClientRect();
           const actions = element.querySelector(".camera-preview-actions")!.getBoundingClientRect();
-          return Math.abs(stage.right - actions.right);
+          const inset = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.5;
+          return Math.max(Math.abs(stage.right - actions.right - inset), Math.abs(actions.top - stage.top - inset));
         }),
       )
       .toBeLessThan(2);

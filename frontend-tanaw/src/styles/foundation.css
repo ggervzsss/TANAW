@@ -169,16 +169,12 @@ html[data-portal-theme-transition="snapshot"]::view-transition-group(root) {
   animation-timing-function: ease-in-out;
 }
 
+/* Without view transitions the theme switches at once: tweening every element's colours on its
+   own makes them change at different speeds and drags on large pages. */
 html[data-portal-theme-transition="fallback"] *:not(#admin-enterprise-map .leaflet-zoom-animated),
 html[data-portal-theme-transition="fallback"] *::before,
 html[data-portal-theme-transition="fallback"] *::after {
-  transition:
-    background-color 220ms ease-in-out,
-    color 220ms ease-in-out,
-    border-color 220ms ease-in-out,
-    fill 220ms ease-in-out,
-    stroke 220ms ease-in-out,
-    box-shadow 220ms ease-in-out !important;
+  transition: none !important;
 }
 
 @layer base {
@@ -201,9 +197,6 @@ html[data-portal-theme-transition="fallback"] *::after {
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     font-kerning: normal;
-    transition:
-      background-color 180ms ease,
-      color 180ms ease;
   }
 
   /* DESIGN.md: Bai Jamjuree for page titles (and the wordmark); Inter for everything else,

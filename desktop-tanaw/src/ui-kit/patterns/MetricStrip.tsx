@@ -1,4 +1,4 @@
-import { Fragment, useId } from "react";
+import { Fragment, useId, useState } from "react";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
@@ -185,7 +185,7 @@ function MetricSegment({ metric, labelId, grid }: { metric: Metric; labelId: str
               aria-labelledby={labelId}
               title={metric.valueTitle}
             >
-              {value}
+              <RollingValue value={value} />
             </p>
           )}
           {metric.description && (
@@ -221,6 +221,25 @@ function MetricSegment({ metric, labelId, grid }: { metric: Metric; labelId: str
         <div className={segmentClassName}>{content}</div>
       )}
     </li>
+  );
+}
+
+/**
+ * A figure that changes rolls the new reading up into place (Controls.css, .tanaw-roll) instead of
+ * swapping it in a blink. The first reading shows as it is; only text and numbers roll.
+ */
+function RollingValue({ value }: { value: ReactNode }) {
+  const [shown, setShown] = useState(value);
+  const [changed, setChanged] = useState(false);
+  if (shown !== value) {
+    setShown(value);
+    setChanged(true);
+  }
+  if (!changed || (typeof value !== "string" && typeof value !== "number")) return <>{value}</>;
+  return (
+    <span key={value} className="tanaw-roll">
+      {value}
+    </span>
   );
 }
 
