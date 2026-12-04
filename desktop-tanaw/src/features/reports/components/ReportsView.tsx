@@ -170,6 +170,7 @@ function ReportsWorkspace({ workspace, reportsHistory }: { workspace: ReturnType
           enterpriseName={enterpriseName}
           metrics={previewReport.metrics}
           notes={previewReport.notes}
+          submittedBy={previewReport.submittedBy}
           period={previewReport.period}
           reportId={previewReport.reportId}
           validationMessage={previewPlan?.kind === "export" ? previewValidation : null}

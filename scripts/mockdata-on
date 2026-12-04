@@ -27,33 +27,8 @@ for ARG in "$@"; do
   esac
 done
 
-refuse_if_desktop_running() {
-  if pgrep -af "electron.*$DESKTOP_ROOT" >/dev/null 2>&1; then
-    echo "TANAW is still running. Use the tray menu to Quit TANAW and stop npm run dev with Ctrl+C, then run this again." >&2
-    exit 1
-  fi
-  local listener_pid=""
-  if command -v lsof >/dev/null 2>&1; then
-    listener_pid="$(lsof -nP -iTCP:"$ML_PORT" -sTCP:LISTEN -t 2>/dev/null | head -n 1 || true)"
-  elif command -v ss >/dev/null 2>&1; then
-    if [ -n "$(ss -Hltn "sport = :$ML_PORT" 2>/dev/null || true)" ]; then
-      listener_pid="unknown"
-    fi
-  fi
-  if [ -z "$listener_pid" ]; then
-    return 0
-  fi
-  local listener_command=""
-  if [ "$listener_pid" != "unknown" ]; then
-    listener_command="$(ps -p "$listener_pid" -o command= 2>/dev/null || true)"
-  fi
-  if [[ "$listener_command" == *"$DESKTOP_ROOT/ml-service"* ]]; then
-    echo "The TANAW ML service is still running (PID $listener_pid on port $ML_PORT). Quit TANAW from its tray menu and stop npm run dev, then run this again." >&2
-  else
-    echo "Port $ML_PORT is in use (PID $listener_pid). Stop that process, or quit TANAW, before loading desktop data." >&2
-  fi
-  exit 1
-}
+# shellcheck source=lib/desktop-guard.sh
+source "$SCRIPT_DIR/lib/desktop-guard.sh"
 
 if command -v python3 >/dev/null 2>&1; then
   PYTHON=(python3)
@@ -137,7 +112,7 @@ json_tool() {
   "${PYTHON[@]}" -c "$JSON_TOOL" "$@"
 }
 
-refuse_if_desktop_running
+refuse_if_desktop_running "loading desktop data"
 cd "$REPO_ROOT"
 
 echo "Generating the backend dataset (this takes about a minute)..."

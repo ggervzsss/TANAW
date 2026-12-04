@@ -2546,6 +2546,10 @@ export interface components {
              * Format: date-time
              */
             submittedAt: string;
+            /** Submittedbyname */
+            submittedByName?: string | null;
+            /** Submittedbyposition */
+            submittedByPosition?: string | null;
             /**
              * Uniquecount
              * @default 0
@@ -2832,6 +2836,8 @@ export interface components {
              * Format: date-time
              */
             submittedAt: string;
+            /** @description The person responsible for the report. The sending account is taken from the session, not from this field. */
+            submittedBy: components["schemas"]["ReportSubmitterIngest"];
             /** Syncstatus */
             syncStatus?: string | null;
             /** Uniquecount */
@@ -3151,6 +3157,10 @@ export interface components {
             exit: number | null;
             /** Id */
             id: string;
+            /** @description The person the source report names as responsible; null when not recorded. */
+            submittedBy?: components["schemas"]["ReportSubmitter"] | null;
+            /** @description The account that sent the source report; null when not recorded. */
+            submittedByAccount?: components["schemas"]["ReportSubmitterAccount"] | null;
             /** Unique */
             unique: number;
         };
@@ -3327,6 +3337,10 @@ export interface components {
              * Format: date-time
              */
             submittedAt: string;
+            /** @description The person responsible for the report; null when none was recorded. */
+            submittedBy?: components["schemas"]["ReportSubmitter"] | null;
+            /** @description The account that sent the report; null when none was recorded. */
+            submittedByAccount?: components["schemas"]["ReportSubmitterAccount"] | null;
         };
         /** LeadAdminNameUpdate */
         LeadAdminNameUpdate: {
@@ -3633,6 +3647,42 @@ export interface components {
              * @enum {string}
              */
             status: "Pending Review" | "Ready to Consolidate" | "Consolidated";
+        };
+        /**
+         * ReportSubmitter
+         * @description The person a report names as responsible for it.
+         */
+        ReportSubmitter: {
+            /** Name */
+            name: string;
+            /** Position */
+            position?: string | null;
+        };
+        /**
+         * ReportSubmitterAccount
+         * @description The TANAW account that sent a report, as it was when the report arrived.
+         */
+        ReportSubmitterAccount: {
+            /** Accountid */
+            accountId: string;
+            /** Email */
+            email: string;
+        };
+        /**
+         * ReportSubmitterIngest
+         * @description The person the establishment names as responsible for the report.
+         */
+        ReportSubmitterIngest: {
+            /**
+             * Name
+             * @description Full name of the person responsible for the report; trimmed, not blank.
+             */
+            name: string;
+            /**
+             * Position
+             * @description Their position at the establishment, for example Front desk officer.
+             */
+            position?: string | null;
         };
         /** RequestAttachmentCreate */
         RequestAttachmentCreate: {

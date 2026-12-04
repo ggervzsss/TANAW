@@ -28,6 +28,8 @@ from app.features.reporting.schemas import (
     IntakeReportSummary,
     ReportDemographicsSummary,
     ReportStatusUpdate,
+    ReportSubmitter,
+    ReportSubmitterAccount,
 )
 
 REPORT_DEMOGRAPHIC_FIELDS = (
@@ -90,6 +92,11 @@ async def ingest_report_submission(
         review_status="Pending Review",
         notes=payload.notes,
         sync_status=payload.syncStatus,
+        submitted_by_name=payload.submittedBy.name,
+        submitted_by_position=payload.submittedBy.position,
+        # The sending account comes from the session, never from the upload.
+        submitted_by_account_id=account.id,
+        submitted_by_account_email=account.email,
         payload_json=json.dumps(
             {
                 **payload.payload,
@@ -217,7 +224,53 @@ def to_intake_report_summary(report: EnterpriseReportSubmission) -> IntakeReport
         },
         payload=payload,
         demographics=report_demographics_from_payload(payload, report.unique_count),
+        submittedBy=report_submitter(report.submitted_by_name, report.submitted_by_position),
+        submittedByAccount=report_submitter_account(
+            report.submitted_by_account_id, report.submitted_by_account_email
+        ),
     )
+
+
+def report_submission_log_summary(report: IntakeReportSummary) -> str:
+    """The activity log line for a report TANAW received, naming who the report says sent it."""
+    summary = f"{report.enterprise} submitted {report.code} for {report.period}."
+    if report.submittedBy is None:
+        return summary
+    position = f" ({report.submittedBy.position})" if report.submittedBy.position else ""
+    return f"{summary} Submitted by {report.submittedBy.name}{position}."
+
+
+def report_submission_log_metadata(
+    report: IntakeReportSummary,
+) -> dict[str, str | int | float | bool | None]:
+    """The activity log details for a report TANAW received."""
+    metadata: dict[str, str | int | float | bool | None] = {
+        "enterpriseId": report.enterpriseId,
+        "period": report.period,
+        "uniqueCount": report.metrics["unique"],
+    }
+    if report.submittedBy is not None:
+        metadata["submittedBy"] = report.submittedBy.name
+        metadata["submittedByPosition"] = report.submittedBy.position
+    if report.submittedByAccount is not None:
+        metadata["submittedByAccountEmail"] = report.submittedByAccount.email
+    return metadata
+
+
+def report_submitter(name: str | None, position: str | None) -> ReportSubmitter | None:
+    """Who a report names as responsible, or None for a report sent before TANAW asked."""
+    if not name or not name.strip():
+        return None
+    return ReportSubmitter(name=name, position=position or None)
+
+
+def report_submitter_account(
+    account_id: str | None, email: str | None
+) -> ReportSubmitterAccount | None:
+    """The account that sent a report, or None when the report did not record one."""
+    if not account_id or not email:
+        return None
+    return ReportSubmitterAccount(accountId=account_id, email=email)
 
 
 def parse_report_payload(payload_json: str | None) -> dict | None:

@@ -175,8 +175,21 @@ async function setup(page: Page, mode: "open_space" | "entrance_exit" | "mixed",
       expect(body.expected_snapshot_version).toBe(counting.snapshot_version);
       expect(body.payload.attractionCode).toBe("411");
       expect(body.metrics).toEqual(metrics);
+      // The report names the person responsible for it, trimmed.
+      expect(body.submitted_by_name).toBe("Ana Reyes");
       const reportPayload = { ...body.payload, counting, metrics: payloadMetrics };
-      saved = { ...fixture, ...metrics, report_id: body.report_id, submission_id: body.request_id, notes: body.notes, payload: reportPayload, counting, synced_at: null };
+      saved = {
+        ...fixture,
+        ...metrics,
+        report_id: body.report_id,
+        submission_id: body.request_id,
+        notes: body.notes,
+        submitted_by_name: body.submitted_by_name,
+        submitted_by_position: body.submitted_by_position,
+        payload: reportPayload,
+        counting,
+        synced_at: null,
+      };
       return reply(saved);
     }
     if (path === "/reports/local") return reply(saved ? [saved] : []);
@@ -274,7 +287,17 @@ for (const mode of ["open_space", "entrance_exit", "mixed"] as const) {
     await expect(dialog.getByText("Visitors counted", { exact: true })).toBeVisible();
     // Cancel is the safe first choice.
     await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
-    await dialog.getByRole("button", { name: "Send report", exact: true }).click();
+    // The report cannot go until someone names themselves as responsible for it.
+    const send = dialog.getByRole("button", { name: "Send report", exact: true });
+    await expect(send).toBeDisabled();
+    await expect(dialog.getByText("Enter the full name of the person responsible for this report.", { exact: true })).toBeVisible();
+    await dialog.getByLabel("Full name").fill("A");
+    await expect(send).toBeDisabled();
+    await dialog.getByLabel("Full name").fill("  Ana   Reyes ");
+    await dialog.getByLabel("Position (optional)").fill("Front desk officer");
+    await expect(send).toBeEnabled();
+    await dialog.screenshot({ path: testInfo.outputPath(`${mode}-submit-dialog-light.png`) });
+    await send.click();
     await expect.poll(() => state.submissions.length).toBe(1);
     await expect.poll(() => state.getSaved()?.sync_status).toBe("pending_cloud_sync");
     await expect(dialog).toHaveCount(0);
@@ -291,14 +314,18 @@ for (const mode of ["open_space", "entrance_exit", "mixed"] as const) {
       var1: { thisCityMale: "0", thisCityFemale: "1", thisCityUnspecified: "0" },
       origins: { "2026-10-10": { otherCity: { male: 1, female: 0 } } },
     });
+    expect(state.uploads[0].submittedBy).toEqual({ name: "Ana Reyes", position: "Front desk officer" });
+    await expect(page.locator(".report-status-line")).toContainText("Submitted by Ana Reyes · Front desk officer");
     expect(state.uploads[0].entries).toBe(mode === "open_space" ? null : 3);
     expect(state.uploads[0].exits).toBe(mode === "open_space" ? null : 4);
     await expect(page.getByText("Open Space reporting is not available")).toHaveCount(0);
     const savedRow = page.locator("tbody tr").filter({ hasText: String(state.getSaved()!.report_id) });
     await page.getByRole("tab", { name: "Reports History", exact: true }).click();
+    await expect(savedRow.locator(".report-history-submitter")).toHaveText("Ana ReyesFront desk officer");
     await savedRow.click();
     const preview = page.getByRole("dialog", { name: "Review Report Form", exact: true });
     await expect(preview.getByText("411 - Parks", { exact: true })).toBeVisible();
+    await expect(preview.locator(".var1-viewer-submitter")).toHaveText("Submitted by Ana Reyes · Front desk officer");
     // The form shows the report alone, without the counting basis or camera evidence.
     await expect(preview.getByText("Report details and camera evidence", { exact: true })).toHaveCount(0);
     await expect(preview.getByRole("region", { name: "Establishment counting basis" })).toHaveCount(0);
@@ -369,6 +396,7 @@ test("a report TANAW refuses shows the backend's reason, a fix and a way to ask 
   await openReportMonth(page, "October 2026");
   await page.getByRole("textbox", { name: "Other City Male", exact: true }).fill("1");
   await page.getByRole("button", { name: "Submit Report", exact: true }).click();
+  await page.getByLabel("Full name").fill("Ana Reyes");
   await page.getByRole("button", { name: "Send report", exact: true }).click();
   await expect.poll(() => state.uploads.length).toBe(1);
   // The refusal stays on the report, with TANAW's reason and the way forward, not in a passing toast.
@@ -387,7 +415,7 @@ test("a report TANAW refuses shows the backend's reason, a fix and a way to ask 
   await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("TANAW did not accept the October 2026 report");
 });
 
-test("reports validation, failed saving and confirmed upload without duplicate feedback", async ({ page }) => {
+test("reports validation, failed saving and confirmed upload without duplicate feedback", async ({ page }, testInfo) => {
   const state = await setup(page, "open_space");
   await page.setViewportSize({ width: 1050, height: 760 });
   await switchTheme(page, "dark");
@@ -416,6 +444,9 @@ test("reports validation, failed saving and confirmed upload without duplicate f
   state.setLocalSaveAvailable(false);
   await submit.click();
   const confirm = dialog.getByRole("button", { name: /^(Send report|Try again)$/ });
+  await expect(dialog.getByText("Enter the full name of the person responsible for this report.", { exact: true })).toBeVisible();
+  await dialog.screenshot({ path: testInfo.outputPath("submit-dialog-dark-unsigned.png") });
+  await dialog.getByLabel("Full name").fill("Ana Reyes");
   await confirm.click();
   // A failed send is explained where the person is, and can be tried again.
   await expect(dialog.getByRole("alert")).toHaveText("Report not sent. Something went wrong on this computer. Try again.");

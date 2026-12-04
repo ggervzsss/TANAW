@@ -24,7 +24,7 @@ type EnterpriseReportListProps = {
  */
 export function EnterpriseReportList({ rows, sort, onSort, viewKey, onOpen, reviewersLoading = false }: EnterpriseReportListProps) {
   return (
-    <div className="mt-3.5 overflow-x-auto overscroll-x-contain max-[60rem]:overflow-x-visible max-md:mt-2">
+    <div className="mt-2.5 overflow-x-auto overscroll-x-contain max-[60rem]:overflow-x-visible max-md:mt-2">
       <div>
         <div role="group" aria-label="Sort enterprise reports" className="tanaw-er-cols tanaw-er-head border-b border-(--tanaw-border-soft) px-3 py-3 max-md:hidden">
           {REPORT_SORT_COLUMNS.map(([key, label]) => (

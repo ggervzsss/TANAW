@@ -1,11 +1,11 @@
 import type { SortAccessors, SortDirection, TableSort } from "../../../ui-kit";
 import type { ReportLedgerRow } from "../model/report-ledger";
 import { compareMonthReports, isReopenedReport, reportReference } from "../model/report-lifecycle";
-import { REPORTING_STATUSES } from "../model/report-status";
+import { REPORTING_STATUSES, isSubmittedStatus } from "../model/report-status";
 import { reportingMonthKey, reportingMonthSortValue } from "./reporting-period";
 
 /** The Reports History columns a reader can sort by. Time sorts with Date Submitted, which holds the whole moment. */
-export type ReportLedgerSortKey = "reference" | "period" | "visitors" | "status" | "submitted";
+export type ReportLedgerSortKey = "reference" | "period" | "visitors" | "status" | "submitter" | "submitted";
 
 /** What Report ID shows: a sent report's reference, otherwise the month's own ID (the open month reads TANAW-DRAFT). */
 export function ledgerReportId(row: ReportLedgerRow) {
@@ -16,6 +16,17 @@ export function ledgerReportId(row: ReportLedgerRow) {
 export function ledgerSubmittedAt(row: ReportLedgerRow) {
   const value = row.report.submittedAt;
   return value && !Number.isNaN(Date.parse(value)) ? value : null;
+}
+
+/**
+ * Who a sent report names as responsible for it. A month not sent yet has nobody (`kind: "none"`,
+ * shown as a dash like the dates); a sent report that predates the field reads "Not recorded".
+ */
+export function ledgerSubmitter(row: ReportLedgerRow): { kind: "none" } | { kind: "not-recorded" } | { kind: "recorded"; name: string; position: string | null } {
+  if (row.kind !== "history") return { kind: "none" };
+  const name = row.report.submittedBy?.name?.trim();
+  if (name) return { kind: "recorded", name, position: row.report.submittedBy?.position?.trim() || null };
+  return isSubmittedStatus(row.statusLabel) ? { kind: "not-recorded" } : { kind: "none" };
 }
 
 /**
@@ -32,6 +43,11 @@ export const REPORT_LEDGER_SORT_ACCESSORS: SortAccessors<ReportLedgerRow, Report
   },
   visitors: (row) => row.report.unique,
   status: (row) => REPORTING_STATUSES.indexOf(row.statusLabel),
+  // By name, A to Z; rows without a recorded name stay at the end either way.
+  submitter: (row) => {
+    const submitter = ledgerSubmitter(row);
+    return submitter.kind === "recorded" ? submitter.name.toLocaleLowerCase() : null;
+  },
   submitted: (row) => {
     const sentAt = ledgerSubmittedAt(row);
     return sentAt ? Date.parse(sentAt) : null;
@@ -44,6 +60,7 @@ export const REPORT_LEDGER_FIRST_DIRECTION: Record<ReportLedgerSortKey, SortDire
   period: "descending",
   visitors: "ascending",
   status: "ascending",
+  submitter: "ascending",
   submitted: "descending",
 };
 

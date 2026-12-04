@@ -40,12 +40,14 @@ export function usePersonnelPage() {
   const [showDeactivated, setShowDeactivated] = useState(false);
   const [dialog, setDialog] = useState<PersonnelDialogState | null>(null);
   const [confirmDeactivate, setConfirmDeactivate] = useState<PersonnelAccount | null>(null);
+  // The approvals list in the header: whether it is open, and the request it opened on (from a row's mark).
+  const [approvals, setApprovals] = useState<{ open: boolean; focusAccountId: string | null }>({ open: false, focusAccountId: null });
 
   const accountsQuery = useQuery({ queryKey: lguAccountsQueryKey, queryFn: listLguAccounts });
   const accounts = useMemo(() => toPersonnelAccounts(accountsQuery.data ?? []), [accountsQuery.data]);
   const rows = useMemo(() => filterPersonnel(accounts, { query, role, showDeactivated }), [accounts, query, role, showDeactivated]);
   const counts = useMemo(() => personnelRoleCounts(accounts, showDeactivated), [accounts, showDeactivated]);
-  const callouts = useMemo(() => emailChangeCallouts(accounts), [accounts]);
+  const callouts = useMemo(() => emailChangeCallouts(accounts, viewerId), [accounts, viewerId]);
   const dialogAccount = dialog?.mode === "edit" ? (accounts.find((account) => account.id === dialog.accountId) ?? null) : null;
 
   // One sort and one page for both the table and the stacked list. The accounts arrive newest first, which no
@@ -170,6 +172,11 @@ export function usePersonnelPage() {
       const account = accounts.find((item) => item.id === accountId);
       if (account) emailChangeMutation.mutate({ account, action });
     },
+    approvalsOpen: approvals.open,
+    approvalsFocusId: approvals.focusAccountId,
+    /** Opens the approvals list, on one person's request when given. */
+    openApprovals: (accountId?: string) => setApprovals({ open: true, focusAccountId: accountId ?? null }),
+    closeApprovals: () => setApprovals({ open: false, focusAccountId: null }),
     resolvingAccountId: emailChangeMutation.isPending ? (emailChangeMutation.variables?.account.id ?? null) : null,
   };
 }

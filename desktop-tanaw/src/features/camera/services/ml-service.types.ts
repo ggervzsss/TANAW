@@ -299,6 +299,9 @@ export type LocalReportSubmission = {
   report_id: string;
   submission_id: string;
   submitted_at: string;
+  /** The person the report names as responsible for it. */
+  submitted_by_name?: string | null;
+  submitted_by_position?: string | null;
   sync_status: string;
   camera_breakdown: LocalReportCameraTotal[];
 };
@@ -323,6 +326,9 @@ export type LocalReportSubmissionRecord = {
   peak_occupancy: number | null;
   unique_count: number;
   notes: string | null;
+  /** Who the report names as responsible; null for a report saved before TANAW asked. */
+  submitted_by_name?: string | null;
+  submitted_by_position?: string | null;
   payload: Record<string, unknown>;
   sync_status: string;
   synced_at: string | null;
@@ -368,6 +374,9 @@ export type LocalBackupSubmission = {
   peak_occupancy: number | null;
   unique_count: number;
   notes: string | null;
+  /** Who the report names as responsible; null for a report saved before TANAW asked. */
+  submitted_by_name?: string | null;
+  submitted_by_position?: string | null;
   payload: Record<string, unknown>;
   camera_breakdown: LocalBackupCameraTotal[];
 };

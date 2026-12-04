@@ -68,4 +68,25 @@ describe("SubmitReportDialog", () => {
     expect(failed).toContain("Try again");
     expect(render({ issue: { message: "Report not sent. The figures changed.", canRetry: false } })).toContain("Send report");
   });
+
+  it("asks who is responsible for the report and cannot send until a name is typed", () => {
+    const markup = render({ suggestedSubmitter: null });
+    expect(markup).toContain("Submitted by");
+    expect(markup).toMatch(/<label[^>]*>Full name/);
+    expect(markup).toContain("Position (optional)");
+    expect(markup).toContain('placeholder="e.g. Front desk officer"');
+    // The name starts empty: nobody is filled in on the person's behalf.
+    expect(markup).toMatch(/<input[^>]*name="submitted-by-name"[^>]*value=""/);
+    expect(markup).toMatch(/<input[^>]*name="submitted-by-name"[^>]*required=""/);
+    expect(markup).toContain("Enter the full name of the person responsible for this report.");
+    const send = markup.match(/<button[^>]*report-submit-send[^>]*>/)?.[0] ?? "";
+    expect(send).toContain('disabled=""');
+  });
+
+  it("offers the name sent last time on this computer only as a suggestion", () => {
+    const markup = render({ suggestedSubmitter: { name: "Ana Reyes", position: "Front desk officer" } });
+    expect(markup).toContain("Sent last time by Ana Reyes.");
+    expect(markup).toContain("Use this name");
+    expect(markup).toMatch(/<input[^>]*name="submitted-by-name"[^>]*value=""/);
+  });
 });

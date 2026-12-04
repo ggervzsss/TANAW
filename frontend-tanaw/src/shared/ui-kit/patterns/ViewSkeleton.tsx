@@ -74,8 +74,8 @@ export function ViewSkeleton({
           <>
             <PageHeading {...heading} />
             {figures > 0 && <FigureStrip count={figures} />}
-            {tabs > 0 && <TabsOutline count={tabs} className={figures > 0 ? "mt-6" : undefined} />}
-            {filters > 0 && <FilterRow count={filters} labels={filterLabels} widths={filterWidths} className={figures > 0 || tabs > 0 ? "mt-6" : undefined} />}
+            {tabs > 0 && <TabsOutline count={tabs} className={figures > 0 ? "mt-5" : undefined} />}
+            {filters > 0 && <FilterRow count={filters} labels={filterLabels} widths={filterWidths} className={figures > 0 || tabs > 0 ? "mt-5" : undefined} />}
             {filters > 0 && statusLine && <StatusLine />}
             <TableOutline rows={rows ?? 8} className={filters > 0 ? (statusLine ? "mt-3" : "mt-4") : tabs > 0 ? "mt-4" : figures > 0 ? "mt-6" : undefined} />
             {pager && <PagerOutline />}
@@ -114,8 +114,8 @@ const SMALL_LINE = "h-5.25";
 /** The page title (tanaw-page-title), its civic line and lede, with an optional back link and action, as PortalPageHeader lays them out. */
 function PageHeading({ back, lede, action }: { back: boolean; lede: 0 | 1 | 2; action?: ViewSkeletonProps["action"] }) {
   return (
-    <div className="mb-8 max-sm:mb-6">
-      {back && <Line box="mb-4 min-h-9" bar="h-3.5 w-28" />}
+    <div className="mb-6">
+      {back && <Line box="mb-2 min-h-9" bar="h-3.5 w-28" />}
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="min-w-0 flex-1">
           <TitleLines lede={lede} />
@@ -151,7 +151,7 @@ function HeadingAction({ action }: { action: NonNullable<ViewSkeletonProps["acti
   return <Skeleton className="h-11 w-56 rounded-tanaw-md max-sm:w-full" />;
 }
 
-/** Figures between hairlines: a label, a 36px count and a note per figure, one row (one column on phones). */
+/** Figures between hairlines: a 36px count with its label over its note beside it, one row (one column of stacked label, count and note on phones). */
 function FigureStrip({ count }: { count: number }) {
   return (
     <div
@@ -159,10 +159,12 @@ function FigureStrip({ count }: { count: number }) {
       style={{ "--figures": `repeat(${count}, minmax(0, 1fr))` } as CSSProperties}
     >
       {Array.from({ length: count }, (_, index) => (
-        <div key={index} className="min-w-0 px-6 py-4 first:pl-0 max-md:px-0">
-          <Line box="h-5" bar="h-3.5 w-32" />
-          <Skeleton className="mt-3 h-9 w-16" />
-          <Line box={cn("mt-2", SMALL_LINE)} bar="h-3 w-48 max-w-full" />
+        <div key={index} className="flex min-w-0 items-center gap-4 px-6 py-3 first:pl-0 max-md:flex-col max-md:items-start max-md:gap-0 max-md:px-0 max-md:py-4">
+          <Skeleton className="h-9 w-16 shrink-0 max-md:order-2 max-md:mt-2" />
+          <div className="min-w-0 flex-1 max-md:contents">
+            <Line box="h-6 max-md:order-1" bar="h-3.5 w-32" />
+            <Line box={cn("mt-0.5 max-md:order-3 max-md:mt-1.5", SMALL_LINE)} bar="h-3 w-48 max-w-full" />
+          </div>
         </div>
       ))}
     </div>
@@ -317,7 +319,7 @@ function SplitOutline({ rows }: { rows: number }) {
 function DetailOutline({ back }: { back: boolean }) {
   return (
     <>
-      <div className="mb-8 max-sm:mb-6">
+      <div className="mb-6">
         {back && <Line box="mb-4 min-h-8" bar="h-3.5 w-36" />}
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
           <div className="flex min-w-0 items-start gap-5">

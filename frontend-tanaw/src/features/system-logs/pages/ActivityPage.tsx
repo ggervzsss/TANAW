@@ -126,7 +126,7 @@ export function ActivityPage() {
   const emptyMessage = isLoading ? "Loading activity." : activityEmptyMessage({ type, query, rangeText, noneBusyNow: rangeIncludes(range, today) && pinned.length === 0 });
 
   return (
-    <div className="tanaw-recent-activity pb-14">
+    <div className="tanaw-recent-activity">
       <PortalPageHeader back={{ to: routes.admin.dashboard, label: "Dashboard" }} title={PAGE_TITLE} description="Everything that happened in TANAW. Select an activity to see all its details." />
 
       <div role="search" aria-label="Filter activity" className="mt-4.5 grid grid-cols-[minmax(0,1fr)_14rem_14rem] items-center gap-3 max-lg:grid-cols-2 max-sm:grid-cols-1">

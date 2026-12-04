@@ -69,7 +69,7 @@ export function EnterpriseTopbar({
   const [showMobileNav, setShowMobileNav] = useState(false);
   const notificationMenuRef = useRef<HTMLDivElement>(null);
 
-  // The edge highlights follow the pointer through a CSS variable, without re-rendering.
+  // The highlight along the bar's foot follows the pointer through a CSS variable, without re-rendering.
   const followPointer = (event: ReactPointerEvent<HTMLDivElement>) => {
     const bar = event.currentTarget;
     bar.style.setProperty("--topbar-edge-x", `${event.clientX - bar.getBoundingClientRect().left}px`);
@@ -138,7 +138,6 @@ export function EnterpriseTopbar({
           <div data-topbar-image="night" className="enterprise-topbar__image enterprise-topbar__image--night" />
         </div>
         <div className="enterprise-topbar__overlay" aria-hidden="true" />
-        <div className="enterprise-topbar__edge enterprise-topbar__edge--top" aria-hidden="true" />
         <div className="enterprise-topbar__edge enterprise-topbar__edge--bottom" aria-hidden="true" />
         <div className="relative z-10 flex h-22 items-center gap-5 px-8 max-2xl:gap-4 max-xl:px-6 max-sm:h-18 max-sm:gap-1 max-sm:px-2">
           <EnterpriseBrand />

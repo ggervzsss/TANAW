@@ -176,6 +176,8 @@ def export_local_backup(
                 "peak_occupancy": row["peak_occupancy"],
                 "unique_count": int(row["unique_count"] or 0),
                 "notes": row["notes"],
+                "submitted_by_name": row["submitted_by_name"],
+                "submitted_by_position": row["submitted_by_position"],
                 "payload": _load_json_object(row["payload_json"]),
                 "camera_breakdown": [
                     {
@@ -460,8 +462,9 @@ def _restore_submission(db: Any, submission: dict[str, Any]) -> int:
         return 0
     db.execute(
         "insert into report_submissions (report_id, submission_id, period, submitted_at, "
-        "entries, exits, peak_occupancy, unique_count, notes, payload_json, sync_status) "
-        "values (?,?,?,?,?,?,?,?,?,?,?)",
+        "entries, exits, peak_occupancy, unique_count, notes, submitted_by_name, "
+        "submitted_by_position, payload_json, sync_status) "
+        "values (?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (
             submission["report_id"],
             submission["submission_id"],
@@ -472,6 +475,8 @@ def _restore_submission(db: Any, submission: dict[str, Any]) -> int:
             submission.get("peak_occupancy"),
             int(submission.get("unique_count") or 0),
             submission.get("notes"),
+            submission.get("submitted_by_name"),
+            submission.get("submitted_by_position"),
             json.dumps(submission["payload"], sort_keys=True),
             PENDING_SYNC_STATUS,
         ),

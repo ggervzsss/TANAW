@@ -23,6 +23,8 @@ function intakeReport(overrides: Record<string, unknown> = {}) {
     status: "Pending Review",
     code: "RPT-2026-10-003",
     metrics: { entry: 40, exit: 38, unique: 35, peak: "12" },
+    submittedBy: { name: "Joy Mercado", position: "Front desk officer" },
+    submittedByAccount: { accountId: "account-plaza", email: "plaza@example.test" },
     ...overrides,
   };
 }
@@ -86,6 +88,11 @@ test("A submitted report is Reviewing and can only be accepted; an enterprise ye
   await expect(dialog.getByText("City Plaza Shops · October 2026")).toBeVisible();
   await expect(dialog.getByText("No notes were sent with this report.")).toBeVisible();
   await expect(dialog.getByText("Reviewing", { exact: true })).toBeVisible();
+  // Who answers for the report: the person the enterprise named and the account it was sent from.
+  await expect(dialog.getByText("Submitted by", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Joy Mercado", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Front desk officer", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Sent from the plaza@example.test account", { exact: true })).toBeVisible();
   // The enterprise report has no download or print.
   await expect(dialog.getByRole("button", { name: "Download PDF" })).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Print" })).toHaveCount(0);
@@ -106,6 +113,11 @@ test("A submitted report is Reviewing and can only be accepted; an enterprise ye
   const resort = page.getByRole("row", { name: /Laguna Lakeside Resort/ });
   await expect(plaza.getByText("Submitted", { exact: true })).toBeVisible();
   await expect(plaza.getByText("Reviewing", { exact: true })).toBeVisible();
+  // The Submitted by column names the person with their position beneath; the account stays in the report.
+  await expect(page.getByRole("columnheader", { name: "Submitted by" })).toBeVisible();
+  await expect(plaza.getByText("Joy Mercado", { exact: true })).toBeVisible();
+  await expect(plaza.getByText("Front desk officer", { exact: true })).toBeVisible();
+  await expect(plaza).not.toContainText("plaza@example.test");
   await expect(resort.getByText("Missing", { exact: true })).toBeVisible();
   await expect(resort.getByText("Waiting", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Generate consolidated report" })).toBeDisabled();
@@ -258,11 +270,29 @@ for (const theme of ["light", "dark"] as const) {
         sources: [{ id: "s1", enterpriseProfileId: "plaza", attractionCode: "205", enterprise: "City Plaza Shops", code: "RPT-2026-09-003", unique: 70552, entry: null, exit: null }],
       },
     ];
-    await mockReports(page, { theme, now: "2026-11-24T10:00:00+08:00", final, intake: [intakeReport(), intakeReport({ id: "x", enterpriseId: "resort", enterprise: "Laguna Lakeside Resort", status: "Ready to Consolidate", code: "RPT-2026-10-011" })] });
+    // The resort's report was sent before TANAW recorded who submitted it.
+    const legacy = intakeReport({ id: "x", enterpriseId: "resort", enterprise: "Laguna Lakeside Resort", status: "Ready to Consolidate", code: "RPT-2026-10-011", submittedBy: null, submittedByAccount: null });
+    await mockReports(page, { theme, now: "2026-11-24T10:00:00+08:00", final, intake: [intakeReport(), legacy] });
     await page.goto("/staff/reports?month=2026-10");
     await expect(page.getByRole("button", { name: "Review the report from City Plaza Shops" })).toBeVisible();
+    await expect(page.getByRole("row", { name: /City Plaza Shops/ })).toContainText("Joy Mercado");
+    await expect(page.getByRole("row", { name: /Laguna Lakeside Resort/ }).getByText("Not recorded", { exact: true })).toBeVisible();
     await waitForStillPage(page);
     await page.screenshot({ path: testInfo.outputPath(`staff-reports-${theme}.png`), animations: "disabled" });
+
+    // Its report says Not recorded too, and names no account.
+    await page.getByRole("button", { name: "View the report from Laguna Lakeside Resort" }).click();
+    const dialog = page.getByRole("dialog", { name: "Enterprise report", exact: true });
+    await expect(dialog.getByText("Not recorded", { exact: true })).toBeVisible();
+    await expect(dialog).not.toContainText(/Sent from the \S+ account/);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await page.getByRole("button", { name: "Review the report from City Plaza Shops" }).click();
+    await expect(dialog.getByText("Joy Mercado", { exact: true })).toBeVisible();
+    await waitForStillPage(page);
+    await page.screenshot({ path: testInfo.outputPath(`staff-report-dialog-${theme}.png`), animations: "disabled" });
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
 
     await page.goto("/staff/consolidated-reports");
     const row = page.getByRole("table", { name: "Monthly reports for 2026" }).getByRole("row", { name: /September 2026/ });
@@ -284,11 +314,22 @@ const manyEnterprises = [
   { id: "hall", name: "Almeda Hall", category: "Events", barangay: "Nueva", complianceOwner: "Hall Operator" },
 ];
 const sentOn = (day: string) => ({ submitted: `2026-11-${day}T09:00:00+08:00`, submittedAt: `2026-11-${day}T09:00:00+08:00` });
+// City Plaza Shops and Bagong Silang Park name who submitted; the museum and the chapel sent theirs before that was recorded.
+const unrecorded = { submittedBy: null, submittedByAccount: null };
 const manyIntake = [
   intakeReport(),
-  intakeReport({ id: "museum-oct", enterpriseId: "museum", enterprise: "Cuyab Heritage Museum", barangay: "Cuyab", status: "Ready to Consolidate", code: "RPT-2026-10-005", ...sentOn("05") }),
-  intakeReport({ id: "park-oct", enterpriseId: "park", enterprise: "Bagong Silang Park", barangay: "Bagong Silang", code: "RPT-2026-10-007", ...sentOn("12") }),
-  intakeReport({ id: "chapel-oct", enterpriseId: "chapel", enterprise: "Riverside Chapel", barangay: "Landayan", status: "Consolidated", code: "RPT-2026-10-002", ...sentOn("03") }),
+  intakeReport({ id: "museum-oct", enterpriseId: "museum", enterprise: "Cuyab Heritage Museum", barangay: "Cuyab", status: "Ready to Consolidate", code: "RPT-2026-10-005", ...sentOn("05"), ...unrecorded }),
+  intakeReport({
+    id: "park-oct",
+    enterpriseId: "park",
+    enterprise: "Bagong Silang Park",
+    barangay: "Bagong Silang",
+    code: "RPT-2026-10-007",
+    ...sentOn("12"),
+    submittedBy: { name: "Ramon Bautista", position: null },
+    submittedByAccount: { accountId: "account-park", email: "park@example.test" },
+  }),
+  intakeReport({ id: "chapel-oct", enterpriseId: "chapel", enterprise: "Riverside Chapel", barangay: "Landayan", status: "Consolidated", code: "RPT-2026-10-002", ...sentOn("03"), ...unrecorded }),
 ];
 // Missing (by name), then Reviewing, Accepted and Consolidated.
 const defaultPageOne = ["Almeda Hall", "Laguna Lakeside Resort", "San Pedro Public Market", "Bagong Silang Park", "City Plaza Shops"];
@@ -336,6 +377,20 @@ test("Staff Reports show five enterprises a page and sort the whole list", async
   await expect(page).toHaveURL(/sort=enterprise&dir=desc/);
   await expect(header("Enterprise")).toHaveAttribute("aria-sort", "descending");
   await expectRows(page, ["San Pedro Public Market", "Riverside Chapel", "Laguna Lakeside Resort", "Cuyab Heritage Museum", "City Plaza Shops"]);
+
+  // Submitted by sorts by the person's name, A to Z; reports that do not record one, and enterprises
+  // that sent nothing, come last whichever way it runs.
+  await header("Submitted by").getByRole("button").click();
+  await expect(page).toHaveURL(/sort=submittedBy&dir=asc/);
+  await expect(header("Submitted by")).toHaveAttribute("aria-sort", "ascending");
+  await expectRows(page, ["City Plaza Shops", "Bagong Silang Park", "Almeda Hall", "Laguna Lakeside Resort", "San Pedro Public Market"]);
+  await header("Submitted by").getByRole("button").click();
+  await expect(page).toHaveURL(/sort=submittedBy&dir=desc/);
+  await expectRows(page, ["Bagong Silang Park", "City Plaza Shops", "Almeda Hall", "Laguna Lakeside Resort", "San Pedro Public Market"]);
+  await pager.getByRole("button", { name: "Next" }).click();
+  await expectRows(page, ["Cuyab Heritage Museum", "Riverside Chapel"]);
+  await expect(page.getByRole("row", { name: /Cuyab Heritage Museum/ }).getByText("Not recorded", { exact: true })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Riverside Chapel/ }).getByText("Not recorded", { exact: true })).toBeVisible();
 
   // Sent starts newest first; enterprises that sent nothing come last.
   await header("Sent").getByRole("button").click();

@@ -211,6 +211,26 @@ describe("staff report sorting and pages", () => {
     expect(names({ key: "report", direction: "descending" })).toEqual(["City Plaza", "Balon ni Lolo", "Acacia Park", "Daisy Resort", "Echo Mall"]);
   });
 
+  it("sorts by the submitter's name, with reports that do not record one and enterprises without a report last", () => {
+    const named = staffReportRows(
+      enterprises,
+      [
+        report("a", "Consolidated", { submittedBy: { name: "Zoe Reyes", position: "Front desk officer" } }),
+        report("b", "Pending Review", { submittedBy: { name: "  Ana Cruz  ", position: null } }),
+        // Sent before TANAW recorded submitters: no name, and a blank name counts as none.
+        report("c", "Ready to Consolidate", { submittedBy: null }),
+        report("e", "Ready to Consolidate", { submittedBy: { name: "   " } }),
+      ],
+      october,
+      afterDue,
+    );
+    const order = (direction: "ascending" | "descending") => sortRows(named, STAFF_REPORT_SORT, { key: "submittedBy", direction }).map((row) => row.name);
+    expect(STAFF_REPORT_SORT_KEYS).toContain("submittedBy");
+    expect(order("ascending")).toEqual(["Balon ni Lolo", "Acacia Park", "Daisy Resort", "City Plaza", "Echo Mall"]);
+    expect(order("descending").slice(0, 2)).toEqual(["Acacia Park", "Balon ni Lolo"]);
+    expect(parseTableSort(new URLSearchParams("sort=submittedBy&dir=desc"), STAFF_REPORT_SORT_KEYS, DEFAULT_STAFF_REPORT_SORT, STAFF_REPORT_FIRST_DIRECTIONS)).toEqual({ key: "submittedBy", direction: "descending" });
+  });
+
   it("reads the order from the address, Submission by default", () => {
     expect(parseTableSort(new URLSearchParams(""), STAFF_REPORT_SORT_KEYS, DEFAULT_STAFF_REPORT_SORT, STAFF_REPORT_FIRST_DIRECTIONS)).toEqual(DEFAULT_STAFF_REPORT_SORT);
     expect(parseTableSort(new URLSearchParams("sort=sent"), STAFF_REPORT_SORT_KEYS, DEFAULT_STAFF_REPORT_SORT, STAFF_REPORT_FIRST_DIRECTIONS)).toEqual({ key: "sent", direction: "descending" });

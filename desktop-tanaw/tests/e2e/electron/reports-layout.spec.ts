@@ -91,6 +91,8 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
         unique_count: 617,
         submitted_at: "2026-11-14T02:00:00Z",
         sync_status: "pending_cloud_sync",
+        submitted_by_name: body.submitted_by_name,
+        submitted_by_position: body.submitted_by_position ?? null,
         counting: frozen,
         payload: { ...body.payload, demo, counting: frozen, metrics: { entries: fixture.entries, exits: fixture.exits, peak: fixture.peak_occupancy, unique: 617 } },
       };
@@ -266,6 +268,15 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
     await expect(ledgerPages.getByRole("status")).toHaveText("Showing 5 reports");
     await expect(ledgerPages).toContainText("Page 1 of 1");
     await expect(page.getByRole("columnheader", { name: "Reporting Period", exact: true })).toHaveAttribute("aria-sort", "descending");
+    await expect(page.getByRole("columnheader", { name: "Submitted by", exact: true })).toBeVisible();
+    // Every column, Submitted by included, fits the page at 1440 and 1920 wide without scrolling sideways.
+    for (const width of [1440, 1920]) {
+      await page.setViewportSize({ width, height: 1024 });
+      await expect
+        .poll(() => page.locator(".report-history-table-scroll").evaluate((element) => element.scrollWidth - element.clientWidth), { message: `${width} wide scrolls sideways` })
+        .toBeLessThanOrEqual(1);
+    }
+    await page.setViewportSize({ width: 1440, height: 1024 });
     await page.screenshot({ path: testInfo.outputPath("reports-history-1440.png") });
     await page.getByRole("combobox", { name: "Filter reports by status", exact: true }).click();
     await page.getByRole("option", { name: "Consolidated", exact: true }).click();
@@ -290,8 +301,13 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
     await page.getByRole("button", { name: "Close preview", exact: true }).click();
     const reviewBeforeSubmission = (await page.getByRole("button", { name: "Review Report Form", exact: true }).boundingBox())!;
     await page.getByRole("button", { name: "Submit Report", exact: true }).click();
-    await page.getByRole("dialog", { name: "Send your October 2026 report to the LGU?" }).getByRole("button", { name: "Send report", exact: true }).click();
+    const sendDialog = page.getByRole("dialog", { name: "Send your October 2026 report to the LGU?" });
+    await sendDialog.getByLabel("Full name").fill("Ana Reyes");
+    await sendDialog.getByLabel("Position (optional)").fill("Front desk officer");
+    await sendDialog.getByRole("button", { name: "Send report", exact: true }).click();
     await expect.poll(() => submissions.length).toBe(1);
+    expect(submissions[0]).toMatchObject({ submitted_by_name: "Ana Reyes", submitted_by_position: "Front desk officer" });
+    await expect.poll(() => uploads.find((item) => item.reportId === submissions[0].report_id)?.submittedBy).toEqual({ name: "Ana Reyes", position: "Front desk officer" });
     await expect.poll(() => uploads.some((item) => item.reportId === submissions[0].report_id)).toBe(true);
     await expect(page.locator(".tanaw-toast--success").getByRole("status").filter({ hasText: "Report sent" })).toContainText(`Reference ${submissions[0].report_id}.`);
     expect(submissions[0].payload).toMatchObject({

@@ -41,6 +41,7 @@ const STAFF_REPORT_COLUMNS: readonly StaffTableSkeletonColumn[] = [
   { header: "Enterprise", width: "w-3/5", sortKey: "enterprise" },
   { header: "Report ID", className: "tanaw-hide-sm tanaw-hide-md", width: "w-24", cell: "meta", sortKey: "report" },
   { header: "Sent", className: "tanaw-hide-sm", width: "w-28", cell: "meta", sortKey: "sent" },
+  { header: "Submitted by", className: "tanaw-hide-sm tanaw-hide-md", width: "w-28", cell: "meta", sortKey: "submittedBy" },
   { header: "Submission", pill: true, sortKey: "submission" },
   { header: "Staff review", pill: true, sortKey: "review" },
   { header: <span className="sr-only">Action</span>, width: "w-16" },
@@ -51,6 +52,7 @@ const STAFF_REPORT_SORT_COLUMNS: readonly (readonly [StaffReportSortKey, string]
   ["enterprise", "Enterprise"],
   ["report", "Report ID"],
   ["sent", "Sent"],
+  ["submittedBy", "Submitted by"],
   ["submission", "Submission"],
   ["review", "Staff review"],
 ];

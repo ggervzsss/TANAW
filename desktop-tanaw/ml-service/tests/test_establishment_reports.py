@@ -35,6 +35,35 @@ def test_open_space_only_report_preserves_unmeasured_movement_and_frozen_counts(
     assert "population_flows" not in result["counting"]["days"][0]
 
 
+def test_report_keeps_who_submitted_it_through_storage(tmp_path: Path) -> None:
+    service = EstablishmentRegistry(str(tmp_path), "park")
+    observed(service)
+    repo = EstablishmentReportRepository(service.database)
+    operation = request(repo, submitted_by_name="Ana Reyes", submitted_by_position=None)
+    result = repo.submit(**operation)
+    assert (result["submitted_by_name"], result["submitted_by_position"]) == ("Ana Reyes", None)
+    store = LocalDataStore(str(tmp_path), "park")
+    [saved] = store.list_report_submissions()
+    assert (saved["submitted_by_name"], saved["submitted_by_position"]) == ("Ana Reyes", None)
+    [pending] = store.list_pending_report_submissions(10, "")["submissions"]
+    assert pending["submitted_by_name"] == "Ana Reyes"
+    # The same operation with another submitter is different report data, not a retry.
+    with pytest.raises(ValueError, match="different report data"):
+        repo.submit(**{**operation, "submitted_by_name": "Mark Bautista"})
+    assert repo.submit(**operation) == result
+
+
+def test_reports_saved_without_a_submitter_read_back_as_none(tmp_path: Path) -> None:
+    service = EstablishmentRegistry(str(tmp_path), "park")
+    observed(service)
+    repo = EstablishmentReportRepository(service.database)
+    operation = request(repo)
+    del operation["submitted_by_name"], operation["submitted_by_position"]
+    repo.submit(**operation)
+    [saved] = LocalDataStore(str(tmp_path), "park").list_report_submissions()
+    assert saved["submitted_by_name"] is saved["submitted_by_position"] is None
+
+
 def test_idempotent_retry_does_not_replace_frozen_counts_after_reconciliation_changes(
     tmp_path: Path,
 ) -> None:

@@ -8,6 +8,40 @@ from app.features.accounts.attractions import AttractionClassification
 from app.features.reporting.counting import counting_metrics
 from app.features.reporting.periods import reporting_period_submission_error
 
+REPORT_SUBMITTER_NAME_MAX_LENGTH = 120
+REPORT_SUBMITTER_POSITION_MAX_LENGTH = 80
+
+
+def _collapse_spaces(value: object) -> object:
+    """Trim the value and fold runs of spaces inside it, so a name reads the same everywhere."""
+    return " ".join(value.split()) if isinstance(value, str) else value
+
+
+class ReportSubmitterIngest(BaseModel):
+    """The person the establishment names as responsible for the report."""
+
+    name: str = Field(
+        min_length=2,
+        max_length=REPORT_SUBMITTER_NAME_MAX_LENGTH,
+        description="Full name of the person responsible for the report; trimmed, not blank.",
+    )
+    position: str | None = Field(
+        default=None,
+        max_length=REPORT_SUBMITTER_POSITION_MAX_LENGTH,
+        description="Their position at the establishment, for example Front desk officer.",
+    )
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def normalize_name(cls, value: object) -> object:
+        return _collapse_spaces(value)
+
+    @field_validator("position", mode="before")
+    @classmethod
+    def normalize_position(cls, value: object) -> object:
+        value = _collapse_spaces(value)
+        return value or None
+
 
 class DesktopReportSubmissionIngest(BaseModel):
     submissionId: UUID
@@ -20,6 +54,10 @@ class DesktopReportSubmissionIngest(BaseModel):
     uniqueCount: int = Field(ge=0)
     notes: str | None = Field(default=None, max_length=5000)
     syncStatus: str | None = Field(default=None, max_length=60)
+    submittedBy: ReportSubmitterIngest = Field(
+        description="The person responsible for the report. The sending account is taken from "
+        "the session, not from this field."
+    )
     payload: dict = Field(
         description="Frozen establishment counting snapshot, matching metrics, and demographic allocation."
     )
@@ -102,6 +140,20 @@ class ReportDemographicsSummary(BaseModel):
     )
 
 
+class ReportSubmitter(BaseModel):
+    """The person a report names as responsible for it."""
+
+    name: str
+    position: str | None = None
+
+
+class ReportSubmitterAccount(BaseModel):
+    """The TANAW account that sent a report, as it was when the report arrived."""
+
+    accountId: str
+    email: str
+
+
 class IntakeReportSummary(BaseModel):
     id: str
     enterpriseId: str
@@ -121,6 +173,14 @@ class IntakeReportSummary(BaseModel):
     metrics: dict[str, int | str | None]
     payload: dict | None = None
     demographics: ReportDemographicsSummary | None = None
+    submittedBy: ReportSubmitter | None = Field(
+        default=None,
+        description="The person responsible for the report; null when none was recorded.",
+    )
+    submittedByAccount: ReportSubmitterAccount | None = Field(
+        default=None,
+        description="The account that sent the report; null when none was recorded.",
+    )
 
 
 class IntakeReportMonth(BaseModel):
@@ -151,6 +211,14 @@ class FinalReportSourceSummary(BaseModel):
     exit: int | None
     counting: dict | None = None
     demographics: ReportDemographicsSummary | None = None
+    submittedBy: ReportSubmitter | None = Field(
+        default=None,
+        description="The person the source report names as responsible; null when not recorded.",
+    )
+    submittedByAccount: ReportSubmitterAccount | None = Field(
+        default=None,
+        description="The account that sent the source report; null when not recorded.",
+    )
 
 
 class FinalReportSummary(BaseModel):

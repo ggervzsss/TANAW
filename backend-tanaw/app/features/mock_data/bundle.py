@@ -123,6 +123,7 @@ def bundle_submission(plan: ReportPlan) -> dict[str, Any]:
         "peakOccupancy": plan.peak_occupancy,
         "uniqueCount": plan.unique_count,
         "notes": plan.notes,
+        "submittedBy": {"name": plan.submitted_by_name, "position": plan.submitted_by_position},
         "payload": payload,
     }
 

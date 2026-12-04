@@ -34,7 +34,7 @@ export const activityColumns = "tanaw-activity-cols grid grid-cols-[8.75rem_minm
 
 /** A row's box: the hover tint, the radius and the keyboard focus ring come with `tanaw-activity-row`. */
 export const activityRowClass =
-  "tanaw-activity-row w-full px-3 py-4 text-left text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)";
+  "tanaw-activity-row w-full px-3 py-3 text-left text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)";
 
 /**
  * The flat activity list: grid rows, each a button that opens the details drawer. `pinned` sits
@@ -139,7 +139,7 @@ export function RecentActivitySkeleton() {
       <div aria-hidden="true">
         {Array.from({ length: ACTIVITY_PAGE_SIZE }, (_, index) => (
           <span key={index} className="block border-b border-(--tanaw-border-soft) py-0.5">
-            <span className={cn(activityColumns, "px-3 py-4")}>
+            <span className={cn(activityColumns, "px-3 py-3")}>
               <span className="block">
                 <SkeletonLine height="h-6" bar="h-3.5 w-24" />
                 <SkeletonLine height="h-5.25" bar="h-3 w-16" />

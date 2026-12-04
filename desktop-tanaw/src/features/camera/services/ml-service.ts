@@ -204,6 +204,8 @@ export async function recordLocalReportSubmission(
     period: string;
     reportId: string;
     reportPayload: Record<string, unknown>;
+    /** The person responsible for the report. */
+    submittedBy: { name: string; position?: string | null };
   },
 ): Promise<LocalReportSubmission> {
   return requestJson<LocalReportSubmission>(
@@ -223,6 +225,8 @@ export async function recordLocalReportSubmission(
         payload: payload.reportPayload,
         period: payload.period,
         report_id: payload.reportId,
+        submitted_by_name: payload.submittedBy.name,
+        submitted_by_position: payload.submittedBy.position ?? null,
       }),
     },
     5000,

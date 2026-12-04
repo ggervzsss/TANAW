@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { motion, useReducedMotion } from "motion/react";
 import { Download, FileText, Maximize, Printer, Ratio, X, ZoomIn, ZoomOut } from "lucide-react";
 import { ModalPortal } from "../../../components/ModalPortal";
-import type { DailyOrigins, DemoBreakdown, Metrics, SystemLogPeriod } from "../../../types/enterprise";
+import type { DailyOrigins, DemoBreakdown, Metrics, ReportSubmitter, SystemLogPeriod } from "../../../types/enterprise";
+import { ReportSubmitterLine } from "./ReportSubmitterLine";
 import { notifyWarning } from "../../toasts/services/toast-service";
 import { downloadDotReportPdf, type DotReportPdf } from "../utils/pdf";
 import { printReportForm } from "../utils/print";
@@ -20,6 +21,8 @@ type Props = {
   origins?: DailyOrigins;
   period: SystemLogPeriod;
   reportId?: string;
+  /** For a sent report, who it names as responsible (null when not recorded); absent for a draft. */
+  submittedBy?: ReportSubmitter | null;
   validationMessage?: string | null;
   /**
    * Replaces Print and Download PDF at the foot of the preview. A month not submitted yet
@@ -30,7 +33,7 @@ type Props = {
 };
 const PAPER_WIDTH = REPORT_PAPER_WIDTH;
 
-export function DotFormModal({ onClose, enterpriseName, period, metrics, demo, origins, notes, attractionType, reportId = "TANAW-DRAFT", validationMessage = null, actions }: Props) {
+export function DotFormModal({ onClose, enterpriseName, period, metrics, demo, origins, notes, attractionType, reportId = "TANAW-DRAFT", submittedBy, validationMessage = null, actions }: Props) {
   const reduceMotion = useReducedMotion();
   const dialog = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -111,6 +114,7 @@ export function DotFormModal({ onClose, enterpriseName, period, metrics, demo, o
             <div className="var1-viewer-title">
               <h2 id="var1-review-title">Review Report Form</h2>
               <p>Check the report before download / submitting the official PDF</p>
+              {submittedBy !== undefined && <ReportSubmitterLine submittedBy={submittedBy} className="var1-viewer-submitter" />}
             </div>
             <button ref={closeButton} type="button" className="var1-close" aria-label="Close preview" onClick={close}>
               <X aria-hidden="true" />

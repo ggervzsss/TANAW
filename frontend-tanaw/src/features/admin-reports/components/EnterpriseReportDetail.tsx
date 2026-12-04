@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { ReportSubmitterDetails } from "@/features/reports/components/ReportSubmitter";
 import { MONTH_NAMES, submissionTone } from "@/features/reports/model/reportStatuses";
 import { DEFAULT_PAGE_SIZE, PortalPageHeader, Skeleton, StatusPill, cn, nextSort, pageOf, sortRows, type TableSort } from "@/shared/ui-kit";
 import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
@@ -116,6 +117,15 @@ export function EnterpriseReportDetail({
         </div>
 
         <dl className="tanaw-er-facts">
+          {/* The person the enterprise named as responsible for the viewed month's report, once it is sent. */}
+          {showContact && viewed.report && (
+            <div className="min-w-0">
+              <dt>Submitted by</dt>
+              <dd className="wrap-anywhere">
+                <ReportSubmitterDetails report={viewed.report} />
+              </dd>
+            </div>
+          )}
           {facts.map((fact) => (
             <div key={fact.label} className="min-w-0">
               <dt>{fact.label}</dt>

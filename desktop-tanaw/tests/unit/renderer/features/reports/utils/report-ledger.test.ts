@@ -7,6 +7,7 @@ import {
   REPORT_LEDGER_SORT_ACCESSORS,
   ledgerReportId,
   ledgerSubmittedAt,
+  ledgerSubmitter,
   reportMonthRows,
   sortReportLedgerRows,
 } from "../../../../../../src/features/reports/utils/report-ledger";
@@ -87,6 +88,25 @@ describe("Reports History column sorting", () => {
       "history-october",
       "pending-july",
     ]);
+  });
+
+  it("sorts Submitted by A to Z by name, with reports naming nobody and months not sent last either way", () => {
+    const named = (item: ReportLedgerRow, name: string | null, position: string | null = null) => ({ ...item, report: { ...item.report, submittedBy: name ? { name, position } : null } });
+    const rows = [
+      named(ledger[0], null),
+      named(ledger[1], "mark Bautista"),
+      named(ledger[2], null),
+      named(ledger[3], "Ana Reyes", "Front desk officer"),
+      named(ledger[4], null),
+      named(ledger[5], null),
+    ];
+    expect(ledgerSubmitter(rows[3])).toEqual({ kind: "recorded", name: "Ana Reyes", position: "Front desk officer" });
+    expect(ledgerSubmitter(rows[5])).toEqual({ kind: "not-recorded" });
+    expect(ledgerSubmitter(rows[0])).toEqual({ kind: "none" });
+    expect(ledgerSubmitter(rows[2])).toEqual({ kind: "none" });
+    expect(keys(sortRows(rows, REPORT_LEDGER_SORT_ACCESSORS, { key: "submitter", direction: "ascending" })).slice(0, 2)).toEqual(["history-august", "history-october"]);
+    expect(keys(sortRows(rows, REPORT_LEDGER_SORT_ACCESSORS, { key: "submitter", direction: "descending" })).slice(0, 2)).toEqual(["history-october", "history-august"]);
+    expect(nextSort(DEFAULT_REPORT_LEDGER_SORT, "submitter", REPORT_LEDGER_FIRST_DIRECTION.submitter)).toEqual({ key: "submitter", direction: "ascending" });
   });
 
   it("starts dates newest first and the other columns ascending", () => {

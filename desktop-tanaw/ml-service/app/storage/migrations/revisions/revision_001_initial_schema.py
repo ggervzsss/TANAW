@@ -75,6 +75,8 @@ SCHEMA_STATEMENTS = (
         peak_occupancy integer,
         unique_count integer not null default 0,
         notes text,
+        submitted_by_name text,
+        submitted_by_position text,
         payload_json text not null,
         sync_status text not null default 'pending_cloud_sync',
         synced_at text,

@@ -2,6 +2,7 @@ import { BellRing, Check, ChevronRight } from "lucide-react";
 import { Button, StatusPill, nextSort, openRowFromClick, type TableSort } from "@/shared/ui-kit";
 import { reviewTone, submissionTone } from "../model/reportStatuses";
 import { reminderButton, STAFF_REPORT_FIRST_DIRECTIONS, type StaffReportRow, type StaffReportSortKey } from "../model/staffReports";
+import { ReportSubmitterName } from "./ReportSubmitter";
 import { SortableHeader } from "./SortableHeader";
 import "../reports.css";
 
@@ -37,6 +38,9 @@ export function StaffReportsTable({ rows, sort, onSort, emptyMessage, remindingI
               </SortableHeader>
               <SortableHeader sortKey="sent" sort={sort} onSort={sortBy} className="tanaw-hide-sm">
                 Sent
+              </SortableHeader>
+              <SortableHeader sortKey="submittedBy" sort={sort} onSort={sortBy} className="tanaw-hide-sm tanaw-hide-md">
+                Submitted by
               </SortableHeader>
               <SortableHeader sortKey="submission" sort={sort} onSort={sortBy}>
                 Submission
@@ -88,6 +92,17 @@ export function StaffReportsTable({ rows, sort, onSort, emptyMessage, remindingI
                     <span className="block">{row.sent ?? "Not sent"}</span>
                     {row.note && (
                       <span className={row.submission === "Missing" ? "block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-st-missing)" : "block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-st-pending)"}>{row.note}</span>
+                    )}
+                  </td>
+                  {/* The person the enterprise named for the report; a phone's stacked row shows it as a secondary line. */}
+                  <td data-cell="meta" data-label={row.report ? "Submitted by" : undefined} data-empty={row.report ? undefined : ""} className="tanaw-hide-sm tanaw-hide-md">
+                    {row.report ? (
+                      <ReportSubmitterName report={row.report} />
+                    ) : (
+                      <span className="text-(--tanaw-text-muted)">
+                        <span aria-hidden="true">—</span>
+                        <span className="sr-only">No report yet</span>
+                      </span>
                     )}
                   </td>
                   <td data-cell="pill">

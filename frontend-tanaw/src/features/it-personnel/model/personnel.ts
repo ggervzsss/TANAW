@@ -212,32 +212,100 @@ export function lockedRoleReason(account: PersonnelAccount, accounts: readonly P
   return null;
 }
 
+/**
+ * Where an open sign-in email change stands for the person looking at it: ready for them to approve,
+ * waiting for the new address to be verified, or verified but needing an IT account other than theirs.
+ */
+export type EmailChangeState = "ready" | "unverified" | "needsAnotherIt";
+
 export type EmailChangeCallout = {
   accountId: string;
+  /** The person whose sign-in email changes. */
+  personName: string;
+  /** The whole request in one sentence, the accessible name of its entry in the approvals list. */
   title: string;
+  /** Who asked, as the list says it: "Asked by Ana Reyes", "Asked by you" or "Their own request". */
+  requestedBy: string;
+  requestedAt: string | null;
   from: string;
   to: string;
   verified: boolean;
   canApprove: boolean;
-  /** The sentence after "From … to …". */
+  state: EmailChangeState;
+  /** The full sentence for the state, as it reads after "From … to …". */
   status: string;
+};
+
+/** How each state reads in the approvals list: the tinted chip, and the line that says why Approve is missing. */
+export const EMAIL_CHANGE_STATE: Record<EmailChangeState, { chip: string; tone: "success" | "warning" | "neutral"; note: string | null }> = {
+  ready: { chip: "Verified", tone: "success", note: null },
+  unverified: { chip: "Waiting for verification", tone: "warning", note: "Approve appears once the new address is verified." },
+  needsAnotherIt: { chip: "Verified", tone: "success", note: "Another IT account has to approve it." },
 };
 
 const OPEN_REQUEST_STATUSES: ReadonlySet<PersonnelChangeRequest["status"]> = new Set(["pending_verification", "verified", "pending_review"]);
 
-/** One callout per LGU account with an open sign-in email change. */
-export function emailChangeCallouts(accounts: readonly PersonnelAccount[]): EmailChangeCallout[] {
-  return accounts.flatMap((account) => {
+/** Requests the viewer can approve now come first, then those waiting on another IT account, then unverified ones. */
+const STATE_ORDER: Record<EmailChangeState, number> = { ready: 0, needsAnotherIt: 1, unverified: 2 };
+
+/**
+ * One entry per LGU account with an open sign-in email change, the ones the viewer can approve first
+ * (otherwise in the order the accounts arrive). Approve is offered only when the API says this viewer may
+ * approve a verified address; the IT account that asked, and the account's owner, can only decline.
+ */
+export function emailChangeCallouts(accounts: readonly PersonnelAccount[], viewerId?: string | null): EmailChangeCallout[] {
+  const callouts = accounts.flatMap((account) => {
     const request = account.profileChangeRequests.find((item) => item.type === "businessEmail" && OPEN_REQUEST_STATUSES.has(item.status));
     if (!request) return [];
     const requester = request.requestedByName?.trim();
     const askedBySomeoneElse = Boolean(requester) && request.requestedByAccountId !== account.id && requester !== account.displayName;
     const title = askedBySomeoneElse ? `${requester} asked to change ${account.displayName}'s sign-in email` : `${account.displayName} asked to change the sign-in email`;
+    const askedByViewer = Boolean(viewerId) && request.requestedByAccountId === viewerId;
+    const requestedBy = askedByViewer ? "Asked by you" : askedBySomeoneElse ? `Asked by ${requester}` : "Their own request";
     const verified = request.isVerified;
     const canApprove = verified && request.canApprove;
+    const state: EmailChangeState = !verified ? "unverified" : canApprove ? "ready" : "needsAnotherIt";
     const status = !verified ? "Waiting for the new address to be verified." : canApprove ? "The new address is verified." : "The new address is verified. Another IT account has to approve it.";
-    return [{ accountId: account.id, title, from: account.email, to: request.requestedValue, verified, canApprove, status }];
+    return [
+      {
+        accountId: account.id,
+        personName: account.displayName,
+        title,
+        requestedBy,
+        requestedAt: request.requestedAt,
+        from: account.email,
+        to: request.requestedValue,
+        verified,
+        canApprove,
+        state,
+        status,
+      },
+    ];
   });
+  return callouts.map((callout, index) => ({ callout, index })).sort((a, b) => STATE_ORDER[a.callout.state] - STATE_ORDER[b.callout.state] || a.index - b.index).map(({ callout }) => callout);
+}
+
+/** The approvals count, as the header button and the list say it: "1 email change", "3 email changes". */
+export function emailChangeCount(count: number) {
+  return `${count.toLocaleString("en-US")} email ${count === 1 ? "change" : "changes"}`;
+}
+
+/** The line under the approvals list's title: how many wait, and how many of them the viewer can approve now. */
+export function emailChangeSummary(callouts: readonly Pick<EmailChangeCallout, "state">[]) {
+  if (!callouts.length) return "Nothing is waiting for approval.";
+  const ready = callouts.filter((callout) => callout.state === "ready").length;
+  const waiting = `${emailChangeCount(callouts.length)} waiting`;
+  if (ready === callouts.length) return `${waiting}, all ready for you to approve`;
+  return ready ? `${waiting}, ${ready.toLocaleString("en-US")} ready for you to approve` : `${waiting}, none you can approve yet`;
+}
+
+/**
+ * Which entry takes focus once a request closes: the one that moved into its place, or the one before it
+ * when it was the last; null when the list is now empty.
+ */
+export function focusAfterResolve(remaining: readonly Pick<EmailChangeCallout, "accountId">[], resolvedIndex: number): string | null {
+  if (!remaining.length) return null;
+  return remaining[Math.min(Math.max(resolvedIndex, 0), remaining.length - 1)]?.accountId ?? null;
 }
 
 export type PersonnelChange = { label: string; from: string; to: string };

@@ -17,47 +17,7 @@ $RepoRoot = (Resolve-Path (Join-Path $ScriptDir "..")).Path
 $DesktopRoot = Join-Path $RepoRoot "desktop-tanaw"
 $MlPort = if ($env:TANAW_ML_SERVICE_PORT) { [int]$env:TANAW_ML_SERVICE_PORT } else { 8765 }
 
-function Stop-WithError([string]$Message) {
-    [Console]::Error.WriteLine($Message)
-    exit 1
-}
-
-function Assert-DesktopClosed {
-    $normalizedDesktopRoot = $DesktopRoot.Replace("/", "\").ToLowerInvariant()
-    if (-not (Get-Command Get-CimInstance -ErrorAction SilentlyContinue)) {
-        return
-    }
-    $runningDesktop = Get-CimInstance Win32_Process -Filter "Name = 'electron.exe'" -ErrorAction SilentlyContinue |
-        Where-Object {
-            $_.CommandLine -and
-            $_.CommandLine.Replace("/", "\").ToLowerInvariant().Contains($normalizedDesktopRoot)
-        } |
-        Select-Object -First 1
-    if ($runningDesktop) {
-        Stop-WithError "TANAW is still running (PID $($runningDesktop.ProcessId)). Use the tray menu to Quit TANAW and stop npm run dev with Ctrl+C, then run this again."
-    }
-
-    if (-not (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue)) {
-        return
-    }
-    $listener = Get-NetTCPConnection -LocalPort $MlPort -State Listen -ErrorAction SilentlyContinue |
-        Where-Object { $_.LocalAddress -in @("127.0.0.1", "0.0.0.0", "::1", "::") } |
-        Select-Object -First 1
-    if (-not $listener) {
-        return
-    }
-    $listenerProcess = Get-CimInstance Win32_Process -Filter "ProcessId = $($listener.OwningProcess)" -ErrorAction SilentlyContinue
-    $commandLine = if ($listenerProcess -and $listenerProcess.CommandLine) {
-        $listenerProcess.CommandLine.Replace("/", "\").ToLowerInvariant()
-    } else {
-        ""
-    }
-    $serviceRoot = (Join-Path $DesktopRoot "ml-service").Replace("/", "\").ToLowerInvariant()
-    if ($commandLine.Contains($serviceRoot)) {
-        Stop-WithError "The TANAW ML service is still running (PID $($listener.OwningProcess) on port $MlPort). Quit TANAW from its tray menu and stop npm run dev, then run this again."
-    }
-    Stop-WithError "Port $MlPort is in use (PID $($listener.OwningProcess)). Stop that process, or quit TANAW, before removing desktop data."
-}
+. (Join-Path $ScriptDir "lib\desktop-guard.ps1")
 
 # Finds npm's Windows launcher (npm.cmd or npm.exe) on PATH. A bare "npm" runs npm.ps1,
 # which rebuilds its arguments from the calling line and turns "& npm ..." into "pm ...".
@@ -87,7 +47,7 @@ function ConvertFrom-CommandOutput([object[]]$Output) {
     return ($lines[$start..($lines.Count - 1)] -join "`n") | ConvertFrom-Json
 }
 
-Assert-DesktopClosed
+Assert-DesktopClosed $DesktopRoot $MlPort "removing desktop data"
 $Npm = Get-NpmCommand
 
 Push-Location $RepoRoot

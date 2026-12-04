@@ -44,6 +44,8 @@ def request(repo: Any, count: int = 1, **changes: Any) -> dict[str, Any]:
         "request_id": str(uuid4()),
         "expected_snapshot_version": summary["counting"]["snapshot_version"],
         "metrics": summary["metrics"],
+        "submitted_by_name": "Ana Reyes",
+        "submitted_by_position": "Front desk officer",
         "payload": {
             "status": "Submitted",
             "demo": {

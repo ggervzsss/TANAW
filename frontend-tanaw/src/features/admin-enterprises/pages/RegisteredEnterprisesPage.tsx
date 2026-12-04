@@ -112,7 +112,7 @@ export function RegisteredEnterprisesPage() {
           <form
             role="search"
             aria-label="Filter enterprises"
-            className="mt-6 grid grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))] gap-3 max-xl:grid-cols-4 max-lg:grid-cols-2 max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-end"
+            className="mt-5 grid grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))] gap-3 max-xl:grid-cols-4 max-lg:grid-cols-2 max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-end"
             onSubmit={(event) => event.preventDefault()}
           >
             <div className="min-w-0 max-xl:col-span-4 max-lg:col-span-2 max-md:col-span-1">
@@ -150,7 +150,7 @@ export function RegisteredEnterprisesPage() {
             <TableSortControl columns={SORT_COLUMNS} sort={sort} onChange={changeSort} />
           </div>
 
-          <div className="mt-3 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="mt-2 flex min-h-7 flex-wrap items-center gap-x-3 gap-y-2">
             <p role="status" className="text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text) tabular-nums">
               {directory.isLoading ? "Loading enterprises" : resultLine(filtered.length, directory.rows.length, filters)}
             </p>
@@ -159,7 +159,7 @@ export function RegisteredEnterprisesPage() {
                 type="button"
                 aria-label="Remove filter: Needs attention"
                 onClick={() => update({ attention: false }, { page: 1 })}
-                className="ae-chip inline-flex min-h-8 items-center gap-1.5 rounded-full bg-(--ae-chip) px-3 text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-accent-ink) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)"
+                className="ae-chip inline-flex min-h-7 items-center gap-1.5 rounded-full bg-(--ae-chip) px-3 text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-accent-ink) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)"
               >
                 Needs attention <X size={14} aria-hidden="true" />
               </button>
@@ -202,7 +202,7 @@ export function RegisteredEnterprisesPage() {
               onChange={(next) => update({}, { page: next })}
               summary={pageSummary(current, ["enterprise", "enterprises"])}
               ariaLabel="Enterprise pages"
-              className="mt-5"
+              className="mt-3"
             />
           )}
         </>
@@ -252,35 +252,33 @@ function FigureStrip({
   onShowAttention: () => void;
 }) {
   // Phones: the two counts side by side, Needs attention on a full row under them.
-  const cell = "min-w-0 border-(--tanaw-border-soft) px-6 py-4 first:pl-0 max-md:py-3.5";
+  const cell = "min-w-0 border-(--tanaw-border-soft) px-6 py-3 first:pl-0 max-md:py-3.5";
   const value = (content: ReactNode, className?: string) =>
     isLoading ? (
-      <Skeleton className="mt-3 h-9 w-16 max-md:mt-2 max-md:h-7.5" />
+      <Skeleton className="h-9 w-16 shrink-0 max-md:h-7.5" />
     ) : (
-      <div className={cn("ae-fade mt-3 font-display text-4xl leading-none font-bold text-(--tanaw-text) tabular-nums max-md:mt-2 max-md:text-[1.875rem]", className)}>{content}</div>
+      <div className={cn("ae-fade shrink-0 font-display text-4xl leading-none font-bold text-(--tanaw-text) tabular-nums max-md:text-[1.875rem]", className)}>{content}</div>
     );
-  const note = "mt-2 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted) max-md:mt-1.5";
+  // Wider screens: the figure on the left, its label over its note beside it, so the strip stays one figure tall.
+  // Phones keep the label, figure and note stacked.
+  const item = (label: string, figure: ReactNode, note: ReactNode) => (
+    <div className="flex items-center gap-4 max-md:flex-col max-md:items-start max-md:gap-0">
+      <dd className="order-1 max-md:order-2 max-md:mt-2">{figure}</dd>
+      <div className="order-2 min-w-0 max-md:contents">
+        <dt className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text) max-md:order-1">{label}</dt>
+        <dd className="mt-0.5 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted) max-md:order-3 max-md:mt-1.5">{note}</dd>
+      </div>
+    </div>
+  );
   return (
     <dl className="grid grid-cols-3 border-y border-(--tanaw-border-soft) max-md:grid-cols-2">
-      <div className={cn(cell, "max-md:pr-4")}>
-        <dt className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text)">Registered enterprises</dt>
-        <dd>
-          {value(enterprises.toLocaleString("en-US"))}
-          <span className={note}>Active enterprise accounts monitored by TANAW</span>
-        </dd>
-      </div>
-      <div className={cn(cell, "border-l max-md:pr-0 max-md:pl-4")}>
-        <dt className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text)">Listed cameras</dt>
-        <dd>
-          {value(cameras.toLocaleString("en-US"))}
-          <span className={note}>{isLoading ? " " : camerasNote}</span>
-        </dd>
-      </div>
+      <div className={cn(cell, "max-md:pr-4")}>{item("Registered enterprises", value(enterprises.toLocaleString("en-US")), "Active enterprise accounts monitored by TANAW")}</div>
+      <div className={cn(cell, "border-l max-md:pr-0 max-md:pl-4")}>{item("Listed cameras", value(cameras.toLocaleString("en-US")), isLoading ? " " : camerasNote)}</div>
       <div className={cn(cell, "border-l max-md:col-span-2 max-md:border-t max-md:border-l-0 max-md:px-0")}>
-        <dt className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text)">Needs attention</dt>
-        <dd>
-          {value(attention.toLocaleString("en-US"), attention > 0 ? "text-(--tanaw-danger)" : undefined)}
-          <span className={note}>
+        {item(
+          "Needs attention",
+          value(attention.toLocaleString("en-US"), attention > 0 ? "text-(--tanaw-danger)" : undefined),
+          <>
             Enterprises with a camera issue or no connection
             {!isLoading && attention > 0 && (
               <>
@@ -290,8 +288,8 @@ function FigureStrip({
                 </button>
               </>
             )}
-          </span>
-        </dd>
+          </>,
+        )}
       </div>
     </dl>
   );
@@ -314,7 +312,7 @@ const statusColor: Record<CameraState, string> = {
 };
 
 /** Each sortable column's share of the table width; the chevron column takes the rest. */
-const COLUMN_WIDTH: Record<EnterpriseSortKey, string> = { name: "w-[26%]", barangay: "w-[12%]", code: "w-[11%]", category: "w-[21%]", cameras: "w-[16%]" };
+const COLUMN_WIDTH: Record<EnterpriseSortKey, string> = { name: "w-[29%]", barangay: "w-[11%]", code: "w-[11%]", category: "w-[21%]", cameras: "w-[16%]" };
 
 function EnterpriseTable({
   rows,
@@ -331,10 +329,10 @@ function EnterpriseTable({
   empty: ReactNode;
   listSearch: string;
 }) {
-  const header = "px-4 py-3 text-left text-(length:--tanaw-fs-caption,0.8125rem) font-semibold tracking-label whitespace-nowrap text-(--tanaw-label) uppercase first:pl-3 last:pr-3";
-  const cell = "px-4 py-4 align-top first:pl-3 last:pr-3";
+  const header = "px-4 py-2.5 text-left text-(length:--tanaw-fs-caption,0.8125rem) font-semibold tracking-label whitespace-nowrap text-(--tanaw-label) uppercase first:pl-3 last:pr-3";
+  const cell = "px-4 py-2.5 align-top first:pl-3 last:pr-3";
   return (
-    <div className="mt-2 overflow-x-auto overscroll-x-contain">
+    <div className="mt-1 overflow-x-auto overscroll-x-contain">
       <table className="ae-table ae-table--stack w-full text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text)">
         <caption className="sr-only">Registered enterprises with their attraction classification and camera status</caption>
         <thead>
@@ -393,13 +391,15 @@ function EnterpriseTable({
                   <td className={cell} />
                 </tr>
               ))
-            : rows.map((row) => (
+            : rows.map((row) => {
+                const place = [row.portfolio, row.address].filter(Boolean).join(". ") || "No address on record";
+                return (
                 <tr key={row.id} onClick={openRowFromClick} className="tanaw-row-link">
                   <th scope="row" className={cn(cell, "text-left font-normal")}>
                     <Link data-row-primary to={adminEnterpriseDetailsPath(row.id)} state={{ listSearch }} className="block text-(length:--tanaw-fs-lead,1.0625rem) font-semibold">
                       {row.name}
                     </Link>
-                    <span className="mt-0.5 line-clamp-2 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{[row.portfolio, row.address].filter(Boolean).join(". ") || "No address on record"}</span>
+                    <span title={place} className="mt-0.5 line-clamp-2 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary) min-[60rem]:line-clamp-1">{place}</span>
                   </th>
                   <td className={cell} data-cell="barangay" data-label="Barangay">
                     {row.barangay}
@@ -408,8 +408,8 @@ function EnterpriseTable({
                     {row.attractionCode ?? "—"}
                   </td>
                   <td className={cell} data-cell="category" data-label="Category">
-                    <span className="block">{row.attractionCode && <span className="ae-code-inline tabular-nums">{row.attractionCode} · </span>}{row.attractionCategory}</span>
-                    {row.attractionType && <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">{row.attractionType}</span>}
+                    <span title={row.attractionCategory} className="line-clamp-2 block min-[60rem]:line-clamp-1">{row.attractionCode && <span className="ae-code-inline tabular-nums">{row.attractionCode} · </span>}{row.attractionCategory}</span>
+                    {row.attractionType && <span title={row.attractionType} className="mt-0.5 line-clamp-1 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">{row.attractionType}</span>}
                   </td>
                   <td className={cell} data-cell="cameras">
                     <span className="block font-semibold tabular-nums">{row.camera.cameraCount === null ? "Cameras unknown" : plural(row.camera.cameraCount, "camera")}</span>
@@ -422,7 +422,8 @@ function EnterpriseTable({
                     <ChevronRight size={16} aria-hidden="true" className="tanaw-row-chevron ml-auto" />
                   </td>
                 </tr>
-              ))}
+                );
+              })}
         </tbody>
       </table>
       {!isLoading && rows.length === 0 && <div className="ae-fade border-b border-(--tanaw-border-soft)">{empty}</div>}

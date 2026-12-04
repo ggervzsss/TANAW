@@ -8,7 +8,7 @@ import type { ReportRecord } from "../../../types/enterprise";
 import { useSystemDisplayPreferences } from "../../preferences/system-display-preferences";
 import { formatPhilippineDateTime } from "../../../utils/date-time";
 import { formatReportingPeriodChoice, formatReportingPeriodLabel, matchesReportingPeriodChoice, reportingMonthBounds, type ReportingPeriodChoice } from "../utils/reporting-period";
-import { DEFAULT_REPORT_LEDGER_SORT, REPORT_LEDGER_FIRST_DIRECTION, REPORT_LEDGER_SORT_ACCESSORS, ledgerReportId, ledgerSubmittedAt, type ReportLedgerSortKey } from "../utils/report-ledger";
+import { DEFAULT_REPORT_LEDGER_SORT, REPORT_LEDGER_FIRST_DIRECTION, REPORT_LEDGER_SORT_ACCESSORS, ledgerReportId, ledgerSubmittedAt, ledgerSubmitter, type ReportLedgerSortKey } from "../utils/report-ledger";
 import type { ReportLedgerRow } from "../model/report-ledger";
 import { uploadStatusLabel } from "../model/report-workspace";
 import { isReopenedReport, isUploadRejected } from "../model/report-lifecycle";
@@ -37,10 +37,11 @@ const COLUMNS: readonly (readonly [title: string, sortKey: ReportLedgerSortKey |
   ["Reporting Period", "period"],
   ["Visitor Counted", "visitors"],
   ["Status", "status"],
+  ["Submitted by", "submitter"],
   ["Date Submitted", "submitted"],
   ["Time", null],
 ];
-const SKELETON_WIDTHS = ["72%", "64%", "40%", "70%", "66%", "48%"];
+const SKELETON_WIDTHS = ["72%", "64%", "40%", "70%", "68%", "66%", "48%"];
 
 export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = false, reveal = null, onPreviewReport, onSelectReport }: Props) {
   const openReport = (row: ReportLedgerRow) => {
@@ -58,7 +59,7 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = fal
     () =>
       ledgerRows.filter((row) => {
         const period = row.report.period ?? row.report.date;
-        const text = [row.report.id, row.reportLabel, row.reportDescription, period, formatReportingPeriodLabel(period), row.statusLabel].join(" ").toLowerCase();
+        const text = [row.report.id, row.reportLabel, row.reportDescription, period, formatReportingPeriodLabel(period), row.statusLabel, row.report.submittedBy?.name ?? "", row.report.submittedBy?.position ?? ""].join(" ").toLowerCase();
         return matchesReportingPeriodChoice(period, periodFilter) && (statusFilter === "All" || row.statusLabel === statusFilter) && (!searchQuery.trim() || text.includes(searchQuery.trim().toLowerCase()));
       }),
     [ledgerRows, periodFilter, statusFilter, searchQuery],
@@ -192,6 +193,9 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = fal
                     )}
                   </td>
                   <td>
+                    <SubmitterCell row={row} />
+                  </td>
+                  <td>
                     {submitted ? formatPhilippineDateTime(submitted, timeFormat, { dateStyle: "medium" }) : "—"}
                     {submitted && (
                       <span className="report-history-time-inline">
@@ -224,7 +228,7 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = fal
               ))}
             {!filteredRows.length && !isLoading && (
               <tr>
-                <td colSpan={7} className="report-history-empty">
+                <td colSpan={8} className="report-history-empty">
                   {ledgerRows.length ? "No matching reports found." : "No reporting periods available yet."}
                 </td>
               </tr>
@@ -243,6 +247,24 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = fal
         />
       )}
     </section>
+  );
+}
+
+/** Submitted by: the name with the position muted under it, "Not recorded" for an older sent report, or a dash for a month not sent. */
+function SubmitterCell({ row }: { row: ReportLedgerRow }) {
+  const submitter = ledgerSubmitter(row);
+  if (submitter.kind === "none") return <>—</>;
+  if (submitter.kind === "not-recorded")
+    return (
+      <span className="report-history-submitter" data-empty="">
+        <span>Not recorded</span>
+      </span>
+    );
+  return (
+    <span className="report-history-submitter" title={submitter.position ? `${submitter.name}, ${submitter.position}` : submitter.name}>
+      <span>{submitter.name}</span>
+      {submitter.position && <span>{submitter.position}</span>}
+    </span>
   );
 }
 
