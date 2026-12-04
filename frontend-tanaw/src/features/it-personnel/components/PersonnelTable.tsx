@@ -1,6 +1,6 @@
 import { ChevronRight } from "lucide-react";
-import { Button, Skeleton, cn, openRowFromClick } from "@/shared/ui-kit";
-import type { AccessSummary, PersonnelAccess, PersonnelAccount, PersonnelActions, PersonnelTag } from "../model";
+import { Button, DEFAULT_PAGE_SIZE, Skeleton, SortButton, ariaSortFor, cn, openRowFromClick, type TableSort } from "@/shared/ui-kit";
+import type { AccessSummary, PersonnelAccess, PersonnelAccount, PersonnelActions, PersonnelSortKey, PersonnelTag } from "../model";
 import "../itPersonnel.css";
 
 export type PersonnelRow = {
@@ -22,9 +22,12 @@ export type PersonnelRowHandlers = {
 };
 
 type Props = PersonnelRowHandlers & {
+  /** The page of people shown, already sorted. */
   rows: PersonnelRow[];
   isLoading: boolean;
   emptyText: string;
+  sort: TableSort<PersonnelSortKey> | null;
+  onSort: (key: PersonnelSortKey) => void;
 };
 
 const accessTone: Record<PersonnelAccess, string> = {
@@ -42,30 +45,29 @@ const accessDot: Record<PersonnelAccess, string> = {
 const headClass = "px-4 py-3 text-(length:--tanaw-fs-caption,0.8125rem) leading-5 font-semibold tracking-label text-(--tanaw-label) uppercase";
 const termClass = "text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)";
 
-/** The personnel list: a table on wide screens, stacked records on phones. */
-export function PersonnelTable({ rows, isLoading, emptyText, ...handlers }: Props) {
+/** The personnel list: a table on wide screens, stacked records on phones. Both show the same page. */
+export function PersonnelTable({ rows, isLoading, emptyText, sort, onSort, ...handlers }: Props) {
   if (isLoading) return <PersonnelSkeleton />;
   if (!rows.length) {
     return <p className="mt-4 border-t border-(--tanaw-border-soft) px-5 py-10 text-center text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">{emptyText}</p>;
   }
+  const sortable = (key: PersonnelSortKey, label: string, className: string) => (
+    <th scope="col" aria-sort={ariaSortFor(sort, key)} className={cn(headClass, className)}>
+      <SortButton sortKey={key} sort={sort} onSort={onSort}>
+        {label}
+      </SortButton>
+    </th>
+  );
   return (
     <div className="it-personnel__list">
       <div className="mt-4 hidden lg:block">
         <table className="it-personnel__table w-full border-separate border-spacing-0 text-left text-(length:--tanaw-fs-body,1rem)">
           <thead>
             <tr>
-              <th scope="col" className={cn(headClass, "w-[30%] pl-3")}>
-                Person
-              </th>
-              <th scope="col" className={cn(headClass, "w-[10%]")}>
-                Role
-              </th>
-              <th scope="col" className={cn(headClass, "w-[22%]")}>
-                Access
-              </th>
-              <th scope="col" className={cn(headClass, "w-[16%]")}>
-                Last signed in
-              </th>
+              {sortable("person", "Person", "w-[30%] pl-3")}
+              {sortable("role", "Role", "w-[10%]")}
+              {sortable("access", "Access", "w-[22%]")}
+              {sortable("lastSignIn", "Last signed in", "w-[16%]")}
               <th scope="col" className={cn(headClass, "pr-3 text-right")}>
                 <span className="sr-only">Actions</span>
               </th>
@@ -135,7 +137,7 @@ function PersonnelSkeleton() {
     <div className="mt-4" role="status" aria-busy="true" aria-label="Loading LGU personnel">
       <Skeleton className="h-11 w-full rounded-[10px] max-lg:hidden" />
       <div className="border-t border-(--tanaw-border-soft) lg:border-t-0">
-        {[0, 1, 2, 3].map((index) => (
+        {Array.from({ length: DEFAULT_PAGE_SIZE }, (_, index) => (
           <div key={index} className="grid grid-cols-[30%_10%_22%_16%_minmax(0,1fr)] items-start gap-0 border-b border-(--tanaw-border-soft) py-4 max-lg:grid-cols-1">
             <div className="pl-3 max-lg:pl-0">
               <span className="flex h-6 items-center">

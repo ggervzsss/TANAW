@@ -1,6 +1,7 @@
 import type { ApiSchemas } from "@/contracts/api";
 import type { EnterpriseHealth } from "@/shared/services/enterpriseHealth";
 import type { AccountSummary } from "@/shared/types";
+import type { SortAccessors, TableSort } from "@/shared/ui-kit";
 import { formatPhilippineDate, formatPhilippineTime, type SystemDateFormat, type SystemTimeFormat } from "@/shared/utils/dateTime";
 
 /*
@@ -62,7 +63,7 @@ export function enterpriseName(account: AccountSummary) {
   return account.enterpriseName ?? account.displayName;
 }
 
-/** Each account with its health (joined by account ID), A to Z by name. */
+/** Each account with its health (joined by account ID), A to Z by name with numbers in number order, as the Enterprise column sorts. */
 export function joinEnterprises(accounts: readonly EnterpriseAccount[], health: readonly EnterpriseHealth[]): EnterpriseRow[] {
   const healthByAccount = new Map(health.map((item) => [item.accountId, item]));
   return accounts
@@ -80,7 +81,7 @@ export function joinEnterprises(accounts: readonly EnterpriseAccount[], health: 
         health: item,
       };
     })
-    .sort((left, right) => left.name.localeCompare(right.name, "en", { sensitivity: "base" }));
+    .sort((left, right) => left.name.localeCompare(right.name, "en", { sensitivity: "base", numeric: true }));
 }
 
 /** "Park or open area · Brgy. San Antonio". */
@@ -128,6 +129,73 @@ export function matchesSearch(row: EnterpriseRow, query: string) {
 
 export function filterRows(rows: readonly EnterpriseRow[], status: StatusFilter, query: string) {
   return rows.filter((row) => statusTests[status](row) && matchesSearch(row, query));
+}
+
+// ---- Sorting and pages
+
+export type EnterpriseSortKey = "enterprise" | "account" | "app" | "cameras";
+
+/** The sortable columns in table order, as the Sort by menu lists them. */
+export const ENTERPRISE_SORT_COLUMNS: readonly (readonly [EnterpriseSortKey, string])[] = [
+  ["enterprise", "Enterprise"],
+  ["account", "Account"],
+  ["app", "Desktop app"],
+  ["cameras", "Cameras"],
+];
+
+/** A to Z by name: the order the list arrives in. */
+export const DEFAULT_ENTERPRISE_SORT: TableSort<EnterpriseSortKey> = { key: "enterprise", direction: "ascending" };
+
+/** The Desktop app column's state as its cell reads: Online, Delayed, Offline, Closed, Not set up yet or Signed out. */
+export type AppState = AppStatus | "closed" | "signed_out";
+
+/** Account states in the order an account moves through them: signed in, invited, link lapsed, turned off. */
+const ACCOUNT_STATE_ORDER: Record<AccountState, number> = { active: 0, invited: 1, expired: 2, deactivated: 3 };
+
+/** Sending data first, then late, silent, closed for now, never set up, and signed out last. */
+const APP_STATE_ORDER: Record<AppState, number> = { online: 0, delayed: 1, offline: 2, closed: 3, not_set_up: 4, signed_out: 5 };
+
+/** Which Desktop app state the row shows, by the same rules as its cell (appCell). */
+export function appStateOf(row: EnterpriseRow): AppState {
+  if (row.accountState === "invited" || row.accountState === "expired") return "not_set_up";
+  if (row.accountState === "deactivated") return "signed_out";
+  const status = row.health?.app.status ?? "not_set_up";
+  if (status === "not_set_up") return "not_set_up";
+  if (isClosedNow(row)) return "closed";
+  return status;
+}
+
+/** The share of a place's cameras counting, 0 to 1. Empty for a place with no cameras, so it sorts last. */
+export function cameraShare(row: EnterpriseRow): number | null {
+  const cameras = row.health?.cameras;
+  return cameras && cameras.total > 0 ? cameras.counting / cameras.total : null;
+}
+
+/** What each sortable column sorts by: the name, the account and app states in their order, and the share of cameras counting. */
+export const ENTERPRISE_SORT_ACCESSORS: SortAccessors<EnterpriseRow, EnterpriseSortKey> = {
+  enterprise: (row) => row.name,
+  account: (row) => ACCOUNT_STATE_ORDER[row.accountState],
+  app: (row) => APP_STATE_ORDER[appStateOf(row)],
+  cameras: cameraShare,
+};
+
+/** ?sort= and ?dir= as the table's sort. A missing or unknown column reads as A to Z by name. */
+export function parseEnterpriseSort(sort: string | null, dir: string | null): TableSort<EnterpriseSortKey> {
+  const key = ENTERPRISE_SORT_COLUMNS.find(([value]) => value === sort)?.[0];
+  if (!key) return DEFAULT_ENTERPRISE_SORT;
+  return { key, direction: dir === "desc" ? "descending" : "ascending" };
+}
+
+/** The ?sort= and ?dir= for a sort. Both stay off for A to Z by name, so the plain address keeps the default. */
+export function enterpriseSortParams(sort: TableSort<EnterpriseSortKey>): { sort: string | null; dir: string | null } {
+  if (sort.key === DEFAULT_ENTERPRISE_SORT.key && sort.direction === DEFAULT_ENTERPRISE_SORT.direction) return { sort: null, dir: null };
+  return { sort: sort.key, dir: sort.direction === "descending" ? "desc" : "asc" };
+}
+
+/** ?page= as a page number: 1 when it is missing or not a whole number from 1 up. */
+export function parsePageParam(value: string | null): number {
+  const page = Number(value);
+  return Number.isInteger(page) && page >= 1 ? page : 1;
 }
 
 export type EnterpriseFigures = {

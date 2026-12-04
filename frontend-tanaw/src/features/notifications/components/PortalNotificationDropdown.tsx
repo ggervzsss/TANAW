@@ -77,7 +77,7 @@ export function PortalNotificationDropdown({
             {/* Rows are concentric with the panel: its radius less the list's padding and the 1px edge. */}
             <div
               style={{ "--tanaw-radius-outer": "var(--radius-tanaw-lg)", "--tanaw-inset": "calc(0.375rem + 1px)" } as CSSProperties}
-              className="max-h-[min(28rem,calc(100dvh-15rem))] overflow-y-auto p-1.5"
+              className="max-h-[min(28rem,calc(100dvh-15rem))] overflow-y-auto overscroll-contain p-1.5"
             >
               {notifications.length === 0 ? (
                 isLoading ? (

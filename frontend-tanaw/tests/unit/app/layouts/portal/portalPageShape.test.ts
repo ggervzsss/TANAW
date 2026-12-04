@@ -10,9 +10,10 @@ describe("portal page skeleton shapes", () => {
     expect(portalPageShape("/staff/notifications").variant).toBe("list");
   });
 
-  it("keeps a table page's figures, filters and page size", () => {
-    expect(portalPageShape("/admin/enterprises")).toMatchObject({ variant: "page", figures: 3, filters: 5, rows: 10 });
-    expect(portalPageShape("/staff/consolidated-reports")).toMatchObject({ variant: "page", tabs: 2 });
+  it("keeps a table page's figures, filters and five-row page with its page controls", () => {
+    expect(portalPageShape("/admin/enterprises")).toMatchObject({ variant: "page", figures: 3, filters: 5, rows: 5, pager: true });
+    expect(portalPageShape("/staff/consolidated-reports")).toMatchObject({ variant: "page", tabs: 2, rows: 5, pager: true });
+    expect(portalPageShape("/it/enterprises/ENT-001")).not.toHaveProperty("pager");
   });
 
   it("tells a record page from its list", () => {

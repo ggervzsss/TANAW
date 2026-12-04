@@ -1,6 +1,7 @@
 import { attractionClassifications } from "@/contracts/generated/attractions";
 import type { AccountSummary, MapEnterprise } from "@/shared/types";
-import { cameraStatusOf, needsAttention, plural, type CameraStatus } from "./cameraStatus";
+import { sortRows, type SortAccessors, type TableSort } from "@/shared/ui-kit/lib/tableView";
+import { cameraStatusOf, needsAttention, plural, type CameraState, type CameraStatus } from "./cameraStatus";
 
 /*
  * The Registered Enterprises list: monitored enterprises (/operational/map-enterprises) joined with
@@ -158,11 +159,47 @@ export function filterEnterpriseRows(rows: readonly EnterpriseRow[], filters: En
   );
 }
 
-export type SortDirection = "ascending" | "descending";
+/* Sorting: every data column sorts the whole filtered list; the list opens by name, A to Z. */
 
-export function sortEnterpriseRows(rows: readonly EnterpriseRow[], direction: SortDirection) {
-  const sign = direction === "ascending" ? 1 : -1;
-  return [...rows].sort((a, b) => sign * a.name.localeCompare(b.name, "en", { sensitivity: "base", numeric: true }) || a.id.localeCompare(b.id));
+export type EnterpriseSortKey = "name" | "barangay" | "code" | "category" | "cameras";
+
+export type EnterpriseSort = TableSort<EnterpriseSortKey>;
+
+export const DEFAULT_SORT: EnterpriseSort = { key: "name", direction: "ascending" };
+
+/** The sortable columns in table order, with their header text; the "Sort by" menu on narrow screens lists the same. */
+export const SORT_COLUMNS: ReadonlyArray<readonly [EnterpriseSortKey, string]> = [
+  ["name", "Enterprise"],
+  ["barangay", "Barangay"],
+  ["code", "Attraction code"],
+  ["category", "Attraction category"],
+  ["cameras", "Cameras"],
+];
+
+/**
+ * Cameras sort by what needs attention most: no connection, then a camera issue, then no cameras set up,
+ * then monitoring. An enterprise that is not on the monitoring list has no status to rank, so it sorts last
+ * either way, like an empty value.
+ */
+const CAMERA_SORT_ORDER: Record<CameraState, number | null> = { offline: 0, issue: 1, unconfigured: 2, ok: 3, unknown: null };
+
+/** A column's placeholder for "nothing on record" sorts last either way, never as a word among the names. */
+function recorded(value: string, placeholder: string) {
+  return value === placeholder ? null : value;
+}
+
+const ENTERPRISE_SORT_ACCESSORS: SortAccessors<EnterpriseRow, EnterpriseSortKey> = {
+  name: (row) => row.name,
+  barangay: (row) => recorded(row.barangay, "Unassigned"),
+  code: (row) => row.attractionCode,
+  category: (row) => recorded(row.attractionCategory, "Not classified"),
+  cameras: (row) => CAMERA_SORT_ORDER[row.camera.state],
+};
+
+/** The rows in the chosen order. Rows that tie (the same barangay, say) stay in name order. */
+export function sortEnterpriseRows(rows: readonly EnterpriseRow[], sort: EnterpriseSort = DEFAULT_SORT) {
+  const byName = [...rows].sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base", numeric: true }) || a.id.localeCompare(b.id));
+  return sortRows(byName, ENTERPRISE_SORT_ACCESSORS, sort);
 }
 
 /** Distinct values for a dropdown, sorted, with "Unassigned" and "Not classified" last. */
@@ -208,9 +245,23 @@ export function resultLine(shown: number, total: number, filters: EnterpriseFilt
   return `${plural(total, "enterprise")} found`;
 }
 
-/* URL state: ?q=&barangay=&type=&category=&camera=&attention=1&sort=desc&page=2 */
+/* URL state: ?q=&barangay=&type=&category=&camera=&attention=1&sort=barangay&dir=desc&page=2 */
 
 const CAMERA_FILTERS = new Set<string>(CAMERA_FILTER_OPTIONS.map(([value]) => value));
+const SORT_KEYS = new Set<string>(SORT_COLUMNS.map(([key]) => key));
+
+/**
+ * The sort in the address: ?sort=<column>&dir=desc, with the name order (A to Z) left out. Links from
+ * before every column sorted say ?sort=desc for names Z to A, and still open that way.
+ */
+export function sortFromParams(params: URLSearchParams): EnterpriseSort {
+  const key = params.get("sort");
+  if (key === "desc") return { key: "name", direction: "descending" };
+  return {
+    key: key && SORT_KEYS.has(key) ? (key as EnterpriseSortKey) : DEFAULT_SORT.key,
+    direction: params.get("dir") === "desc" ? "descending" : "ascending",
+  };
+}
 
 export function filtersFromParams(params: URLSearchParams): EnterpriseFilters {
   const camera = params.get("camera") ?? "all";
@@ -224,15 +275,22 @@ export function filtersFromParams(params: URLSearchParams): EnterpriseFilters {
   };
 }
 
-export function paramsFromFilters(filters: EnterpriseFilters, extra: { sort?: SortDirection; page?: number } = {}) {
+export function paramsFromFilters(filters: EnterpriseFilters, extra: { sort?: EnterpriseSort; page?: number } = {}) {
   const params = new URLSearchParams();
+  const sort = extra.sort ?? DEFAULT_SORT;
   if (filters.search.trim()) params.set("q", filters.search);
   if (filters.barangay !== ALL) params.set("barangay", filters.barangay);
   if (filters.attractionType !== ALL) params.set("type", filters.attractionType);
   if (filters.attractionCategory !== ALL) params.set("category", filters.attractionCategory);
   if (filters.camera !== "all") params.set("camera", filters.camera);
   if (filters.attention) params.set("attention", "1");
-  if (extra.sort === "descending") params.set("sort", "desc");
+  if (sort.key !== DEFAULT_SORT.key || sort.direction !== DEFAULT_SORT.direction) params.set("sort", sort.key);
+  if (sort.direction === "descending") params.set("dir", "desc");
   if (extra.page && extra.page > 1) params.set("page", String(extra.page));
   return params;
+}
+
+/** The page asked for in the address (1 when missing or not a number); the table clamps it to the last page. */
+export function pageFromParams(params: URLSearchParams) {
+  return Math.max(1, Number.parseInt(params.get("page") ?? "1", 10) || 1);
 }

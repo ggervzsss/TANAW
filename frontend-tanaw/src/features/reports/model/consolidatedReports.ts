@@ -1,6 +1,7 @@
 import type { RecordStatusTone } from "@/shared/ui-kit";
+import type { SortAccessors, SortDirection, TableSort } from "@/shared/ui-kit/lib/tableView";
 import type { FinalReport, FinalReportStatus } from "@/shared/types";
-import { formatMediumDate } from "./reportStatuses";
+import { formatMediumDate, monthIndexOf } from "./reportStatuses";
 import { compareMonths, parseApiDate, parseReportingPeriod } from "./reportingMonth";
 import { buildVar3, var3Years } from "./varForms";
 
@@ -110,3 +111,49 @@ export function annualReportRows(reports: readonly FinalReport[]): AnnualReportR
 export function draftMonthsNote(draftMonths: number) {
   return draftMonths ? `${draftMonths} ${draftMonths === 1 ? "draft" : "drafts"} not counted` : null;
 }
+
+// Sorting -----------------------------------------------------------------------------------------
+
+/** A monthly report's life: a Draft, then final (shown as Consolidated), then Archived once replaced. */
+const FINAL_STATUS_ORDER: Record<FinalReportStatus, number> = { Draft: 0, Finalized: 1, Archived: 2 };
+
+/** The monthly table's sortable columns, in table order. */
+export const MONTHLY_SORT_KEYS = ["month", "report", "enterprises", "visitors", "generated", "status"] as const;
+export type MonthlySortKey = (typeof MONTHLY_SORT_KEYS)[number];
+
+/** Months and generation dates by time, counts by size, statuses in their life order. */
+export const MONTHLY_REPORT_SORT: SortAccessors<FinalReport, MonthlySortKey> = {
+  month: (report) => {
+    const month = parseReportingPeriod(report.period);
+    return month ? month.year * 12 + monthIndexOf(month.month) : null;
+  },
+  report: (report) => report.id,
+  enterprises: (report) => report.enterpriseCount,
+  visitors: (report) => report.totalUnique,
+  generated: (report) => parseApiDate(report.generatedOn),
+  status: (report) => FINAL_STATUS_ORDER[report.status],
+};
+
+/** Latest month first, as monthlyReportsForYear lists them; a month's newer report stays first. */
+export const DEFAULT_MONTHLY_SORT: TableSort<MonthlySortKey> = { key: "month", direction: "descending" };
+
+/** Months and generation dates start newest first. */
+export const MONTHLY_FIRST_DIRECTIONS: Partial<Record<MonthlySortKey, SortDirection>> = { month: "descending", generated: "descending" };
+
+/** The annual table's sortable columns, in table order. */
+export const ANNUAL_SORT_KEYS = ["year", "months", "visitors", "status"] as const;
+export type AnnualSortKey = (typeof ANNUAL_SORT_KEYS)[number];
+
+/** Years and counts by size; Waiting comes before Consolidated, as a year fills up. */
+export const ANNUAL_REPORT_SORT: SortAccessors<AnnualReportRow, AnnualSortKey> = {
+  year: (row) => row.year,
+  months: (row) => row.monthsIncluded,
+  visitors: (row) => row.visitors,
+  status: (row) => (row.complete ? 1 : 0),
+};
+
+/** Newest year first, as annualReportRows lists them. */
+export const DEFAULT_ANNUAL_SORT: TableSort<AnnualSortKey> = { key: "year", direction: "descending" };
+
+/** The year starts newest first. */
+export const ANNUAL_FIRST_DIRECTIONS: Partial<Record<AnnualSortKey, SortDirection>> = { year: "descending" };

@@ -1,5 +1,6 @@
 import type { ApiSchemas } from "@/contracts/api";
 import type { AccountProfileChangeRequest, AccountSummary } from "@/shared/types";
+import type { SortAccessors, SortDirection } from "@/shared/ui-kit";
 import { formatPhilippineDate, formatPhilippineDateAndTime, type SystemDateFormat, type SystemTimeFormat } from "@/shared/utils/dateTime";
 
 /** A change request with the requester the API now names (`requestedByName`, `requestedByAccountId`). */
@@ -81,6 +82,39 @@ export function filterPersonnel<T extends Pick<PersonnelAccount, "status" | "rol
     (account) => (filters.role === "all" || account.role === filters.role) && (!query || `${account.displayName} ${account.email}`.toLowerCase().includes(query)),
   );
 }
+
+export type PersonnelSortKey = "person" | "role" | "access" | "lastSignIn";
+
+/** The sortable columns in table order, as the Sort by menu lists them. */
+export const PERSONNEL_SORT_COLUMNS: readonly (readonly [PersonnelSortKey, string])[] = [
+  ["person", "Person"],
+  ["role", "Role"],
+  ["access", "Access"],
+  ["lastSignIn", "Last signed in"],
+];
+
+/** Last signed in starts with the most recent sign-in; the other columns start A to Z or in their usual order. */
+export const PERSONNEL_SORT_FIRST: Partial<Record<PersonnelSortKey, SortDirection>> = { lastSignIn: "descending" };
+
+/** What the Sort by menu says while the list keeps the order the accounts arrive in, the most recently added first. */
+export const PERSONNEL_DEFAULT_ORDER_LABEL = "Recently added";
+
+/** Roles in the order the Role filter lists them (Admin, IT, Staff); any other role after them. */
+function roleRank(role: string) {
+  const index = PERSONNEL_ROLE_FILTERS.findIndex((filter) => filter.value === role);
+  return index < 0 ? PERSONNEL_ROLE_FILTERS.length : index;
+}
+
+/** Access in the order an account moves through it: can sign in, invited, turned off. */
+const ACCESS_ORDER: Record<PersonnelAccess, number> = { active: 0, invited: 1, deactivated: 2 };
+
+/** What each sortable column sorts by. Someone who never signed in has no date, so they stay last either way. */
+export const PERSONNEL_SORT_ACCESSORS: SortAccessors<PersonnelAccount, PersonnelSortKey> = {
+  person: (account) => account.displayName,
+  role: (account) => roleRank(account.role),
+  access: (account) => ACCESS_ORDER[accessOf(account)],
+  lastSignIn: (account) => (account.lastLoginAt ? new Date(account.lastLoginAt) : null),
+};
 
 /** Active IT and Admin accounts that can sign in, the ones TANAW must always keep at least one of. */
 function activeSignInCount(accounts: readonly Pick<PersonnelAccount, "role" | "status" | "isActivated">[], role: PersonnelRole) {

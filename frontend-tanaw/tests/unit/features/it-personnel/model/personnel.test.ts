@@ -8,7 +8,11 @@ import {
   filterPersonnel,
   lockedRoleReason,
   parsePersonnelRoleFilter,
+  PERSONNEL_DEFAULT_ORDER_LABEL,
   PERSONNEL_ROLE_FILTERS,
+  PERSONNEL_SORT_ACCESSORS,
+  PERSONNEL_SORT_COLUMNS,
+  PERSONNEL_SORT_FIRST,
   personnelActions,
   personnelChanges,
   personnelRoleCounts,
@@ -17,6 +21,7 @@ import {
   type PersonnelAccount,
   type PersonnelChangeRequest,
 } from "@/features/it-personnel/model";
+import { nextSort, pageOf, sortRows } from "@/shared/ui-kit";
 
 const formats = { dateFormat: "MMM d, yyyy", timeFormat: "12-hour" } as const;
 
@@ -114,6 +119,59 @@ describe("personnel filters and counts", () => {
   it("fills a missing change-request list", () => {
     const [account] = toPersonnelAccounts([{ ...staff, profileChangeRequests: undefined as unknown as [] }]);
     expect(account?.profileChangeRequests).toEqual([]);
+  });
+});
+
+describe("personnel sorting", () => {
+  const signedIn = [
+    { ...firstIt, lastLoginAt: "2026-11-26T01:00:00Z" },
+    { ...otherIt, lastLoginAt: "2026-11-25T07:38:00Z" },
+    admin,
+    secondAdmin,
+    { ...staff, lastLoginAt: "2026-11-24T08:47:00Z" },
+    invited,
+    { ...deactivated, lastLoginAt: "2026-10-30T02:00:00Z" },
+  ];
+  const ids = (rows: readonly { id: string }[]) => rows.map((row) => row.id);
+
+  it("offers the four data columns, with Last signed in starting at the most recent", () => {
+    expect(PERSONNEL_SORT_COLUMNS.map(([, label]) => label)).toEqual(["Person", "Role", "Access", "Last signed in"]);
+    expect(PERSONNEL_SORT_FIRST).toEqual({ lastSignIn: "descending" });
+    expect(nextSort(null, "lastSignIn", PERSONNEL_SORT_FIRST.lastSignIn)).toEqual({ key: "lastSignIn", direction: "descending" });
+    expect(PERSONNEL_DEFAULT_ORDER_LABEL).toBe("Recently added");
+  });
+
+  it("sorts by name", () => {
+    expect(sortRows(signedIn, PERSONNEL_SORT_ACCESSORS, { key: "person", direction: "ascending" }).map((row) => row.displayName)).toEqual([
+      "Ana Reyes",
+      "Carlo Mendoza",
+      "Grace Bautista",
+      "LGU Admin",
+      "Mark Dela Cruz",
+      "Paolo Santos",
+      "Second Admin",
+    ]);
+  });
+
+  it("sorts roles as the Role filter lists them, keeping the list's order within a role", () => {
+    expect(ids(sortRows(signedIn, PERSONNEL_SORT_ACCESSORS, { key: "role", direction: "ascending" }))).toEqual(["admin", "admin2", "first", "carlo", "mark", "grace", "paolo"]);
+    expect(ids(sortRows(signedIn, PERSONNEL_SORT_ACCESSORS, { key: "role", direction: "descending" }))).toEqual(["mark", "grace", "paolo", "first", "carlo", "admin", "admin2"]);
+  });
+
+  it("sorts access active, invited, then deactivated", () => {
+    expect(ids(sortRows(signedIn, PERSONNEL_SORT_ACCESSORS, { key: "access", direction: "ascending" }))).toEqual(["first", "carlo", "admin", "admin2", "mark", "grace", "paolo"]);
+  });
+
+  it("sorts by last sign-in, with people who never signed in last either way", () => {
+    expect(ids(sortRows(signedIn, PERSONNEL_SORT_ACCESSORS, { key: "lastSignIn", direction: "descending" }))).toEqual(["first", "carlo", "mark", "paolo", "admin", "admin2", "grace"]);
+    expect(ids(sortRows(signedIn, PERSONNEL_SORT_ACCESSORS, { key: "lastSignIn", direction: "ascending" }))).toEqual(["paolo", "mark", "carlo", "first", "admin", "admin2", "grace"]);
+  });
+
+  it("keeps the order the accounts arrive in until a column is chosen, and pages the whole sorted list", () => {
+    expect(ids(sortRows(signedIn, PERSONNEL_SORT_ACCESSORS, null))).toEqual(ids(signedIn));
+    const sorted = sortRows(signedIn, PERSONNEL_SORT_ACCESSORS, { key: "person", direction: "descending" });
+    expect(pageOf(sorted, 1).rows.map((row) => row.displayName)).toEqual(["Second Admin", "Paolo Santos", "Mark Dela Cruz", "LGU Admin", "Grace Bautista"]);
+    expect(pageOf(sorted, 2)).toMatchObject({ page: 2, pageCount: 2, first: 6, last: 7, total: 7 });
   });
 });
 

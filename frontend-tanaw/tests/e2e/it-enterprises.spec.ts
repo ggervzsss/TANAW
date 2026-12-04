@@ -67,12 +67,14 @@ function health(accountId: string, name: string, overrides: Json = {}, app: Json
   };
 }
 
-function fixtures() {
+/** The four enterprises every list test sees; `more` adds three active ones so the list runs to a second page of five. */
+function fixtures(more = false) {
   const accounts = [
     account("lakeside", "Lakeside Park"),
     account("sports", "Municipal Sports Center"),
     account("cuyab", "Cuyab River Eco Park", { isActivated: false, invitation: { sentAt: daysAgo(3), expiresAt: daysAgo(2), expired: false }, lastLoginAt: null }),
     account("museum", "Heritage Museum", { isActivated: false, invitation: { sentAt: daysAgo(4), expiresAt: daysAgo(1), expired: true }, lastLoginAt: null }),
+    ...(more ? [account("bayside", "Bayside Garden"), account("market", "Riverside Market"), account("tower", "Tower Plaza")] : []),
   ];
   const healthList = [
     health(
@@ -92,6 +94,13 @@ function fixtures() {
     health("sports", "Municipal Sports Center"),
     health("cuyab", "Cuyab River Eco Park", { accountState: "invited" }, { status: "not_set_up", lastDataAt: null, version: null, computerName: null }, { total: 0, counting: 0 }),
     health("museum", "Heritage Museum", { accountState: "expired" }, { status: "not_set_up", lastDataAt: null, version: null, computerName: null }, { total: 0, counting: 0 }),
+    ...(more
+      ? [
+          health("bayside", "Bayside Garden", {}, {}, { total: 1, counting: 1 }),
+          health("market", "Riverside Market", {}, { status: "offline", lastDataAt: minutesAgo(180) }, { total: 3, counting: 0 }),
+          health("tower", "Tower Plaza", {}, { status: "delayed", lastDataAt: minutesAgo(12) }),
+        ]
+      : []),
   ];
   return { accounts, healthList };
 }
@@ -151,10 +160,10 @@ const requests = [
 
 type Api = { posts: { path: string; body: unknown }[]; patches: { path: string; body: unknown }[]; deletes: string[] };
 
-async function openIt(page: Page, path: string, options: { passwordReset?: "ok" | "wait" } = {}) {
+async function openIt(page: Page, path: string, options: { passwordReset?: "ok" | "wait"; more?: boolean } = {}) {
   await page.clock.setFixedTime(NOW);
   await mockPortalSession(page, portalUser("it"));
-  const { accounts, healthList } = fixtures();
+  const { accounts, healthList } = fixtures(options.more);
   const closures: Json[] = [{ id: "closure-1", startDate: "2026-12-25", endDate: "2026-12-25", reason: "Christmas Day", createdBy: "IT Personnel" }];
   const api: Api = { posts: [], patches: [], deletes: [] };
   const record = (route: Route) => {
@@ -293,6 +302,13 @@ test.describe("IT Enterprises list", () => {
     await expect(cuyab).toContainText("3 days ago, not accepted yet");
     await expect(cuyab).toContainText("Not set up yet");
     await expect(page.getByRole("row", { name: /Heritage Museum/ })).toContainText("Invitation expired");
+
+    // A to Z by name is marked on its column, and four enterprises fit one page.
+    await expect(page.getByRole("columnheader", { name: "Enterprise", exact: true })).toHaveAttribute("aria-sort", "ascending");
+    const pager = page.getByRole("navigation", { name: "Enterprise pages" });
+    await expect(pager.getByRole("status")).toHaveText("Showing 4 enterprises");
+    await expect(pager).toContainText("Page 1 of 1");
+    await expect(pager.getByRole("button", { name: "Next" })).toBeDisabled();
   });
 
   test("filters by account status and search, and sends an invitation again", async ({ page }) => {
@@ -329,6 +345,124 @@ test.describe("IT Enterprises list", () => {
     await page.goto("/it/enterprises?show=sending");
     await expect(page.getByRole("combobox", { name: "Account Status" })).toContainText("All");
     await expect(page.locator("tbody tr")).toHaveCount(4);
+  });
+
+  test("pages five enterprises at a time and sorts the whole list by a column header", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await openIt(page, "/it/enterprises", { more: true });
+    const names = page.locator("tbody th[scope='row'] a");
+    const header = (name: string) => page.getByRole("columnheader", { name, exact: true });
+    const pager = page.getByRole("navigation", { name: "Enterprise pages" });
+
+    await expect(names).toHaveText(["Bayside Garden", "Cuyab River Eco Park", "Heritage Museum", "Lakeside Park", "Municipal Sports Center"]);
+    await expect(header("Enterprise")).toHaveAttribute("aria-sort", "ascending");
+    await expect(header("Account")).not.toHaveAttribute("aria-sort");
+    await expect(pager.getByRole("status")).toHaveText("Showing 1–5 of 7 enterprises");
+    await expect(pager).toContainText("Page 1 of 2");
+    // The column headers sort here, so the Sort by menu stays out of the way.
+    await expect(page.getByRole("combobox", { name: "Sort by" })).toBeHidden();
+
+    await pager.getByRole("button", { name: "Next" }).click();
+    await expect(page).toHaveURL(/page=2/);
+    await expect(names).toHaveText(["Riverside Market", "Tower Plaza"]);
+    await expect(pager.getByRole("status")).toHaveText("Showing 6–7 of 7 enterprises");
+    await expect(pager.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+
+    // A header turns the whole list round, not just the rows on show, and starts again at page 1.
+    await header("Enterprise").getByRole("button").click();
+    await expect(header("Enterprise")).toHaveAttribute("aria-sort", "descending");
+    await expect(page).toHaveURL(/sort=enterprise/);
+    await expect(page).toHaveURL(/dir=desc/);
+    await expect(page).not.toHaveURL(/page=/);
+    await expect(names).toHaveText(["Tower Plaza", "Riverside Market", "Municipal Sports Center", "Lakeside Park", "Heritage Museum"]);
+
+    // Account sorts active, invited, then expired, keeping A to Z within each.
+    await header("Account").getByRole("button").click();
+    await expect(header("Account")).toHaveAttribute("aria-sort", "ascending");
+    await expect(header("Enterprise")).not.toHaveAttribute("aria-sort");
+    await expect(names).toHaveText(["Bayside Garden", "Lakeside Park", "Municipal Sports Center", "Riverside Market", "Tower Plaza"]);
+    await header("Account").getByRole("button").click();
+    await expect(header("Account")).toHaveAttribute("aria-sort", "descending");
+    await expect(names.first()).toHaveText("Heritage Museum");
+    await expect(names.nth(1)).toHaveText("Cuyab River Eco Park");
+
+    // Desktop app sorts online, delayed, offline, then not set up.
+    await header("Desktop app").getByRole("button").click();
+    await expect(header("Desktop app")).toHaveAttribute("aria-sort", "ascending");
+    await expect(names).toHaveText(["Bayside Garden", "Lakeside Park", "Municipal Sports Center", "Tower Plaza", "Riverside Market"]);
+
+    // Cameras sorts by the share counting; places with no cameras come last.
+    await header("Cameras").getByRole("button").click();
+    await expect(header("Cameras")).toHaveAttribute("aria-sort", "ascending");
+    await expect(names).toHaveText(["Riverside Market", "Lakeside Park", "Bayside Garden", "Municipal Sports Center", "Tower Plaza"]);
+    await pager.getByRole("button", { name: "Page 2" }).click();
+    await expect(names).toHaveText(["Cuyab River Eco Park", "Heritage Museum"]);
+
+    // The sort and page live in the address, so a reload or a shared link opens the same view.
+    await page.reload();
+    await expect(header("Cameras")).toHaveAttribute("aria-sort", "ascending");
+    await expect(pager.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+    await expect(names).toHaveText(["Cuyab River Eco Park", "Heritage Museum"]);
+  });
+
+  test("goes back to the first page when the search or Account Status changes", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await openIt(page, "/it/enterprises?page=2", { more: true });
+    const names = page.locator("tbody th[scope='row'] a");
+    const pager = page.getByRole("navigation", { name: "Enterprise pages" });
+    await expect(pager.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+    await expect(names).toHaveText(["Riverside Market", "Tower Plaza"]);
+
+    // Every owner email matches, so the list still runs to two pages, from the first.
+    await page.getByRole("searchbox", { name: "Search enterprises" }).fill("example.test");
+    await expect(page).not.toHaveURL(/page=/);
+    await expect(pager.getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
+    await expect(names.first()).toHaveText("Bayside Garden");
+    await expect(pager.getByRole("status")).toHaveText("Showing 1–5 of 7 enterprises");
+
+    await pager.getByRole("button", { name: "Page 2" }).click();
+    await expect(page).toHaveURL(/page=2/);
+    const status = page.getByRole("combobox", { name: "Account Status" });
+    await status.click();
+    await page.getByRole("option", { name: /^Needs Attention/ }).click();
+    await expect(page).toHaveURL(/show=attention/);
+    await expect(page).not.toHaveURL(/page=/);
+    await expect(names).toHaveText(["Lakeside Park", "Riverside Market", "Tower Plaza"]);
+    await expect(pager.getByRole("status")).toHaveText("Showing 3 enterprises");
+    await expect(pager).toContainText("Page 1 of 1");
+  });
+
+  test("sorts from the Sort by menu where the rows stack without column headers", async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await openIt(page, "/it/enterprises", { more: true });
+    const names = page.locator("tbody th[scope='row'] a");
+    const sortBy = page.getByRole("combobox", { name: "Sort by" });
+
+    await expect(sortBy).toBeVisible();
+    await expect(sortBy).toContainText("Enterprise");
+    await sortBy.click();
+    await page.getByRole("listbox", { name: "Sort by" }).getByRole("option", { name: "Desktop app" }).click();
+    await expect(page).toHaveURL(/sort=app/);
+    await expect(names).toHaveText(["Bayside Garden", "Lakeside Park", "Municipal Sports Center", "Tower Plaza", "Riverside Market"]);
+
+    await page.getByRole("button", { name: "Desktop app, ascending. Reverse the order" }).click();
+    await expect(page).toHaveURL(/dir=desc/);
+    await expect(names).toHaveText(["Cuyab River Eco Park", "Heritage Museum", "Riverside Market", "Tower Plaza", "Bayside Garden"]);
+    await expect(page.getByRole("navigation", { name: "Enterprise pages" })).toContainText("Page 1 of 2");
+  });
+
+  test("fits a phone with the Sort by menu and the page controls", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 });
+    await openIt(page, "/it/enterprises", { more: true });
+    const names = page.locator("tbody th[scope='row'] a");
+    const pager = page.getByRole("navigation", { name: "Enterprise pages" });
+
+    await expect(page.getByRole("combobox", { name: "Sort by" })).toBeVisible();
+    await expect(pager).toContainText("Page 1 of 2");
+    await pager.getByRole("button", { name: "Next" }).click();
+    await expect(names).toHaveText(["Riverside Market", "Tower Plaza"]);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
   });
 
   test("registers an enterprise from the Register enterprise dialog", async ({ page }) => {

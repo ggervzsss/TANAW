@@ -124,6 +124,7 @@
   width: min(20rem, calc(100vw - 2rem));
   max-height: calc(100dvh - 7rem);
   overflow: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--tanaw-border-soft);
   border-radius: var(--radius-tanaw-lg);
   background: var(--tanaw-surface-raised);

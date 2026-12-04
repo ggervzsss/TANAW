@@ -1,12 +1,17 @@
 import type { ReactNode } from "react";
 import { requestPlace } from "@/features/alerts-monitor/model";
 import type { Request } from "@/shared/services/requests";
-import { Button, cn, openRowFromClick } from "@/shared/ui-kit";
-import { requestProgress, stateDotClass, stateTextClass } from "../model";
+import { Button, SortButton, ariaSortFor, cn, openRowFromClick, type TableSort } from "@/shared/ui-kit";
+import { requestProgress, requestSortColumns, stateDotClass, stateTextClass, type RequestSortKey } from "../model";
 import "../itRequests.css";
 
 type ITRequestTableProps = {
+  /** The page of requests to show, already sorted. */
   requests: readonly Request[];
+  /** The column the whole list is sorted by, or null while it keeps its own order (open first, then newest). */
+  sort: TableSort<RequestSortKey> | null;
+  /** A click on a column name: sort by it, or turn it round. */
+  onSort: (key: RequestSortKey) => void;
   selectedId: string | null;
   /**
    * The table shares the width with an open request: Place, Received and Reference step out of
@@ -23,33 +28,34 @@ type ITRequestTableProps = {
   empty?: ReactNode;
 };
 
+/** Each sortable column's header class. */
+const columnClass: Record<RequestSortKey, string> = {
+  title: "it-requests-table__request",
+  place: "it-requests-table__place",
+  received: "it-requests-table__received",
+  status: "it-requests-table__status",
+  code: "it-requests-table__code",
+};
+
 /**
  * Requests waiting for IT, as a table: the request and its type, the place, when it arrived, its
  * progress, the reference number, and Start on it for one nobody has picked up. A
  * row opens as a whole (its title is the button); the open request's row keeps the green tint.
- * On phones each row stacks into a short record.
+ * Each column name but Action sorts the whole list. On phones each row stacks into a short record.
  */
-export function ITRequestTable({ requests, selectedId, compact, formatReceived, onSelect, onStart, startingId, empty }: ITRequestTableProps) {
+export function ITRequestTable({ requests, sort, onSort, selectedId, compact, formatReceived, onSelect, onStart, startingId, empty }: ITRequestTableProps) {
   if (requests.length === 0) return <div className="border-t border-(--tanaw-border-soft)">{empty}</div>;
   return (
     <table className="it-requests-table" data-compact={compact || undefined} aria-label="Requests">
       <thead>
         <tr>
-          <th scope="col" className="it-requests-table__request">
-            Request
-          </th>
-          <th scope="col" className="it-requests-table__place">
-            Place
-          </th>
-          <th scope="col" className="it-requests-table__received">
-            Received
-          </th>
-          <th scope="col" className="it-requests-table__status">
-            Status
-          </th>
-          <th scope="col" className="it-requests-table__code">
-            Reference
-          </th>
+          {requestSortColumns.map(([key, name]) => (
+            <th key={key} scope="col" className={columnClass[key]} aria-sort={ariaSortFor(sort, key)}>
+              <SortButton sortKey={key} sort={sort} onSort={onSort}>
+                {name}
+              </SortButton>
+            </th>
+          ))}
           <th scope="col" className="it-requests-table__action">
             <span className="sr-only">Action</span>
           </th>

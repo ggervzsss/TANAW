@@ -162,6 +162,81 @@ const accounts = [
   account("ENT-MUSEUM", "Museo ng San Pedro", { code: "205", typeCode: "2", type: "History and Culture", category: "Museum", portfolioCategory: "Cultural Tourism", ntdpCode: "TD213" }, "Barangay San Antonio, San Pedro, Laguna"),
 ];
 
+type Directory = { mapEnterprises: MapEnterprise[]; accounts: AccountSummary[] };
+
+/**
+ * Seven enterprises, so the list runs to a second page of five. By camera status: one with no connection
+ * (Pacita), two with a camera issue (City Plaza, Tagumpay), one with no cameras set up (Riverside) and three
+ * monitoring.
+ */
+const sevenEnterprises: Directory = {
+  mapEnterprises: [
+    ...mapEnterprises,
+    {
+      ...base,
+      id: "ENT-GARDEN",
+      name: "Abella Botanical Garden",
+      barangay: "Nueva",
+      category: "Zoo and Botanical Garden",
+      totalLiveOccupancy: 8,
+      estimatedUniqueCount: 50,
+      monitoringStatus: "Fully Monitoring",
+      gatewayStatus: "Connected",
+      lastSync: minutesAgo(1),
+      cameraMonitoring: monitoring([{ name: "Gate", status: "running" }]),
+    },
+    {
+      ...base,
+      id: "ENT-MARKET",
+      name: "Riverside Market",
+      barangay: "Landayan",
+      category: "Open Air Market, Traditional Market Area",
+      totalLiveOccupancy: null,
+      estimatedUniqueCount: 0,
+      monitoringStatus: "Not Configured",
+      gatewayStatus: "Connected",
+      lastSync: minutesAgo(1),
+      cameraMonitoring: monitoring([]),
+    },
+    {
+      ...base,
+      id: "ENT-SHRINE",
+      name: "Shrine of Our Lady",
+      barangay: "San Vicente",
+      category: "Church, Mosque, temples or other religious sites",
+      totalLiveOccupancy: 20,
+      estimatedUniqueCount: 140,
+      monitoringStatus: "Fully Monitoring",
+      gatewayStatus: "Connected",
+      lastSync: minutesAgo(1),
+      cameraMonitoring: monitoring([{ name: "Nave", status: "running" }]),
+    },
+    {
+      ...base,
+      id: "ENT-LAKE",
+      name: "Tagumpay Lakeside Park",
+      barangay: "Bagong Silang",
+      category: "Lakes and Pond",
+      totalLiveOccupancy: 15,
+      estimatedUniqueCount: 90,
+      monitoringStatus: "Partially Monitoring",
+      gatewayStatus: "Connected",
+      lastSync: minutesAgo(1),
+      cameraMonitoring: monitoring([
+        { name: "Boardwalk", status: "running" },
+        { name: "Pier", status: "error" },
+      ]),
+    },
+  ],
+  accounts: [
+    ...accounts,
+    account("ENT-GARDEN", "Abella Botanical Garden", { code: "404", typeCode: "4", type: "Sports and Recreational Facilities", category: "Zoo and Botanical Garden", portfolioCategory: "Nature Tourism", ntdpCode: "TD115" }, "Barangay Nueva, San Pedro, Laguna"),
+    account("ENT-MARKET", "Riverside Market", { code: "502", typeCode: "5", type: "Shopping", category: "Open Air Market, Traditional Market Area", portfolioCategory: "Cultural Tourism", ntdpCode: "TD214" }, "Barangay Landayan, San Pedro, Laguna"),
+    account("ENT-SHRINE", "Shrine of Our Lady", { code: "202", typeCode: "2", type: "History and Culture", category: "Church, Mosque, temples or other religious sites", portfolioCategory: "Cultural Tourism", ntdpCode: "TD203" }, "Barangay San Vicente, San Pedro, Laguna"),
+    account("ENT-LAKE", "Tagumpay Lakeside Park", { code: "103", typeCode: "1", type: "Nature", category: "Lakes and Pond", portfolioCategory: "Nature Tourism", ntdpCode: "TD106" }, "Barangay Bagong Silang, San Pedro, Laguna"),
+  ],
+};
+
 /** Camera counts by date: today and three days ago by hour, longer ranges by day. */
 function insights(start: string | null, end: string | null) {
   const series =
@@ -236,14 +311,14 @@ const intakeReport = {
   metrics: { entry: null, exit: null, unique: 259600, peak: "320" },
 };
 
-async function openEnterprises(page: Page, path = "/admin/enterprises") {
-  await page.setViewportSize({ width: 1440, height: 1000 });
+async function openEnterprises(page: Page, path = "/admin/enterprises", directory: Directory = { mapEnterprises, accounts }, viewport = { width: 1440, height: 1000 }) {
+  await page.setViewportSize(viewport);
   await page.route("**/operational/**", (route) => route.fulfill(json([])));
   await page.route("**/activity-logs**", (route) => route.fulfill(json([])));
   await mockPortalSession(page, adminUser);
-  await page.route("**/accounts/enterprises", (route) => route.fulfill(json(accounts)));
+  await page.route("**/accounts/enterprises", (route) => route.fulfill(json(directory.accounts)));
   await page.route("**/accounts/enterprises/*/closures", (route) => route.fulfill(json(route.request().url().includes("account-ENT-PLAZA") ? plazaClosures : [])));
-  await page.route("**/operational/map-enterprises", (route) => route.fulfill(json(mapEnterprises)));
+  await page.route("**/operational/map-enterprises", (route) => route.fulfill(json(directory.mapEnterprises)));
   await page.route("**/operational/reports/intake", (route) => route.fulfill(json([intakeReport])));
   await page.route("**/operational/visitor-insights**", (route) => {
     const url = new URL(route.request().url());
@@ -275,6 +350,15 @@ test("Admin filters the registered enterprises and opens one enterprise's detail
   await expect(table.getByRole("row", { name: /Pacita Sports Complex/ })).toContainText(/No connection since/);
   await expect(table.getByRole("row", { name: /Museo ng San Pedro/ })).toContainText("Monitoring");
   await expect(page.getByRole("status").filter({ hasText: "3 enterprises found" })).toBeVisible();
+
+  // The list opens by name, A to Z, and says so in the Enterprise header; three fit on one page.
+  await expect(table.getByRole("columnheader", { name: "Enterprise", exact: true })).toHaveAttribute("aria-sort", "ascending");
+  await expect(table.getByRole("link")).toHaveText(["City Plaza", "Museo ng San Pedro", "Pacita Sports Complex"]);
+  const pages = page.getByRole("navigation", { name: "Enterprise pages" });
+  await expect(pages.getByRole("status")).toHaveText("Showing 3 enterprises");
+  await expect(pages).toContainText("Page 1 of 1");
+  // The "Sort by" menu is for the stacked rows on narrow screens; here the headers sort.
+  await expect(page.getByRole("combobox", { name: "Sort by" })).toBeHidden();
 
   // Needs attention, then remove the chip.
   await page.getByRole("button", { name: "Show these 2" }).click();
@@ -369,6 +453,110 @@ test("Admin filters the registered enterprises and opens one enterprise's detail
   await page.getByRole("link", { name: "Back to Registered Enterprises" }).click();
   await expect(page).toHaveURL(/\/admin\/enterprises\?.*camera=issue/);
   await expect(page.getByRole("searchbox", { name: "Search enterprises" })).toHaveValue("plaza");
+});
+
+test("Admin sorts the whole list by any column and pages through it five at a time", async ({ page }) => {
+  await openEnterprises(page, "/admin/enterprises", sevenEnterprises);
+
+  const table = page.getByRole("table");
+  const names = table.getByRole("link");
+  const header = (name: string) => table.getByRole("columnheader", { name, exact: true });
+  const sortBy = (name: string) => table.getByRole("button", { name, exact: true });
+  const pages = page.getByRole("navigation", { name: "Enterprise pages" });
+  const summary = pages.getByRole("status");
+
+  await expect(page.getByRole("status").filter({ hasText: "7 enterprises found" })).toBeVisible();
+  await expect(header("Enterprise")).toHaveAttribute("aria-sort", "ascending");
+  await expect(header("Cameras")).not.toHaveAttribute("aria-sort");
+  await expect(names).toHaveText(["Abella Botanical Garden", "City Plaza", "Museo ng San Pedro", "Pacita Sports Complex", "Riverside Market"]);
+  await expect(summary).toHaveText("Showing 1–5 of 7 enterprises");
+  await expect(pages).toContainText("Page 1 of 2");
+  await expect(pages.getByRole("button", { name: "Previous" })).toBeDisabled();
+
+  // Page 2 shows the rest.
+  await pages.getByRole("button", { name: "Page 2" }).click();
+  await expect(page).toHaveURL(/[?&]page=2/);
+  await expect(names).toHaveText(["Shrine of Our Lady", "Tagumpay Lakeside Park"]);
+  await expect(summary).toHaveText("Showing 6–7 of 7 enterprises");
+  await expect(pages).toContainText("Page 2 of 2");
+  await expect(pages.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+  await expect(pages.getByRole("button", { name: "Next" })).toBeDisabled();
+
+  // A header turns the whole list round, not just this page, and starts again at page 1.
+  await sortBy("Enterprise").click();
+  await expect(header("Enterprise")).toHaveAttribute("aria-sort", "descending");
+  await expect(page).toHaveURL(/sort=name&dir=desc/);
+  await expect(page).not.toHaveURL(/[?&]page=/);
+  await expect(names).toHaveText(["Tagumpay Lakeside Park", "Shrine of Our Lady", "Riverside Market", "Pacita Sports Complex", "Museo ng San Pedro"]);
+  await expect(summary).toHaveText("Showing 1–5 of 7 enterprises");
+
+  // Cameras: what needs attention first (no connection, a camera issue, no cameras set up, then monitoring).
+  await sortBy("Cameras").click();
+  await expect(header("Cameras")).toHaveAttribute("aria-sort", "ascending");
+  await expect(header("Enterprise")).not.toHaveAttribute("aria-sort");
+  await expect(names).toHaveText(["Pacita Sports Complex", "City Plaza", "Tagumpay Lakeside Park", "Riverside Market", "Abella Botanical Garden"]);
+  await sortBy("Cameras").click();
+  await expect(header("Cameras")).toHaveAttribute("aria-sort", "descending");
+  await expect(page).toHaveURL(/sort=cameras&dir=desc/);
+  await expect(names).toHaveText(["Abella Botanical Garden", "Museo ng San Pedro", "Shrine of Our Lady", "Riverside Market", "City Plaza"]);
+  await pages.getByRole("button", { name: "Next" }).click();
+  await expect(names).toHaveText(["Tagumpay Lakeside Park", "Pacita Sports Complex"]);
+
+  // A filter keeps the order but returns to page 1; clearing it shows page 1 of the full list.
+  await page.getByRole("combobox", { name: "Camera status" }).click();
+  await page.getByRole("option", { name: "Camera issue" }).click();
+  await expect(page.getByText("2 of 7 enterprises found")).toBeVisible();
+  await expect(page).not.toHaveURL(/[?&]page=/);
+  await expect(page).toHaveURL(/sort=cameras&dir=desc/);
+  await expect(names).toHaveText(["City Plaza", "Tagumpay Lakeside Park"]);
+  await expect(summary).toHaveText("Showing 2 enterprises");
+  await expect(pages).toContainText("Page 1 of 1");
+  await page.getByRole("button", { name: "Clear filters" }).first().click();
+  await expect(summary).toHaveText("Showing 1–5 of 7 enterprises");
+  await expect(pages).toContainText("Page 1 of 2");
+
+  // Barangay and attraction code sort too, with codes in number order.
+  await sortBy("Barangay").click();
+  await expect(header("Barangay")).toHaveAttribute("aria-sort", "ascending");
+  await expect(names).toHaveText(["Tagumpay Lakeside Park", "Riverside Market", "Abella Botanical Garden", "Pacita Sports Complex", "City Plaza"]);
+  await sortBy("Attraction code").click();
+  await expect(header("Attraction code")).toHaveAttribute("aria-sort", "ascending");
+  await expect(names).toHaveText(["Tagumpay Lakeside Park", "Shrine of Our Lady", "Museo ng San Pedro", "Abella Botanical Garden", "Pacita Sports Complex"]);
+
+  // Back from an enterprise on page 2 returns to the same order and page.
+  await pages.getByRole("button", { name: "Page 2" }).click();
+  await expect(names).toHaveText(["City Plaza", "Riverside Market"]);
+  await names.filter({ hasText: "City Plaza" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "City Plaza" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to Registered Enterprises" }).click();
+  await expect(page).toHaveURL(/sort=code/);
+  await expect(page).toHaveURL(/[?&]page=2/);
+  await expect(header("Attraction code")).toHaveAttribute("aria-sort", "ascending");
+  await expect(names).toHaveText(["City Plaza", "Riverside Market"]);
+
+  // Links from before every column sorted (?sort=desc) still open names Z to A.
+  await page.goto("/admin/enterprises?sort=desc");
+  await expect(header("Enterprise")).toHaveAttribute("aria-sort", "descending");
+  await expect(names.first()).toHaveText("Tagumpay Lakeside Park");
+});
+
+test("Below 60rem the stacked enterprise rows sort from a Sort by menu", async ({ page }) => {
+  await openEnterprises(page, "/admin/enterprises", sevenEnterprises, { width: 800, height: 1000 });
+
+  // The stacked rows have no header row to click, so the menu and its reverse button sort them.
+  const names = page.locator("[data-row-primary]");
+  await expect(names).toHaveText(["Abella Botanical Garden", "City Plaza", "Museo ng San Pedro", "Pacita Sports Complex", "Riverside Market"]);
+  await expect(page.getByRole("button", { name: "Cameras", exact: true })).toBeHidden();
+  const sortMenu = page.getByRole("combobox", { name: "Sort by" });
+  await expect(sortMenu).toContainText("Enterprise");
+  await sortMenu.click();
+  await page.getByRole("option", { name: "Cameras", exact: true }).click();
+  await expect(page).toHaveURL(/sort=cameras/);
+  await expect(names).toHaveText(["Pacita Sports Complex", "City Plaza", "Tagumpay Lakeside Park", "Riverside Market", "Abella Botanical Garden"]);
+  await page.getByRole("button", { name: "Cameras, ascending. Reverse the order" }).click();
+  await expect(page).toHaveURL(/sort=cameras&dir=desc/);
+  await expect(names).toHaveText(["Abella Botanical Garden", "Museo ng San Pedro", "Shrine of Our Lady", "Riverside Market", "City Plaza"]);
+  await expect(page.getByRole("navigation", { name: "Enterprise pages" }).getByRole("status")).toHaveText("Showing 1–5 of 7 enterprises");
 });
 
 test("Enterprise Details shows a past day from the address, within the camera history", async ({ page }) => {

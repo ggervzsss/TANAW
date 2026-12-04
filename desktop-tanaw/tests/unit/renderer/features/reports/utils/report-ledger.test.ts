@@ -1,6 +1,106 @@
 import { describe, expect, it } from "vitest";
 import type { ReportLedgerRow } from "../../../../../../src/features/reports/components/ReportLedgerTable";
-import { reportMonthRows, sortReportLedgerRows } from "../../../../../../src/features/reports/utils/report-ledger";
+import type { ReportingStatus } from "../../../../../../src/features/reports/model/report-status";
+import {
+  DEFAULT_REPORT_LEDGER_SORT,
+  REPORT_LEDGER_FIRST_DIRECTION,
+  REPORT_LEDGER_SORT_ACCESSORS,
+  ledgerReportId,
+  ledgerSubmittedAt,
+  reportMonthRows,
+  sortReportLedgerRows,
+} from "../../../../../../src/features/reports/utils/report-ledger";
+import { nextSort, sortRows } from "../../../../../../src/ui-kit/lib/tableView";
+
+describe("Reports History column sorting", () => {
+  const sent = (key: string, period: string, submittedAt: string | undefined, statusLabel: ReportingStatus, unique: number, reference?: string): ReportLedgerRow => {
+    const base = row(key, "history", period);
+    return { ...base, statusLabel, report: { ...base.report, submittedAt, unique, reference } };
+  };
+  const ledger = sortReportLedgerRows([
+    { ...row("current-november", "current", "November 2026"), statusLabel: "Pending", report: { ...row("current-november", "current", "November 2026").report, id: "TANAW-DRAFT", unique: 40 } },
+    { ...row("pending-october", "pending", "October 2026"), statusLabel: "Pending", report: { ...row("pending-october", "pending", "October 2026").report, unique: 7 } },
+    sent("history-october", "October 2026", "2026-11-03T09:30:00Z", "Submitted", 120, "REP-2026-10"),
+    sent("history-august", "August 2026", "2026-09-03T01:00:00Z", "Consolidated", 9),
+    { ...row("pending-july", "pending", "July 2026"), statusLabel: "Missing", report: { ...row("pending-july", "pending", "July 2026").report, unique: 120 } },
+    sent("history-june", "June 2026", "2026-11-03T02:15:00Z", "Submitted", 55),
+  ]);
+  const keys = (rows: ReportLedgerRow[]) => rows.map((item) => item.key);
+
+  it("opens on Reporting Period, newest first, exactly as the ledger arrives", () => {
+    expect(DEFAULT_REPORT_LEDGER_SORT).toEqual({ key: "period", direction: "descending" });
+    expect(keys(sortRows(ledger, REPORT_LEDGER_SORT_ACCESSORS, DEFAULT_REPORT_LEDGER_SORT))).toEqual(keys(ledger));
+    expect(keys(ledger)).toEqual(["current-november", "history-october", "pending-october", "history-august", "pending-july", "history-june"]);
+  });
+
+  it("turns the months over oldest first and keeps each month's rows in their usual order", () => {
+    expect(keys(sortRows(ledger, REPORT_LEDGER_SORT_ACCESSORS, { key: "period", direction: "ascending" }))).toEqual([
+      "history-june",
+      "pending-july",
+      "history-august",
+      "history-october",
+      "pending-october",
+      "current-november",
+    ]);
+  });
+
+  it("sorts statuses in the filter's order: Pending, Submitted, Missing, Consolidated", () => {
+    expect(keys(sortRows(ledger, REPORT_LEDGER_SORT_ACCESSORS, { key: "status", direction: "ascending" }))).toEqual([
+      "current-november",
+      "pending-october",
+      "history-october",
+      "history-june",
+      "pending-july",
+      "history-august",
+    ]);
+  });
+
+  it("sorts Date Submitted by the moment sent, newest first, with months not sent yet last either way", () => {
+    expect(keys(sortRows(ledger, REPORT_LEDGER_SORT_ACCESSORS, { key: "submitted", direction: "descending" }))).toEqual([
+      "history-october",
+      "history-june",
+      "history-august",
+      "current-november",
+      "pending-october",
+      "pending-july",
+    ]);
+    expect(keys(sortRows(ledger, REPORT_LEDGER_SORT_ACCESSORS, { key: "submitted", direction: "ascending" })).slice(0, 3)).toEqual(["history-august", "history-june", "history-october"]);
+  });
+
+  it("sorts Report ID by the reference shown and Visitor Counted by number", () => {
+    expect(ledgerReportId(ledger[0])).toBe("TANAW-DRAFT");
+    expect(ledgerReportId(ledger[1])).toBe("REP-2026-10");
+    expect(keys(sortRows(ledger, REPORT_LEDGER_SORT_ACCESSORS, { key: "reference", direction: "ascending" }))).toEqual([
+      "history-august",
+      "history-june",
+      "pending-july",
+      "pending-october",
+      "history-october",
+      "current-november",
+    ]);
+    // 7 before 40 before 120: numbers, not text; the two 120s keep their ledger order.
+    expect(keys(sortRows(ledger, REPORT_LEDGER_SORT_ACCESSORS, { key: "visitors", direction: "ascending" }))).toEqual([
+      "pending-october",
+      "history-august",
+      "current-november",
+      "history-june",
+      "history-october",
+      "pending-july",
+    ]);
+  });
+
+  it("starts dates newest first and the other columns ascending", () => {
+    expect(nextSort(DEFAULT_REPORT_LEDGER_SORT, "submitted", REPORT_LEDGER_FIRST_DIRECTION.submitted)).toEqual({ key: "submitted", direction: "descending" });
+    expect(nextSort(DEFAULT_REPORT_LEDGER_SORT, "status", REPORT_LEDGER_FIRST_DIRECTION.status)).toEqual({ key: "status", direction: "ascending" });
+    expect(nextSort(DEFAULT_REPORT_LEDGER_SORT, "period", REPORT_LEDGER_FIRST_DIRECTION.period)).toEqual({ key: "period", direction: "ascending" });
+  });
+
+  it("reads no submission time from a month not sent or a time that cannot be read", () => {
+    expect(ledgerSubmittedAt(ledger[0])).toBeNull();
+    expect(ledgerSubmittedAt({ ...ledger[1], report: { ...ledger[1].report, submittedAt: "not a time" } })).toBeNull();
+    expect(REPORT_LEDGER_SORT_ACCESSORS.period({ ...ledger[1], report: { ...ledger[1].report, period: "Someday", date: "Someday" } })).toBeNull();
+  });
+});
 
 describe("sortReportLedgerRows", () => {
   it("orders current, submitted, pending, and consolidated reports by newest period", () => {

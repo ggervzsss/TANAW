@@ -2,13 +2,15 @@ import { adminEnterpriseDetailsPath, routes } from "@/app/routers/routes";
 import { MONTH_NAMES, reviewStatus, reviewTone } from "@/features/reports/model/reportStatuses";
 import type { ActivityGroup, SystemLog, SystemLogActorRole } from "@/shared/types";
 import type { DateRange, RecordStatusTone } from "@/shared/ui-kit";
+import { DEFAULT_PAGE_SIZE, pageSummary, sortRows, type SortAccessors, type SortDirection, type TablePage, type TableSort } from "@/shared/ui-kit/lib/tableView";
 import { PHILIPPINE_TIME_ZONE, type SystemTimeFormat } from "@/shared/utils/dateTime";
 
 /*
  * Activity: a record of everything every user did, and everything TANAW did by itself, once
- * per event. The Admin and IT read the same records, in seven groups, newest first. The Admin
- * reads the plain summary; IT also gets the technical details (`itDetail`) the backend sends
- * only to IT. No record is pinned: open problems are on the Requests page and in Alerts. The
+ * per event. The Admin and IT read the same records, in seven groups, newest first unless the
+ * reader sorts by another column. The Admin reads the plain summary; IT also gets the technical
+ * details (`itDetail`) the backend sends only to IT. No record is pinned: open problems are on
+ * the Requests page and in Alerts. The
  * Admin page pins one row above the records for each place that is busier than usual right now
  * (busyEnterprises.ts); those rows come from the live alerts and are not records.
  */
@@ -17,7 +19,8 @@ export type ActivityKind = "security" | "accounts" | "enterprises" | "reports" |
 /** `busy` is Busiest Enterprises: the busy places pinned now, and the Monitoring records about busy places. */
 export type ActivityTypeFilter = "all" | ActivityKind | "busy";
 
-export const ACTIVITY_PAGE_SIZE = 8;
+/** Records per page: five, so the filters, the records and the page controls fit one screen. */
+export const ACTIVITY_PAGE_SIZE = DEFAULT_PAGE_SIZE;
 
 /** The query parameter that holds the activity open in the drawer: `?activity=<log id>`. */
 export const ACTIVITY_PARAM = "activity";
@@ -234,23 +237,41 @@ export function filterRecentActivity(logs: readonly SystemLog[], filters: Activi
     .sort(compareActivity);
 }
 
-export function activityPageCount(total: number, pageSize = ACTIVITY_PAGE_SIZE) {
-  return Math.max(1, Math.ceil(total / pageSize));
+/** The columns the Admin's records sort by. Details is a sentence to read, not to sort by. */
+export type ActivitySortKey = "time" | "activity" | "actor";
+
+export const ACTIVITY_SORT_ACCESSORS: SortAccessors<SystemLog, ActivitySortKey> = {
+  time: (log) => validDate(log.timestamp),
+  activity: (log) => activityTitle(log),
+  actor: (log) => log.actor,
+};
+
+/** The records open newest first, the order `filterRecentActivity` gives, so the header shows it. */
+export const DEFAULT_ACTIVITY_SORT: TableSort<ActivitySortKey> = { key: "time", direction: "descending" };
+
+/** A first click on Date & time shows the newest first; the text columns start from A. */
+export const ACTIVITY_SORT_FIRST: Partial<Record<ActivitySortKey, SortDirection>> = { time: "descending" };
+
+/** The sortable columns and their header text, for the Sort by menu where the headers are hidden. */
+export const ACTIVITY_SORT_COLUMNS = [
+  ["time", "Date & time"],
+  ["activity", "Activity"],
+  ["actor", "Performed by"],
+] as const satisfies readonly (readonly [ActivitySortKey, string])[];
+
+/** The whole filtered list in the chosen order; records that tie stay newest first. */
+export function sortActivity<T extends SystemLog>(items: readonly T[], sort: TableSort<ActivitySortKey> | null): T[] {
+  return sortRows(items, ACTIVITY_SORT_ACCESSORS, sort);
 }
 
-/** The 1-based page that holds the item at `index`. */
+/** The 1-based page that holds the item at `index` of the sorted list. */
 export function activityPageOf(index: number, pageSize = ACTIVITY_PAGE_SIZE) {
   return index < 0 ? 1 : Math.floor(index / pageSize) + 1;
 }
 
-/** One page of rows, with the page clamped to the available pages and the "Showing 1–8 of 42" text. */
-export function paginateActivity<T>(items: readonly T[], page: number, pageSize = ACTIVITY_PAGE_SIZE) {
-  const pageCount = activityPageCount(items.length, pageSize);
-  const current = Math.min(Math.max(1, Math.trunc(page) || 1), pageCount);
-  const start = (current - 1) * pageSize;
-  const rows = items.slice(start, start + pageSize);
-  const summary = items.length ? `Showing ${start + 1}–${start + rows.length} of ${items.length}` : "Showing 0 of 0";
-  return { page: current, pageCount, rows, summary };
+/** The line beside the page controls: "Showing 6–10 of 42 records", or "Showing 3 records" on one page. */
+export function activityPageSummary(page: Pick<TablePage<unknown>, "first" | "last" | "total" | "pageCount">) {
+  return pageSummary(page, ["record", "records"]);
 }
 
 function plural(count: number, noun: string) {

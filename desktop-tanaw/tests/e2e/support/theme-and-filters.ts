@@ -24,6 +24,31 @@ async function choose(page: Page, name: string, option: string) {
   await page.getByRole("option", { name: option, exact: true }).click();
   await expect(page.getByRole("listbox")).toHaveCount(0);
 }
+/**
+ * Every row Reports History lists, page by page (period and status), then back on the first page.
+ * The table shows five reports a page, so a check over "all" reports has to turn the pages.
+ */
+export async function everyLedgerRow(page: Page) {
+  const rows = page.locator(".report-history-results tr[role='button']");
+  const pages = page.getByRole("navigation", { name: "Report history pages", exact: true });
+  const read = () => rows.evaluateAll((nodes) => nodes.map((row) => ({ period: row.children[1].textContent!.trim(), status: row.querySelector(".report-status")!.textContent!.trim() })));
+  const all = await read();
+  const next = pages.getByRole("button", { name: "Next", exact: true });
+  let turned = false;
+  while (await next.isEnabled()) {
+    const first = await rows.first().getAttribute("aria-label");
+    await next.click();
+    await expect(rows.first()).not.toHaveAttribute("aria-label", first ?? "");
+    all.push(...(await read()));
+    turned = true;
+  }
+  if (turned) {
+    await pages.getByRole("button", { name: "Page 1", exact: true }).click();
+    await expect(pages.getByRole("button", { name: "Page 1", exact: true })).toHaveAttribute("aria-current", "page");
+  }
+  return all;
+}
+
 /** The computed color of a design token (or theme role) as it applies inside the app shell. */
 export async function token(page: Page, name: string) {
   return page.evaluate((variable) => {
@@ -128,8 +153,12 @@ export async function verifyThemeAndFilters(page: Page, info: TestInfo, download
   await page.getByRole("tab", { name: "Reports History", exact: true }).click();
   await expect(page.getByRole("button", { name: "Apply Filter", exact: true })).toHaveCount(0);
   const rows = page.locator(".report-history-results tr[role='button']");
+  const ledgerPages = page.getByRole("navigation", { name: "Report history pages", exact: true });
   await expect.poll(() => rows.count()).toBeGreaterThan(3);
-  const original = await rows.evaluateAll((nodes) => nodes.map((row) => ({ period: row.children[1].textContent!.trim(), status: row.querySelector(".report-status")!.textContent!.trim() })));
+  // Five reports a page: the fixture's six months take two pages, read in full before filtering.
+  await expect(ledgerPages.getByRole("status")).toHaveText("Showing 1–5 of 6 reports");
+  const original = await everyLedgerRow(page);
+  expect(original).toHaveLength(6);
   await page.evaluate(() => Object.assign(window, { __filterPageIdentity: "same-document" }));
   await auditDarkContrast(page, info, "report-history", ".report-ledger");
   await page.screenshot({ path: info.outputPath("dark-report-history.png"), fullPage: true });
@@ -170,7 +199,9 @@ export async function verifyThemeAndFilters(page: Page, info: TestInfo, download
   await page.keyboard.press("Escape");
   await expect(page.locator(".tanaw-month-picker-panel")).toHaveCount(0);
   await chooseReportingPeriod(page, "All periods");
-  await expect(rows).toHaveCount(original.length);
+  // Every month is back, from the first page; that page alone shows all four status tints.
+  await expect(rows).toHaveCount(5);
+  await expect(ledgerPages.getByRole("status")).toHaveText(`Showing 1–5 of ${original.length} reports`);
   const tones = await page.locator(".report-status").evaluateAll((nodes) => nodes.map((node) => ({ tone: node.getAttribute("data-tone"), bg: getComputedStyle(node).backgroundColor })));
   for (const tone of ["missing", "pending", "submitted", "consolidated"]) expect(tones.some((item) => item.tone === tone)).toBe(true);
   expect(new Set(tones.map((item) => item.bg)).size).toBe(4);

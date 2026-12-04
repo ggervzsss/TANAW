@@ -108,30 +108,22 @@
 /*
  * Phones and tablets (below 60rem, where the columns no longer fit): each enterprise becomes one stacked row, whole-row tappable, with no sideways scroll. The
  * name and address lead, the camera status (what needs attention) follows, then barangay, code and
- * category as label and value lines. Only the sortable Enterprise header stays above the list.
+ * category as label and value lines. The column headers step aside; the "Sort by" menu above the list
+ * sorts in their place, and a hairline opens the list where the header row ended.
  * Cells: 1 name, 2 barangay, 3 attraction code, 4 category, 5 cameras, 6 chevron.
  */
 @media (width < 60rem) {
   .admin-enterprises .ae-table--stack,
-  .admin-enterprises .ae-table--stack :is(thead, tbody) {
+  .admin-enterprises .ae-table--stack tbody {
     display: block;
   }
 
-  .admin-enterprises .ae-table--stack thead tr {
-    display: flex;
-  }
-
-  .admin-enterprises .ae-table--stack thead th:not(:first-child) {
+  .admin-enterprises .ae-table--stack thead {
     display: none;
   }
 
-  .admin-enterprises .ae-table--stack thead th:first-child {
-    width: 100%;
-    padding: 8px 4px;
-  }
-
-  .admin-enterprises .ae-table--stack .ae-sort {
-    min-height: 32px;
+  .admin-enterprises .ae-table--stack tbody {
+    border-top: 1px solid var(--tanaw-border-soft);
   }
 
   .admin-enterprises .ae-table--stack tbody tr {
@@ -260,21 +252,6 @@
   }
 }
 
-/* The sortable column header: the arrow lifts toward the direction it will sort next. */
-.admin-enterprises .ae-sort {
-  transition: color 160ms var(--ae-ease);
-}
-
-.admin-enterprises .ae-sort svg {
-  transition: translate 200ms var(--ae-ease);
-}
-
-@media (hover: hover) {
-  .admin-enterprises .ae-sort:hover svg {
-    translate: 0 -1px;
-  }
-}
-
 /* Filter chips and inline actions: a tint that deepens on hover and settles when pressed. */
 .admin-enterprises .ae-chip {
   transition:
@@ -396,7 +373,7 @@
   .admin-enterprises .ae-rows > *,
   .admin-enterprises .ae-table tbody tr [data-row-primary],
   .admin-enterprises .ae-table tbody tr .tanaw-row-chevron,
-  .admin-enterprises :is(.ae-sort, .ae-sort svg, .ae-chip, .ae-chip svg, .ae-text-action, .ae-link-arrow svg) {
+  .admin-enterprises :is(.ae-chip, .ae-chip svg, .ae-text-action, .ae-link-arrow svg) {
     transition: none;
   }
 
@@ -404,7 +381,7 @@
     transform: none;
   }
 
-  .admin-enterprises :is(.ae-sort:hover svg, .ae-chip:active, .ae-chip:hover svg, .ae-link-arrow:hover svg) {
+  .admin-enterprises :is(.ae-chip:active, .ae-chip:hover svg, .ae-link-arrow:hover svg) {
     translate: none;
     scale: none;
     rotate: none;

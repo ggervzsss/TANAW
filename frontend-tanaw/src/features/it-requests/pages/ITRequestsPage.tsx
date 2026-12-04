@@ -5,25 +5,52 @@ import { useAuthStore } from "@/app/store/authStore";
 import { useAdminRequests, useRequestDetail, useRequestReadMarks } from "@/features/alerts-monitor/hooks";
 import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
 import type { Request } from "@/shared/services/requests";
-import { Alert, Button, PortalPageHeader, SearchField, Select, Skeleton, cn } from "@/shared/ui-kit";
+import {
+  Alert,
+  Button,
+  DEFAULT_PAGE_SIZE,
+  Pagination,
+  PortalPageHeader,
+  SearchField,
+  Select,
+  Skeleton,
+  TableSortControl,
+  cn,
+  nextSort,
+  pageOf,
+  pageSummary,
+  sortRows,
+  type TableSort,
+} from "@/shared/ui-kit";
 import { ITRequestDetail, ITRequestTable } from "../components";
 import { useLinkedRequest, useScrollEdges, useStartRequest } from "../hooks";
 import {
   REQUEST_PARAM,
   activeFilterCount,
   defaultFilters,
+  clearSortParams,
+  defaultRequestSort,
   filterItRequests,
   filtersToParams,
   formatReceived,
   formatWhen,
   linkedRequestToFetch,
+  pageHolding,
+  pageToParams,
   parseFilters,
+  parsePage,
+  parseSort,
+  requestSortAccessors,
+  requestSortColumns,
+  requestSortFirstDirections,
   resolveSelectedRequest,
+  sortToParams,
   statusFilterOptions,
   typeFilterOptions,
   typeFromSlug,
   typeSlug,
   type ItRequestFilters,
+  type RequestSortKey,
   type StatusFilter,
   type Viewer,
 } from "../model";
@@ -57,11 +84,14 @@ function listSearchOf(params: URLSearchParams) {
 /**
  * IT Requests (`/it/requests`), IT's first screen: help and approval requests from enterprises and
  * the sign-in page, as a table. Only IT changes a request's status; the Admin can add notes. The
- * filters and the open request (`?request=<id>`) live in the address. With nothing open the table
- * takes the full width; opening a row narrows it and shows the request on the right, with a close
- * button (Escape or the browser's Back also close it). On narrow screens the table comes first, and
- * a request opens as its own screen with a Back to the table. On wide windows the page fits under
- * the topbar: the title and filters stay put, and the table and the request scroll on their own.
+ * filters, the table's order and page (`?sort=received&dir=asc&page=2`) and the open request
+ * (`?request=<id>`) live in the address. The table sorts the whole filtered list and shows five
+ * requests a page, with the page controls under it. With nothing open the table takes the full
+ * width; opening a row narrows it and shows the request on the right, with a close button (Escape
+ * or the browser's Back also close it). On narrow screens the table comes first, and a request
+ * opens as its own screen with a Back to the table. On wide windows the page fits under the
+ * topbar: the title, filters and page controls stay put, and the table and the request scroll on
+ * their own when the window is too short for them.
  */
 export function ITRequestsPage() {
   const { dateFormat, timeFormat } = useSystemDisplayPreferences();
@@ -85,12 +115,17 @@ export function ITRequestsPage() {
 
   const filters = useMemo(() => parseFilters(searchParams), [searchParams]);
   const visible = useMemo(() => filterItRequests(requests, filters), [filters, requests]);
+  // The order applies to every filtered request before the table shows one page of them.
+  const sort = useMemo(() => parseSort(searchParams) ?? defaultRequestSort(filters), [filters, searchParams]);
+  const sorted = useMemo(() => sortRows(visible, requestSortAccessors, sort), [sort, visible]);
+  const current = useMemo(() => pageOf(sorted, parsePage(searchParams)), [searchParams, sorted]);
   // A linked request is fetched by its ID alongside the list, which holds only the newest 200, so
   // one outside it still opens (and one in it opens before the list arrives).
   const linkedQuery = useLinkedRequest(linkedRequestToFetch(requests, searchParams, !isLoading && !isError));
   const linkedLoading = linkedQuery.isLoading;
   // Only a request someone opened (a row click or a link) is shown, and only it counts as read.
   const selected = useMemo(() => resolveSelectedRequest(requests, searchParams, linkedQuery.data), [linkedQuery.data, requests, searchParams]);
+  const selectedId = selected?.id ?? null;
   const requestOpen = searchParams.has(REQUEST_PARAM);
   const linkMissing = requestOpen && !selected && !isLoading && !isError && !linkedLoading;
   const detailPending = isLoading || linkedLoading;
@@ -108,6 +143,33 @@ export function ITRequestsPage() {
   const updateFilters = (patch: Partial<ItRequestFilters>) => setSearchParams(filtersToParams({ ...filters, ...patch }, searchParams), { replace: true, state: location.state });
   const resetFilters = () => setSearchParams(filtersToParams(defaultFilters, searchParams), { replace: true, state: location.state });
   const showEveryRequest = () => setSearchParams(filtersToParams({ ...defaultFilters, status: "all" }, searchParams), { replace: true, state: location.state });
+
+  // A new page or order starts at its first row: the table scrolls back to its top, and where the
+  // page scrolls as a whole it brings the table back into view if it had scrolled away above.
+  const toTableTop = () => {
+    const table = tableRef.current;
+    if (!table) return;
+    if (fit) {
+      table.scrollTop = 0;
+      return;
+    }
+    const scroller = scrollerOf(rootRef.current);
+    const viewTop = scroller instanceof HTMLElement && scroller !== document.documentElement ? scroller.getBoundingClientRect().top : 0;
+    if (table.getBoundingClientRect().top < viewTop) table.scrollIntoView({ block: "start", behavior: reduceMotion ? "auto" : "smooth" });
+  };
+  const changeSort = (next: TableSort<RequestSortKey>) => {
+    setSearchParams(sortToParams(next, searchParams), { replace: true, state: location.state });
+    toTableTop();
+  };
+  const toggleSort = (key: RequestSortKey) => changeSort(nextSort(sort, key, requestSortFirstDirections[key]));
+  const resetSort = () => {
+    setSearchParams(clearSortParams(searchParams), { replace: true, state: location.state });
+    toTableTop();
+  };
+  const showPage = (page: number) => {
+    setSearchParams(pageToParams(page, searchParams), { replace: true, state: location.state });
+    toTableTop();
+  };
 
   const select = (request: Request) => {
     const next = new URLSearchParams(searchParams);
@@ -164,16 +226,35 @@ export function ITRequestsPage() {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [panelOpen]);
 
-  // When the request beside the table closes, focus goes back to its row.
+  // A request opened from a link may sit on another page of the table: the table turns to the page
+  // that holds it, once, so its row is there to come back to. Paging on while it stays open is the
+  // reader's own choice.
+  const revealedId = useRef<string | null>(null);
+  const revealRow = useEffectEvent((id: string) => {
+    const page = pageHolding(sorted, id);
+    if (page !== null && page !== current.page) setSearchParams(pageToParams(page, searchParams), { replace: true, state: location.state });
+  });
+  useLayoutEffect(() => {
+    if (!selectedId) {
+      revealedId.current = null;
+      return;
+    }
+    if (isLoading || revealedId.current === selectedId) return;
+    revealedId.current = selectedId;
+    revealRow(selectedId);
+  }, [isLoading, selectedId]);
+
+  // When the request beside the table closes, focus goes back to its row, or to the first row on
+  // show when the table has paged on since.
   const lastOpenId = useRef<string | null>(null);
-  const selectedId = selected?.id ?? null;
   useEffect(() => {
     const closedId = lastOpenId.current;
     lastOpenId.current = selectedId;
     if (narrow || selectedId || !closedId) return;
     const panel = panelRef.current;
     if (panel && document.activeElement && document.activeElement !== document.body && !panel.contains(document.activeElement)) return;
-    document.querySelector<HTMLElement>(`[data-request-row="${CSS.escape(closedId)}"] [data-row-primary]`)?.focus({ preventScroll: true });
+    const row = document.querySelector<HTMLElement>(`[data-request-row="${CSS.escape(closedId)}"] [data-row-primary]`) ?? document.querySelector<HTMLElement>("[data-request-row] [data-row-primary]");
+    row?.focus({ preventScroll: true });
   }, [narrow, selectedId]);
 
   const filterSummary = [statusFilterOptions.find(([value]) => value === filters.status)?.[1], typeFilterOptions.find(([value]) => value === typeSlug(filters.type))?.[1]].filter(Boolean).join(" · ");
@@ -295,6 +376,16 @@ export function ITRequestsPage() {
             Clear filters
           </Button>
         )}
+        {/* Phones stack each row into a record without the column names, so the order is chosen here. */}
+        <TableSortControl
+          columns={requestSortColumns}
+          sort={sort}
+          onChange={changeSort}
+          firstDirections={requestSortFirstDirections}
+          defaultLabel="Open first"
+          onReset={defaultRequestSort(filters) ? undefined : resetSort}
+          className="sm:hidden"
+        />
       </div>
 
       {isError && (
@@ -311,19 +402,34 @@ export function ITRequestsPage() {
       )}
 
       <div className="it-requests__split mt-4" data-open={panelOpen || undefined} data-fit={fit || undefined}>
-        <div ref={tableRef} className="it-requests__table-pane">
-          {isLoading ? (
-            <TableSkeleton />
-          ) : (
-            <ITRequestTable
-              requests={visible}
-              selectedId={panelOpen ? (selected?.id ?? null) : null}
-              compact={!narrow && Boolean(shown)}
-              formatReceived={received}
-              onSelect={select}
-              onStart={start}
-              startingId={startingId}
-              empty={<TableEmptyState filtered={activeFilters > 0} hasRequests={requests.length > 0} onReset={resetFilters} onShowAll={showEveryRequest} />}
+        {/* The table, then its page controls right under it; on wide windows only the table scrolls. */}
+        <div className="it-requests__table-pane">
+          <div ref={tableRef} className="it-requests__table-scroll">
+            {isLoading ? (
+              <TableSkeleton />
+            ) : (
+              <ITRequestTable
+                requests={current.rows}
+                sort={sort}
+                onSort={toggleSort}
+                selectedId={panelOpen ? selectedId : null}
+                compact={!narrow && Boolean(shown)}
+                formatReceived={received}
+                onSelect={select}
+                onStart={start}
+                startingId={startingId}
+                empty={<TableEmptyState filtered={activeFilters > 0} hasRequests={requests.length > 0} onReset={resetFilters} onShowAll={showEveryRequest} />}
+              />
+            )}
+          </div>
+          {!isLoading && current.total > 0 && (
+            <Pagination
+              page={current.page}
+              pageCount={current.pageCount}
+              onChange={showPage}
+              summary={pageSummary(current, ["request", "requests"])}
+              ariaLabel="Request pages"
+              className="it-requests__pager"
             />
           )}
         </div>
@@ -372,11 +478,16 @@ function FilterSelect({
   );
 }
 
+/** The title bars' widths for the skeleton's rows, so the rows read as different requests. */
+const SKELETON_TITLE_WIDTHS = [72, 58, 66, 50, 62, 54];
+
 /**
- * The table's shape while the requests load: the column names over a hairline, then rows with the
- * title and type, the place, the time, the status and a button, each bar in its line's own height.
+ * The table's shape while the requests load: the column names over a hairline, then one page of
+ * rows with the title and type, the place, the time, the status and a button, each bar in its
+ * line's own height, and the page controls' line under them.
  */
 function TableSkeleton() {
+  const widths = Array.from({ length: DEFAULT_PAGE_SIZE }, (_, index) => SKELETON_TITLE_WIDTHS[index % SKELETON_TITLE_WIDTHS.length]);
   return (
     <div role="status" aria-label="Loading requests">
       <div className="flex h-11.5 items-end gap-6 border-b border-(--tanaw-border) px-3 pb-3.5 max-sm:hidden">
@@ -384,7 +495,7 @@ function TableSkeleton() {
           <Skeleton key={index} className="h-2.5" style={{ width: `${width * 4}px`, marginRight: index === 0 ? "18%" : undefined }} />
         ))}
       </div>
-      {[72, 58, 66, 50, 62, 54].map((width, index) => (
+      {widths.map((width, index) => (
         <div
           key={index}
           className="grid grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto] items-center gap-x-6 border-b border-(--tanaw-border-soft) px-3 py-3.5 max-sm:grid-cols-1 max-sm:px-0"
@@ -409,6 +520,10 @@ function TableSkeleton() {
           <Skeleton className={cn("rounded-tanaw-md h-10.5 w-28 max-sm:hidden", index % 2 === 1 && "invisible")} />
         </div>
       ))}
+      <div className="mt-4 flex h-11 items-center justify-between gap-3">
+        <Skeleton className="h-3 w-36" />
+        <Skeleton className="h-3 w-24" />
+      </div>
     </div>
   );
 }

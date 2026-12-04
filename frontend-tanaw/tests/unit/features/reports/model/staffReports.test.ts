@@ -4,6 +4,7 @@ import {
   compareStaffReportRows,
   consolidateButton,
   consolidatedMessage,
+  DEFAULT_STAFF_REPORT_SORT,
   draftReportNote,
   EMPTY_STAFF_REPORT_FILTERS,
   filterStaffReportRows,
@@ -17,6 +18,9 @@ import {
   reminderButton,
   reminderFailedMessage,
   reminderSentMessage,
+  STAFF_REPORT_FIRST_DIRECTIONS,
+  STAFF_REPORT_SORT,
+  STAFF_REPORT_SORT_KEYS,
   staffReminder,
   staffReportFilterOptions,
   staffReportFilterParams,
@@ -24,9 +28,13 @@ import {
   staffReportRows,
   staffReportsCaption,
   staffReportsProgress,
+  staffReportsSummary,
   type StaffReportRow,
+  type StaffReportSortKey,
 } from "@/features/reports/model/staffReports";
+import { parseTableSort } from "@/features/reports/model/tableParams";
 import type { IntakeReport, ReportEnterprise } from "@/shared/types";
+import { pageOf, sortRows, type TableSort } from "@/shared/ui-kit/lib/tableView";
 
 const october = { month: "October", year: 2026 } as const;
 const afterDue = new Date(2026, 10, 24);
@@ -167,6 +175,53 @@ describe("staff report filters", () => {
     expect(activeStaffReportFilterCount({ query: "", submission: "Missing", review: "all", barangay: "Landayan" })).toBe(2);
     expect(staffReportFiltersButtonLabel(0)).toBe("Filters");
     expect(staffReportFiltersButtonLabel(2)).toBe("Filters, 2 set");
+  });
+});
+
+describe("staff report sorting and pages", () => {
+  const reports = [
+    report("a", "Consolidated", { submittedAt: "2026-11-03T09:00:00+08:00" }),
+    report("b", "Pending Review", { submittedAt: "2026-11-13T10:00:00+08:00" }),
+    report("c", "Ready to Consolidate", { submittedAt: "2026-11-08T08:00:00+08:00" }),
+  ];
+  const rows = staffReportRows(enterprises, reports, october, afterDue);
+  const names = (sort: TableSort<StaffReportSortKey>) => sortRows(rows, STAFF_REPORT_SORT, sort).map((row) => row.name);
+
+  it("opens sorted by Submission, which keeps the default order (Missing first, then by review, then by name)", () => {
+    expect(DEFAULT_STAFF_REPORT_SORT).toEqual({ key: "submission", direction: "ascending" });
+    expect(names(DEFAULT_STAFF_REPORT_SORT)).toEqual(rows.map((row) => row.name));
+    expect(names(DEFAULT_STAFF_REPORT_SORT)).toEqual(["Daisy Resort", "Echo Mall", "Balon ni Lolo", "City Plaza", "Acacia Park"]);
+  });
+
+  it("sorts the statuses in their working order, not A to Z", () => {
+    expect(names({ key: "submission", direction: "descending" })).toEqual(["Balon ni Lolo", "City Plaza", "Acacia Park", "Daisy Resort", "Echo Mall"]);
+    expect(names({ key: "review", direction: "ascending" })).toEqual(["Daisy Resort", "Echo Mall", "Balon ni Lolo", "City Plaza", "Acacia Park"]);
+    expect(names({ key: "review", direction: "descending" })).toEqual(["Acacia Park", "City Plaza", "Balon ni Lolo", "Daisy Resort", "Echo Mall"]);
+  });
+
+  it("sorts Sent by the time the report arrived, newest first on the first click, with nothing sent last", () => {
+    expect(STAFF_REPORT_FIRST_DIRECTIONS.sent).toBe("descending");
+    expect(names({ key: "sent", direction: "descending" })).toEqual(["Balon ni Lolo", "City Plaza", "Acacia Park", "Daisy Resort", "Echo Mall"]);
+    expect(names({ key: "sent", direction: "ascending" })).toEqual(["Acacia Park", "City Plaza", "Balon ni Lolo", "Daisy Resort", "Echo Mall"]);
+  });
+
+  it("sorts names and report IDs alphabetically, with no report last", () => {
+    expect(names({ key: "enterprise", direction: "ascending" })).toEqual(["Acacia Park", "Balon ni Lolo", "City Plaza", "Daisy Resort", "Echo Mall"]);
+    expect(names({ key: "enterprise", direction: "descending" })).toEqual(["Echo Mall", "Daisy Resort", "City Plaza", "Balon ni Lolo", "Acacia Park"]);
+    expect(names({ key: "report", direction: "descending" })).toEqual(["City Plaza", "Balon ni Lolo", "Acacia Park", "Daisy Resort", "Echo Mall"]);
+  });
+
+  it("reads the order from the address, Submission by default", () => {
+    expect(parseTableSort(new URLSearchParams(""), STAFF_REPORT_SORT_KEYS, DEFAULT_STAFF_REPORT_SORT, STAFF_REPORT_FIRST_DIRECTIONS)).toEqual(DEFAULT_STAFF_REPORT_SORT);
+    expect(parseTableSort(new URLSearchParams("sort=sent"), STAFF_REPORT_SORT_KEYS, DEFAULT_STAFF_REPORT_SORT, STAFF_REPORT_FIRST_DIRECTIONS)).toEqual({ key: "sent", direction: "descending" });
+  });
+
+  it("says which enterprises the page shows, and that they match the filters when filtered", () => {
+    const many = Array.from({ length: 12 }, (_, index) => index);
+    expect(staffReportsSummary(pageOf(many, 2), false)).toBe("Showing 6–10 of 12 enterprises");
+    expect(staffReportsSummary(pageOf(many.slice(0, 3), 1), false)).toBe("Showing 3 enterprises");
+    expect(staffReportsSummary(pageOf(many.slice(0, 1), 1), true)).toBe("Showing 1 matching enterprise");
+    expect(staffReportsSummary(pageOf(many.slice(0, 8), 2), true)).toBe("Showing 6–8 of 8 matching enterprises");
   });
 });
 

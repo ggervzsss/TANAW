@@ -2,20 +2,46 @@ import { Building2, ChevronRight, Plus } from "lucide-react";
 import { AnimatePresence } from "motion/react";
 import { useMemo, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Alert, Button, EmptyState, PortalPageHeader, SearchField, Select, Skeleton, cn, openRowFromClick } from "@/shared/ui-kit";
+import {
+  Alert,
+  Button,
+  DEFAULT_PAGE_SIZE,
+  EmptyState,
+  Pagination,
+  PortalPageHeader,
+  SearchField,
+  Select,
+  Skeleton,
+  SortButton,
+  TableSortControl,
+  ariaSortFor,
+  cn,
+  nextSort,
+  openRowFromClick,
+  pageOf,
+  pageSummary,
+  sortRows,
+  type TableSort,
+} from "@/shared/ui-kit";
+import { useMediaQuery } from "@/shared/ui-kit/lib/media";
 import { RegisterEnterpriseDialog } from "../components/RegisterEnterpriseDialog";
 import { StateText } from "../components/StateText";
 import { toneText } from "../components/tones";
 import { useResendInvitation } from "../hooks/useEnterpriseActions";
 import { useDisplayFormats, useEnterpriseRows } from "../hooks/useEnterpriseRows";
 import {
+  ENTERPRISE_SORT_ACCESSORS,
+  ENTERPRISE_SORT_COLUMNS,
   STATUS_FILTERS,
   accountCell,
   appCell,
   appsNote,
   cameraCell,
   camerasNote,
+  enterpriseSortParams,
   filterRows,
+  parseEnterpriseSort,
+  parsePageParam,
   parseStatusFilter,
   placeLine,
   registeredNote,
@@ -25,6 +51,7 @@ import {
   type DisplayFormats,
   type EnterpriseFigures,
   type EnterpriseRow,
+  type EnterpriseSortKey,
   type StatusFilter,
 } from "../model/enterprises";
 import { manageEnterprisePath } from "../model/paths";
@@ -35,19 +62,27 @@ const filterLabel = "mb-2 block text-(length:--tanaw-fs-meta,0.875rem) font-semi
 /*
  * IT Enterprises (/it/enterprises): every enterprise account with its sign-in state, desktop app and
  * cameras. ?show=attention|pending picks the Account Status filter (All when absent or unknown, so
- * an old ?show=sending link shows every enterprise), ?q= searches, and ?register=1 opens the
- * Register enterprise dialog.
+ * an old ?show=sending link shows every enterprise), ?q= searches, ?sort= and ?dir= pick the column
+ * order (A to Z by name when absent), ?page= the page of five, and ?register=1 opens the Register
+ * enterprise dialog. A new search or filter goes back to the first page.
  */
 export function ITEnterprisesPage() {
   const [params, setParams] = useSearchParams();
   const status = parseStatusFilter(params.get("show"));
   const query = params.get("q") ?? "";
+  const sortParam = params.get("sort");
+  const dirParam = params.get("dir");
+  const requestedPage = parsePageParam(params.get("page"));
   const registerOpen = params.get("register") === "1";
   const formats = useDisplayFormats();
   const { rows, isLoading, isError, healthFailed, refetch } = useEnterpriseRows();
 
   const figures = useMemo(() => summarizeEnterprises(rows), [rows]);
   const visible = useMemo(() => filterRows(rows, status, query), [rows, status, query]);
+  // The whole filtered list is sorted before it is split into pages, so the order holds across pages.
+  const sort = useMemo(() => parseEnterpriseSort(sortParam, dirParam), [sortParam, dirParam]);
+  const sorted = useMemo(() => sortRows(visible, ENTERPRISE_SORT_ACCESSORS, sort), [visible, sort]);
+  const current = useMemo(() => pageOf(sorted, requestedPage), [sorted, requestedPage]);
   // Each option shows how many enterprises it holds once they have loaded.
   const statusOptions = useMemo(() => {
     const counts = statusCounts(rows);
@@ -68,7 +103,9 @@ export function ITEnterprisesPage() {
       { replace: true },
     );
   };
-  const showStatus = (key: StatusFilter) => setParam({ show: key === "all" ? null : key });
+  const showStatus = (key: StatusFilter) => setParam({ show: key === "all" ? null : key, page: null });
+  const changeSort = (next: TableSort<EnterpriseSortKey>) => setParam({ ...enterpriseSortParams(next), page: null });
+  const showPage = (value: number) => setParam({ page: value > 1 ? String(value) : null });
 
   return (
     <div className="it-enterprises w-full">
@@ -96,7 +133,7 @@ export function ITEnterprisesPage() {
         </Alert>
       ) : (
         <>
-          <Figures isLoading={isLoading} figures={figures} onShowAttention={() => setParam({ show: "attention", q: null })} />
+          <Figures isLoading={isLoading} figures={figures} onShowAttention={() => setParam({ show: "attention", q: null, page: null })} />
 
           {healthFailed && (
             <p role="status" className="mt-4 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-warn-ink)">
@@ -104,13 +141,22 @@ export function ITEnterprisesPage() {
             </p>
           )}
 
-          {/* Search and Account Status share one row; phones stack them full width. */}
+          {/*
+           * Search and Account Status share one row; phones stack them full width. Below 1280px the
+           * column headers are hidden with the stacked rows, so Sort by joins the row there.
+           */}
           <div className="mt-6 flex flex-wrap items-end gap-x-4 gap-y-4">
             <div className="min-w-0 flex-[1_1_20rem] max-sm:basis-full sm:max-w-96">
               <label htmlFor="it-enterprise-search" className={filterLabel}>
                 Search
               </label>
-              <SearchField id="it-enterprise-search" value={query} onChange={(value) => setParam({ q: value || null })} placeholder="Enterprise, barangay or owner email" label="Search enterprises" />
+              <SearchField
+                id="it-enterprise-search"
+                value={query}
+                onChange={(value) => setParam({ q: value || null, page: null })}
+                placeholder="Enterprise, barangay or owner email"
+                label="Search enterprises"
+              />
             </div>
             <div className="w-56 min-w-0 max-sm:w-full">
               <span aria-hidden="true" className={filterLabel}>
@@ -118,16 +164,20 @@ export function ITEnterprisesPage() {
               </span>
               <Select ariaLabel="Account Status" value={status} onChange={(value) => showStatus(parseStatusFilter(value))} options={statusOptions} />
             </div>
+            <TableSortControl columns={ENTERPRISE_SORT_COLUMNS} sort={sort} onChange={changeSort} className="w-64 min-w-0 max-sm:w-full xl:hidden" />
           </div>
 
+          {/* The page controls announce the count while there are rows; this line covers loading and no matches. */}
           <p role="status" className="sr-only">
-            {isLoading ? "Loading enterprises" : `Showing ${visible.length} of ${rows.length} enterprises`}
+            {isLoading ? "Loading enterprises" : visible.length === 0 ? `Showing 0 of ${rows.length} enterprises` : ""}
           </p>
 
           <EnterpriseTable
-            rows={visible}
+            rows={current.rows}
             isLoading={isLoading}
             formats={formats}
+            sort={sort}
+            onSort={(key) => changeSort(nextSort(sort, key))}
             empty={
               rows.length === 0 ? (
                 <EmptyState
@@ -146,7 +196,7 @@ export function ITEnterprisesPage() {
                   title="No enterprises match."
                   description="Check the spelling, or show all enterprises."
                   action={
-                    <Button size="sm" variant="secondary" onClick={() => setParam({ show: null, q: null })}>
+                    <Button size="sm" variant="secondary" onClick={() => setParam({ show: null, q: null, page: null })}>
                       Show all enterprises
                     </Button>
                   }
@@ -154,6 +204,10 @@ export function ITEnterprisesPage() {
               )
             }
           />
+
+          {!isLoading && current.total > 0 && (
+            <Pagination page={current.page} pageCount={current.pageCount} onChange={showPage} summary={pageSummary(current, ["enterprise", "enterprises"])} ariaLabel="Enterprise pages" />
+          )}
         </>
       )}
 
@@ -219,27 +273,42 @@ function Figures({ isLoading, figures, onShowAttention }: { isLoading: boolean; 
   );
 }
 
-function EnterpriseTable({ rows, isLoading, formats, empty }: { rows: EnterpriseRow[]; isLoading: boolean; formats: DisplayFormats; empty: ReactNode }) {
+type EnterpriseTableProps = {
+  rows: EnterpriseRow[];
+  isLoading: boolean;
+  formats: DisplayFormats;
+  sort: TableSort<EnterpriseSortKey>;
+  onSort: (key: EnterpriseSortKey) => void;
+  empty: ReactNode;
+};
+
+function EnterpriseTable({ rows, isLoading, formats, sort, onSort, empty }: EnterpriseTableProps) {
   const head = "px-4 py-3 text-(length:--tanaw-fs-caption,0.8125rem) leading-5 font-semibold tracking-label text-(--tanaw-label) uppercase";
+  // Below 1280px the header row is hidden with the stacked rows and Sort by takes over, so the header
+  // keeps its column names for screen readers but drops its buttons, which nobody could see to press.
+  const headersShown = useMediaQuery("(width >= 80rem)");
+  const sortable = (key: EnterpriseSortKey, label: string, className: string) => (
+    <th scope="col" aria-sort={ariaSortFor(sort, key)} className={cn(head, className)}>
+      {headersShown ? (
+        <SortButton sortKey={key} sort={sort} onSort={onSort}>
+          {label}
+        </SortButton>
+      ) : (
+        label
+      )}
+    </th>
+  );
   return (
     // Below 1280px the rows stack into records (itEnterprises.css), so nothing scrolls sideways.
-    <div className="relative mt-4 overflow-x-auto max-xl:overflow-visible">
+    <div className="relative mt-4 overflow-x-auto overscroll-x-contain max-xl:overflow-visible">
       <table className="ite-table w-full min-w-245 border-separate border-spacing-0 text-left text-(length:--tanaw-fs-body,1rem)">
         <caption className="sr-only">Enterprises with their account, desktop app and cameras</caption>
         <thead>
           <tr>
-            <th scope="col" className={cn(head, "w-[28%] pl-3")}>
-              Enterprise
-            </th>
-            <th scope="col" className={cn(head, "w-[21%]")}>
-              Account
-            </th>
-            <th scope="col" className={cn(head, "w-[22%]")}>
-              Desktop app
-            </th>
-            <th scope="col" className={cn(head, "w-[16%]")}>
-              Cameras
-            </th>
+            {sortable("enterprise", "Enterprise", "w-[28%] pl-3")}
+            {sortable("account", "Account", "w-[21%]")}
+            {sortable("app", "Desktop app", "w-[22%]")}
+            {sortable("cameras", "Cameras", "w-[16%]")}
             <th scope="col" className={cn(head, "pr-3 text-right")}>
               <span className="sr-only">Actions</span>
             </th>
@@ -247,7 +316,7 @@ function EnterpriseTable({ rows, isLoading, formats, empty }: { rows: Enterprise
         </thead>
         <tbody>
           {isLoading
-            ? Array.from({ length: 5 }, (_, index) => (
+            ? Array.from({ length: DEFAULT_PAGE_SIZE }, (_, index) => (
                 <tr key={index} className="align-top">
                   {Array.from({ length: 4 }, (__, cellIndex) => (
                     <td key={cellIndex} className={cn("px-4 py-4", cellIndex === 0 && "pl-3")}>

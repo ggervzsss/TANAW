@@ -640,6 +640,8 @@ button > :is(.lucide-eye, .lucide-eye-off, .lucide-sun, .lucide-moon) {
  */
 .tanaw-picker-panel {
   background-image: linear-gradient(180deg, color-mix(in srgb, var(--tanaw-wash) 78%, transparent) 0, transparent 8.5rem);
+  /* A panel that scrolls (a short window) keeps the wheel to itself at its ends. */
+  overscroll-behavior: contain;
 }
 
 .dark .tanaw-picker-panel {

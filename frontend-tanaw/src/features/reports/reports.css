@@ -249,6 +249,35 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
     white-space: nowrap;
   }
 
+  /*
+   * The column names stay for screen readers. Their sort buttons can still take keyboard focus, so a
+   * keyboard that reaches them brings the names into view as one wrapping line over the rows ("Sort by"
+   * above the table is the phone's own control).
+   */
+  .tanaw-staff-table--stack thead:focus-within {
+    position: static;
+    display: block;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
+  }
+
+  .tanaw-staff-table--stack thead:focus-within tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    padding: 8px 8px 10px;
+    border-bottom: 1px solid var(--tanaw-border-soft);
+  }
+
+  .tanaw-staff-table--stack thead:focus-within th {
+    display: block;
+    padding: 4px 0;
+    border: 0;
+  }
+
   .tanaw-staff-table--stack tbody tr {
     display: flex;
     flex-wrap: wrap;

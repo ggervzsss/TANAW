@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import { Skeleton } from "@/shared/ui-kit";
 import { formatCount, type Trend } from "../model/enterpriseTrend";
-import { loadTrendChartPlot } from "./trendChartPlot";
+import { loadTrendChartPlot } from "./loadTrendChartPlot";
 
 const TrendChartPlot = lazy(() => loadTrendChartPlot().then((module) => ({ default: module.TrendChartPlot })));
 

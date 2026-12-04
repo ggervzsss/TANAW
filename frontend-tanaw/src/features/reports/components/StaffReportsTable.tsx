@@ -1,11 +1,15 @@
 import { BellRing, Check, ChevronRight } from "lucide-react";
-import { Button, StatusPill, openRowFromClick } from "@/shared/ui-kit";
+import { Button, StatusPill, nextSort, openRowFromClick, type TableSort } from "@/shared/ui-kit";
 import { reviewTone, submissionTone } from "../model/reportStatuses";
-import { reminderButton, type StaffReportRow } from "../model/staffReports";
+import { reminderButton, STAFF_REPORT_FIRST_DIRECTIONS, type StaffReportRow, type StaffReportSortKey } from "../model/staffReports";
+import { SortableHeader } from "./SortableHeader";
 import "../reports.css";
 
 type StaffReportsTableProps = {
+  /** The page of rows to show, already sorted and paged. */
   rows: readonly StaffReportRow[];
+  sort: TableSort<StaffReportSortKey>;
+  onSort: (sort: TableSort<StaffReportSortKey>) => void;
   emptyMessage: string;
   remindingId: string | null;
   wasReminded: (row: StaffReportRow) => boolean;
@@ -15,24 +19,31 @@ type StaffReportsTableProps = {
 
 /**
  * One row per enterprise for the month. A row with a report opens it when clicked anywhere; a row
- * without one offers its reminder.
+ * without one offers its reminder. Every column but the action sorts the whole list, not just this page.
  */
-export function StaffReportsTable({ rows, emptyMessage, remindingId, wasReminded, onOpen, onRemind }: StaffReportsTableProps) {
+export function StaffReportsTable({ rows, sort, onSort, emptyMessage, remindingId, wasReminded, onOpen, onRemind }: StaffReportsTableProps) {
+  const sortBy = (key: StaffReportSortKey) => onSort(nextSort(sort, key, STAFF_REPORT_FIRST_DIRECTIONS[key]));
   return (
     <>
-      <div className="tanaw-staff-rise overflow-x-auto">
+      <div className="tanaw-staff-rise overflow-x-auto overscroll-x-contain">
         <table className="tanaw-staff-table tanaw-staff-table--stack">
           <thead>
             <tr>
-              <th scope="col">Enterprise</th>
-              <th scope="col" className="tanaw-hide-sm tanaw-hide-md">
+              <SortableHeader sortKey="enterprise" sort={sort} onSort={sortBy}>
+                Enterprise
+              </SortableHeader>
+              <SortableHeader sortKey="report" sort={sort} onSort={sortBy} className="tanaw-hide-sm tanaw-hide-md">
                 Report ID
-              </th>
-              <th scope="col" className="tanaw-hide-sm">
+              </SortableHeader>
+              <SortableHeader sortKey="sent" sort={sort} onSort={sortBy} className="tanaw-hide-sm">
                 Sent
-              </th>
-              <th scope="col">Submission</th>
-              <th scope="col">Staff review</th>
+              </SortableHeader>
+              <SortableHeader sortKey="submission" sort={sort} onSort={sortBy}>
+                Submission
+              </SortableHeader>
+              <SortableHeader sortKey="review" sort={sort} onSort={sortBy}>
+                Staff review
+              </SortableHeader>
               <th scope="col">
                 <span className="sr-only">Action</span>
               </th>

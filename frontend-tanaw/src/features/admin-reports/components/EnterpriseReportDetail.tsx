@@ -1,9 +1,21 @@
 import { useMemo, useState } from "react";
 import { MONTH_NAMES, submissionTone } from "@/features/reports/model/reportStatuses";
-import { PortalPageHeader, Skeleton, StatusPill, cn } from "@/shared/ui-kit";
+import { DEFAULT_PAGE_SIZE, PortalPageHeader, Skeleton, StatusPill, cn, nextSort, pageOf, sortRows, type TableSort } from "@/shared/ui-kit";
 import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
 import type { FinalReport, SystemLog } from "@/shared/types";
-import { buildMonthEntry, historyMonths, historyYears, needsAllMonths, summarizeYear, type EnterpriseReportProfile, type ReportIndex } from "../model/enterpriseReports";
+import {
+  HISTORY_DEFAULT_SORT,
+  HISTORY_SORT_ACCESSORS,
+  HISTORY_SORT_FIRST,
+  buildMonthEntry,
+  historyMonths,
+  historyPageOf,
+  historyYears,
+  summarizeYear,
+  type EnterpriseReportProfile,
+  type HistorySortKey,
+  type ReportIndex,
+} from "../model/enterpriseReports";
 import { monthKeyId, type MonthKey } from "../model/reportMonths";
 import { ReportHistory } from "./ReportHistory";
 
@@ -151,7 +163,8 @@ type EnterpriseReportHistoryProps = Pick<EnterpriseReportDetailProps, "profile" 
 
 /**
  * The report history for the viewed month's year. It opens once every month's reports are in, since
- * its years and its opened month come from the enterprise's first month, chosen once.
+ * its years and its opened month come from the enterprise's first month, chosen once. It opens newest
+ * month first on the page that holds the viewed month, so a month opened from a link is in view.
  */
 function EnterpriseReportHistory({ profile, viewedMonth, reportIndex, reviewers, logs, finalReports, today, reviewersLoading }: EnterpriseReportHistoryProps) {
   const { reportDueDay } = useSystemDisplayPreferences();
@@ -167,26 +180,41 @@ function EnterpriseReportHistory({ profile, viewedMonth, reportIndex, reviewers,
     const key = monthKeyId(viewedMonth);
     return months.some((month) => monthKeyId(month) === key) ? key : null;
   });
-  const [showAll, setShowAll] = useState(() => needsAllMonths(months, viewedMonth));
+
+  // The whole year is sorted, then split into pages of five. Sorting starts again on the first page.
+  const [sort, setSort] = useState<TableSort<HistorySortKey>>(HISTORY_DEFAULT_SORT);
+  const sorted = useMemo(() => sortRows(entries, HISTORY_SORT_ACCESSORS, sort), [entries, sort]);
+  const [page, setPage] = useState(() => historyPageOf(sorted, expandedKey));
+  // Another year starts on the page that holds its open month, or its first page.
+  const [pagedYear, setPagedYear] = useState(year);
+  if (pagedYear !== year) {
+    setPagedYear(year);
+    setPage(historyPageOf(sorted, expandedKey));
+  }
+  const shown = pageOf(sorted, page, DEFAULT_PAGE_SIZE);
 
   return (
     <ReportHistory
       year={year}
       summary={summary}
-      entries={entries}
+      page={shown}
+      sort={sort}
+      onSort={(key) => {
+        setSort((previous) => nextSort(previous, key, HISTORY_SORT_FIRST[key]));
+        setPage(1);
+      }}
+      onPageChange={setPage}
       expandedKey={expandedKey}
-      showAll={showAll}
       enterpriseName={profile.name}
       logs={logs}
       finalReports={finalReports}
       reviewersLoading={reviewersLoading}
       onToggleMonth={(key) => setExpandedKey((current) => (current === key ? null : key))}
-      onToggleShowAll={() => setShowAll((current) => !current)}
     />
   );
 }
 
-/** The report history's shape while every month's reports load: the heading, the three figures, then month rows. */
+/** The report history's shape while every month's reports load: the heading, the three figures, then a page of month rows. */
 function ReportHistorySkeleton() {
   return (
     <section role="status" aria-label="Loading report history" className="mt-2 border-t border-(--tanaw-border-soft) pt-6">
@@ -206,7 +234,7 @@ function ReportHistorySkeleton() {
         ))}
       </div>
       <div aria-hidden="true" className="mt-5 border-t border-(--tanaw-border-soft)">
-        {[0, 1, 2, 3, 4, 5].map((index) => (
+        {Array.from({ length: DEFAULT_PAGE_SIZE }, (_, index) => (
           <div key={index} className="flex items-center gap-6 border-b border-(--tanaw-border-soft) px-3 py-3.5">
             <Skeleton className="h-4 w-28" />
             <Skeleton className="h-3.5 w-16 max-sm:hidden" />

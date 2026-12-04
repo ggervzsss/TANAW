@@ -1,18 +1,23 @@
 import { compareNewestFirst, philippineDayKey, requestPlace } from "@/features/alerts-monitor/model";
 import type { EnterpriseHealth } from "@/shared/services/enterpriseHealth";
 import { REQUEST_GROUPS, type AccountChange, type Request, type RequestDetail, type RequestGroup } from "@/shared/services/requests";
+import { DEFAULT_PAGE_SIZE, type SortAccessors, type SortDirection, type TableSort } from "@/shared/ui-kit/lib/tableView";
 import { formatPhilippineDateAndTime, formatPhilippineTime, type SystemDateFormat, type SystemTimeFormat } from "@/shared/utils/dateTime";
 
 /*
  * IT Requests (`/it/requests`): help and approval requests from enterprises and the sign-in page.
  * Only IT changes a request's status; the Admin can add notes. An open request nobody in IT has
- * started on is "not picked up". The filters and the selected request live in the address.
+ * started on is "not picked up". The filters, the table's order and page, and the selected request
+ * live in the address.
  */
 
 export const REQUEST_PARAM = "request";
 export const SEARCH_PARAM = "q";
 export const TYPE_PARAM = "type";
 export const STATUS_PARAM = "status";
+export const SORT_PARAM = "sort";
+export const DIRECTION_PARAM = "dir";
+export const PAGE_PARAM = "page";
 /** The retired Handled by filter. Old addresses with it still load; it is ignored and dropped. */
 export const RETIRED_OWNER_PARAM = "owner";
 
@@ -63,7 +68,11 @@ export function parseFilters(params: URLSearchParams): ItRequestFilters {
   };
 }
 
-/** The address with these filters, keeping other parameters (such as the selected request). Defaults and retired filters are left out. */
+/**
+ * The address with these filters, keeping other parameters (such as the selected request and the
+ * table's order). Defaults and retired filters are left out, and the page is dropped: a new search
+ * or filter starts again at the first page.
+ */
 export function filtersToParams(filters: ItRequestFilters, current: URLSearchParams) {
   const next = new URLSearchParams(current);
   const set = (key: string, value: string, fallback: string) => (value && value !== fallback ? next.set(key, value) : next.delete(key));
@@ -71,6 +80,7 @@ export function filtersToParams(filters: ItRequestFilters, current: URLSearchPar
   set(TYPE_PARAM, typeSlug(filters.type), "all");
   set(STATUS_PARAM, filters.status, defaultFilters.status);
   next.delete(RETIRED_OWNER_PARAM);
+  next.delete(PAGE_PARAM);
   return next;
 }
 
@@ -148,6 +158,92 @@ export function filterItRequests(requests: readonly Request[], filters: ItReques
   return requests
     .filter((request) => (filters.type === "all" || request.group === filters.type) && matchesStatus(request, filters.status) && matchesQuery(request, filters.query))
     .sort(compareOpenThenNewest);
+}
+
+// The table's order and pages
+
+/** The columns the table sorts by: the request's title, the place, when it arrived, its status and its reference number. */
+export type RequestSortKey = "title" | "place" | "received" | "status" | "code";
+
+/** The sortable columns as [key, column name], in table order. Sort by on phones lists them too. */
+export const requestSortColumns: ReadonlyArray<readonly [RequestSortKey, string]> = [
+  ["title", "Request"],
+  ["place", "Place"],
+  ["received", "Received"],
+  ["status", "Status"],
+  ["code", "Reference"],
+];
+
+/** Received starts newest first; the other columns start from A, the lowest number or Not picked up. */
+export const requestSortFirstDirections: Partial<Record<RequestSortKey, SortDirection>> = { received: "descending" };
+
+/** Statuses sort the way the product lists them: the open ones first, then the closed ones. */
+const stateRank: Record<RequestState, number> = { "not-picked-up": 0, "in-progress": 1, resolved: 2, approved: 3 };
+
+export const requestSortAccessors: SortAccessors<Request, RequestSortKey> = {
+  title: (request) => request.title,
+  place: (request) => requestPlace(request),
+  received: (request) => Date.parse(request.createdAt),
+  status: (request) => stateRank[requestState(request)],
+  code: (request) => request.code,
+};
+
+const directionSlugs: Record<SortDirection, string> = { ascending: "asc", descending: "desc" };
+
+/**
+ * The order the table opens in when the address names none. The requests arrive open first, then
+ * newest first. Under one status every listed request is open, or every one is closed, so that is
+ * simply newest first and the Received column says so. Under All statuses no one column matches it.
+ */
+export function defaultRequestSort(filters: Pick<ItRequestFilters, "status">): TableSort<RequestSortKey> | null {
+  return filters.status === "all" ? null : { key: "received", direction: "descending" };
+}
+
+/** The order the address names (`?sort=received&dir=asc`), or null when it names none or an unknown column. */
+export function parseSort(params: URLSearchParams): TableSort<RequestSortKey> | null {
+  const name = params.get(SORT_PARAM);
+  const key = requestSortColumns.find(([column]) => column === name)?.[0];
+  if (!key) return null;
+  const direction = params.get(DIRECTION_PARAM);
+  return { key, direction: direction === "asc" ? "ascending" : direction === "desc" ? "descending" : (requestSortFirstDirections[key] ?? "ascending") };
+}
+
+/** The address with this order, keeping the filters and the open request. A new order starts again at the first page. */
+export function sortToParams(sort: TableSort<RequestSortKey>, current: URLSearchParams) {
+  const next = new URLSearchParams(current);
+  next.set(SORT_PARAM, sort.key);
+  next.set(DIRECTION_PARAM, directionSlugs[sort.direction]);
+  next.delete(PAGE_PARAM);
+  return next;
+}
+
+/** The address without a chosen sort, so the list goes back to its own order (open first, then newest). */
+export function clearSortParams(current: URLSearchParams) {
+  const next = new URLSearchParams(current);
+  next.delete(SORT_PARAM);
+  next.delete(DIRECTION_PARAM);
+  next.delete(PAGE_PARAM);
+  return next;
+}
+
+/** The page the address names: a whole number from 2 up, or else the first page. */
+export function parsePage(params: URLSearchParams) {
+  const page = Number(params.get(PAGE_PARAM));
+  return Number.isInteger(page) && page > 1 ? page : 1;
+}
+
+/** The address showing this page. The first page leaves the parameter out. */
+export function pageToParams(page: number, current: URLSearchParams) {
+  const next = new URLSearchParams(current);
+  if (page > 1) next.set(PAGE_PARAM, String(Math.floor(page)));
+  else next.delete(PAGE_PARAM);
+  return next;
+}
+
+/** The page of the sorted table that holds this request, or null when the table does not list it. */
+export function pageHolding(rows: readonly Pick<Request, "id">[], id: string, pageSize: number = DEFAULT_PAGE_SIZE) {
+  const index = rows.findIndex((request) => request.id === id);
+  return index < 0 ? null : Math.floor(index / Math.max(1, pageSize)) + 1;
 }
 
 /** The selected request from `?request=` (ID or reference number). */

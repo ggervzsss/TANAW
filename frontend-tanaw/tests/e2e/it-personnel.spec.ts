@@ -190,6 +190,8 @@ const row = (page: Page, name: string) =>
   table(page)
     .getByRole("row")
     .filter({ has: page.getByRole("rowheader", { name: new RegExp(name) }) });
+const pager = (page: Page) => page.getByRole("navigation", { name: "Personnel pages" });
+const header = (page: Page, name: string) => table(page).getByRole("columnheader", { name, exact: true });
 
 test.describe("IT LGU Personnel", () => {
   test.use({ viewport: { width: 1440, height: 1000 } });
@@ -225,14 +227,27 @@ test.describe("IT LGU Personnel", () => {
     await page.keyboard.press("Escape");
     await expect(roles).toBeHidden();
 
+    // Five people fit one page, in the order the accounts arrive (newest first), with no column marked.
+    await expect(pager(page).getByRole("status")).toHaveText("Showing 5 people");
+    await expect(pager(page)).toContainText("Page 1 of 1");
+    await expect(header(page, "Person")).not.toHaveAttribute("aria-sort");
+
+    // Paolo, the sixth account, is on the second page of five.
     await page.getByRole("checkbox", { name: "Show deactivated accounts" }).check();
     await expect(role).toContainText("6");
+    await expect(pager(page).getByRole("status")).toHaveText("Showing 1–5 of 6 people");
+    await expect(row(page, "Paolo Santos")).toHaveCount(0);
+    await pager(page).getByRole("button", { name: "Next" }).click();
+    await expect(pager(page)).toContainText("Page 2 of 2");
+    await expect(table(page).getByRole("rowheader")).toHaveCount(1);
     await expect(row(page, "Paolo Santos")).toContainText("Turned off Oct 31, 2026 by Carlo Mendoza");
     await expect(row(page, "Paolo Santos").getByRole("button", { name: "Activate Paolo Santos" })).toBeVisible();
 
+    // A new role filter starts again at the first page.
     await role.click();
     await roles.getByRole("option", { name: /^IT/ }).click();
     await expect(role).toContainText("IT");
+    await expect(pager(page)).toContainText("Page 1 of 1");
     await expect(table(page).getByRole("rowheader")).toHaveCount(2);
     await role.click();
     await roles.getByRole("option", { name: /^All/ }).click();
@@ -288,7 +303,50 @@ test.describe("IT LGU Personnel", () => {
       phone: "+639171234567",
       role: "it",
     });
+    // The mock lists the new person last, the sixth account, so the list turns to the page that holds them.
+    await expect(pager(page).getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
     await expect(row(page, "Rosa M Villanueva")).toContainText("Send invitation again");
+  });
+
+  test("sorts the whole list by a column header and pages through it", async ({ page }) => {
+    await openPersonnel(page);
+    await page.getByRole("checkbox", { name: "Show deactivated accounts" }).check();
+    const names = table(page).getByRole("rowheader");
+    await expect(names).toHaveCount(5);
+
+    await header(page, "Person").getByRole("button").click();
+    await expect(header(page, "Person")).toHaveAttribute("aria-sort", "ascending");
+    await expect(names).toHaveText([/^Ana Reyes/, /^Carlo Mendoza/, /^Grace Bautista/, /^Lea Admin/, /^Mark Dela Cruz/]);
+    await header(page, "Person").getByRole("button").click();
+    await expect(header(page, "Person")).toHaveAttribute("aria-sort", "descending");
+    await expect(names).toHaveText([/^Paolo Santos/, /^Mark Dela Cruz/, /^Lea Admin/, /^Grace Bautista/, /^Carlo Mendoza/]);
+
+    // Last signed in starts with the most recent sign-in; people who never signed in come last.
+    await header(page, "Last signed in").getByRole("button").click();
+    await expect(header(page, "Last signed in")).toHaveAttribute("aria-sort", "descending");
+    await expect(header(page, "Person")).not.toHaveAttribute("aria-sort");
+    await expect(names).toHaveText([/^Ana Reyes/, /^Carlo Mendoza/, /^Mark Dela Cruz/, /^Paolo Santos/, /^Lea Admin/]);
+    await pager(page).getByRole("button", { name: "Page 2" }).click();
+    await expect(pager(page).getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+    await expect(names).toHaveText([/^Grace Bautista/]);
+
+    // Access sorts active, invited, then deactivated, and a new sort starts at the first page.
+    await header(page, "Access").getByRole("button").click();
+    await expect(header(page, "Access")).toHaveAttribute("aria-sort", "ascending");
+    await expect(pager(page).getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
+    await expect(names).toHaveText([/^Ana Reyes/, /^Carlo Mendoza/, /^Lea Admin/, /^Mark Dela Cruz/, /^Grace Bautista/]);
+
+    // Role sorts Admin, IT, then Staff.
+    await header(page, "Role").getByRole("button").click();
+    await expect(names).toHaveText([/^Lea Admin/, /^Ana Reyes/, /^Carlo Mendoza/, /^Mark Dela Cruz/, /^Grace Bautista/]);
+
+    // A search keeps the sort and goes back to the first page.
+    await pager(page).getByRole("button", { name: "Page 2" }).click();
+    await expect(names).toHaveText([/^Paolo Santos/]);
+    await page.getByRole("searchbox", { name: "Search" }).fill("lgu.example");
+    await expect(pager(page).getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
+    await expect(header(page, "Role")).toHaveAttribute("aria-sort", "ascending");
+    await expect(names.first()).toHaveText(/^Lea Admin/);
   });
 
   test("edits a person after reviewing the changes", async ({ page }) => {
@@ -371,6 +429,25 @@ test.describe("IT LGU Personnel on a phone", () => {
     const list = page.getByRole("list", { name: "LGU personnel" });
     await expect(list.getByRole("listitem")).toHaveCount(5);
     await expect(list.getByRole("button", { name: "Deactivate Mark Dela Cruz" })).toBeVisible();
+    await expect(pager(page)).toContainText("Page 1 of 1");
+
+    // The column headers are not shown here, so Sort by orders the records.
+    const sortBy = page.getByRole("combobox", { name: "Sort by" });
+    await expect(sortBy).toContainText("Recently added");
+    await sortBy.click();
+    await page.getByRole("listbox", { name: "Sort by" }).getByRole("option", { name: "Person" }).click();
+    await expect(list.getByRole("listitem").first()).toContainText("Ana Reyes");
+    await page.getByRole("button", { name: "Person, ascending. Reverse the order" }).click();
+    await expect(list.getByRole("listitem").first()).toContainText("Mark Dela Cruz");
+
+    // With the deactivated account the records run to a second page, still Z to A.
+    await page.getByRole("checkbox", { name: "Show deactivated accounts" }).check();
+    await expect(pager(page)).toContainText("Page 1 of 2");
+    await expect(list.getByRole("listitem").first()).toContainText("Paolo Santos");
+    await pager(page).getByRole("button", { name: "Next" }).click();
+    await expect(list.getByRole("listitem")).toHaveCount(1);
+    await expect(list.getByRole("listitem")).toContainText("Ana Reyes");
+
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });

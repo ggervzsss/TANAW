@@ -805,7 +805,10 @@ export const itArticles: HelpArticle[] = [
             text: "Choose a type: All, Sign-in and security, Requests, Accounts, Enterprises or System.",
             result: "Only that type stays. System holds monitoring, settings, maintenance and reports.",
           },
-          { text: "Select Show more at the foot of the list to see older entries.", result: "25 more entries load each time." },
+          {
+            text: "Use Previous, Next or a page number under the list to see older entries.",
+            result: "Five entries show on each page. Select a column name, such as When or Type, to sort the whole list by it.",
+          },
         ],
       },
       {
