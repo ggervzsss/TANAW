@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, MailWarning } from "lucide-react";
 import { Button, DEFAULT_PAGE_SIZE, Skeleton, SortButton, ariaSortFor, cn, openRowFromClick, type TableSort } from "@/shared/ui-kit";
 import type { AccessSummary, PersonnelAccess, PersonnelAccount, PersonnelActions, PersonnelSortKey, PersonnelTag } from "../model";
 import "../itPersonnel.css";
@@ -10,10 +10,14 @@ export type PersonnelRow = {
   access: AccessSummary;
   lastSignIn: string;
   actions: PersonnelActions;
+  /** Whether a sign-in email change for this person waits in Approvals. */
+  emailChangePending: boolean;
 };
 
 export type PersonnelRowHandlers = {
   onEdit: (account: PersonnelAccount) => void;
+  /** Opens Approvals on this person's sign-in email change. */
+  onReviewEmailChange: (account: PersonnelAccount) => void;
   onResend: (account: PersonnelAccount) => void;
   onDeactivate: (account: PersonnelAccount) => void;
   onActivate: (account: PersonnelAccount) => void;
@@ -81,15 +85,15 @@ export function PersonnelTable({ rows, isLoading, emptyText, sort, onSort, ...ha
                 onClick={row.actions.canEdit ? openRowFromClick : undefined}
                 className={cn("align-top", row.actions.canEdit && "tanaw-row-link", row.access.access === "deactivated" && "opacity-70")}
               >
-                <th scope="row" className="py-4 pr-4 pl-3 font-normal">
-                  <PersonCell row={row} onEdit={handlers.onEdit} />
+                <th scope="row" className="py-2.5 pr-4 pl-3 font-normal">
+                  <PersonCell row={row} onEdit={handlers.onEdit} onReviewEmailChange={handlers.onReviewEmailChange} />
                 </th>
-                <td className="p-4 font-medium text-(--tanaw-text)">{row.role}</td>
-                <td className="p-4">
+                <td className="px-4 py-2.5 font-medium text-(--tanaw-text)">{row.role}</td>
+                <td className="px-4 py-2.5">
                   <AccessCell access={row.access} />
                 </td>
-                <td className="p-4 text-(--tanaw-text-secondary)">{row.lastSignIn}</td>
-                <td className="py-4 pr-3 pl-4 text-right">
+                <td className="px-4 py-2.5 whitespace-nowrap text-(--tanaw-text-secondary) tabular-nums">{row.lastSignIn}</td>
+                <td className="py-2.5 pr-3 pl-4 text-right">
                   <RowActions row={row} {...handlers} />
                 </td>
               </tr>
@@ -105,7 +109,7 @@ export function PersonnelTable({ rows, isLoading, emptyText, sort, onSort, ...ha
             onClick={row.actions.canEdit ? openRowFromClick : undefined}
             className={cn("it-personnel__row py-4", row.actions.canEdit && "tanaw-row-link", row.access.access === "deactivated" && "opacity-70")}
           >
-            <PersonCell row={row} onEdit={handlers.onEdit} />
+            <PersonCell row={row} onEdit={handlers.onEdit} onReviewEmailChange={handlers.onReviewEmailChange} />
             {row.actions.canEdit && <ChevronRight size={16} aria-hidden="true" className="tanaw-row-chevron it-personnel__row-chevron" />}
             <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-(length:--tanaw-fs-body,1rem)">
               <dt className={termClass}>Role</dt>
@@ -138,7 +142,7 @@ function PersonnelSkeleton() {
       <Skeleton className="h-11 w-full rounded-[10px] max-lg:hidden" />
       <div className="border-t border-(--tanaw-border-soft) lg:border-t-0">
         {Array.from({ length: DEFAULT_PAGE_SIZE }, (_, index) => (
-          <div key={index} className="grid grid-cols-[30%_10%_22%_16%_minmax(0,1fr)] items-start gap-0 border-b border-(--tanaw-border-soft) py-4 max-lg:grid-cols-1">
+          <div key={index} className="grid grid-cols-[30%_10%_22%_16%_minmax(0,1fr)] items-start gap-0 border-b border-(--tanaw-border-soft) py-2.5 max-lg:grid-cols-1">
             <div className="pl-3 max-lg:pl-0">
               <span className="flex h-6 items-center">
                 <Skeleton className="h-4 w-40" />
@@ -183,7 +187,7 @@ function PersonnelSkeleton() {
 }
 
 /** The person's name and email. When the account can be edited, the name is the button that opens it. */
-function PersonCell({ row, onEdit }: { row: PersonnelRow; onEdit: (account: PersonnelAccount) => void }) {
+function PersonCell({ row, onEdit, onReviewEmailChange }: { row: PersonnelRow } & Pick<PersonnelRowHandlers, "onEdit" | "onReviewEmailChange">) {
   const name = row.account.displayName;
   return (
     <>
@@ -205,6 +209,19 @@ function PersonCell({ row, onEdit }: { row: PersonnelRow; onEdit: (account: Pers
           <span className="rounded-tanaw-sm inline-flex min-h-6 items-center bg-(--tanaw-surface-inset) px-2 text-(length:--tanaw-fs-caption,0.8125rem) font-semibold text-(--tanaw-text-secondary)">
             {row.tag}
           </span>
+        )}
+        {row.emailChangePending && (
+          <button
+            type="button"
+            data-exclusive-popup-trigger=""
+            aria-haspopup="dialog"
+            aria-label={`Email change pending for ${name}. Review it in Approvals`}
+            onClick={() => onReviewEmailChange(row.account)}
+            className="it-personnel__email-mark"
+          >
+            <MailWarning size={13} aria-hidden="true" className="shrink-0" />
+            Email change pending
+          </button>
         )}
       </span>
       <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) wrap-anywhere text-(--tanaw-text-secondary)">{row.account.email}</span>

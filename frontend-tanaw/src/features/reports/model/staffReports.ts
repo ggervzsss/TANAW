@@ -14,6 +14,7 @@ import {
   type SubmissionStatus,
 } from "./reportStatuses";
 import { formatReportingMonth, intakeReportMonth, parseApiDate, parseReportingPeriod, sameMonth, type ReportingMonth } from "./reportingMonth";
+import { submitterSortName } from "./reportSubmitter";
 
 /*
  * The Staff Reports screen: one row per registered enterprise for the chosen month, and what the
@@ -92,17 +93,19 @@ export function staffReportRows(enterprises: readonly ReportEnterprise[], report
 // Sorting and pages -----------------------------------------------------------------------------
 
 /** The Staff Reports columns a reader can sort by, in table order. */
-export const STAFF_REPORT_SORT_KEYS = ["enterprise", "report", "sent", "submission", "review"] as const;
+export const STAFF_REPORT_SORT_KEYS = ["enterprise", "report", "sent", "submittedBy", "submission", "review"] as const;
 export type StaffReportSortKey = (typeof STAFF_REPORT_SORT_KEYS)[number];
 
 /**
- * How each column sorts: names and report IDs alphabetically, Sent by the time the report arrived (rows
- * with nothing sent last), and the statuses in their working order rather than A to Z.
+ * How each column sorts: names, report IDs and submitters alphabetically, Sent by the time the report
+ * arrived (rows with nothing sent last; reports that do not record a submitter also go last), and the
+ * statuses in their working order rather than A to Z.
  */
 export const STAFF_REPORT_SORT: SortAccessors<StaffReportRow, StaffReportSortKey> = {
   enterprise: (row) => row.name,
   report: (row) => row.report?.code,
   sent: (row) => (row.report ? reportSentAt(row.report) : null),
+  submittedBy: (row) => submitterSortName(row.report),
   submission: (row) => SUBMISSION_ORDER[row.submission],
   review: (row) => REVIEW_ORDER[row.review],
 };

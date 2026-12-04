@@ -142,6 +142,10 @@ def intake_row(plan: IntakePlan, account: Account) -> EnterpriseReportSubmission
         remarks=None,
         notes=report.notes,
         sync_status=LOCAL_SYNC_STATUS,
+        submitted_by_name=report.submitted_by_name,
+        submitted_by_position=report.submitted_by_position,
+        submitted_by_account_id=account.id,
+        submitted_by_account_email=account.email,
         payload_json=json.dumps(
             {
                 **report.payload,
@@ -168,6 +172,10 @@ def submission_request(report: ReportPlan) -> DesktopReportSubmissionIngest:
             "uniqueCount": report.unique_count,
             "notes": report.notes,
             "syncStatus": LOCAL_SYNC_STATUS,
+            "submittedBy": {
+                "name": report.submitted_by_name,
+                "position": report.submitted_by_position,
+            },
             "payload": report.payload,
         }
     )

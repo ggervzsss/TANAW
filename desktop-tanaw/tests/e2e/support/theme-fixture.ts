@@ -55,13 +55,18 @@ export function themeServiceFixture() {
     max_concurrent_cameras: 6,
   };
   const counting = { ...source.counting, enterprise_id: themeUser.enterpriseId, from_at: "2026-11-01T00:00:00+08:00", to_at: "2026-12-01T00:00:00+08:00" };
-  const records = [
-    ["October 2026", "Submitted"],
-    ["August 2026", "Consolidated"],
-    ["July 2026", "Submitted"],
-    ["June 2026", "Draft"],
-  ].map(([period, status], index) => ({
+  // Who each report names as responsible: July's was sent before TANAW asked, so it names nobody.
+  const records = (
+    [
+      ["October 2026", "Submitted", "Ana Reyes", "Front desk officer"],
+      ["August 2026", "Consolidated", "Mark Bautista", null],
+      ["July 2026", "Submitted", null, null],
+      ["June 2026", "Draft", null, null],
+    ] as const
+  ).map(([period, status, submittedByName, submittedByPosition], index) => ({
     ...source,
+    submitted_by_name: submittedByName,
+    submitted_by_position: submittedByPosition,
     report_id: `THEME-REPORT-${index}`,
     period,
     sync_status: "synced",

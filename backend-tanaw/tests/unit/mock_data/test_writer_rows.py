@@ -121,6 +121,14 @@ def test_intake_row_is_what_the_intake_endpoint_stores() -> None:
     summary = to_intake_report_summary(row)
     assert summary.metrics["unique"] == row.unique_count
     assert summary.demographics is not None
+    # Seeded reports name a made-up staff member, and the account that sent them.
+    assert request.submittedBy.name == plan.report.submitted_by_name
+    assert summary.submittedBy is not None
+    assert summary.submittedBy.name == plan.report.submitted_by_name
+    assert summary.submittedBy.position == plan.report.submitted_by_position
+    assert summary.submittedByAccount is not None
+    assert summary.submittedByAccount.accountId == "account-1"
+    assert summary.submittedByAccount.email == row.submitted_by_account_email
     assert not [text for text in _string_values(payload) if FORBIDDEN.search(text)]
 
 
@@ -149,11 +157,18 @@ def test_activity_records_use_the_endpoint_wording() -> None:
     submitted = submission_log(report, timestamp=plan.report.received_at)
     assert submitted.action == "Submit Enterprise Report"
     assert submitted.actor == SPEC.name and submitted.actor_role == "Enterprise Account"
-    assert submitted.summary == f"{SPEC.name} submitted {row.report_id} for September 2026."
+    position = f" ({row.submitted_by_position})" if row.submitted_by_position else ""
+    assert submitted.summary == (
+        f"{SPEC.name} submitted {row.report_id} for September 2026."
+        f" Submitted by {row.submitted_by_name}{position}."
+    )
     assert json.loads(submitted.metadata_json or "") == {
         "enterpriseId": ENTERPRISE_ID,
         "period": "September 2026",
         "uniqueCount": row.unique_count,
+        "submittedBy": row.submitted_by_name,
+        "submittedByPosition": row.submitted_by_position,
+        "submittedByAccountEmail": row.submitted_by_account_email,
     }
     assert submitted.source_id == "intake-1" and submitted.ip_address is None
     accepted = acceptance_log(report, staff_name="Maria Santos", timestamp=NOW)

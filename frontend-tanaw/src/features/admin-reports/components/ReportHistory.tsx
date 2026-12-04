@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
+import { ReportSubmitterInline } from "@/features/reports/components/ReportSubmitter";
 import { formatShortDate, reviewTone, submissionTone } from "@/features/reports/model/reportStatuses";
 import { Pagination, SortButton, Skeleton, StatusPill, cn, pageSummary, type TablePage, type TableSort } from "@/shared/ui-kit";
 import type { FinalReport, SystemLog } from "@/shared/types";
@@ -182,6 +183,11 @@ export function ReportHistory({ year, summary, page, sort, onSort, onPageChange,
                       <p className="m-0 text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-secondary)">
                         Report log · <span>{entry.period}</span>
                       </p>
+                      {entry.report && (
+                        <p className="m-0 mt-1 text-(length:--tanaw-fs-meta,0.875rem) wrap-anywhere text-(--tanaw-text-secondary)">
+                          Submitted by <ReportSubmitterInline report={entry.report} />
+                        </p>
+                      )}
                       {logLoading ? (
                         <div role="status" aria-label={`Loading the ${entry.period} report log`} className="mt-3 pl-1.5">
                           {[0, 1].map((index) => (

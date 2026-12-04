@@ -38,6 +38,8 @@ from app.features.reporting.intake import (
     ingest_report_submission,
     list_intake_report_months,
     list_intake_reports,
+    report_submission_log_metadata,
+    report_submission_log_summary,
     update_report_status,
 )
 from app.features.reporting.schemas import (
@@ -90,13 +92,9 @@ async def ingest_desktop_report_submission(
         actor_role="Enterprise Account",
         action="Submit Enterprise Report",
         target=report.enterprise,
-        summary=f"{report.enterprise} submitted {report.code} for {report.period}.",
+        summary=report_submission_log_summary(report),
         source_id=report.id,
-        metadata={
-            "enterpriseId": report.enterpriseId,
-            "period": report.period,
-            "uniqueCount": report.metrics["unique"],
-        },
+        metadata=report_submission_log_metadata(report),
     )
     await complete_report_submission(db, claim, report)
     return report

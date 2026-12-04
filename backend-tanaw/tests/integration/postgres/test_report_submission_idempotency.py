@@ -221,6 +221,7 @@ def _submission(
         "uniqueCount": unique_count,
         "notes": notes,
         "syncStatus": "pending_cloud_sync",
+        "submittedBy": {"name": "Ana Reyes", "position": "Front desk officer"},
         "payload": {
             "counting": counting_snapshot("June 2026", entries=entries, exits=7, peak=5, unique=6),
             "status": "Submitted",

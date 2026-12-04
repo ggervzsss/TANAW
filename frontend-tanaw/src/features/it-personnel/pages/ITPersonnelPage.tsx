@@ -1,11 +1,11 @@
 import { Plus } from "lucide-react";
 import { AnimatePresence } from "motion/react";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { PageMotion } from "@/shared/components/ui";
 import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
 import { Alert, Button, Pagination, PortalPageHeader, SearchField, Select, TableSortControl, pageSummary } from "@/shared/ui-kit";
 import { DeactivateDialog } from "../components/DeactivateDialog";
-import { EmailChangeCallouts } from "../components/EmailChangeCallouts";
+import { EmailChangeApprovals } from "../components/EmailChangeApprovals";
 import { PersonnelDialog } from "../components/PersonnelDialog";
 import { PersonnelTable, type PersonnelRow } from "../components/PersonnelTable";
 import { usePersonnelPage } from "../hooks/usePersonnelPage";
@@ -28,20 +28,24 @@ const filterLabel = "mb-2 block text-(length:--tanaw-fs-meta,0.875rem) font-semi
 export function ITPersonnelPage() {
   const page = usePersonnelPage();
   const { dateFormat, timeFormat } = useSystemDisplayPreferences();
+  const formats = useMemo(() => ({ dateFormat, timeFormat }), [dateFormat, timeFormat]);
+  const registerRef = useRef<HTMLButtonElement | null>(null);
 
   // Only the page shown is described; the order and the page come from usePersonnelPage.
   const pageAccounts = page.current.rows;
+  const callouts = page.callouts;
   const rows = useMemo<PersonnelRow[]>(
     () =>
       pageAccounts.map((account) => ({
         account,
         role: roleLabelOf(account.role),
         tag: personnelTag(account, page.viewerId),
-        access: describeAccess(account, { dateFormat, timeFormat }),
-        lastSignIn: describeLastSignIn(account, { dateFormat, timeFormat }),
+        access: describeAccess(account, formats),
+        lastSignIn: describeLastSignIn(account, formats),
         actions: personnelActions(account, page.accounts, page.viewerId),
+        emailChangePending: callouts.some((callout) => callout.accountId === account.id),
       })),
-    [pageAccounts, page.accounts, page.viewerId, dateFormat, timeFormat],
+    [pageAccounts, page.accounts, page.viewerId, formats, callouts],
   );
 
   // Each Role option shows how many people it holds once the list has loaded.
@@ -63,13 +67,25 @@ export function ITPersonnelPage() {
         title="LGU Personnel"
         description="The Admin, Staff and IT accounts of the LGU. Register people, change their role, and turn access off when they leave."
         actions={
-          <Button size="lg" leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={page.openInvite}>
-            Register personnel
-          </Button>
+          <>
+            {/* Sign-in email changes waiting on IT sit here rather than in a banner over the list. */}
+            <EmailChangeApprovals
+              callouts={page.callouts}
+              open={page.approvalsOpen}
+              focusAccountId={page.approvalsFocusId}
+              resolvingAccountId={page.resolvingAccountId}
+              formats={formats}
+              onOpen={() => page.openApprovals()}
+              onClose={page.closeApprovals}
+              onResolve={page.resolveEmailChange}
+              fallbackFocus={registerRef}
+            />
+            <Button ref={registerRef} size="lg" leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={page.openInvite}>
+              Register personnel
+            </Button>
+          </>
         }
       />
-
-      <EmailChangeCallouts callouts={page.callouts} resolvingAccountId={page.resolvingAccountId} onResolve={page.resolveEmailChange} />
 
       {/*
        * Search, Role and the deactivated checkbox share one row; tablets wrap it, phones stack it full width.
@@ -125,6 +141,7 @@ export function ITPersonnelPage() {
             sort={page.sort}
             onSort={page.sortBy}
             onEdit={page.openEdit}
+            onReviewEmailChange={(account) => page.openApprovals(account.id)}
             onResend={page.resend}
             onDeactivate={page.askDeactivate}
             onActivate={page.activate}
@@ -141,7 +158,7 @@ export function ITPersonnelPage() {
           )}
         </>
       )}
-      <p className="mt-4 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">
+      <p className="mt-3 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">
         TANAW always keeps at least one active IT account, and nobody can change the first IT account’s role or turn it off.
       </p>
 

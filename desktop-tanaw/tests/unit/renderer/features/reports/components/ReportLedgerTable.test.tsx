@@ -63,6 +63,7 @@ const submittedRow: ReportLedgerRow = {
     unique: 190,
     submittedAt: "2026-05-04T02:00:00Z",
     syncStatus: "synced",
+    submittedBy: { name: "Ana Reyes", position: "Front desk officer" },
   },
   reportLabel: "REP-202604",
   reportDescription: "Online copy: Up to date",
@@ -105,7 +106,7 @@ describe("ReportLedgerTable layout", () => {
   it("shows six columns and ends each row with a chevron instead of actions", () => {
     const markup = render([currentRow]);
 
-    for (const heading of ["Report ID", "Reporting Period", "Visitor Counted", "Status", "Date Submitted", "Time"]) expect(headerCell(markup, heading)).toBeDefined();
+    for (const heading of ["Report ID", "Reporting Period", "Visitor Counted", "Status", "Submitted by", "Date Submitted", "Time"]) expect(headerCell(markup, heading)).toBeDefined();
     expect(markup).not.toContain(">Actions<");
     expect(markup).not.toContain("View report");
     expect(markup).not.toContain("Download PDF");
@@ -135,6 +136,19 @@ describe("ReportLedgerTable layout", () => {
   });
 
 
+  it("names who submitted each sent report, says Not recorded for older ones, and dashes months not sent", () => {
+    const markup = render([pendingRow, consolidatedRow, submittedRow]);
+    const cells = (key: string) => {
+      const label = { pending: "Report not sent", history: "REP-202605", submitted: "REP-202604" }[key]!;
+      const row = markup.match(new RegExp(`<tr[^>]*aria-label="${label},[^"]*"[^>]*>.*?</tr>`))?.[0] ?? "";
+      return [...row.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map((match) => match[1]);
+    };
+    // Report ID, Reporting Period, Visitor Counted, Status, Submitted by, Date Submitted, Time, open.
+    expect(cells("submitted")[4]).toBe('<span class="report-history-submitter" title="Ana Reyes, Front desk officer"><span>Ana Reyes</span><span>Front desk officer</span></span>');
+    expect(cells("history")[4]).toBe('<span class="report-history-submitter" data-empty=""><span>Not recorded</span></span>');
+    expect(cells("pending")[4]).toBe("—");
+  });
+
   it("renders canonical month and year labels", () => {
     const markup = render([pendingRow]);
 
@@ -146,7 +160,7 @@ describe("ReportLedgerTable layout", () => {
     const markup = render([currentRow, pendingRow, consolidatedRow, submittedRow]);
 
     expect(headerCell(markup, "Reporting Period")).toMatch(/^<th scope="col" aria-sort="descending"><button type="button"/);
-    for (const title of ["Report ID", "Visitor Counted", "Status", "Date Submitted"]) {
+    for (const title of ["Report ID", "Visitor Counted", "Status", "Submitted by", "Date Submitted"]) {
       const cell = headerCell(markup, title)!;
       expect(cell).toMatch(/^<th scope="col"><button type="button"/);
       expect(cell).not.toContain("aria-sort");

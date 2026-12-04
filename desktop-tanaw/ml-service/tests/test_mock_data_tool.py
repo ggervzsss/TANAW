@@ -236,6 +236,7 @@ def build_bundle(
                 "peakOccupancy": july["peak"],
                 "uniqueCount": july["unique"],
                 "notes": "",
+                "submittedBy": {"name": "Ana Liza Reyes", "position": "Front desk officer"},
                 "payload": {
                     "attractionCode": "901",
                     "attractionDescription": "Heritage well",
@@ -357,6 +358,8 @@ def test_seeded_days_match_the_bundle_and_read_like_desktop_data(tmp_path: Path)
     assert submission["unique_count"] == bundle["submissions"][0]["uniqueCount"]
     assert "localLedger" not in submission["payload"]
     assert submission["payload"]["demo"] == bundle["submissions"][0]["payload"]["demo"]
+    assert submission["submitted_by_name"] == "Ana Liza Reyes"
+    assert submission["submitted_by_position"] == "Front desk officer"
 
     cameras = CameraRepository(database).list_profiles()
     assert [camera["name"] for camera in cameras] == ["Main Gate", "Side Gate"]

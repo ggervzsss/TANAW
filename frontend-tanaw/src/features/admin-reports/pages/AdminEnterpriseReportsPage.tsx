@@ -234,7 +234,7 @@ export function AdminEnterpriseReportsPage() {
             onOpen={openEnterprise}
             reviewersLoading={reviewersLoading}
           />
-          <Pagination page={current.page} pageCount={current.pageCount} onChange={setPage} summary={pageSummary(current, ["enterprise", "enterprises"])} ariaLabel="Enterprise report pages" className="mt-4.5" />
+          <Pagination page={current.page} pageCount={current.pageCount} onChange={setPage} summary={pageSummary(current, ["enterprise", "enterprises"])} ariaLabel="Enterprise report pages" className="mt-4" />
         </>
       )}
     </div>
@@ -277,7 +277,7 @@ function ReportDetailSkeleton({ backTo }: { backTo: string }) {
  */
 function ReportListSkeleton() {
   return (
-    <div className="mt-3.5 overflow-x-hidden max-md:mt-2" aria-hidden="true">
+    <div className="mt-2.5 overflow-x-hidden max-md:mt-2" aria-hidden="true">
       <div>
         <div className="tanaw-er-cols tanaw-er-head border-b border-(--tanaw-border-soft) px-3 py-3 max-md:hidden">
           {REPORT_SORT_COLUMNS.map(([key, label]) => (
@@ -292,7 +292,7 @@ function ReportListSkeleton() {
         </div>
         {Array.from({ length: DEFAULT_PAGE_SIZE }, (_, index) => (
           <div key={index} className="tanaw-er-item">
-            <div className="tanaw-er-cols tanaw-er-skeleton-row px-3 py-3.5">
+            <div className="tanaw-er-cols tanaw-er-skeleton-row px-3 py-3.25">
               <span className="block">
                 <span className="flex h-6 items-center">
                   <Skeleton className="h-3.5 w-44" />

@@ -337,9 +337,9 @@ test("Admin filters the registered enterprises and opens one enterprise's detail
   await expect(page.getByRole("heading", { level: 1, name: "Registered Enterprises" })).toBeVisible();
   await expect(page.getByText("Camera status is live.")).toBeVisible();
   const figures = page.locator("dl").first();
-  await expect(figures.getByText("Registered enterprises").locator("..")).toContainText("3");
+  await expect(figures.locator(":scope > div").filter({ hasText: "Registered enterprises" })).toContainText("3");
   await expect(figures).toContainText("3 running right now, 3 not reporting");
-  await expect(figures.getByText("Needs attention").locator("..")).toContainText("2");
+  await expect(figures.locator(":scope > div").filter({ hasText: "Needs attention" })).toContainText("2");
 
   const table = page.getByRole("table");
   const plaza = table.getByRole("row", { name: /City Plaza/ });

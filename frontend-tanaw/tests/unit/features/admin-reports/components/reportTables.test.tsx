@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
+import type { IntakeReport } from "@/shared/types";
 import { pageOf, sortRows } from "@/shared/ui-kit";
 import { EnterpriseReportDetail } from "../../../../../src/features/admin-reports/components/EnterpriseReportDetail";
 import { EnterpriseReportList } from "../../../../../src/features/admin-reports/components/EnterpriseReportList";
@@ -101,5 +102,70 @@ describe("report history", () => {
     expect(markup).toContain("Showing 6–10 of 11 months");
     expect(markup).toContain('data-month="2026-04" class="tanaw-er-month-item" data-open="true"');
     expect(markup).not.toContain('data-month="2026-11"');
+  });
+});
+
+describe("enterprise report submitter", () => {
+  function octoberReport(overrides: Partial<IntakeReport>): IntakeReport {
+    return {
+      id: "bay-2026-10",
+      code: "RPT-2026-10-001",
+      enterpriseId: "bay",
+      enterprise: "Bayside Park",
+      barangay: "Poblacion",
+      month: "October",
+      period: "October 2026",
+      status: "Pending Review",
+      submitted: "2026-11-03T09:00:00+08:00",
+      submittedAt: "2026-11-03T09:00:00+08:00",
+      ...overrides,
+    } as IntakeReport;
+  }
+
+  const renderDetail = (report: IntakeReport) =>
+    renderToStaticMarkup(
+      <MemoryRouter>
+        <EnterpriseReportDetail
+          profile={{ ...profile("bay", "Bayside Park"), contactPerson: "Edwin Ramos", email: "bay@example.test" }}
+          viewedMonth={{ year: 2026, monthIndex: 9 }}
+          reportIndex={indexReports([report])}
+          reviewers={new Map()}
+          logs={[]}
+          finalReports={[]}
+          today={today}
+          backTo="/admin/reports"
+        />
+      </MemoryRouter>,
+    );
+  const submittedBy = (markup: string) => /<dt>Submitted by<\/dt><dd[^>]*>(.*?)<\/dd>/.exec(markup)?.[1] ?? "";
+  const historyLine = (markup: string) => /<p[^>]*>Submitted by (.*?)<\/p>/.exec(markup)?.[1] ?? "";
+
+  it("names the person responsible, their position muted, and the account the report was sent from", () => {
+    const markup = renderDetail(
+      octoberReport({ submittedBy: { name: "Maria Santos", position: "Front desk officer" }, submittedByAccount: { accountId: "account-bay", email: "frontdesk@bayside.example.test" } }),
+    );
+    const item = submittedBy(markup);
+    expect(item).toContain('<span class="block">Maria Santos</span>');
+    expect(item).toMatch(/text-\(--tanaw-text-muted\)">Front desk officer<\/span>/);
+    expect(item).toContain("Sent from the frontdesk@bayside.example.test account");
+    // The opened month's report log names them too.
+    expect(historyLine(markup)).toContain("Maria Santos");
+    expect(historyLine(markup)).toContain(", Front desk officer");
+    expect(historyLine(markup)).toContain("Sent from the frontdesk@bayside.example.test account");
+  });
+
+  it("says Not recorded for a report sent before submitters were recorded, without borrowing the contact person", () => {
+    const markup = renderDetail(octoberReport({}));
+    const item = submittedBy(markup);
+    expect(item).toMatch(/text-\(--tanaw-text-muted\)">Not recorded<\/span>/);
+    expect(item).not.toContain("Edwin Ramos");
+    expect(item).not.toContain("Sent from");
+    expect(historyLine(markup)).toContain("Not recorded");
+  });
+
+  it("has no Submitted by item for a month without a report", () => {
+    const markup = renderDetail(octoberReport({ month: "September", period: "September 2026", submittedAt: "2026-10-03T09:00:00+08:00", submitted: "2026-10-03T09:00:00+08:00" }));
+    expect(markup).not.toContain("<dt>Submitted by</dt>");
+    expect(markup).toContain("Shown once the October 2026 report is sent.");
   });
 });

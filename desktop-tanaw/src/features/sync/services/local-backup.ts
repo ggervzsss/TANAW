@@ -106,6 +106,8 @@ export function toBackupUpload(local: LocalBackup, deviceId: string, capturedAt:
       peakOccupancy: submission.peak_occupancy,
       uniqueCount: submission.unique_count,
       notes: submission.notes,
+      submittedByName: submission.submitted_by_name ?? null,
+      submittedByPosition: submission.submitted_by_position ?? null,
       payload: submission.payload,
       cameraBreakdown: submission.camera_breakdown.map((total) => ({
         cameraId: total.camera_id,
@@ -152,6 +154,8 @@ export function toRestoreRequest(backup: ApiDesktopBackup, enterpriseId: string,
       peak_occupancy: submission.peakOccupancy ?? null,
       unique_count: submission.uniqueCount ?? 0,
       notes: submission.notes ?? null,
+      submitted_by_name: submission.submittedByName ?? null,
+      submitted_by_position: submission.submittedByPosition ?? null,
       payload: submission.payload,
       camera_breakdown: (submission.cameraBreakdown ?? []).map((total) => ({
         camera_id: total.cameraId ?? null,

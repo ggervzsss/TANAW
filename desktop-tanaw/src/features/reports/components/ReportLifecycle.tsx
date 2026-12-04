@@ -4,6 +4,7 @@ import { Button } from "../../../ui-kit";
 import type { ReportRecord } from "../../../types/enterprise";
 import type { SystemTimeFormat } from "../../../utils/date-time";
 import { formatReportingPeriodLabel } from "../utils/reporting-period";
+import { ReportSubmitterLine } from "./ReportSubmitterLine";
 import { canReopenReport, reportReference, reviewState, sentConfirmationText, type ReportLifecycle } from "../model/report-lifecycle";
 
 const DRAFT_SUBTITLE = "Create and manage your monthly tourism reports.";
@@ -28,6 +29,7 @@ export function ReportStatusLine({ lifecycle, timeFormat }: { lifecycle: ReportL
       <span className="report-review-pill" data-tone={review.tone}>
         {review.text}
       </span>
+      <ReportSubmitterLine submittedBy={lifecycle.report.submittedBy} className="report-status-line-submitter" />
     </p>
   );
 }

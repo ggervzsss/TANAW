@@ -2,6 +2,7 @@ import { formatReportAttraction } from "../../../utils/attractions";
 import type { LocalReportSubmissionRecord } from "../../camera/services/ml-service";
 import type { DemoBreakdown, Metrics, ReportRecord, SystemLogPeriod } from "../../../types/enterprise";
 import { countingFromPayload } from "../../reports/model/report-workspace";
+import { reportSubmitterFrom } from "../../reports/model/report-submitter";
 
 export function reportFromLocalSubmission(submission: LocalReportSubmissionRecord): ReportRecord {
   const payload = submission.payload;
@@ -24,6 +25,7 @@ export function reportFromLocalSubmission(submission: LocalReportSubmissionRecor
     notes: payloadNotes ?? submission.notes ?? "",
     submittedAt: submission.submitted_at,
     syncStatus: submission.sync_status,
+    submittedBy: reportSubmitterFrom(submission.submitted_by_name, submission.submitted_by_position),
   };
 }
 

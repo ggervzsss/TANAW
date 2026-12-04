@@ -167,6 +167,8 @@ def test_normal_report_api_freezes_open_space_counts_and_replays_one_submission(
             "period": "October 2026",
             "expected_snapshot_version": counts["counting"]["snapshot_version"],
             "metrics": counts["metrics"],
+            "submitted_by_name": "  Ana   Reyes ",
+            "submitted_by_position": " ",
             "payload": {
                 "status": "Submitted",
                 "demo": {
@@ -179,8 +181,16 @@ def test_normal_report_api_freezes_open_space_counts_and_replays_one_submission(
                 },
             },
         }
+        # The report must name the person responsible for it.
+        for name in (None, "", "  ", "A"):
+            unsigned = {**body, "submitted_by_name": name}
+            if name is None:
+                del unsigned["submitted_by_name"]
+            assert client.post("/reports/local-submit", json=unsigned).status_code == 422
         first = client.post("/reports/local-submit", json=body)
         assert first.status_code == 200, first.text
+        assert first.json()["submitted_by_name"] == "Ana Reyes"
+        assert first.json()["submitted_by_position"] is None
         assert (
             first.json()["entries"]
             is first.json()["exits"]
@@ -196,6 +206,8 @@ def test_normal_report_api_freezes_open_space_counts_and_replays_one_submission(
         saved = client.get("/reports/local").json()
         assert len(saved) == 1
         assert saved[0]["payload"]["counting"] == counts["counting"]
+        assert saved[0]["submitted_by_name"] == "Ana Reyes"
+        assert saved[0]["submitted_by_position"] is None
         pipelines.bind_enterprise("other")
         assert client.get("/reports/local").json() == []
         assert client.get("/metrics/establishment/periods").json() == []

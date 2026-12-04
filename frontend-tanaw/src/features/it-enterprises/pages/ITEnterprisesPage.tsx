@@ -145,7 +145,7 @@ export function ITEnterprisesPage() {
            * Search and Account Status share one row; phones stack them full width. Below 1280px the
            * column headers are hidden with the stacked rows, so Sort by joins the row there.
            */}
-          <div className="mt-6 flex flex-wrap items-end gap-x-4 gap-y-4">
+          <div className="mt-5 flex flex-wrap items-end gap-x-4 gap-y-4">
             <div className="min-w-0 flex-[1_1_20rem] max-sm:basis-full sm:max-w-96">
               <label htmlFor="it-enterprise-search" className={filterLabel}>
                 Search
@@ -206,7 +206,7 @@ export function ITEnterprisesPage() {
           />
 
           {!isLoading && current.total > 0 && (
-            <Pagination page={current.page} pageCount={current.pageCount} onChange={showPage} summary={pageSummary(current, ["enterprise", "enterprises"])} ariaLabel="Enterprise pages" />
+            <Pagination page={current.page} pageCount={current.pageCount} onChange={showPage} summary={pageSummary(current, ["enterprise", "enterprises"])} ariaLabel="Enterprise pages" className="mt-3" />
           )}
         </>
       )}
@@ -218,7 +218,18 @@ export function ITEnterprisesPage() {
 
 function Figures({ isLoading, figures, onShowAttention }: { isLoading: boolean; figures: EnterpriseFigures; onShowAttention: () => void }) {
   const cell = "ite-figure min-w-0";
-  const note = "mt-2 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)";
+  const note = "block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)";
+  // From 640px the figure leads on the left with its label over its note beside it, so the strip stays one figure
+  // tall; phones keep the label, figure and note stacked.
+  const item = (label: string, figure: ReactNode, noteLine: ReactNode) => (
+    <div className="flex items-center gap-4 max-sm:flex-col max-sm:items-start max-sm:gap-0">
+      <dd className="order-1 shrink-0 max-sm:order-2 max-sm:mt-2.5">{figure}</dd>
+      <div className="order-2 min-w-0 max-sm:contents">
+        <dt className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text-secondary) max-sm:order-1">{label}</dt>
+        <dd className="mt-0.5 max-sm:order-3 max-sm:mt-2">{noteLine}</dd>
+      </div>
+    </div>
+  );
   // A note line holds its height while the figures load, so the strip does not grow when they arrive.
   const noteSkeleton = (
     <span className="flex h-5 items-center">
@@ -227,9 +238,9 @@ function Figures({ isLoading, figures, onShowAttention }: { isLoading: boolean; 
   );
   const value = (main: number, of?: number) =>
     isLoading ? (
-      <Skeleton className="mt-2.5 h-9 w-20" />
+      <Skeleton className="h-9 w-20" />
     ) : (
-      <span className="ite-value mt-2.5 block text-4xl leading-none font-semibold tracking-[-0.03em] text-(--tanaw-text) tabular-nums">
+      <span className="ite-value block text-4xl whitespace-nowrap leading-none font-semibold tracking-[-0.03em] text-(--tanaw-text) tabular-nums">
         {main.toLocaleString("en-US")}
         {of !== undefined && " "}
         {of !== undefined && <span className="text-xl font-medium tracking-normal text-(--tanaw-text-muted)">of {of.toLocaleString("en-US")}</span>}
@@ -237,24 +248,12 @@ function Figures({ isLoading, figures, onShowAttention }: { isLoading: boolean; 
     );
   return (
     <dl className="ite-figures">
+      <div className={cell}>{item("Registered enterprises", value(figures.total), <span className={note}>{isLoading ? noteSkeleton : registeredNote(figures)}</span>)}</div>
+      <div className={cell}>{item("Desktop apps sending data", value(figures.appsSending, figures.appsTotal), <span className={note}>{isLoading ? noteSkeleton : appsNote(figures)}</span>)}</div>
       <div className={cell}>
-        <dt className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text-secondary)">Registered enterprises</dt>
-        <dd>
-          {value(figures.total)}
-          <span className={note}>{isLoading ? noteSkeleton : registeredNote(figures)}</span>
-        </dd>
-      </div>
-      <div className={cell}>
-        <dt className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text-secondary)">Desktop apps sending data</dt>
-        <dd>
-          {value(figures.appsSending, figures.appsTotal)}
-          <span className={note}>{isLoading ? noteSkeleton : appsNote(figures)}</span>
-        </dd>
-      </div>
-      <div className={cell}>
-        <dt className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text-secondary)">Cameras counting</dt>
-        <dd>
-          {value(figures.camerasCounting, figures.camerasTotal)}
+        {item(
+          "Cameras counting",
+          value(figures.camerasCounting, figures.camerasTotal),
           <span className={cn(note, "flex flex-wrap items-center gap-x-2.5 gap-y-1")}>
             {isLoading ? noteSkeleton : camerasNote(figures)}
             {!isLoading && figures.attention > 0 && (
@@ -266,8 +265,8 @@ function Figures({ isLoading, figures, onShowAttention }: { isLoading: boolean; 
                 Show places that need attention
               </button>
             )}
-          </span>
-        </dd>
+          </span>,
+        )}
       </div>
     </dl>
   );
@@ -300,7 +299,7 @@ function EnterpriseTable({ rows, isLoading, formats, sort, onSort, empty }: Ente
   );
   return (
     // Below 1280px the rows stack into records (itEnterprises.css), so nothing scrolls sideways.
-    <div className="relative mt-4 overflow-x-auto overscroll-x-contain max-xl:overflow-visible">
+    <div className="relative mt-3 overflow-x-auto overscroll-x-contain max-xl:overflow-visible">
       <table className="ite-table w-full min-w-245 border-separate border-spacing-0 text-left text-(length:--tanaw-fs-body,1rem)">
         <caption className="sr-only">Enterprises with their account, desktop app and cameras</caption>
         <thead>
@@ -319,7 +318,7 @@ function EnterpriseTable({ rows, isLoading, formats, sort, onSort, empty }: Ente
             ? Array.from({ length: DEFAULT_PAGE_SIZE }, (_, index) => (
                 <tr key={index} className="align-top">
                   {Array.from({ length: 4 }, (__, cellIndex) => (
-                    <td key={cellIndex} className={cn("px-4 py-4", cellIndex === 0 && "pl-3")}>
+                    <td key={cellIndex} className={cn("px-4 py-2.5", cellIndex === 0 && "pl-3")}>
                       <span className="flex h-6 items-center">
                         <Skeleton className={cellIndex === 0 ? "h-4 w-3/4" : "h-3.5 w-2/3"} />
                       </span>
@@ -328,7 +327,7 @@ function EnterpriseTable({ rows, isLoading, formats, sort, onSort, empty }: Ente
                       </span>
                     </td>
                   ))}
-                  <td className="py-4 pr-3 pl-4">
+                  <td className="py-2.5 pr-3 pl-4">
                     <span className="block min-h-10" />
                   </td>
                 </tr>
@@ -349,27 +348,27 @@ function EnterpriseTableRow({ row, formats }: { row: EnterpriseRow; formats: Dis
   const sub = "mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)";
   return (
     <tr onClick={openRowFromClick} className="tanaw-row-link align-top">
-      <th scope="row" className="py-4 pr-4 pl-3 font-normal">
+      <th scope="row" className="py-2.5 pr-4 pl-3 font-normal">
         <Link data-row-primary to={manageEnterprisePath(row.enterpriseId)} className="block font-semibold text-(--tanaw-text)">
           {row.name}
         </Link>
         <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{placeLine(row)}</span>
       </th>
-      <td data-label="Account" className="px-4 py-4">
+      <td data-label="Account" className="px-4 py-2.5">
         <StateText tone={account.tone}>{account.label}</StateText>
         <span className={cn(sub, "wrap-anywhere")}>{account.sub}</span>
       </td>
-      <td data-label="Desktop app" className="px-4 py-4">
+      <td data-label="Desktop app" className="px-4 py-2.5">
         <StateText tone={app.tone} dot>
           {app.label}
         </StateText>
         {app.sub && <span className={sub}>{app.sub}</span>}
       </td>
-      <td data-label="Cameras" className="px-4 py-4">
+      <td data-label="Cameras" className="px-4 py-2.5">
         <span className={cn("block font-semibold", toneText[cameras.tone])}>{cameras.label}</span>
         {cameras.sub && <span className={sub}>{cameras.sub}</span>}
       </td>
-      <td data-actions={resend ? "" : undefined} className="py-4 pr-3 pl-4 text-right">
+      <td data-actions={resend ? "" : undefined} className="py-2.5 pr-3 pl-4 text-right">
         <div className="inline-flex min-h-10 items-center gap-4">
           {resend && <ResendInvitationButton row={row} label={resend} />}
           <ChevronRight size={16} aria-hidden="true" className="tanaw-row-chevron" />

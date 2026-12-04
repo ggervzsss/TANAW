@@ -24,6 +24,11 @@ describe("report lifecycle", () => {
     expect(markup).toContain("Sent on Nov 3, 2026 at 4:12 PM · Reference REP-OCT-1");
     expect(markup).toContain("Waiting for Staff review");
     expect(banner(sent, [sent])).toBe("");
+    // A report sent before TANAW asked who was responsible says so, and names nobody.
+    expect(markup).toContain("Submitted by: <span>Not recorded</span>");
+    const named = { ...sent, submittedBy: { name: "Ana Reyes", position: "Front desk officer" } };
+    const namedMarkup = renderToStaticMarkup(<ReportStatusLine lifecycle={reportLifecycle(named, [named], "October 2026")} timeFormat="12-hour" />);
+    expect(namedMarkup).toContain("Submitted by <strong>Ana Reyes</strong><span> · Front desk officer</span>");
   });
 
   it("offers no way to reopen a report TANAW accepted, whatever Staff's review says", () => {

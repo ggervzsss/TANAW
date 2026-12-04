@@ -22,7 +22,7 @@ from app.features.mock_data.snapshots import (
     report_identifiers,
 )
 from app.features.reporting.counting import counting_metrics, snapshot_digest
-from app.features.reporting.schemas import DesktopReportSubmissionIngest
+from app.features.reporting.schemas import DesktopReportSubmissionIngest, ReportSubmitterIngest
 from tests.unit.mock_data.support import present
 
 NOW = datetime(2026, 11, 30, 18, 0, tzinfo=MANILA)
@@ -89,6 +89,7 @@ def test_full_payload_is_accepted_as_a_desktop_submission(key: str, month: Month
         uniqueCount=plan.unique_count,
         notes=plan.notes,
         syncStatus="pending_cloud_sync",
+        submittedBy=ReportSubmitterIngest(name="Ana Reyes", position="Front desk officer"),
         payload=payload,
     )
     assert ingest.uniqueCount == plan.unique_count

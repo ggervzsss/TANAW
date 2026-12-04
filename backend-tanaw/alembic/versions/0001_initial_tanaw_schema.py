@@ -816,6 +816,10 @@ def upgrade() -> None:
         sa.Column("remarks", sa.Text(), nullable=True),
         sa.Column("sync_status", sa.String(length=60), nullable=True),
         sa.Column("payload_json", sa.Text(), nullable=True),
+        sa.Column("submitted_by_name", sa.String(length=120), nullable=True),
+        sa.Column("submitted_by_position", sa.String(length=80), nullable=True),
+        sa.Column("submitted_by_account_id", sa.String(length=36), nullable=True),
+        sa.Column("submitted_by_account_email", sa.String(length=255), nullable=True),
         sa.Column(
             "updated_at",
             sa.DateTime(timezone=True),
@@ -826,6 +830,12 @@ def upgrade() -> None:
             ["enterprise_profile_id"],
             ["enterprise_profiles.account_id"],
             name="fk_enterprise_report_submissions_enterprise_profile_id",
+            ondelete="RESTRICT",
+        ),
+        sa.ForeignKeyConstraint(
+            ["submitted_by_account_id"],
+            ["accounts.id"],
+            name="fk_enterprise_report_submissions_submitted_by_account_id",
             ondelete="RESTRICT",
         ),
         sa.PrimaryKeyConstraint("id"),
@@ -868,6 +878,12 @@ def upgrade() -> None:
         op.f("ix_enterprise_report_submissions_submitted_at"),
         "enterprise_report_submissions",
         ["submitted_at"],
+        unique=False,
+    )
+    op.create_index(
+        op.f("ix_enterprise_report_submissions_submitted_by_account_id"),
+        "enterprise_report_submissions",
+        ["submitted_by_account_id"],
         unique=False,
     )
     op.create_table(
@@ -1093,6 +1109,10 @@ def upgrade() -> None:
         sa.Column("other_prov_female", sa.Integer(), nullable=True),
         sa.Column("foreign_male", sa.Integer(), nullable=True),
         sa.Column("foreign_female", sa.Integer(), nullable=True),
+        sa.Column("submitted_by_name", sa.String(length=120), nullable=True),
+        sa.Column("submitted_by_position", sa.String(length=80), nullable=True),
+        sa.Column("submitted_by_account_id", sa.String(length=36), nullable=True),
+        sa.Column("submitted_by_account_email", sa.String(length=255), nullable=True),
         sa.ForeignKeyConstraint(
             ["final_report_id"],
             ["final_reports.id"],

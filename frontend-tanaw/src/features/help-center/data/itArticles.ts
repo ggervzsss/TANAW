@@ -731,22 +731,29 @@ export const itArticles: HelpArticle[] = [
       {
         heading: "Start the change",
         steps: [
-          { text: "Edit the person in LGU Personnel, enter the new Work email, and save.", result: "TANAW sends a verification link to the new address and a notice to the old one. A callout appears above the list." },
-          { text: "The person opens the link from the new inbox.", result: "The callout says The new address is verified." },
+          {
+            text: "Edit the person in LGU Personnel, enter the new Work email, and save.",
+            result:
+              "TANAW sends a verification link to the new address and a notice to the old one. Approvals, with an amber count, appears beside Register personnel, and their row is marked Email change pending.",
+          },
+          { text: "The person opens the link from the new inbox.", result: "In Approvals, the change is marked Verified instead of Waiting for verification." },
         ],
         callouts: [{ tone: "note", text: "Their old email keeps working until the change is approved. If they never set a password, the new email takes effect at once with a fresh invitation instead." }],
       },
       {
         heading: "Approve or decline it",
         steps: [
-          { text: "Read the callout: who asked, from which address to which.", result: "Approve shows once the new address is verified and you are allowed to approve it." },
+          {
+            text: "Select Approvals, or Email change pending on the person's row. Read the change: who asked and when, from which address to which.",
+            result: "Approve shows once the new address is verified and you are allowed to approve it.",
+          },
           { text: "Select Approve.", result: "TANAW confirms Email change approved. They sign in with the new email from now on, and both addresses get an email." },
           { text: "Or select Decline.", result: "TANAW confirms Email change declined. The current email stays, and they are told." },
         ],
         callouts: [
           {
             tone: "warning",
-            text: "The IT account that asked for the change, and the account's owner, cannot approve it. When the callout says Another IT account has to approve it, ask a colleague in IT.",
+            text: "The IT account that asked for the change, and the account's owner, cannot approve it. When the change says Another IT account has to approve it, ask a colleague in IT.",
           },
         ],
       },

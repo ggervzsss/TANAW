@@ -18,6 +18,8 @@ from app.features.reporting.errors import (
 from app.features.reporting.intake import (
     parse_report_payload,
     report_demographics_from_payload,
+    report_submitter,
+    report_submitter_account,
 )
 from app.features.reporting.models import (
     FINAL_REPORT_CODE_SEQUENCE,
@@ -352,6 +354,12 @@ def final_report_summary(
                 exit=source.exits,
                 demographics=source_demographics(source),
                 counting=source.counting_json,
+                submittedBy=report_submitter(
+                    source.submitted_by_name, source.submitted_by_position
+                ),
+                submittedByAccount=report_submitter_account(
+                    source.submitted_by_account_id, source.submitted_by_account_email
+                ),
             )
             for source in sources
         ],
@@ -408,6 +416,10 @@ def final_report_source_snapshot(
         this_city_male=demographics.thisCityMale if demographics else None,
         this_city_female=demographics.thisCityFemale if demographics else None,
         this_city_unspecified=demographics.thisCityUnspecified if demographics else None,
+        submitted_by_name=source.submitted_by_name,
+        submitted_by_position=source.submitted_by_position,
+        submitted_by_account_id=source.submitted_by_account_id,
+        submitted_by_account_email=source.submitted_by_account_email,
     )
 
 

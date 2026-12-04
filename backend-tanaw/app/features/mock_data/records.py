@@ -15,6 +15,10 @@ from app.features.activity_logs.schemas import ActivityLogCreate
 from app.features.mock_data.workflow import ACCEPTED_REMARKS, READY_TO_CONSOLIDATE
 from app.features.notifications.models import UserNotification
 from app.features.notifications.service import STAFF_REPORT_SUBMITTED_NOTIFICATION
+from app.features.reporting.intake import (
+    report_submission_log_metadata,
+    report_submission_log_summary,
+)
 from app.features.reporting.models import FinalReport
 from app.features.reporting.policies import FINAL_REPORT_DRAFT_STATUS
 from app.features.reporting.schemas import IntakeReportSummary
@@ -82,13 +86,9 @@ def submission_log(report: IntakeReportSummary, *, timestamp: datetime) -> Activ
         actor_role=ENTERPRISE_ROLE_LABEL,
         action="Submit Enterprise Report",
         target=report.enterprise,
-        summary=f"{report.enterprise} submitted {report.code} for {report.period}.",
+        summary=report_submission_log_summary(report),
         source_id=report.id,
-        metadata={
-            "enterpriseId": report.enterpriseId,
-            "period": report.period,
-            "uniqueCount": report.metrics["unique"],
-        },
+        metadata=report_submission_log_metadata(report),
     )
 
 

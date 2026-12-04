@@ -143,7 +143,7 @@ test("keeps the modern Reports workspace dense, rounded, and fully interactive",
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
 });
 
-test("sorts Reports History from its column titles and shows five reports a page", async ({ page }) => {
+test("sorts Reports History from its column titles and shows five reports a page", async ({ page }, testInfo) => {
   test.setTimeout(60_000);
   // Six months of 2026: November (open), October (sent), September (not sent), August
   // (consolidated), July (sent) and June (a draft, not sent).
@@ -183,6 +183,22 @@ test("sorts Reports History from its column titles and shows five reports a page
 
   // Newest month first, five to a page, and the Reporting Period title shows it.
   await expect(rows).toHaveCount(5);
+  // Every column, Submitted by included, fits at 1440 and 1920 wide; narrower, Time folds under the date.
+  const scroll = page.locator(".report-history-table-scroll");
+  for (const width of [1920, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.screenshot({ path: testInfo.outputPath(`reports-history-${width}.png`) });
+    await expect.poll(() => scroll.evaluate((element) => element.scrollWidth - element.clientWidth), { message: `${width} wide scrolls sideways` }).toBeLessThanOrEqual(1);
+    await expect(header("Submitted by")).toBeVisible();
+    await expect(header("Time")).toBeVisible();
+  }
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect(header("Time")).toBeHidden();
+  await expect(header("Submitted by")).toBeVisible();
+  await expect(rows.filter({ hasText: "October 2026" }).locator(".report-history-submitter")).toHaveText("Ana ReyesFront desk officer");
+  await expect(rows.filter({ hasText: "July 2026" }).locator(".report-history-submitter")).toHaveText("Not recorded");
+  await page.screenshot({ path: testInfo.outputPath("reports-history-900.png") });
+  await page.setViewportSize({ width: 1440, height: 900 });
   expect(await periods()).toEqual(["November 2026", "October 2026", "September 2026", "August 2026", "July 2026"]);
   await expect(header("Reporting Period")).toHaveAttribute("aria-sort", "descending");
   await expect(summary).toHaveText("Showing 1–5 of 6 reports");
@@ -221,7 +237,20 @@ test("sorts Reports History from its column titles and shows five reports a page
   await expect(header("Date Submitted")).toHaveAttribute("aria-sort", "descending");
   await pages.getByRole("button", { name: "Page 2", exact: true }).click();
   expect(await periods()).toEqual(["September 2026"]);
+  // A month not sent yet names nobody and has no date.
   await expect(rows.first().locator("td").nth(4)).toHaveText("—");
+  await expect(rows.first().locator("td").nth(5)).toHaveText("—");
+
+  // Submitted by sorts by name, A to Z; reports naming nobody and months not sent stay at the end.
+  const submitters = () => rows.evaluateAll((nodes) => nodes.map((row) => row.children[4].textContent!.trim()));
+  await sortBy("Submitted by");
+  await expect(header("Submitted by")).toHaveAttribute("aria-sort", "ascending");
+  // The rows naming nobody keep their usual (newest month first) order among themselves.
+  await expect.poll(submitters).toEqual(["Ana ReyesFront desk officer", "Mark Bautista", "—", "—", "Not recorded"]);
+  await sortBy("Submitted by");
+  await expect(header("Submitted by")).toHaveAttribute("aria-sort", "descending");
+  expect((await submitters()).slice(0, 2)).toEqual(["Mark Bautista", "Ana ReyesFront desk officer"]);
+  await sortBy("Date Submitted");
 
   // A new search starts again at page one, keeping the chosen order.
   await page.locator(".report-history-search > button").click();

@@ -29,6 +29,7 @@ from app.features.reporting.policies import (
 from app.features.reporting.schemas import (
     DesktopReportSubmissionIngest,
     FinalReportCreate,
+    ReportSubmitterIngest,
 )
 from tests.support.counting import counting_snapshot
 
@@ -47,6 +48,7 @@ def test_departures_of_previous_period_visitors_are_preserved() -> None:
         exits=5,
         peakOccupancy=5,
         uniqueCount=1,
+        submittedBy=ReportSubmitterIngest(name="Ana Reyes", position="Front desk officer"),
         payload={
             "counting": counting_snapshot("June 2026", entries=2, exits=5, peak=5, unique=1),
             "demo": {"thisProvMale": "1"},
@@ -215,6 +217,7 @@ def test_desktop_submission_uses_the_frozen_snapshot_for_demographic_validation(
         exits=625,
         peakOccupancy=58,
         uniqueCount=525,
+        submittedBy=ReportSubmitterIngest(name="Ana Reyes", position="Front desk officer"),
         payload={
             "counting": counting_snapshot("June 2026", entries=660, exits=625, peak=58, unique=525),
             "demo": {
@@ -400,6 +403,7 @@ def test_desktop_submission_rejects_open_reporting_period() -> None:
             exits=4,
             peakOccupancy=6,
             uniqueCount=6,
+            submittedBy=ReportSubmitterIngest(name="Ana Reyes", position="Front desk officer"),
             payload={
                 "demo": {
                     "foreignFemale": "1",
@@ -439,6 +443,7 @@ def test_desktop_submission_rejects_noncanonical_period_format() -> None:
             peakOccupancy=0,
             uniqueCount=0,
             submittedAt=datetime(2026, 7, 1, 0, 0, tzinfo=UTC),
+            submittedBy=ReportSubmitterIngest(name="Ana Reyes", position="Front desk officer"),
             payload={"demo": {}},
         )
 

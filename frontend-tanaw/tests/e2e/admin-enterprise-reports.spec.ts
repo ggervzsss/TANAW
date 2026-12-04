@@ -74,10 +74,15 @@ function intake(enterpriseId: string, monthIndex: number, status: string, submit
 
 // The market sent every 2026 report except July; October is consolidated.
 const marketReports = [0, 1, 2, 3, 4, 5, 7, 8].map((index) => intake("market", index, "Consolidated", `2026-${String(index + 2).padStart(2, "0")}-03T09:00:00+08:00`, `RPT-2026-${String(index + 1).padStart(2, "0")}-001`));
+// The market's October report names who submitted it; the museum's was sent before TANAW recorded that.
 const reports = [
   ...marketReports,
-  intake("market", 9, "Consolidated", "2026-11-01T08:30:00+08:00", "RPT-2026-10-001"),
-  intake("museum", 9, "Pending Review", "2026-11-12T10:00:00+08:00", "RPT-2026-10-002"),
+  {
+    ...intake("market", 9, "Consolidated", "2026-11-01T08:30:00+08:00", "RPT-2026-10-001"),
+    submittedBy: { name: "Lorna Dizon", position: "Market administrator" },
+    submittedByAccount: { accountId: "account-market", email: "market@example.test" },
+  },
+  { ...intake("museum", 9, "Pending Review", "2026-11-12T10:00:00+08:00", "RPT-2026-10-002"), submittedBy: null, submittedByAccount: null },
 ];
 
 const logs = [
@@ -195,6 +200,8 @@ async function openEnterpriseReports(page: Page, path = "/admin/reports", theme:
 const reportRows = (page: Page) => page.getByRole("list", { name: "Enterprise reports" }).getByRole("button");
 const listHeadings = (page: Page) => page.getByRole("group", { name: "Sort enterprise reports" });
 const listPages = (page: Page) => page.getByRole("navigation", { name: "Enterprise report pages" });
+/** The report page's "Submitted by" item: the term and what it says. */
+const submitterItem = (page: Page) => page.getByRole("main").locator("dl > div", { has: page.locator("dt", { hasText: /^Submitted by$/ }) });
 /** Rows or months whose text starts with each name, in this order. */
 const startingWith = (names: readonly string[]) => names.map((name) => new RegExp(`^${name}`));
 
@@ -282,6 +289,14 @@ test("opens an enterprise's report page with its history and report log, and goe
   await expect(detail.getByText("6/6", { exact: true })).toBeVisible();
   await expect(detail.getByText("Jan 2026")).toBeVisible();
   await expect(detail.getByText("October 2026 report")).toBeVisible();
+  // The person the market named for the report, their position, and the account it was sent from.
+  const submitter = submitterItem(page);
+  await expect(submitter).toBeVisible();
+  await expect(submitter.getByText("Lorna Dizon", { exact: true })).toBeVisible();
+  await expect(submitter.getByText("Market administrator", { exact: true })).toBeVisible();
+  await expect(submitter.getByText("Sent from the market@example.test account", { exact: true })).toBeVisible();
+  // The opened month's report log names them too.
+  await expect(detail.getByText("Submitted by Lorna Dizon, Market administrator · Sent from the market@example.test account")).toBeVisible();
   // The history shows the month it was opened on: no year buttons and no month dropdown.
   await expect(detail.getByRole("radiogroup", { name: "Year" })).toHaveCount(0);
   await expect(detail.getByRole("button", { name: /^Reporting month/ })).toHaveCount(0);
@@ -367,6 +382,20 @@ test("a link opens one enterprise's report page on the linked month, in dark mod
 
   await waitForStillPage(page);
   await page.screenshot({ path: testInfo.outputPath("enterprise-report-details-dark.png"), fullPage: true });
+
+  // A report sent before TANAW recorded its submitter says so, and borrows no other name.
+  await page.goto("/admin/reports?enterprise=museum&month=October&year=2026");
+  await expect(detail.getByText("Ben Tan")).toBeVisible();
+  await expect(submitterItem(page).getByText("Not recorded", { exact: true })).toBeVisible();
+  await expect(submitterItem(page)).not.toContainText("Ben Tan");
+  await expect(submitterItem(page)).not.toContainText("Sent from");
+  await expect(detail.getByText("Submitted by Not recorded", { exact: true })).toBeVisible();
+  // One that records it names the person, in dark mode too.
+  await page.goto("/admin/reports?enterprise=market&month=October&year=2026");
+  await expect(submitterItem(page)).toContainText("Lorna Dizon");
+  await waitForStillPage(page);
+  await page.screenshot({ path: testInfo.outputPath("enterprise-report-submitter-dark.png"), fullPage: true });
+  await page.goto("/admin/reports?enterprise=resort&month=December&year=2025");
   await page.getByRole("link", { name: "Back to Enterprise Reports" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Enterprise Reports" })).toBeVisible();
   await expect(page).toHaveURL(/month=December&year=2025/);

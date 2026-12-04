@@ -245,6 +245,8 @@ def _report_submission_row(row: sqlite3.Row) -> dict[str, Any]:
         "peak_occupancy": row["peak_occupancy"],
         "unique_count": _safe_int(row["unique_count"]),
         "notes": row["notes"],
+        "submitted_by_name": row["submitted_by_name"],
+        "submitted_by_position": row["submitted_by_position"],
         "payload": payload if isinstance(payload, dict) else {},
         "sync_status": row["sync_status"],
         "synced_at": row["synced_at"],

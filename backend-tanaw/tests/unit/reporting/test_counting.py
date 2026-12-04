@@ -25,6 +25,7 @@ def submission():
         exits=saved["exits"],
         peakOccupancy=saved["peak_occupancy"],
         uniqueCount=saved["unique_count"],
+        submittedBy={"name": "Ana Reyes", "position": None},
         payload=saved["payload"],
     )
 
@@ -103,6 +104,7 @@ def test_actual_doorway_and_mixed_snapshots_keep_one_baseline_and_more_departure
             exits=saved["exits"],
             peakOccupancy=saved["peak_occupancy"],
             uniqueCount=saved["unique_count"],
+            submittedBy={"name": "Ana Reyes", "position": None},
             payload=saved["payload"],
         )
     )

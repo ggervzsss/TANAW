@@ -205,6 +205,9 @@ async function uploadReportSubmission(baseUrl: string, session: SyncSession, sub
     uniqueCount: metrics.uniqueCount,
     notes: submission.notes,
     syncStatus: submission.sync_status,
+    // TANAW refuses a report that names nobody; a report saved before the field was asked for is
+    // refused with that reason, and can be reopened and sent again with a name.
+    submittedBy: { name: submission.submitted_by_name ?? "", position: submission.submitted_by_position ?? null },
     payload: {
       ...submission.payload,
       localLedger: {

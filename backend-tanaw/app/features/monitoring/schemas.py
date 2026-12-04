@@ -437,6 +437,9 @@ class DesktopBackupSubmission(_StrictBackupModel):
     peakOccupancy: int | None = Field(default=None, ge=0)
     uniqueCount: int = Field(default=0, ge=0)
     notes: str | None = Field(default=None, max_length=4000)
+    # Who the report names as responsible, kept so the restored report still carries it.
+    submittedByName: str | None = Field(default=None, max_length=120)
+    submittedByPosition: str | None = Field(default=None, max_length=80)
     payload: dict[str, Any]
     cameraBreakdown: list[DesktopBackupCameraTotal] = Field(
         default_factory=list, max_length=MAX_BACKUP_CAMERAS

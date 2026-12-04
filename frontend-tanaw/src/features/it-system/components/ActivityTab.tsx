@@ -34,7 +34,7 @@ const TYPE_TEXT: Record<SystemActivityType, string> = {
   system: "text-(--tanaw-text-secondary)",
 };
 
-const ROW_GRID = "grid grid-cols-[9.5rem_minmax(0,1fr)_12rem_8.5rem_1.25rem] gap-4 max-lg:grid-cols-[minmax(0,1fr)_1.25rem] max-lg:gap-x-3 max-lg:gap-y-1";
+const ROW_GRID = "grid grid-cols-[9.5rem_minmax(0,1fr)_minmax(12rem,17rem)_11rem_1.25rem] gap-4 max-lg:grid-cols-[minmax(0,1fr)_1.25rem] max-lg:gap-x-3 max-lg:gap-y-1";
 const linkButton = "font-semibold text-(--tanaw-accent-ink) underline-offset-2 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring)";
 
 type ActivityTabProps = {
@@ -127,7 +127,7 @@ export function ActivityTab({ logs, isLoading, isError, onRetry, expandedId, onE
         {isLoading ? (
           <div role="status" aria-label="Loading activity" aria-busy="true">
             {Array.from({ length: DEFAULT_PAGE_SIZE }, (_, index) => (
-              <div key={index} className={cn(ROW_GRID, "items-start border-b border-(--tanaw-border-soft) px-3 py-4")}>
+              <div key={index} className={cn(ROW_GRID, "items-start border-b border-(--tanaw-border-soft) px-3 py-3")}>
                 {/* When, activity, by and type, each bar in its text line's height; on phones they stack under the activity. */}
                 <span className="max-lg:order-2 max-lg:col-start-1">
                   <span className="flex h-5 items-center">
@@ -196,7 +196,7 @@ function ActivityRow({ row, expanded, onToggle, timeFormat }: { row: SystemActiv
         onClick={onToggle}
         className={cn(
           ROW_GRID,
-          "w-full cursor-pointer items-start px-3 py-4 text-left text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)",
+          "w-full cursor-pointer items-start px-3 py-3 text-left text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)",
         )}
       >
         <span className="text-(length:--tanaw-fs-body,1rem) max-lg:order-2 max-lg:col-start-1 max-lg:flex max-lg:gap-1.5 max-lg:text-(length:--tanaw-fs-meta,0.875rem) max-lg:text-(--tanaw-text-secondary)">

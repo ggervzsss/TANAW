@@ -135,14 +135,38 @@ class ReportSubmissionMetrics(BaseModel):
     unique_count: int = Field(ge=0, le=100_000)
 
 
+REPORT_SUBMITTER_NAME_MAX_LENGTH = 120
+REPORT_SUBMITTER_POSITION_MAX_LENGTH = 80
+
+
+def _collapse_spaces(value: object) -> object:
+    """Trim the value and fold runs of spaces inside it."""
+    return " ".join(value.split()) if isinstance(value, str) else value
+
+
 class ReportSubmissionRequest(BaseModel):
     request_id: UUID | None = None
     expected_snapshot_version: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     report_id: str = Field(..., min_length=3, max_length=80)
     period: str = Field(min_length=1, max_length=120)
     notes: str | None = Field(default=None, max_length=5000)
+    # The person responsible for the report, as typed when it was sent.
+    submitted_by_name: str = Field(min_length=2, max_length=REPORT_SUBMITTER_NAME_MAX_LENGTH)
+    submitted_by_position: str | None = Field(
+        default=None, max_length=REPORT_SUBMITTER_POSITION_MAX_LENGTH
+    )
     metrics: ReportSubmissionMetrics | None = None
     payload: dict | None = None
+
+    @field_validator("submitted_by_name", mode="before")
+    @classmethod
+    def normalize_submitted_by_name(cls, value: object) -> object:
+        return _collapse_spaces(value)
+
+    @field_validator("submitted_by_position", mode="before")
+    @classmethod
+    def normalize_submitted_by_position(cls, value: object) -> object:
+        return _collapse_spaces(value) or None
 
     @model_validator(mode="after")
     def validate_demographics(self) -> ReportSubmissionRequest:
@@ -194,6 +218,8 @@ class ReportSubmissionResponse(BaseModel):
     unique_count: int
     payload: dict
     counting: dict
+    submitted_by_name: str | None = None
+    submitted_by_position: str | None = None
     camera_breakdown: list[ReportCameraTotalResponse] = Field(default_factory=list)
 
 
@@ -218,6 +244,9 @@ class ReportSubmissionRecordResponse(BaseModel):
     peak_occupancy: int | None
     unique_count: int
     notes: str | None = None
+    # Who the report names as responsible; null for a report saved before TANAW asked.
+    submitted_by_name: str | None = None
+    submitted_by_position: str | None = None
     payload: dict = Field(default_factory=dict)
     sync_status: str
     synced_at: str | None = None
@@ -305,6 +334,10 @@ class LocalBackupSubmission(BaseModel):
     peak_occupancy: int | None = Field(default=None, ge=0)
     unique_count: int = Field(default=0, ge=0)
     notes: str | None = Field(default=None, max_length=4000)
+    submitted_by_name: str | None = Field(default=None, max_length=REPORT_SUBMITTER_NAME_MAX_LENGTH)
+    submitted_by_position: str | None = Field(
+        default=None, max_length=REPORT_SUBMITTER_POSITION_MAX_LENGTH
+    )
     payload: dict[str, Any]
     camera_breakdown: list[LocalBackupCameraTotal] = Field(default_factory=list, max_length=32)
 
