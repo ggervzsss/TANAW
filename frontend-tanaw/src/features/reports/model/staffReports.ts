@@ -1,4 +1,5 @@
 import type { FinalReport, IntakeReport, ReportEnterprise } from "@/shared/types";
+import { pageSummary, type SortAccessors, type SortDirection, type TablePage, type TableSort } from "@/shared/ui-kit/lib/tableView";
 import { getReportDueDay } from "@/shared/utils/reportDueDay";
 
 import {
@@ -86,6 +87,38 @@ export function staffReportRows(enterprises: readonly ReportEnterprise[], report
     };
   });
   return rows.sort(compareStaffReportRows);
+}
+
+// Sorting and pages -----------------------------------------------------------------------------
+
+/** The Staff Reports columns a reader can sort by, in table order. */
+export const STAFF_REPORT_SORT_KEYS = ["enterprise", "report", "sent", "submission", "review"] as const;
+export type StaffReportSortKey = (typeof STAFF_REPORT_SORT_KEYS)[number];
+
+/**
+ * How each column sorts: names and report IDs alphabetically, Sent by the time the report arrived (rows
+ * with nothing sent last), and the statuses in their working order rather than A to Z.
+ */
+export const STAFF_REPORT_SORT: SortAccessors<StaffReportRow, StaffReportSortKey> = {
+  enterprise: (row) => row.name,
+  report: (row) => row.report?.code,
+  sent: (row) => (row.report ? reportSentAt(row.report) : null),
+  submission: (row) => SUBMISSION_ORDER[row.submission],
+  review: (row) => REVIEW_ORDER[row.review],
+};
+
+/**
+ * The table opens sorted by Submission, Missing first. Rows arrive in compareStaffReportRows order and the
+ * sort keeps ties in place, so within a submission status the rows still run by review, then by name.
+ */
+export const DEFAULT_STAFF_REPORT_SORT: TableSort<StaffReportSortKey> = { key: "submission", direction: "ascending" };
+
+/** Sent starts newest first; the other columns start A to Z or in working order. */
+export const STAFF_REPORT_FIRST_DIRECTIONS: Partial<Record<StaffReportSortKey, SortDirection>> = { sent: "descending" };
+
+/** "Showing 1–5 of 12 enterprises"; while filters narrow the list, "Showing 3 matching enterprises". */
+export function staffReportsSummary(page: Pick<TablePage<unknown>, "first" | "last" | "total" | "pageCount">, filtered: boolean) {
+  return pageSummary(page, filtered ? ["matching enterprise", "matching enterprises"] : ["enterprise", "enterprises"]);
 }
 
 // Filters ---------------------------------------------------------------------------------------

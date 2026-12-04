@@ -29,7 +29,7 @@ import { readVisitorRanking } from "@/features/admin-dashboard/model/mostVisited
 import { EnterprisePhoto } from "../components/EnterprisePhoto";
 import { HoursAndClosures, HoursAndClosuresSkeleton } from "../components/HoursAndClosures";
 import { TrendChart, TrendPlotSkeleton } from "../components/TrendChart";
-import { loadTrendChartPlot } from "../components/trendChartPlot";
+import { loadTrendChartPlot } from "../components/loadTrendChartPlot";
 import "../adminEnterprises.css";
 
 const PERIOD_LABELS: Record<TrendPeriod, string> = { hourly: "Hourly", daily: "Daily", monthly: "Monthly" };

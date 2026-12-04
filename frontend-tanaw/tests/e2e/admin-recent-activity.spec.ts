@@ -1,5 +1,5 @@
-// Admin Recent Activity: every record newest first in seven groups, the busy places pinned above them, filters, paging and the details drawer.
-// IT reads the same records on the System screen (it-system.spec.ts).
+// Admin Recent Activity: every record newest first in seven groups, the busy places pinned above them, filters, sorting, paging
+// five at a time and the details drawer. IT reads the same records on the System screen (it-system.spec.ts).
 import { expect, test, type Page } from "@playwright/test";
 import { json, mockEmptyCollections, mockPortalSession, portalUser, type PortalTheme } from "./support/session";
 
@@ -91,8 +91,12 @@ async function openActivity(page: Page, path = "/admin/activity", theme: PortalT
 const rows = (page: Page) => page.locator("[data-activity-row]");
 const pinnedRows = (page: Page) => page.locator("[data-pinned]");
 const summary = (page: Page) => page.getByRole("status").filter({ hasText: / records? · / });
+const pager = (page: Page) => page.getByRole("navigation", { name: "Activity pages" });
+const sortHeaders = (page: Page) => page.getByRole("group", { name: "Sort the records by" });
+/** A header's name while the records are sorted by it, such as "Date & time, sorted descending". */
+const sorted = (label: string, direction: "ascending" | "descending") => new RegExp(`^${label}\\s*, sorted ${direction}$`);
 
-test("lists every record newest first in groups, eight per page, with nothing pinned", async ({ page }) => {
+test("lists every record newest first in groups, five per page, with nothing pinned", async ({ page }) => {
   await openActivity(page);
   await expect(page.getByRole("heading", { level: 1, name: "Recent Activity" })).toBeVisible();
 
@@ -101,18 +105,79 @@ test("lists every record newest first in groups, eight per page, with nothing pi
   await expect(page.getByText("unresolved pinned")).toHaveCount(0);
   await expect(page.locator("[data-pinned]")).toHaveCount(0);
 
-  await expect(rows(page)).toHaveCount(8);
+  // Newest first, and the Date & time header says so.
+  await expect(sortHeaders(page).getByRole("button", { name: sorted("Date & time", "descending") })).toBeVisible();
+  await expect(rows(page)).toHaveCount(5);
   await expect(rows(page).first()).toContainText("Signed In");
   await expect(rows(page).first()).toContainText("Login & security");
   await expect(rows(page).nth(1)).toContainText("Camera Stopped Counting");
   await expect(rows(page).nth(1)).toContainText("Monitoring");
+  await expect(rows(page).nth(4)).toContainText("Enterprise Account Created");
   await expect(page.getByText("LGU Admin signed in during October.")).toHaveCount(0);
 
-  const pages = page.getByRole("navigation", { name: "Activity pages" });
-  await expect(pages).toContainText("Showing 1–8 of 10");
-  await pages.getByRole("button", { name: "Page 2" }).click();
-  await expect(rows(page)).toHaveCount(2);
+  await expect(pager(page)).toContainText("Showing 1–5 of 10 records");
+  await expect(pager(page)).toContainText("Page 1 of 2");
+  await expect(pager(page).getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
+  await pager(page).getByRole("button", { name: "Page 2" }).click();
+  await expect(rows(page)).toHaveCount(5);
+  await expect(rows(page).first()).toContainText("Request Sent");
+  await expect(rows(page).nth(3)).toContainText("Password Changed");
+  await expect(pager(page)).toContainText("Showing 6–10 of 10 records");
+  await expect(pager(page)).toContainText("Page 2 of 2");
+  await expect(pager(page).getByRole("button", { name: "Next" })).toBeDisabled();
+  await pager(page).getByRole("button", { name: "Previous" }).click();
+  await expect(rows(page).first()).toContainText("Signed In");
+});
+
+test("sorts the whole list by a column header, back to page 1, and turns it round on a second click", async ({ page }) => {
+  await openActivity(page);
+  await pager(page).getByRole("button", { name: "Page 2" }).click();
+
+  // Performed by, A to Z, across all ten records: Ana Cruz's record was on page 2.
+  await sortHeaders(page).getByRole("button", { name: "Performed by", exact: true }).click();
+  await expect(sortHeaders(page).getByRole("button", { name: sorted("Performed by", "ascending") })).toBeVisible();
+  await expect(sortHeaders(page).getByRole("button", { name: "Date & time", exact: true })).toBeVisible();
+  await expect(pager(page).getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
+  await expect(rows(page).first()).toContainText("Ana Cruz");
   await expect(rows(page).first()).toContainText("Password Changed");
+  await expect(rows(page).nth(1)).toContainText("Ana Reyes");
+
+  await sortHeaders(page).getByRole("button", { name: sorted("Performed by", "ascending") }).click();
+  await expect(sortHeaders(page).getByRole("button", { name: sorted("Performed by", "descending") })).toBeVisible();
+  await expect(rows(page).first()).toContainText("TANAW");
+  await expect(rows(page).first()).toContainText("Camera Stopped Counting");
+
+  // Date & time starts newest first; a second click shows the oldest first.
+  await sortHeaders(page).getByRole("button", { name: "Date & time", exact: true }).click();
+  await expect(rows(page).first()).toContainText("Signed In");
+  await sortHeaders(page).getByRole("button", { name: sorted("Date & time", "descending") }).click();
+  await expect(sortHeaders(page).getByRole("button", { name: sorted("Date & time", "ascending") })).toBeVisible();
+  await expect(rows(page).first()).toContainText("System Settings Updated");
+  await expect(pager(page)).toContainText("Showing 1–5 of 10 records");
+
+  // The Activity header sorts by the title shown.
+  await sortHeaders(page).getByRole("button", { name: "Activity", exact: true }).click();
+  await expect(rows(page).first()).toContainText("Camera Stopped Counting");
+  await expect(rows(page).nth(1)).toContainText("Enterprise Account Created");
+});
+
+test("a new search or type starts again at page 1", async ({ page }) => {
+  await openActivity(page);
+  await pager(page).getByRole("button", { name: "Page 2" }).click();
+  await expect(pager(page).getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+
+  // Every record mentions an "a", so the list still has two pages, and it starts on the first.
+  await page.getByRole("searchbox", { name: "Search activity, person, or enterprise" }).fill("a");
+  await expect(summary(page)).toContainText("10 matching records");
+  await expect(pager(page).getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
+  await expect(pager(page)).toContainText("Showing 1–5 of 10 records");
+
+  await pager(page).getByRole("button", { name: "Page 2" }).click();
+  await page.getByRole("combobox", { name: "Activity type" }).click();
+  await page.getByRole("option", { name: /^Reports/ }).click();
+  await expect(rows(page)).toHaveCount(3);
+  await expect(pager(page)).toContainText("Showing 3 records");
+  await expect(pager(page)).toContainText("Page 1 of 1");
 });
 
 test("filters by group, search and date range, and resets with Show all activity", async ({ page }) => {
@@ -124,7 +189,7 @@ test("filters by group, search and date range, and resets with Show all activity
   await expect(rows(page).first()).toContainText("Request Sent");
 
   await page.getByRole("button", { name: "Show all activity" }).first().click();
-  await expect(rows(page)).toHaveCount(8);
+  await expect(rows(page)).toHaveCount(5);
 
   await page.getByRole("searchbox", { name: "Search activity, person, or enterprise" }).fill("pacita");
   await expect(summary(page)).toContainText("1 matching record");
@@ -161,14 +226,19 @@ test("pins each place busier than usual right now above the records, under All A
   await expect(pinnedRows(page).nth(1)).toContainText("Pacita Complex Mall");
   await expect(pinnedRows(page).filter({ hasText: "Municipal Sports Center" })).toHaveCount(0);
 
-  // Pinned rows are not records: the records still page eight at a time, and the pins stay on page 1.
-  await expect(rows(page)).toHaveCount(8);
-  const pages = page.getByRole("navigation", { name: "Activity pages" });
-  await expect(pages).toContainText("Showing 1–8 of 10");
-  await pages.getByRole("button", { name: "Page 2" }).click();
+  // Pinned rows are not records: the records still page five at a time, and the pins stay on page 1.
+  await expect(rows(page)).toHaveCount(5);
+  await expect(pager(page)).toContainText("Showing 1–5 of 10 records");
+  await pager(page).getByRole("button", { name: "Page 2" }).click();
   await expect(pinnedRows(page)).toHaveCount(0);
-  await pages.getByRole("button", { name: "Page 1" }).click();
+  await pager(page).getByRole("button", { name: "Page 1" }).click();
   await expect(pinnedRows(page)).toHaveCount(2);
+
+  // Sorting orders the records only; the pins stay above them.
+  await sortHeaders(page).getByRole("button", { name: "Performed by", exact: true }).click();
+  await expect(pinnedRows(page)).toHaveCount(2);
+  await expect(rows(page).first()).toContainText("Ana Cruz");
+  await sortHeaders(page).getByRole("button", { name: "Date & time", exact: true }).click();
 
   // Other types hide them; Busiest Enterprises keeps them.
   await page.getByRole("combobox", { name: "Activity type" }).click();
@@ -220,12 +290,53 @@ test("opens an activity in the drawer, keeps it in the URL, links to the request
   await expect(drawer).toHaveCount(0);
   await page.getByRole("searchbox", { name: "Search activity, person, or enterprise" }).fill("");
 
-  await rows(page).nth(7).click();
-  const signedOut = page.getByRole("dialog", { name: "Signed Out" });
-  await expect(signedOut).toContainText("8 of 10");
-  await signedOut.getByRole("button", { name: "Next activity" }).click();
-  await expect(page.getByRole("dialog", { name: "Password Changed" })).toContainText("9 of 10");
-  await expect(page.getByRole("navigation", { name: "Activity pages" }).getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+  // The last record on page 1; Next opens the first on page 2 and the list follows it there.
+  await rows(page).nth(4).click();
+  const created = page.getByRole("dialog", { name: "Enterprise Account Created" });
+  await expect(created).toContainText("5 of 10");
+  await created.getByRole("button", { name: "Next activity" }).click();
+  await expect(page.getByRole("dialog", { name: "Request Sent" })).toContainText("6 of 10");
+  await expect(pager(page).getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+
+  // Closing returns focus to the row last shown, on its page.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator('[data-activity-row="n5"]')).toBeFocused();
+  await expect(pager(page).getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+});
+
+test("opens a linked activity on the page that holds it and keeps that page when it closes", async ({ page }) => {
+  await openActivity(page, "/admin/activity?activity=n8");
+
+  const drawer = page.getByRole("dialog", { name: "Password Changed" });
+  await expect(drawer).toContainText("9 of 10");
+  await expect(pager(page).getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+  await expect(pager(page)).toContainText("Showing 6–10 of 10 records");
+
+  await page.keyboard.press("Escape");
+  await expect(drawer).toHaveCount(0);
+  await expect(page).not.toHaveURL(/activity=/);
+  await expect(page.locator('[data-activity-row="n8"]')).toBeFocused();
+  await expect(pager(page).getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+});
+
+test("sorts from the Sort by menu on a phone, where the column headers hide, without scrolling sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openActivity(page, "/admin/activity", "dark");
+
+  await expect(sortHeaders(page)).toBeHidden();
+  const sortBy = page.getByRole("combobox", { name: "Sort by" });
+  await expect(sortBy).toContainText("Date & time");
+  await sortBy.click();
+  await page.getByRole("option", { name: "Performed by" }).click();
+  await expect(sortBy).toContainText("Performed by");
+  await expect(rows(page).first()).toContainText("Ana Cruz");
+  await page.getByRole("button", { name: "Performed by, ascending. Reverse the order" }).click();
+  await expect(rows(page).first()).toContainText("TANAW");
+  await expect(pager(page)).toContainText("Page 1 of 2");
+
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
 });
 
 test("opens a linked report activity with links to Enterprise Reports and the enterprise", async ({ page }) => {

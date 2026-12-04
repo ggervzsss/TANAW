@@ -5,6 +5,7 @@ import {
   activeFilterCount,
   buildTimeline,
   defaultFilters,
+  defaultRequestSort,
   desktopAppStatus,
   filterItRequests,
   filtersToParams,
@@ -14,17 +15,27 @@ import {
   handledByLabel,
   itEnterpriseLink,
   moveOptions,
+  pageHolding,
+  pageToParams,
   parseFilters,
+  parsePage,
+  parseSort,
   quickReplies,
   requestActions,
   requestProgress,
+  requestSortAccessors,
+  requestSortColumns,
+  requestSortFirstDirections,
   requestState,
+  sortToParams,
   stateLabels,
   statusNote,
+  statusFilterOptions,
   type Viewer,
 } from "../../../../../src/features/it-requests/model";
 import type { EnterpriseHealth } from "../../../../../src/shared/services/enterpriseHealth";
 import type { Request, RequestMessage } from "../../../../../src/shared/services/requests";
+import { nextSort, pageOf, sortRows } from "../../../../../src/shared/ui-kit/lib/tableView";
 
 // 4:00 PM on Nov 23, 2026 in Manila.
 const NOW = new Date("2026-11-23T08:00:00Z");
@@ -104,6 +115,12 @@ describe("IT request filters", () => {
     expect(filtersToParams(defaultFilters, new URLSearchParams("status=all")).toString()).toBe("");
   });
 
+  it("starts a new search or filter on the first page, keeping the table's order", () => {
+    const params = filtersToParams({ ...defaultFilters, query: "gate" }, new URLSearchParams("sort=status&dir=asc&page=3&request=r1"));
+    expect(params.toString()).toBe("sort=status&dir=asc&request=r1&q=gate");
+    expect(filtersToParams(defaultFilters, new URLSearchParams("status=all&page=2")).toString()).toBe("");
+  });
+
   it("counts the filters that differ from the default view", () => {
     expect(activeFilterCount(defaultFilters)).toBe(0);
     expect(activeFilterCount({ ...defaultFilters, query: "  " })).toBe(0);
@@ -135,6 +152,85 @@ describe("IT request filters", () => {
     expect(findSelectedRequest(sample, new URLSearchParams("request=mine"))?.id).toBe("mine");
     expect(findSelectedRequest(sample, new URLSearchParams("request=REQ-000149"))?.id).toBe("carlo");
     expect(findSelectedRequest(sample, new URLSearchParams("request=missing"))).toBeNull();
+  });
+});
+
+describe("IT request table order and pages", () => {
+  const all = filterItRequests(sample, { ...defaultFilters, status: "all" });
+  const ids = (rows: readonly Request[]) => rows.map((item) => item.id);
+
+  it("sorts by every column but Action, Received newest first", () => {
+    expect(requestSortColumns.map(([, name]) => name)).toEqual(["Request", "Place", "Received", "Status", "Reference"]);
+    expect(requestSortFirstDirections).toEqual({ received: "descending" });
+  });
+
+  it("sorts statuses the way the product lists them, open ones first", () => {
+    expect(ids(all)).toEqual(["carlo", "waiting", "mine", "resolved", "approved"]);
+    // Requests with the same status keep the table's own order, open first and then newest first.
+    expect(ids(sortRows(all, requestSortAccessors, { key: "status", direction: "ascending" }))).toEqual(["waiting", "carlo", "mine", "resolved", "approved"]);
+    expect(ids(sortRows(all, requestSortAccessors, { key: "status", direction: "descending" }))).toEqual(["approved", "resolved", "carlo", "mine", "waiting"]);
+  });
+
+  it("sorts by when a request arrived, its title, its reference number and its place", () => {
+    expect(ids(sortRows(all, requestSortAccessors, { key: "received", direction: "descending" }))).toEqual(["carlo", "waiting", "mine", "resolved", "approved"]);
+    expect(ids(sortRows(all, requestSortAccessors, { key: "received", direction: "ascending" }))).toEqual(["approved", "resolved", "mine", "waiting", "carlo"]);
+    expect(ids(sortRows(all, requestSortAccessors, { key: "title", direction: "ascending" }))).toEqual(["mine", "approved", "waiting", "carlo", "resolved"]);
+    expect(ids(sortRows(all, requestSortAccessors, { key: "code", direction: "ascending" }))).toEqual(["approved", "mine", "resolved", "waiting", "carlo"]);
+
+    // A request from the sign-in page has no enterprise; its sender's name is its place.
+    const places = [request({ id: "sign-in", enterpriseName: null, requesterName: "Zeny Cruz" }), request({ id: "farm", enterpriseName: "Aling Nena Farm" }), request({ id: "balon", enterpriseName: "balon ni Lolo" })];
+    expect(ids(sortRows(places, requestSortAccessors, { key: "place", direction: "ascending" }))).toEqual(["farm", "balon", "sign-in"]);
+
+    // A request without a readable date stays last either way.
+    const undated = [request({ id: "undated", createdAt: "not a date" }), ...all];
+    expect(ids(sortRows(undated, requestSortAccessors, { key: "received", direction: "descending" })).at(-1)).toBe("undated");
+    expect(ids(sortRows(undated, requestSortAccessors, { key: "received", direction: "ascending" })).at(-1)).toBe("undated");
+  });
+
+  it("opens in the order the requests arrive, which Received shows under any one status", () => {
+    // Two requests sent at the same minute tie on Received and keep their order by reference number.
+    const twin = request({ id: "twin", code: "REQ-000150", title: "Gate B camera", createdAt: "2026-11-23T07:30:00Z" });
+    for (const [status] of statusFilterOptions) {
+      const rows = filterItRequests([...sample, twin], { ...defaultFilters, status });
+      expect(ids(sortRows(rows, requestSortAccessors, defaultRequestSort({ status })))).toEqual(ids(rows));
+    }
+    expect(defaultRequestSort({ status: "open" })).toEqual({ key: "received", direction: "descending" });
+    // Under All statuses no one column puts open requests first, so no column claims the order.
+    expect(defaultRequestSort({ status: "all" })).toBeNull();
+    // A click on Received then turns it round to oldest first.
+    expect(nextSort(defaultRequestSort({ status: "open" }), "received", requestSortFirstDirections.received)).toEqual({ key: "received", direction: "ascending" });
+  });
+
+  it("reads and writes the order in the address, starting again at the first page", () => {
+    expect(parseSort(new URLSearchParams(""))).toBeNull();
+    expect(parseSort(new URLSearchParams("sort=received&dir=asc"))).toEqual({ key: "received", direction: "ascending" });
+    expect(parseSort(new URLSearchParams("sort=status&dir=desc"))).toEqual({ key: "status", direction: "descending" });
+    // Without a direction a column starts its own way; an unknown column is ignored.
+    expect(parseSort(new URLSearchParams("sort=received"))).toEqual({ key: "received", direction: "descending" });
+    expect(parseSort(new URLSearchParams("sort=code&dir=sideways"))).toEqual({ key: "code", direction: "ascending" });
+    expect(parseSort(new URLSearchParams("sort=owner&dir=asc"))).toBeNull();
+
+    const params = sortToParams({ key: "status", direction: "descending" }, new URLSearchParams("q=gate&page=3&request=r1"));
+    expect(params.toString()).toBe("q=gate&request=r1&sort=status&dir=desc");
+    expect(parseSort(params)).toEqual({ key: "status", direction: "descending" });
+  });
+
+  it("reads and writes the page in the address", () => {
+    expect(parsePage(new URLSearchParams(""))).toBe(1);
+    expect(parsePage(new URLSearchParams("page=3"))).toBe(3);
+    for (const page of ["0", "-2", "2.5", "two", ""]) expect(parsePage(new URLSearchParams({ page }))).toBe(1);
+    expect(pageToParams(2, new URLSearchParams("q=gate&request=r1")).toString()).toBe("q=gate&request=r1&page=2");
+    expect(pageToParams(1, new URLSearchParams("q=gate&page=4")).toString()).toBe("q=gate");
+  });
+
+  it("finds the page that holds a request, so a linked request's row is on show", () => {
+    const many = Array.from({ length: 12 }, (_, index) => request({ id: `r${index}`, code: `REQ-${String(index).padStart(6, "0")}` }));
+    expect(pageHolding(many, "r0")).toBe(1);
+    expect(pageHolding(many, "r4")).toBe(1);
+    expect(pageHolding(many, "r5")).toBe(2);
+    expect(pageHolding(many, "r11")).toBe(3);
+    expect(pageHolding(many, "missing")).toBeNull();
+    expect(ids(pageOf(many, pageHolding(many, "r7") ?? 1).rows)).toContain("r7");
   });
 });
 

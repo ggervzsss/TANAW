@@ -32,6 +32,14 @@
   vertical-align: bottom;
 }
 
+/*
+ * A column name sorts the table. Its button keeps its whole name and arrow, so a narrow column
+ * (Reference on a small laptop) widens to fit them rather than pushing the arrow into the name.
+ */
+.it-requests-table thead th > button {
+  max-width: none;
+}
+
 .it-requests-table tbody :is(th, td) {
   padding: 1rem 0.75rem;
   border-bottom: 1px solid var(--tanaw-border-soft);
@@ -310,6 +318,7 @@
  * The table beside the open request. With nothing open the table takes the full width; opening a
  * request narrows it and slides the request in on the right, and closing it gives the width back.
  * The request stays in view while the table scrolls: it sticks under the top and scrolls on its own.
+ * The page controls sit right under the table's last row, in the same column.
  */
 .it-requests__split {
   display: flex;
@@ -324,6 +333,17 @@
   width: 100%;
   min-width: 0;
   transition: width 260ms var(--ease-tanaw-out);
+}
+
+/* A new page brings the table's top back into view; on narrow screens it clears the topbar. */
+.it-requests__table-scroll {
+  scroll-margin-top: 1.5rem;
+}
+
+@media (max-width: 920px) {
+  .it-requests__table-scroll {
+    scroll-margin-top: calc(var(--tanaw-topbar-height, 4.25rem) + 1rem);
+  }
 }
 
 .it-requests__split[data-open] .it-requests__table-pane {
@@ -392,10 +412,13 @@
 
 /*
  * Wide windows taller than 600px: the page fits under the topbar (ITRequestsPage sets data-fit).
- * The title and filters stay put; the table fills the rest of the height and scrolls inside itself
- * under its column names, and the open request beside it scrolls on its own. An edge with more
- * past it fades softly (data-more-above / data-more-below, from useScrollEdges): the foot over 3rem
- * while rows wait below, and the top over 2rem once scrolled, just under the column names.
+ * The title and filters stay put. The table's column takes the rest of the height: a page of rows,
+ * then the page controls right under them. Where the window is too short for the whole page of
+ * rows, the rows scroll inside the table under its column names while the page controls stay in
+ * view below; where it is tall enough nothing scrolls, and the space under the controls stays
+ * open page. The open request beside the table scrolls on its own. An edge with more past it fades
+ * softly (data-more-above / data-more-below, from useScrollEdges): the foot over 3rem while rows
+ * wait below, and the top over 2rem once scrolled, just under the column names.
  */
 @property --it-requests-above {
   syntax: "<number>";
@@ -415,7 +438,7 @@
   align-items: stretch;
 }
 
-.it-requests__split[data-fit] :is(.it-requests__table-pane, .it-requests__panel) {
+.it-requests__split[data-fit] :is(.it-requests__table-scroll, .it-requests__panel) {
   --it-requests-above: 1;
   --it-requests-below: 1;
 
@@ -427,22 +450,31 @@
   scrollbar-width: thin;
 }
 
-.it-requests__split[data-fit] :is(.it-requests__table-pane, .it-requests__panel)[data-more-above] {
+.it-requests__split[data-fit] :is(.it-requests__table-scroll, .it-requests__panel)[data-more-above] {
   --it-requests-above: 0;
 }
 
-.it-requests__split[data-fit] :is(.it-requests__table-pane, .it-requests__panel)[data-more-below] {
+.it-requests__split[data-fit] :is(.it-requests__table-scroll, .it-requests__panel)[data-more-below] {
   --it-requests-below: 0;
 }
 
 /*
  * The table's scrollbar lane reaches 1.25rem past the table into the gutter beside it, 12px clear
- * of the rows, so the table still ends in line with the filters above it. The request beside it
- * keeps its distance from that lane.
+ * of the rows, so the table and its page controls still end in line with the filters above them.
+ * The request beside it keeps its distance from that lane.
  */
 .it-requests__split[data-fit] .it-requests__table-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   width: calc(100% + 1.25rem);
   margin-inline-end: -1.25rem;
+}
+
+/* The rows take only the height they need, and shrink to scroll when the window is too short. */
+.it-requests__split[data-fit] .it-requests__table-scroll {
+  flex: 0 1 auto;
+  min-height: 0;
   padding-inline-end: 0.75rem;
   scroll-padding-block: var(--it-requests-head) 3rem;
   mask-image: linear-gradient(
@@ -454,9 +486,13 @@
     rgb(0 0 0 / var(--it-requests-below))
   );
   transition:
-    width 260ms var(--ease-tanaw-out),
     --it-requests-above var(--tanaw-duration-base) var(--ease-tanaw-out),
     --it-requests-below var(--tanaw-duration-base) var(--ease-tanaw-out);
+}
+
+.it-requests__split[data-fit] .it-requests__pager {
+  flex: none;
+  margin-inline-end: 1.25rem;
 }
 
 /*
@@ -505,7 +541,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .it-requests__split[data-fit] .it-requests__table-pane,
+  .it-requests__split[data-fit] :is(.it-requests__table-pane, .it-requests__table-scroll),
   .it-requests__split[data-fit][data-open] .it-requests__panel {
     transition: none;
   }

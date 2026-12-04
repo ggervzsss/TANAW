@@ -4,9 +4,9 @@ import { Button } from "@/shared/ui-kit/components/Button";
 import { Pagination } from "@/shared/ui-kit/components/Pagination";
 
 describe("kit controls on phones and touch screens", () => {
-  it("gives pagination a compact page count for phones and keeps the numbered pages for wider screens", () => {
+  it("puts the page count between the arrows on phones and keeps the numbered pages for wider screens", () => {
     const markup = renderToStaticMarkup(<Pagination page={3} pageCount={12} onChange={() => undefined} summary="Showing 21–30 of 120" />);
-    expect(markup).toMatch(/<span class="[^"]*sm:hidden[^"]*">Page 3 of 12<\/span>/);
+    expect(markup).toMatch(/<span class="[^"]*max-sm:order-2[^"]*">Page 3 of 12<\/span>/);
     expect(markup).toMatch(/aria-label="Page 3"[^>]*class="[^"]*max-sm:hidden/);
     expect(markup).toContain('aria-current="page"');
   });

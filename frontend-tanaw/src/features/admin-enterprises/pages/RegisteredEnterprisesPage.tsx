@@ -1,8 +1,26 @@
-import { ChevronDown, ChevronRight, ChevronUp, CircleAlert, CircleCheck, CircleMinus, Building2, TriangleAlert, X } from "lucide-react";
+import { ChevronRight, CircleAlert, CircleCheck, CircleMinus, Building2, TriangleAlert, X } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { adminEnterpriseDetailsPath } from "@/app/routers/routes";
-import { Alert, Button, EmptyState, Pagination, PortalPageHeader, SearchField, Select, Skeleton, cn, openRowFromClick } from "@/shared/ui-kit";
+import {
+  Alert,
+  Button,
+  DEFAULT_PAGE_SIZE,
+  EmptyState,
+  Pagination,
+  PortalPageHeader,
+  SearchField,
+  Select,
+  Skeleton,
+  SortButton,
+  TableSortControl,
+  ariaSortFor,
+  cn,
+  nextSort,
+  openRowFromClick,
+  pageOf,
+  pageSummary,
+} from "@/shared/ui-kit";
 import { useEnterpriseDirectory, useNow } from "../hooks/useEnterpriseDirectory";
 import { plural, type CameraState } from "../model/cameraStatus";
 import {
@@ -10,57 +28,53 @@ import {
   ATTRACTION_TYPES,
   CAMERA_FILTER_OPTIONS,
   DEFAULT_FILTERS,
+  SORT_COLUMNS,
   camerasSubline,
   distinctValues,
   filterEnterpriseRows,
   filtersFromParams,
   hasActiveFilters,
+  pageFromParams,
   paramsFromFilters,
   resultLine,
   sortEnterpriseRows,
+  sortFromParams,
   summarizeEnterprises,
   type CameraFilter,
   type EnterpriseFilters,
   type EnterpriseRow,
-  type SortDirection,
+  type EnterpriseSort,
+  type EnterpriseSortKey,
 } from "../model/enterpriseDirectory";
 import { PhoneFilterSheet } from "../components/PhoneFilterSheet";
 import "../adminEnterprises.css";
 
-const PAGE_SIZE = 10;
-
 /*
  * Registered Enterprises (/admin/enterprises). Filters, sort and page live in the URL
- * (?q=&barangay=&type=&category=&camera=&attention=1&sort=desc&page=2), so returning from
- * Enterprise Details restores the list and other screens can link to "needs attention".
+ * (?q=&barangay=&type=&category=&camera=&attention=1&sort=barangay&dir=desc&page=2), so returning from
+ * Enterprise Details restores the list and other screens can link to "needs attention". The whole
+ * filtered list is sorted before it is split into pages of five, so the order holds across pages.
  */
 export function RegisteredEnterprisesPage() {
   const now = useNow();
   const directory = useEnterpriseDirectory(now);
   const [params, setParams] = useSearchParams();
   const filters = useMemo(() => filtersFromParams(params), [params]);
-  const sort: SortDirection = params.get("sort") === "desc" ? "descending" : "ascending";
-  const requestedPage = Math.max(1, Number.parseInt(params.get("page") ?? "1", 10) || 1);
+  const sort = useMemo(() => sortFromParams(params), [params]);
+  const requestedPage = pageFromParams(params);
 
   const summary = useMemo(() => summarizeEnterprises(directory.rows), [directory.rows]);
   const filtered = useMemo(() => sortEnterpriseRows(filterEnterpriseRows(directory.rows, filters), sort), [directory.rows, filters, sort]);
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const page = Math.min(requestedPage, pageCount);
-  const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const current = pageOf(filtered, requestedPage);
 
   const barangays = useMemo(() => distinctValues(directory.rows, (row) => row.barangay), [directory.rows]);
   const categories = useMemo(() => distinctValues(directory.rows, (row) => row.attractionCategory), [directory.rows]);
 
-  const update = (next: Partial<EnterpriseFilters>, options: { sort?: SortDirection; page?: number } = {}) => {
+  const update = (next: Partial<EnterpriseFilters>, options: { sort?: EnterpriseSort; page?: number } = {}) => {
     setParams(paramsFromFilters({ ...filters, ...next }, { sort: options.sort ?? sort, page: options.page }), { replace: true });
   };
-
-  const showing =
-    filtered.length === 0
-      ? "Showing 0 enterprises"
-      : pageCount === 1
-        ? `Showing ${plural(filtered.length, "enterprise")}`
-        : `Showing ${(page - 1) * PAGE_SIZE + 1} to ${Math.min(page * PAGE_SIZE, filtered.length)} of ${filtered.length.toLocaleString("en-US")}`;
+  // A new order starts again at the first page, as a new search or filter does.
+  const changeSort = (next: EnterpriseSort) => update({}, { sort: next, page: 1 });
 
   return (
     <div className="admin-enterprises w-full">
@@ -131,6 +145,11 @@ export function RegisteredEnterprisesPage() {
             </PhoneFilterSheet>
           </form>
 
+          {/* Below 60rem the rows stack and the column headers step aside, so this menu sorts in their place. */}
+          <div className="mt-3 grid grid-cols-2 gap-3 max-md:grid-cols-1 min-[60rem]:hidden">
+            <TableSortControl columns={SORT_COLUMNS} sort={sort} onChange={changeSort} />
+          </div>
+
           <div className="mt-3 flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
             <p role="status" className="text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text) tabular-nums">
               {directory.isLoading ? "Loading enterprises" : resultLine(filtered.length, directory.rows.length, filters)}
@@ -153,11 +172,11 @@ export function RegisteredEnterprisesPage() {
           </div>
 
           <EnterpriseTable
-            rows={visible}
+            rows={current.rows}
             listSearch={params.toString()}
             isLoading={directory.isLoading}
             sort={sort}
-            onSort={() => update({}, { sort: sort === "ascending" ? "descending" : "ascending", page: 1 })}
+            onSort={(key) => changeSort(nextSort(sort, key))}
             empty={
               directory.rows.length === 0 ? (
                 <EmptyState icon={<Building2 size={22} />} title="No registered enterprises" description="Enterprises appear here once IT registers and activates their accounts." />
@@ -177,7 +196,14 @@ export function RegisteredEnterprisesPage() {
           />
 
           {!directory.isLoading && filtered.length > 0 && (
-            <Pagination page={page} pageCount={pageCount} onChange={(next) => update({}, { page: next })} summary={showing} ariaLabel="Enterprise pages" className="mt-5" />
+            <Pagination
+              page={current.page}
+              pageCount={current.pageCount}
+              onChange={(next) => update({}, { page: next })}
+              summary={pageSummary(current, ["enterprise", "enterprises"])}
+              ariaLabel="Enterprise pages"
+              className="mt-5"
+            />
           )}
         </>
       )}
@@ -287,33 +313,39 @@ const statusColor: Record<CameraState, string> = {
   unknown: "text-(--tanaw-text-secondary)",
 };
 
-function EnterpriseTable({ rows, isLoading, sort, onSort, empty, listSearch }: { rows: EnterpriseRow[]; isLoading: boolean; sort: SortDirection; onSort: () => void; empty: ReactNode; listSearch: string }) {
+/** Each sortable column's share of the table width; the chevron column takes the rest. */
+const COLUMN_WIDTH: Record<EnterpriseSortKey, string> = { name: "w-[26%]", barangay: "w-[12%]", code: "w-[11%]", category: "w-[21%]", cameras: "w-[16%]" };
+
+function EnterpriseTable({
+  rows,
+  isLoading,
+  sort,
+  onSort,
+  empty,
+  listSearch,
+}: {
+  rows: EnterpriseRow[];
+  isLoading: boolean;
+  sort: EnterpriseSort;
+  onSort: (key: EnterpriseSortKey) => void;
+  empty: ReactNode;
+  listSearch: string;
+}) {
   const header = "px-4 py-3 text-left text-(length:--tanaw-fs-caption,0.8125rem) font-semibold tracking-label whitespace-nowrap text-(--tanaw-label) uppercase first:pl-3 last:pr-3";
   const cell = "px-4 py-4 align-top first:pl-3 last:pr-3";
   return (
-    <div className="mt-2 overflow-x-auto">
+    <div className="mt-2 overflow-x-auto overscroll-x-contain">
       <table className="ae-table ae-table--stack w-full text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text)">
         <caption className="sr-only">Registered enterprises with their attraction classification and camera status</caption>
         <thead>
           <tr>
-            <th scope="col" aria-sort={sort} className={cn(header, "w-[26%]")}>
-              <button type="button" onClick={onSort} className="ae-sort inline-flex items-center gap-1 rounded-md uppercase hover:text-(--tanaw-accent-ink) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)">
-                Enterprise
-                {sort === "ascending" ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
-              </button>
-            </th>
-            <th scope="col" className={cn(header, "w-[12%]")}>
-              Barangay
-            </th>
-            <th scope="col" data-cell="code" className={cn(header, "w-[11%]")}>
-              Attraction code
-            </th>
-            <th scope="col" className={cn(header, "w-[21%]")}>
-              Attraction category
-            </th>
-            <th scope="col" className={cn(header, "w-[16%]")}>
-              Cameras
-            </th>
+            {SORT_COLUMNS.map(([key, label]) => (
+              <th key={key} scope="col" aria-sort={ariaSortFor(sort, key)} data-cell={key === "code" ? "code" : undefined} className={cn(header, COLUMN_WIDTH[key])}>
+                <SortButton sortKey={key} sort={sort} onSort={onSort}>
+                  {label}
+                </SortButton>
+              </th>
+            ))}
             <th scope="col" className={cn(header, "w-10")}>
               <span className="sr-only">Opens details</span>
             </th>
@@ -322,7 +354,7 @@ function EnterpriseTable({ rows, isLoading, sort, onSort, empty, listSearch }: {
         <tbody>
           {isLoading
             ? // One page of rows, each bar in the box of the line it stands for (the 17px name line, 16px cell text and 14px notes, each 1.5 lines tall).
-              Array.from({ length: PAGE_SIZE }, (_, index) => (
+              Array.from({ length: DEFAULT_PAGE_SIZE }, (_, index) => (
                 <tr key={index}>
                   <td className={cell}>
                     <span className="flex h-[1.59375rem] items-center">

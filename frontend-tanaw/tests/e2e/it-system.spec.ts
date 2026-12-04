@@ -1,4 +1,5 @@
-// IT System: the Activity tab with technical detail, the Email log with Try again, and the Settings form.
+// IT System: the Activity tab with technical detail, the Email log with Try again, both sorted by their column headers and
+// paged five at a time, and the Settings form.
 import { expect, test, type Page } from "@playwright/test";
 import type { components } from "../../src/contracts/generated/api";
 import { json, mockPortalSession, portalUser, type PortalTheme } from "./support/session";
@@ -61,7 +62,7 @@ const logs: Log[] = [
     technical: { ipAddress: "10.12.4.18", userAgent: null, sessionId: null },
   }),
   log({ id: "staff", timestamp: "2026-11-22T01:14:00Z", group: "Accounts", action: "Create LGU Account", target: "Grace Bautista", summary: "Ana Reyes invited Grace Bautista as Staff." }),
-  // Older sign-ins, enough to need "Show more".
+  // Older sign-ins, enough for seven pages.
   ...Array.from({ length: 30 }, (_, index) =>
     log({ id: `sign-in-${index}`, timestamp: new Date(Date.UTC(2026, 10, 20, 12) - index * 3_600_000).toISOString(), action: "Login", summary: `Sign-in number ${index}.` }),
   ),
@@ -115,6 +116,16 @@ const emails: Email[] = [
     recipientName: "Grace Bautista",
     recipientRole: "LGU Staff",
   }),
+  // Older password reset codes, delivered, enough for a second page; A to Z they come before everyone else.
+  ...["abel", "bea", "cora", "dan"].map((name, index) =>
+    email({
+      id: `reset-${name}`,
+      recipient: `${name}@sanpedro.example`,
+      purpose: "password_reset",
+      status: "accepted",
+      createdAt: new Date(Date.UTC(2026, 10, 21, 9) - index * 3_600_000).toISOString(),
+    }),
+  ),
 ];
 
 type Mocks = { patches: SettingValues[]; calls: string[]; values: SettingValues };
@@ -174,13 +185,18 @@ async function openSystem(page: Page, path = "/it/system", options: { theme?: Po
 
 const rows = (page: Page) => page.locator("[data-activity-row]");
 const row = (page: Page, id: string) => page.locator(`[data-activity-row="${id}"]`);
+const activityPages = (page: Page) => page.getByRole("navigation", { name: "Activity pages" });
+const activityHeaders = (page: Page) => page.getByRole("group", { name: "Sort the entries by" });
+/** A header's name while the entries are sorted by it, such as "When, sorted descending". */
+const sorted = (label: string, direction: "ascending" | "descending") => new RegExp(`^${label}\\s*, sorted ${direction}$`);
 
-test("lists activity newest first by type, and opens a row's technical detail", async ({ page }) => {
+test("lists activity newest first by type, five to a page, and opens a row's technical detail", async ({ page }) => {
   await openSystem(page);
 
   await expect(page.getByRole("tab", { name: "Activity" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("Newest first. Entries never change. Select one to see the technical detail.")).toBeVisible();
-  await expect(rows(page)).toHaveCount(25);
+  await expect(page.getByText("Entries never change. Select one to see the technical detail.")).toBeVisible();
+  await expect(activityHeaders(page).getByRole("button", { name: sorted("When", "descending") })).toBeVisible();
+  await expect(rows(page)).toHaveCount(5);
   await expect(rows(page).first()).toContainText("Today");
   await expect(rows(page).first()).toContainText("2:10 PM");
   await expect(rows(page).first()).toContainText("Reply Sent");
@@ -191,19 +207,33 @@ test("lists activity newest first by type, and opens a row's technical detail", 
   await expect(row(page, "invite")).toContainText("Yesterday");
   await expect(row(page, "invite")).toContainText("Enterprises");
 
-  await page.getByRole("button", { name: "Show 9 more" }).click();
-  await expect(rows(page)).toHaveCount(34);
-  await expect(page.getByText("Showing 34 of 34 entries")).toBeVisible();
+  // 34 entries: seven pages, the last with four.
+  await expect(activityPages(page)).toContainText("Showing 1–5 of 34 entries");
+  await expect(activityPages(page)).toContainText("Page 1 of 7");
+  await activityPages(page).getByRole("button", { name: "Page 2" }).click();
+  await expect(rows(page)).toHaveCount(5);
+  await expect(row(page, "sign-in-1")).toBeVisible();
+  await expect(row(page, "reply")).toHaveCount(0);
+  await expect(activityPages(page)).toContainText("Showing 6–10 of 34 entries");
+  await activityPages(page).getByRole("button", { name: "Page 7" }).click();
+  await expect(rows(page)).toHaveCount(4);
+  await expect(activityPages(page)).toContainText("Showing 31–34 of 34 entries");
+  await expect(activityPages(page).getByRole("button", { name: "Next" })).toBeDisabled();
 
+  // Choosing a type starts again at page 1.
   const types = page.getByRole("radiogroup", { name: "Activity type" });
   await types.getByRole("radio", { name: "Enterprises" }).click();
   await expect(rows(page)).toHaveCount(1);
+  await expect(activityPages(page)).toContainText("Showing 1 entry");
   await types.getByRole("radio", { name: "System" }).click();
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page).first()).toContainText("Camera Stopped Counting");
   await types.getByRole("radio", { name: "Sign-in and security" }).click();
-  await expect(rows(page)).toHaveCount(25);
+  await expect(rows(page)).toHaveCount(5);
+  await expect(activityPages(page)).toContainText("Showing 1–5 of 30 entries");
+  await activityPages(page).getByRole("button", { name: "Page 3" }).click();
   await types.getByRole("radio", { name: "All" }).click();
+  await expect(activityPages(page).getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
 
   await row(page, "reply").click();
   await expect(row(page, "reply")).toHaveAttribute("aria-expanded", "true");
@@ -230,6 +260,61 @@ test("opens a linked activity with its IT detail", async ({ page }) => {
   await expect(detail.getByRole("link", { name: "Open Enterprises" })).toHaveAttribute("href", "/it/enterprises");
 });
 
+test("opens a linked activity on the page that holds it", async ({ page }) => {
+  // The 25th entry, newest first: the last on page 5.
+  await openSystem(page, "/it/system?tab=activity&activity=sign-in-20");
+
+  await expect(row(page, "sign-in-20")).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("region", { name: "Technical detail: Login" })).toContainText("sign-in-20");
+  await expect(activityPages(page).getByRole("button", { name: "Page 5" })).toHaveAttribute("aria-current", "page");
+  await expect(activityPages(page)).toContainText("Showing 21–25 of 34 entries");
+
+  // The reader can still page away from it.
+  await activityPages(page).getByRole("button", { name: "Page 1" }).click();
+  await expect(row(page, "reply")).toBeVisible();
+  await expect(row(page, "sign-in-20")).toHaveCount(0);
+});
+
+test("sorts the whole activity list by a column header, back to page 1", async ({ page }) => {
+  await openSystem(page);
+  await activityPages(page).getByRole("button", { name: "Page 3" }).click();
+
+  // Activity, A to Z: Camera Stopped Counting, Invitation Resent, LGU Account Created, Reply Sent, then the sign-ins.
+  await activityHeaders(page).getByRole("button", { name: "Activity", exact: true }).click();
+  await expect(activityHeaders(page).getByRole("button", { name: sorted("Activity", "ascending") })).toBeVisible();
+  await expect(activityHeaders(page).getByRole("button", { name: "When", exact: true })).toBeVisible();
+  await expect(activityPages(page).getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
+  await expect(rows(page).nth(0)).toContainText("Camera Stopped Counting");
+  await expect(rows(page).nth(1)).toContainText("Invitation Resent");
+  await expect(rows(page).nth(2)).toContainText("LGU Account Created");
+  await expect(rows(page).nth(3)).toContainText("Reply Sent");
+
+  await activityHeaders(page)
+    .getByRole("button", { name: sorted("Activity", "ascending") })
+    .click();
+  await expect(activityHeaders(page).getByRole("button", { name: sorted("Activity", "descending") })).toBeVisible();
+  await expect(rows(page).first()).toContainText("Signed In");
+
+  // Type sorts in the filter's order: Sign-in and security first, System last; reversed, System comes first.
+  await activityHeaders(page).getByRole("button", { name: "Type", exact: true }).click();
+  await expect(rows(page).first()).toContainText("Sign-in and security");
+  await activityHeaders(page)
+    .getByRole("button", { name: sorted("Type", "ascending") })
+    .click();
+  await expect(row(page, "camera")).toBeVisible();
+  await expect(rows(page).first()).toContainText("Camera Stopped Counting");
+  await expect(rows(page).nth(1)).toContainText("Invitation Resent");
+
+  // When starts newest first; a second click shows the oldest first.
+  await activityHeaders(page).getByRole("button", { name: "When", exact: true }).click();
+  await expect(rows(page).first()).toContainText("Reply Sent");
+  await activityHeaders(page)
+    .getByRole("button", { name: sorted("When", "descending") })
+    .click();
+  await expect(rows(page).first()).toContainText("Sign-in number 29.");
+  await expect(activityPages(page)).toContainText("Showing 1–5 of 34 entries");
+});
+
 test("shows the last 7 days of email and tries a failed one again", async ({ page }) => {
   const mocks = await openSystem(page, "/it/system?tab=email");
 
@@ -239,8 +324,13 @@ test("shows the last 7 days of email and tries a failed one again", async ({ pag
   expect(mocks.calls).toContain("emails 7");
   await expect(page.getByText("Every email TANAW sent in the last 7 days.")).toBeVisible();
 
+  // Seven emails, newest first, five to a page; the page controls sit outside the table.
   const table = page.getByRole("table");
-  await expect(table.getByRole("row")).toHaveCount(4);
+  const emailPages = page.getByRole("navigation", { name: "Email pages" });
+  await expect(table.getByRole("row")).toHaveCount(6);
+  await expect(table.getByRole("columnheader", { name: "Sent" })).toHaveAttribute("aria-sort", "descending");
+  await expect(emailPages).toContainText("Showing 1–5 of 7 emails");
+  await expect(emailPages).toContainText("Page 1 of 2");
   const bounced = table.getByRole("row", { name: /museum@sanpedro.example/ });
   await expect(bounced).toContainText("San Pedro Heritage Museum, Enterprise");
   await expect(bounced).toContainText("Sign-in invitation");
@@ -249,16 +339,59 @@ test("shows the last 7 days of email and tries a failed one again", async ({ pag
   await expect(table.getByRole("row", { name: /frontdesk@lakeside.example/ })).toContainText("Delivered");
   await expect(table.getByRole("row", { name: /grace@sanpedro.example/ })).toContainText("Sending");
 
+  await emailPages.getByRole("button", { name: "Page 2" }).click();
+  await expect(table.getByRole("row")).toHaveCount(3);
+  await expect(table.getByRole("row", { name: /cora@sanpedro.example/ })).toContainText("Password reset code");
+  await expect(emailPages).toContainText("Showing 6–7 of 7 emails");
+
+  // Problems only starts again at page 1, and the failure count on the tab still covers every email.
   await page
     .getByRole("radiogroup", { name: "Email result" })
     .getByRole("radio", { name: /Problems only/ })
     .click();
   await expect(table.getByRole("row")).toHaveCount(2);
+  await expect(emailPages).toContainText("Showing 1 email");
+  await expect(emailTab).toContainText("1");
 
   await bounced.getByRole("button", { name: /Try again/ }).click();
   await expect.poll(() => mocks.calls).toContain("retry bounced");
   await expect(page.getByText("No email problems")).toBeVisible();
   await expect(emailTab).not.toContainText("1");
+});
+
+test("sorts every email by a column header, across pages", async ({ page }) => {
+  await openSystem(page, "/it/system?tab=email", { theme: "dark" });
+  const table = page.getByRole("table");
+  const header = (name: string) => table.getByRole("columnheader", { name, exact: true });
+  const firstEmail = () => table.getByRole("row").nth(1);
+  const emailPages = page.getByRole("navigation", { name: "Email pages" });
+  await emailPages.getByRole("button", { name: "Page 2" }).click();
+
+  // To, A to Z, over all seven emails: cora's was on page 2, and the list goes back to page 1.
+  await table.getByRole("button", { name: "To", exact: true }).click();
+  await expect(header("To")).toHaveAttribute("aria-sort", "ascending");
+  await expect(header("Sent")).not.toHaveAttribute("aria-sort");
+  await expect(emailPages.getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
+  await expect(firstEmail()).toContainText("abel@sanpedro.example");
+  await expect(table.getByRole("row").nth(3)).toContainText("cora@sanpedro.example");
+  await table.getByRole("button", { name: "To", exact: true }).click();
+  await expect(header("To")).toHaveAttribute("aria-sort", "descending");
+  await expect(firstEmail()).toContainText("museum@sanpedro.example");
+
+  // Result: Delivered, Sending, then Not delivered; turned round, the email that failed comes first.
+  await table.getByRole("button", { name: "Result", exact: true }).click();
+  await expect(header("Result")).toHaveAttribute("aria-sort", "ascending");
+  await expect(firstEmail()).toContainText("frontdesk@lakeside.example");
+  await table.getByRole("button", { name: "Result", exact: true }).click();
+  await expect(header("Result")).toHaveAttribute("aria-sort", "descending");
+  await expect(firstEmail()).toContainText("Not delivered");
+  await expect(firstEmail()).toContainText("museum@sanpedro.example");
+
+  // Sent starts newest first again.
+  await table.getByRole("button", { name: "Sent", exact: true }).click();
+  await expect(header("Sent")).toHaveAttribute("aria-sort", "descending");
+  await expect(firstEmail()).toContainText("frontdesk@lakeside.example");
+  await expect(emailPages).toContainText("Showing 1–5 of 7 emails");
 });
 
 const sections = (page: Page) => page.getByRole("navigation", { name: "Settings sections" });
@@ -371,6 +504,22 @@ test("discards settings edits and fits a phone in dark mode", async ({ page }) =
 
   await page.getByRole("tab", { name: "Activity", exact: true }).click();
   await expect(rows(page).first()).toBeVisible();
+  // The column headers hide on a phone: Sort by orders the entries instead, and the page controls fit.
+  await expect(activityHeaders(page)).toBeHidden();
+  const sortBy = page.getByRole("combobox", { name: "Sort by" });
+  await expect(sortBy).toContainText("When");
+  await sortBy.click();
+  await page.getByRole("option", { name: "Type" }).click();
+  await expect(rows(page).first()).toContainText("Sign-in and security");
+  await page.getByRole("button", { name: "Type, ascending. Reverse the order" }).click();
+  await expect(rows(page).first()).toContainText("Camera Stopped Counting");
+  await expect(activityPages(page)).toContainText("Page 1 of 7");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+
+  await page.getByRole("tab", { name: /^Email log/ }).click();
+  await expect(page.getByRole("combobox", { name: "Sort by" })).toContainText("Sent");
+  await expect(page.getByRole("navigation", { name: "Email pages" })).toContainText("Page 1 of 2");
+  const emailOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(emailOverflow).toBeLessThanOrEqual(0);
 });

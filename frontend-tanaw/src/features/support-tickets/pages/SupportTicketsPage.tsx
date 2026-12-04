@@ -1,4 +1,4 @@
-import { Alert, Button } from "@/shared/ui-kit";
+import { Alert, Button, useTableView } from "@/shared/ui-kit";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, Clock3, ImageIcon, TicketCheck } from "lucide-react";
 import { AnimatePresence } from "motion/react";
@@ -11,7 +11,7 @@ import { useScopedPageState } from "@/app/hooks/useScopedPageState";
 import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
 import { isClosedRequest, listRequests, requestsQueryKey, type Request } from "@/shared/services/requests";
 import { SupportTicketFilters, SupportTicketsTable, TicketDetailsModal } from "../components";
-import { filterSupportTickets, initialTicketFilters, isTicketFilterState } from "../model";
+import { filterSupportTickets, initialTicketFilters, isTicketFilterState, SUPPORT_TICKET_SORT, ticketPage } from "../model";
 
 type SupportTicketsPageProps = {
   mode: "admin" | "it";
@@ -34,9 +34,21 @@ export function SupportTicketsPage({ mode, embedded = false, inSettings = false 
   const ticketsQuery = useQuery({ queryKey: requestsQueryKey, queryFn: listRequests });
   const tickets = ticketsQuery.data ?? EMPTY_SUPPORT_TICKETS;
   const filteredTickets = useMemo(() => filterSupportTickets(tickets, filters), [filters, tickets]);
+  // Five requests a page, open first and newest first until a column is chosen; a new search or filter starts again on page one.
+  const view = useTableView({ rows: filteredTickets, accessors: SUPPORT_TICKET_SORT, resetKey: [filters.query, filters.status, filters.group].join("\u0000") });
   const isItResponder = mode === "it";
   const routeTicketId = searchParams.get("request");
   const activeTicketId = routeTicketId ?? selectedTicketId;
+
+  // A link to one request shows the page that holds its row, once the requests have loaded.
+  const [shownRouteTicket, setShownRouteTicket] = useState<string | null>(null);
+  if (routeTicketId !== shownRouteTicket) {
+    const target = routeTicketId ? ticketPage(view.sorted, routeTicketId) : null;
+    if (!routeTicketId || target !== null) {
+      setShownRouteTicket(routeTicketId);
+      if (target !== null) view.setPage(target);
+    }
+  }
 
   const clearRouteTicket = () => {
     if (!routeTicketId) return;
@@ -82,7 +94,7 @@ export function SupportTicketsPage({ mode, embedded = false, inSettings = false 
         isItResponder={isItResponder}
         isLoading={ticketsQuery.isLoading}
         onOpenTicket={openTicketDetails}
-        tickets={filteredTickets}
+        view={view}
         timeFormat={timeFormat}
         toolbar={<SupportTicketFilters filters={filters} onChange={setFilters} />}
       />

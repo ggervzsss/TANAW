@@ -180,13 +180,24 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
     const mainCard = (await page.locator(".report-create-card").boundingBox())!;
     const createTab = (await page.getByRole("tab", { name: "Create Reports" }).boundingBox())!;
     expect(Math.abs(mainCard.x - 46)).toBeLessThanOrEqual(3);
-    // The arrangement is unchanged; the open, card-free layout sits tighter so the page fits the
-    // window: the report body starts right under the tabs, and Create Reports never scrolls.
-    expect(mainCard.y).toBeGreaterThanOrEqual(createTab.y + createTab.height);
-    expect(mainCard.y - (createTab.y + createTab.height)).toBeLessThanOrEqual(24);
-    // The two views sit side by side, each as wide as its label: 2.75rem tall, 0.375rem apart,
-    // following the window's fluid root size.
+    // The two views share the header row with the title: just after the title block and its
+    // upright hairline (not pushed to the far right), centred on it. The report starts right under
+    // the header's own hairline, with no separate row of tabs in between.
     const root = await rootFontSize(page);
+    const heading = page.locator(".reports-heading");
+    const headingBox = (await heading.boundingBox())!;
+    const title = (await page.locator(".reports-title").boundingBox())!;
+    const tablist = page.getByRole("tablist", { name: "Reports workspace", exact: true });
+    const tabs = (await tablist.boundingBox())!;
+    expect(tabs.x).toBeGreaterThan(title.x + title.width);
+    expect(tabs.x - (title.x + title.width)).toBeCloseTo(1.5 * root, 0);
+    expect(createTab.x - tabs.x).toBeCloseTo(1.5 * root + 1, 0);
+    expect(mainCard.x + mainCard.width - (tabs.x + tabs.width)).toBeGreaterThan(tabs.width);
+    expect(Math.abs(tabs.y + tabs.height / 2 - (title.y + title.height / 2))).toBeLessThan(2);
+    await expect(tablist).toHaveCSS("border-left-width", "1px");
+    await expect(heading).toHaveCSS("border-bottom-width", "1px");
+    expect(Math.abs(mainCard.y - (headingBox.y + headingBox.height))).toBeLessThan(1);
+    // Each view is as wide as its label: 2.75rem tall, 0.375rem apart, following the window's fluid root size.
     const historyTab = (await page.getByRole("tab", { name: "Reports History" }).boundingBox())!;
     expect(createTab.height).toBeCloseTo(2.75 * root, 1);
     expect(createTab.width).toBeLessThan(13.5 * root);
@@ -194,7 +205,30 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
     expect(Math.abs(historyTab.y - createTab.y)).toBeLessThan(1);
     expect(visitor.x).toBeGreaterThanOrEqual(mainCard.x);
     expect(visitor.y).toBeGreaterThan(mainCard.y);
-    expect(await page.locator(".enterprise-content").evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(1);
+    // Create Reports fits the window without scrolling: the report details, TANAW's count, Visitor
+    // Details with its All from This City prompt, Next Steps with both buttons and the note, and the
+    // optional notes field. Checked at 1440 × 1024, a maximised 1080p window (1920 × 983) and 1440 × 900.
+    for (const size of [
+      { width: 1440, height: 1024 },
+      { width: 1920, height: 983 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(size);
+      const content = page.locator(".enterprise-content");
+      await expect.poll(() => content.evaluate((element) => element.scrollHeight - element.clientHeight), { message: `${size.width} × ${size.height} scrolls` }).toBeLessThanOrEqual(1);
+      const bottom = await content.evaluate((element) => element.getBoundingClientRect().bottom);
+      for (const part of [
+        page.getByRole("button", { name: "All from This City", exact: true }),
+        page.getByRole("button", { name: "Review Report Form", exact: true }),
+        // Both buttons and whatever note stands under Submit Report.
+        page.locator(".report-workflow-actions"),
+        page.getByRole("textbox", { name: "Report notes, Optional", exact: true }),
+      ]) {
+        const box = (await part.boundingBox())!;
+        expect(box.y + box.height, `${size.width} × ${size.height}`).toBeLessThanOrEqual(bottom);
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 1024 });
     await page.keyboard.press("Escape");
     await page.locator(".reports-heading h1").click();
     await page.screenshot({ path: testInfo.outputPath("reports-create-1440.png") });
@@ -227,6 +261,11 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
     const historyRows = page.locator(".report-history-table-scroll tbody tr");
     await expect(historyRows).toHaveCount(5);
     for (const row of await historyRows.all()) expect((await row.boundingBox())!.height).toBeLessThanOrEqual(65);
+    // Five months fill one page of five; the count and page controls sit under the table.
+    const ledgerPages = page.getByRole("navigation", { name: "Report history pages", exact: true });
+    await expect(ledgerPages.getByRole("status")).toHaveText("Showing 5 reports");
+    await expect(ledgerPages).toContainText("Page 1 of 1");
+    await expect(page.getByRole("columnheader", { name: "Reporting Period", exact: true })).toHaveAttribute("aria-sort", "descending");
     await page.screenshot({ path: testInfo.outputPath("reports-history-1440.png") });
     await page.getByRole("combobox", { name: "Filter reports by status", exact: true }).click();
     await page.getByRole("option", { name: "Consolidated", exact: true }).click();

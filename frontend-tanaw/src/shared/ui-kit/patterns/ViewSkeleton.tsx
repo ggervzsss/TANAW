@@ -37,6 +37,8 @@ export type ViewSkeletonProps = {
   statusLine?: boolean;
   /** Rows in the list or table. */
   rows?: number;
+  /** Whether the page controls sit under the table ("page" only). */
+  pager?: boolean;
   /** Announced to screen readers, for example "Loading TANAW workspace…". */
   label?: string;
   className?: string;
@@ -60,6 +62,7 @@ export function ViewSkeleton({
   filterWidths = "fill",
   statusLine = true,
   rows,
+  pager = false,
   label = "Loading page",
   className,
 }: ViewSkeletonProps) {
@@ -75,6 +78,7 @@ export function ViewSkeleton({
             {filters > 0 && <FilterRow count={filters} labels={filterLabels} widths={filterWidths} className={figures > 0 || tabs > 0 ? "mt-6" : undefined} />}
             {filters > 0 && statusLine && <StatusLine />}
             <TableOutline rows={rows ?? 8} className={filters > 0 ? (statusLine ? "mt-3" : "mt-4") : tabs > 0 ? "mt-4" : figures > 0 ? "mt-6" : undefined} />
+            {pager && <PagerOutline />}
           </>
         )}
         {variant === "list" && <ListOutline rows={rows ?? 6} />}
@@ -194,6 +198,21 @@ function FilterRow({ count, labels, widths = "fill", className }: { count: numbe
 /** The one-line count or result under the filters. */
 function StatusLine() {
   return <Line box="mt-3 h-5" bar="h-3.5 w-40" />;
+}
+
+/** The page controls under a table: the "Showing…" line on the left, the page count and buttons on the right (44px tall). */
+function PagerOutline() {
+  return (
+    <div className="mt-4 flex h-11 items-center justify-between gap-3">
+      <Line box="h-5" bar="h-3.5 w-44" />
+      <span className="flex items-center gap-2 max-sm:hidden">
+        <Line box="h-5" bar="h-3.5 w-20" />
+        {[0, 1, 2, 3].map((index) => (
+          <Line key={index} box="h-11" bar={index === 0 || index === 3 ? "h-11 w-24 rounded-tanaw-md" : "h-11 w-11 rounded-tanaw-md"} />
+        ))}
+      </span>
+    </div>
+  );
 }
 
 /** A card-free table: the heading row on a hairline, then rows of a two-line first cell and short cells. */

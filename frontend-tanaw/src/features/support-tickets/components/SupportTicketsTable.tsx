@@ -2,9 +2,9 @@ import { Eye, Paperclip, TicketCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { EmptyState, ExpandableTableText } from "@/shared/components/ui";
 import type { Request } from "@/shared/services/requests";
-import { Skeleton } from "@/shared/ui-kit";
+import { DEFAULT_PAGE_SIZE, Pagination, Skeleton, SortButton, ariaSortFor, type TableView } from "@/shared/ui-kit";
 import type { SystemTimeFormat } from "@/shared/utils/dateTime";
-import { formatTicketTime } from "../model";
+import { formatTicketTime, SUPPORT_TICKET_FIRST_DIRECTIONS, supportTicketsSummary, type SupportTicketSortKey } from "../model";
 import { GroupBadge, TicketStatusBadge } from "./TicketBadges";
 import "../supportTickets.css";
 
@@ -13,15 +13,27 @@ type SupportTicketsTableProps = {
   isLoading: boolean;
   onOpenTicket: (ticketId: string) => void;
   timeFormat: SystemTimeFormat;
-  tickets: Request[];
+  /** The filtered requests, sorted and paged. */
+  view: TableView<Request, SupportTicketSortKey>;
   toolbar: ReactNode;
 };
 
-const HEADINGS = ["Reference", "From", "Request", "Group", "Status", "Sent"];
+const HEADINGS: readonly (readonly [SupportTicketSortKey, string])[] = [
+  ["reference", "Reference"],
+  ["from", "From"],
+  ["request", "Request"],
+  ["group", "Group"],
+  ["status", "Status"],
+  ["sent", "Sent"],
+];
 
-/** The requests as an open table: filters above, column names on a soft band, rows split by hairlines. */
-export function SupportTicketsTable({ isItResponder, isLoading, onOpenTicket, tickets, timeFormat, toolbar }: SupportTicketsTableProps) {
-  const loading = isLoading && tickets.length === 0;
+/**
+ * The requests as an open table: filters above, column names on a soft band, rows split by hairlines,
+ * a page of five at a time. Each column name sorts the whole filtered list.
+ */
+export function SupportTicketsTable({ isItResponder, isLoading, onOpenTicket, view, timeFormat, toolbar }: SupportTicketsTableProps) {
+  const { current, sort } = view;
+  const loading = isLoading && current.total === 0;
   return (
     <section aria-label="Requests" className="mt-6">
       {toolbar}
@@ -30,7 +42,7 @@ export function SupportTicketsTable({ isItResponder, isLoading, onOpenTicket, ti
           Loading requests
         </p>
       )}
-      <div className="mt-4 overflow-x-auto">
+      <div className="mt-4 overflow-x-auto overscroll-x-contain">
         <table className="support-tickets__table w-full min-w-260 table-fixed border-separate border-spacing-0 text-left text-(length:--tanaw-fs-body,1rem)">
           <colgroup>
             <col className="w-[12%]" />
@@ -42,19 +54,21 @@ export function SupportTicketsTable({ isItResponder, isLoading, onOpenTicket, ti
           </colgroup>
           <thead className="tracking-label text-(length:--tanaw-fs-caption,0.8125rem) leading-5 font-semibold text-(--tanaw-label) uppercase">
             <tr>
-              {HEADINGS.map((heading) => (
-                <th key={heading} className="px-4 py-3 whitespace-nowrap">
-                  {heading}
+              {HEADINGS.map(([key, heading]) => (
+                <th key={key} scope="col" aria-sort={ariaSortFor(sort, key)} className="px-4 py-3 whitespace-nowrap">
+                  <SortButton sortKey={key} sort={sort} onSort={(column) => view.toggleSort(column, SUPPORT_TICKET_FIRST_DIRECTIONS[column])}>
+                    {heading}
+                  </SortButton>
                 </th>
               ))}
             </tr>
           </thead>
           <tbody className="text-(--tanaw-text)" aria-busy={loading || undefined}>
             {loading && <SkeletonRows />}
-            {tickets.map((ticket) => (
+            {current.rows.map((ticket) => (
               <TicketRow key={ticket.id} ticket={ticket} timeFormat={timeFormat} onOpen={() => onOpenTicket(ticket.id)} />
             ))}
-            {!loading && tickets.length === 0 && (
+            {!loading && current.total === 0 && (
               <tr data-empty="">
                 <td colSpan={6}>
                   <EmptyState icon={TicketCheck} title="No requests" description="Requests from enterprises and from the sign-in page appear here." />
@@ -65,10 +79,8 @@ export function SupportTicketsTable({ isItResponder, isLoading, onOpenTicket, ti
         </table>
       </div>
 
-      <div className="mt-3 flex items-center justify-between gap-3 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
-        <span className="tabular-nums">Showing {tickets.length} requests</span>
-        <span>{isItResponder ? "IT request queue" : "Read only"}</span>
-      </div>
+      {!loading && current.total > 0 && <Pagination page={current.page} pageCount={current.pageCount} onChange={view.setPage} summary={supportTicketsSummary(current, sort)} ariaLabel="Request pages" />}
+      <p className="mt-3 text-end text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{isItResponder ? "IT request queue" : "Read only"}</p>
     </section>
   );
 }
@@ -85,7 +97,7 @@ function SkeletonRows() {
   );
   return (
     <>
-      {[0, 1, 2, 3].map((row) => (
+      {Array.from({ length: DEFAULT_PAGE_SIZE }, (_, row) => (
         <tr key={row} data-empty="" data-skeleton="" aria-hidden="true">
           <td className="px-4 py-4 align-top">{line("h-[19.5px]", "h-3.5 w-20")}</td>
           <td className="px-4 py-4 align-top">

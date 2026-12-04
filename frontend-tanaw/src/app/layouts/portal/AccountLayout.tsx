@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { routes } from "@/app/routers/routes";
@@ -23,6 +23,7 @@ type AccountLayoutProps = {
 export function AccountLayout({ role }: AccountLayoutProps) {
   const theme = usePortalThemePreference();
   const mainRef = useRef<HTMLElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const token = useAuthStore((state) => state.token);
@@ -56,7 +57,10 @@ export function AccountLayout({ role }: AccountLayoutProps) {
   const fitViewport = "has-data-fit-viewport:flex has-data-fit-viewport:flex-col";
   const mainContentClassName = `mx-auto w-full max-w-(--tanaw-content-max) ${fitViewport} has-data-fit-viewport:min-h-0 has-data-fit-viewport:flex-1`;
   // A new page fades up into place; moving between settings sections is left to the settings page.
-  usePageEnter(mainRef, isSettings ? "settings" : pathname, { rise: isSettings ? 0 : 4 });
+  // The content column moves, not <main>: main carries the green wash and the page colour, so moving
+  // it would open a pale band under the topbar for the length of the entrance.
+  const enterRef: RefObject<HTMLElement | null> = isSettings ? mainRef : contentRef;
+  usePageEnter(enterRef, isSettings ? "settings" : pathname, { rise: isSettings ? 0 : 4 });
   const scrollStateKey = useMemo(() => createPageStateKey({ portal: "web", role: user?.role ?? role, userId: user?.id ?? "anonymous" }, pathname, "scroll"), [pathname, role, user?.id, user?.role]);
 
   const userReceivedAt = useAuthStore((state) => state.userReceivedAt);
@@ -106,7 +110,7 @@ export function AccountLayout({ role }: AccountLayoutProps) {
   const outlet = (
     <Suspense fallback={<PortalRouteSkeleton pathname={pathname} label="Preparing workspace..." />}>
       {/* A page that replaces a skeleton the person saw fades up into place; a fast load shows at once. */}
-      <SkeletonScreenReveal target={mainRef} rise={isSettings ? 0 : 4} />
+      <SkeletonScreenReveal target={enterRef} rise={isSettings ? 0 : 4} />
       <Outlet context={theme} />
     </Suspense>
   );
@@ -121,7 +125,7 @@ export function AccountLayout({ role }: AccountLayoutProps) {
           {isSettings ? (
             outlet
           ) : (
-            <div className={mainContentClassName}>
+            <div ref={contentRef} className={mainContentClassName}>
               {title && <h1 className={titleClassName}>{title}</h1>}
               <PageHeaderProvider setHeader={registerPageHeader}>{outlet}</PageHeaderProvider>
             </div>

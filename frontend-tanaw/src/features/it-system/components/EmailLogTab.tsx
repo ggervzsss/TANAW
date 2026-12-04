@@ -1,12 +1,17 @@
 import { Mail } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Alert, Button, cn, EmptyState, SegmentedControl, Skeleton } from "@/shared/ui-kit";
+import { Alert, ariaSortFor, Button, cn, DEFAULT_PAGE_SIZE, EmptyState, Pagination, SegmentedControl, Skeleton, SortButton, TableSortControl, useTableView } from "@/shared/ui-kit";
 import { formatPhilippineTime, type SystemDateFormat, type SystemTimeFormat } from "@/shared/utils/dateTime";
 import {
   activityDayLabel,
+  DEFAULT_EMAIL_LOG_SORT,
+  EMAIL_LOG_SORT_ACCESSORS,
+  EMAIL_LOG_SORT_COLUMNS,
+  EMAIL_LOG_SORT_FIRST,
   EMAIL_RESULT_LABELS,
   emailKindLabel,
   emailLogFilterOptions,
+  emailLogPageSummary,
   emailRecipientLine,
   emailResult,
   emailResultDetail,
@@ -15,6 +20,7 @@ import {
   parseEmailLogFilter,
   type EmailLogEntry,
   type EmailLogFilter,
+  type EmailLogSortKey,
   type EmailResult,
 } from "../model";
 
@@ -39,12 +45,25 @@ type EmailLogTabProps = {
   timeFormat: SystemTimeFormat;
 };
 
-/** Every email TANAW sent in the last seven days, with what happened to it. */
+/**
+ * Every email TANAW sent in the last seven days, with what happened to it: newest first until IT
+ * sorts by another column, five to a page.
+ */
 export function EmailLogTab({ deliveries, isLoading, isError, onRefresh, retryingId, onRetry, now, dateFormat, timeFormat }: EmailLogTabProps) {
   const [filter, setFilter] = useState<EmailLogFilter>("all");
-  const rows = useMemo(() => filterEmailLog(deliveries, filter), [deliveries, filter]);
+  const filtered = useMemo(() => filterEmailLog(deliveries, filter), [deliveries, filter]);
+  // The whole list is sorted before it is paged, and Problems only or All emails starts again at page 1.
+  const { sort, toggleSort, setSort, current, setPage } = useTableView({ rows: filtered, accessors: EMAIL_LOG_SORT_ACCESSORS, initialSort: DEFAULT_EMAIL_LOG_SORT, resetKey: filter });
+  const rows = current.rows;
+  // Counted over every email, not just the page shown.
   const problemCount = useMemo(() => deliveries.filter(isEmailProblem).length, [deliveries]);
   const options = emailLogFilterOptions.map((option) => (option.value === "problems" && problemCount > 0 ? { ...option, count: problemCount } : option));
+  const sortBy = (key: EmailLogSortKey) => toggleSort(key, EMAIL_LOG_SORT_FIRST[key]);
+  const header = (key: EmailLogSortKey, label: string) => (
+    <SortButton sortKey={key} sort={sort} onSort={sortBy}>
+      {label}
+    </SortButton>
+  );
 
   return (
     <div>
@@ -52,6 +71,8 @@ export function EmailLogTab({ deliveries, isLoading, isError, onRefresh, retryin
         <SegmentedControl className="it-system__pills" ariaLabel="Email result" options={options} value={filter} onChange={(value) => setFilter(parseEmailLogFilter(value))} />
         <p className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">Every email TANAW sent in the last 7 days.</p>
       </div>
+      {/* Below 1024px each email stacks and the column headers hide, so the order is chosen here. */}
+      <TableSortControl columns={EMAIL_LOG_SORT_COLUMNS} sort={sort} onChange={setSort} firstDirections={EMAIL_LOG_SORT_FIRST} className="mt-3 sm:max-w-sm lg:hidden" />
 
       {isError && (
         <Alert
@@ -69,7 +90,7 @@ export function EmailLogTab({ deliveries, isLoading, isError, onRefresh, retryin
       {isLoading ? (
         <div role="status" aria-label="Loading the email log" aria-busy="true" className="mt-3.5">
           <Skeleton className="h-11 w-full rounded-[10px]" />
-          {[0, 1, 2, 3].map((index) => (
+          {Array.from({ length: DEFAULT_PAGE_SIZE }, (_, index) => (
             <div key={index} className="grid grid-cols-[16%_30%_20%_minmax(0,1fr)] items-start border-b border-(--tanaw-border-soft) py-3.5">
               <span className="flex h-5 items-center pr-4 pl-3">
                 <Skeleton className="h-3.5 w-24" />
@@ -107,22 +128,22 @@ export function EmailLogTab({ deliveries, isLoading, isError, onRefresh, retryin
           />
         )
       ) : (
-        <div className="relative mt-3.5 overflow-x-auto max-lg:overflow-visible">
+        <div className="relative mt-3.5 overflow-x-auto overscroll-x-contain max-lg:overflow-visible">
           <table className="it-system__table it-system__email-table w-full min-w-200 border-separate border-spacing-0 text-left text-(length:--tanaw-fs-body,1rem)">
             <caption className="sr-only">{filter === "problems" ? "Emails that were not delivered in the last 7 days" : "Emails sent in the last 7 days"}</caption>
             <thead>
               <tr>
-                <th scope="col" className={cn(headCell, "w-[16%] pl-3")}>
-                  Sent
+                <th scope="col" aria-sort={ariaSortFor(sort, "sent")} className={cn(headCell, "w-[16%] pl-3")}>
+                  {header("sent", "Sent")}
                 </th>
-                <th scope="col" className={cn(headCell, "w-[30%]")}>
-                  To
+                <th scope="col" aria-sort={ariaSortFor(sort, "to")} className={cn(headCell, "w-[30%]")}>
+                  {header("to", "To")}
                 </th>
-                <th scope="col" className={cn(headCell, "w-[20%]")}>
-                  Email
+                <th scope="col" aria-sort={ariaSortFor(sort, "email")} className={cn(headCell, "w-[20%]")}>
+                  {header("email", "Email")}
                 </th>
-                <th scope="col" className={headCell}>
-                  Result
+                <th scope="col" aria-sort={ariaSortFor(sort, "result")} className={headCell}>
+                  {header("result", "Result")}
                 </th>
                 <th scope="col" className={cn(headCell, "pr-3 text-right")}>
                   <span className="sr-only">Actions</span>
@@ -176,6 +197,9 @@ export function EmailLogTab({ deliveries, isLoading, isError, onRefresh, retryin
           </table>
         </div>
       )}
+
+      {/* Outside the table, so its rows stay emails only. */}
+      {!isLoading && current.total > 0 && <Pagination page={current.page} pageCount={current.pageCount} onChange={setPage} summary={emailLogPageSummary(current)} ariaLabel="Email pages" />}
     </div>
   );
 }

@@ -1,7 +1,8 @@
-// IT Requests: the table with its filters in the address, Start on it from a row, the request
-// beside a narrower table (and closing it), the page fitting the window with only the table and
-// the request scrolling, IT's actions (start, resolve, approve or decline a change, reopen, move),
-// replies and the phone layout.
+// IT Requests: the table with its filters in the address, Start on it from a row, sorting by a
+// column and paging five at a time, the request beside a narrower table (and closing it), a linked
+// request on a later page, the page fitting the window with only the rows and the request
+// scrolling, IT's actions (start, resolve, approve or decline a change, reopen, move), replies and
+// the phone layout.
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { json, mockPortalSession, portalUser } from "./support/session";
 
@@ -116,6 +117,31 @@ function requestsFixture(): RequestRecord[] {
   ];
 }
 
+/** Seven more open requests, older than the others, so the open list runs to three pages of five. */
+function olderRequests(): RequestRecord[] {
+  const older = (day: number, id: string, code: string, title: string, overrides: Record<string, unknown> = {}): RequestRecord => ({
+    ...base,
+    id,
+    code,
+    group: "Desktop app or camera problem",
+    title,
+    description: `${title}.`,
+    status: "In Progress",
+    createdAt: `2026-11-${day}T02:00:00Z`,
+    updatedAt: `2026-11-${day}T02:00:00Z`,
+    ...overrides,
+  });
+  return [
+    older(20, "req-exit", "REQ-000136", "Exit camera counts people twice"),
+    older(19, "req-booth", "REQ-000135", "Ticket booth camera is blurry"),
+    older(18, "req-code", "REQ-000134", "Sign-in code never arrives", { group: "Sign-in help", enterpriseId: null, enterpriseName: null, requesterName: "Marites Santos" }),
+    older(17, "req-parking", "REQ-000133", "Parking camera points at the sky"),
+    older(16, "req-upload", "REQ-000132", "Monthly report will not upload", { group: "Report problem" }),
+    older(15, "req-wifi", "REQ-000131", "Wi-Fi drops at the ticket booth", { group: "Other" }),
+    older(14, "req-add", "REQ-000130", "Add a second entrance camera"),
+  ];
+}
+
 const health = {
   accountId: "acc-1",
   enterpriseId: "ENT-1",
@@ -129,10 +155,10 @@ const health = {
   app: { status: "delayed", lastDataAt: "2026-11-23T07:46:00Z", version: "0.1.3", latestVersion: "0.1.3", computerName: null },
 };
 
-async function openRequests(page: Page, path = "/it/requests") {
+async function openRequests(page: Page, path = "/it/requests", more: RequestRecord[] = []) {
   await page.clock.setFixedTime(NOW);
   await mockPortalSession(page, portalUser("it"));
-  const requests = requestsFixture();
+  const requests = [...requestsFixture(), ...more];
   const messages: Record<string, Message[]> = {
     "req-gate": [
       {
@@ -227,6 +253,9 @@ const rows = (page: Page) => table(page).locator("tbody tr");
 const row = (page: Page, title: string | RegExp) => rows(page).filter({ hasText: title });
 const panel = (page: Page) => page.getByRole("complementary", { name: "Request details" });
 const detail = (page: Page) => page.getByRole("article");
+const header = (page: Page, name: string) => table(page).getByRole("columnheader", { name, exact: true });
+const pager = (page: Page) => page.getByRole("navigation", { name: "Request pages" });
+const rowButton = (page: Page, title: string) => row(page, title).getByRole("button", { name: title });
 
 async function choose(page: Page, filter: string, option: string) {
   await page.getByRole("combobox", { name: filter }).click();
@@ -247,6 +276,15 @@ test("lists open requests in a table at full width, and starts on one from its r
   await expect(table(page).getByRole("columnheader")).toHaveText(["Request", "Place", "Received", "Status", "Reference", "Action"]);
   // Open is the default status, so the resolved request is not listed; nothing is open yet.
   await expect(rows(page)).toHaveCount(4);
+  // Newest first, and the Received column says so; Action does not sort.
+  await expect(header(page, "Received")).toHaveAttribute("aria-sort", "descending");
+  await expect(header(page, "Request")).not.toHaveAttribute("aria-sort");
+  await expect(header(page, "Action").getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Sort by" })).toBeHidden();
+  // The four fit on one page; the page controls under the table still count them.
+  await expect(pager(page).getByRole("status")).toHaveText("Showing 4 requests");
+  await expect(pager(page)).toContainText("Page 1 of 1");
+  await expect(pager(page).getByRole("button", { name: "Next" })).toBeDisabled();
   await expect(panel(page)).toBeHidden();
   await expect(detail(page)).toHaveCount(0);
   const tableBox = await table(page).boundingBox();
@@ -334,37 +372,179 @@ test("opens a request beside a narrower table and closes it again", async ({ pag
   await expect(panel(page)).toBeHidden();
 });
 
-test("fits the page to the window, and scrolls only the table and the request", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 640 });
-  await openRequests(page);
+test("sorts every request by a column and pages through them five at a time", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await openRequests(page, "/it/requests", olderRequests());
+
+  // Eleven open requests, newest first: the first five, then the page controls right under the last row.
+  await expect(rows(page)).toHaveCount(5);
+  await expect(rows(page).first()).toContainText("Gate A camera keeps losing its picture");
+  await expect(rows(page).last()).toContainText("Exit camera counts people twice");
+  await expect(header(page, "Received")).toHaveAttribute("aria-sort", "descending");
+  await expect(pager(page).getByRole("status")).toHaveText("Showing 1–5 of 11 requests");
+  await expect(pager(page)).toContainText("Page 1 of 3");
+  await expect(pager(page).getByRole("button", { name: "Page 1", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(pager(page).getByRole("button", { name: "Previous" })).toBeDisabled();
+  const lastRow = await rows(page).last().boundingBox();
+  const controls = await pager(page).boundingBox();
+  const gap = lastRow && controls ? controls.y - (lastRow.y + lastRow.height) : -1;
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThan(32);
+
+  // Next shows the next five, and the address keeps the page.
+  await pager(page).getByRole("button", { name: "Next" }).click();
+  await expect(page).toHaveURL(/page=2/);
+  await expect(rows(page)).toHaveCount(5);
+  await expect(rows(page).first()).toContainText("Ticket booth camera is blurry");
+  await expect(rows(page).last()).toContainText("Wi-Fi drops at the ticket booth");
+  await expect(pager(page).getByRole("status")).toHaveText("Showing 6–10 of 11 requests");
+  await expect(pager(page)).toContainText("Page 2 of 3");
+  await expect(pager(page).getByRole("button", { name: "Page 2", exact: true })).toHaveAttribute("aria-current", "page");
+  await pager(page).getByRole("button", { name: "Page 3", exact: true }).click();
+  await expect(rows(page)).toHaveCount(1);
+  await expect(rows(page).first()).toContainText("Add a second entrance camera");
+  await expect(pager(page).getByRole("status")).toHaveText("Showing 11–11 of 11 requests");
+  await expect(pager(page).getByRole("button", { name: "Next" })).toBeDisabled();
+
+  // A column name sorts every request, not just the five on show, and starts again at the first page.
+  await header(page, "Request").getByRole("button", { name: "Request" }).click();
+  await expect(page).toHaveURL(/sort=title&dir=asc/);
+  await expect(page).not.toHaveURL(/page=/);
+  await expect(header(page, "Request")).toHaveAttribute("aria-sort", "ascending");
+  await expect(header(page, "Received")).not.toHaveAttribute("aria-sort");
+  await expect(rows(page).first()).toContainText("Add a second entrance camera");
+  await expect(pager(page).getByRole("status")).toHaveText("Showing 1–5 of 11 requests");
+  // A second click turns the order round.
+  await header(page, "Request").getByRole("button", { name: "Request" }).click();
+  await expect(page).toHaveURL(/sort=title&dir=desc/);
+  await expect(header(page, "Request")).toHaveAttribute("aria-sort", "descending");
+  await expect(rows(page).first()).toContainText("Wi-Fi drops at the ticket booth");
+
+  // Received starts newest first, so from there a click shows the oldest first.
+  await header(page, "Received").getByRole("button", { name: "Received" }).click();
+  await expect(header(page, "Received")).toHaveAttribute("aria-sort", "descending");
+  await expect(rows(page).first()).toContainText("Gate A camera keeps losing its picture");
+  await header(page, "Received").getByRole("button", { name: "Received" }).click();
+  await expect(header(page, "Received")).toHaveAttribute("aria-sort", "ascending");
+  await expect(rows(page).first()).toContainText("Add a second entrance camera");
+  // Status lists the requests nobody has picked up first; the one in progress moves to the last page.
+  await header(page, "Status").getByRole("button", { name: "Status" }).click();
+  await expect(header(page, "Status")).toHaveAttribute("aria-sort", "ascending");
+  await expect(rows(page).first()).toContainText("Not picked up yet");
+  await expect(rows(page).filter({ hasText: "Gate A camera keeps losing its picture" })).toHaveCount(0);
+  await pager(page).getByRole("button", { name: "Page 3", exact: true }).click();
+  await expect(rows(page).first()).toContainText("Gate A camera keeps losing its picture");
+
+  // A search starts again at the first page and keeps the order.
+  await header(page, "Request").getByRole("button", { name: "Request" }).click();
+  await expect(header(page, "Request")).toHaveAttribute("aria-sort", "ascending");
+  await header(page, "Request").getByRole("button", { name: "Request" }).click();
+  await expect(page).toHaveURL(/sort=title&dir=desc/);
+  await pager(page).getByRole("button", { name: "Next" }).click();
+  await expect(page).toHaveURL(/page=2/);
+  await page.getByRole("searchbox", { name: "Search" }).fill("ticket");
+  await expect(page).toHaveURL(/q=ticket/);
+  await expect(page).not.toHaveURL(/page=/);
+  await expect(rows(page)).toHaveCount(2);
+  await expect(rows(page).first()).toContainText("Wi-Fi drops at the ticket booth");
+  await expect(rows(page).last()).toContainText("Ticket booth camera is blurry");
+  await expect(pager(page).getByRole("status")).toHaveText("Showing 2 requests");
+  await expect(pager(page)).toContainText("Page 1 of 1");
+
+  // So does a filter, and the order and page come back with the address.
+  await page.getByRole("searchbox", { name: "Search" }).fill("");
+  await expect(page).not.toHaveURL(/q=/);
+  await expect(pager(page).getByRole("status")).toHaveText("Showing 1–5 of 11 requests");
+  await pager(page).getByRole("button", { name: "Page 2", exact: true }).click();
+  await expect(page).toHaveURL(/page=2/);
+  await choose(page, "Type", "Desktop app or camera problem");
+  await expect(page).toHaveURL(/type=device/);
+  await expect(page).not.toHaveURL(/page=/);
+  await expect(pager(page)).toContainText("Page 1 of 2");
+  await page.goto("/it/requests?sort=received&dir=asc&page=2");
+  await expect(header(page, "Received")).toHaveAttribute("aria-sort", "ascending");
+  await expect(pager(page)).toContainText("Page 2 of 3");
+  await expect(rows(page).first()).toContainText("Ticket booth camera is blurry");
+});
+
+test("turns to the page that holds a linked request, and returns focus to its row on close", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await openRequests(page, "/it/requests?request=req-wifi", olderRequests());
+
+  await expect(detail(page).getByRole("heading", { level: 2, name: "Wi-Fi drops at the ticket booth" })).toBeVisible();
+  await expect(page).toHaveURL(/page=2/);
+  await expect(pager(page)).toContainText("Page 2 of 3");
+  await expect(rowButton(page, "Wi-Fi drops at the ticket booth")).toHaveAttribute("aria-current", "true");
+
+  await detail(page).getByRole("button", { name: "Close request details" }).click();
+  await expect(page).not.toHaveURL(/request=/);
+  await expect(page).toHaveURL(/page=2/);
+  await expect(rowButton(page, "Wi-Fi drops at the ticket booth")).toBeFocused();
+
+  // Opening a row on the page on show keeps that page.
+  await rowButton(page, "Parking camera points at the sky").click();
+  await expect(page).toHaveURL(/request=req-parking/);
+  await expect(pager(page)).toContainText("Page 2 of 3");
+  await page.keyboard.press("Escape");
+  await expect(rowButton(page, "Parking camera points at the sky")).toBeFocused();
+});
+
+test("fits the page to the window: five rows and the page controls, with only the rows and the request scrolling when it is short", async ({ page }) => {
+  // A standard desktop: the title, the filters, a page of five rows and the page controls all fit, and nothing scrolls.
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await openRequests(page, "/it/requests", olderRequests());
   const scroller = page.locator("[data-page-scroller]");
-  const tablePane = page.locator(".it-requests__table-pane");
+  const tableScroll = page.locator(".it-requests__table-scroll");
   const pageOverflow = () => scroller.evaluate((element) => element.scrollHeight - element.clientHeight);
+  const tableOverflow = () => tableScroll.evaluate((element) => element.scrollHeight - element.clientHeight);
 
-  // The page itself never scrolls; the table scrolls inside itself, its foot fading while rows wait below.
-  await expect(rows(page)).toHaveCount(4);
+  await expect(rows(page)).toHaveCount(5);
   await expect.poll(pageOverflow).toBeLessThanOrEqual(1);
-  await expect.poll(() => tablePane.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeGreaterThan(0);
-  await expect(tablePane).toHaveAttribute("data-more-below", "");
-  await expect(tablePane).not.toHaveAttribute("data-more-above", "");
+  await expect.poll(tableOverflow).toBeLessThanOrEqual(1);
+  await expect(tableScroll).not.toHaveAttribute("data-more-below", "");
+  await expect(pager(page)).toBeInViewport({ ratio: 1 });
+  // The page controls follow the last row rather than sitting at the window's foot.
+  const lastRow = await rows(page).last().boundingBox();
+  const controls = await pager(page).boundingBox();
+  const gap = lastRow && controls ? controls.y - (lastRow.y + lastRow.height) : -1;
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThan(32);
 
-  // At the end of the list the foot is sharp again, the top fades, and the column names stay put.
-  await tablePane.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
-  await expect(tablePane).not.toHaveAttribute("data-more-below", "");
-  await expect(tablePane).toHaveAttribute("data-more-above", "");
-  await expect(table(page).getByRole("columnheader", { name: "Request" })).toBeInViewport();
+  // A shorter window keeps the page still: the rows scroll inside the table, their foot fading
+  // while rows wait below, and the page controls stay in view under them.
+  await page.setViewportSize({ width: 1280, height: 640 });
+  await expect.poll(pageOverflow).toBeLessThanOrEqual(1);
+  await expect.poll(tableOverflow).toBeGreaterThan(0);
+  await expect(tableScroll).toHaveAttribute("data-more-below", "");
+  await expect(tableScroll).not.toHaveAttribute("data-more-above", "");
+  await expect(pager(page)).toBeInViewport({ ratio: 1 });
+
+  // At the end of the rows the foot is sharp again, the top fades, and the column names, the
+  // filters and the page controls stay put.
+  await tableScroll.evaluate((element) => element.scrollTo({ top: element.scrollHeight }));
+  await expect(tableScroll).not.toHaveAttribute("data-more-below", "");
+  await expect(tableScroll).toHaveAttribute("data-more-above", "");
+  await expect(header(page, "Request")).toBeInViewport();
   await expect(page.getByRole("searchbox", { name: "Search" })).toBeInViewport();
+  await expect(pager(page)).toBeInViewport({ ratio: 1 });
+
+  // The next page starts at its first row.
+  await pager(page).getByRole("button", { name: "Next" }).click();
+  await expect(rows(page).first()).toContainText("Ticket booth camera is blurry");
+  await expect.poll(() => tableScroll.evaluate((element) => element.scrollTop)).toBe(0);
+  await expect(tableScroll).not.toHaveAttribute("data-more-above", "");
 
   // The open request fits beside the table and scrolls on its own.
-  await row(page, "Change of business email").getByRole("button", { name: "Change of business email" }).click();
-  await expect(detail(page).getByRole("heading", { level: 2, name: "Change of business email" })).toBeInViewport();
+  await rowButton(page, "Ticket booth camera is blurry").click();
+  await expect(detail(page).getByRole("heading", { level: 2, name: "Ticket booth camera is blurry" })).toBeInViewport();
   await expect.poll(pageOverflow).toBeLessThanOrEqual(1);
   await expect(panel(page)).toHaveAttribute("data-more-below", "");
+  await expect(pager(page)).toBeInViewport({ ratio: 1 });
 
   // A short window scrolls the page as a whole instead.
   await page.setViewportSize({ width: 1280, height: 560 });
   await expect.poll(pageOverflow).toBeGreaterThan(0);
-  await expect(tablePane).not.toHaveAttribute("data-more-below", "");
+  await expect(tableScroll).not.toHaveAttribute("data-more-below", "");
 });
 
 test("keeps the filters in the address and clears them", async ({ page }) => {
@@ -493,4 +673,18 @@ test("shows the table first on a phone, then the request as its own screen", asy
   await page.getByRole("button", { name: "Requests", exact: true }).click();
   await expect(page).not.toHaveURL(/request=/);
   await expect(rows(page)).toHaveCount(4);
+
+  // The records hide the column names, so Sort by orders them instead, newest first to begin with.
+  const sortBy = page.getByRole("combobox", { name: "Sort by" });
+  await expect(sortBy).toContainText("Received");
+  await sortBy.click();
+  await page.getByRole("option", { name: "Request", exact: true }).click();
+  await expect(page).toHaveURL(/sort=title&dir=asc/);
+  await expect(rows(page).first()).toContainText("Change of business email");
+  await page.getByRole("button", { name: "Request, ascending. Reverse the order" }).click();
+  await expect(page).toHaveURL(/sort=title&dir=desc/);
+  await expect(rows(page).first()).toContainText("Gate A camera keeps losing its picture");
+  await expect(pager(page).getByRole("status")).toHaveText("Showing 4 requests");
+  await expect(pager(page)).toContainText("Page 1 of 1");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

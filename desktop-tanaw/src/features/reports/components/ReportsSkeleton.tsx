@@ -4,16 +4,16 @@ const ORIGIN_ROWS = [0, 1, 2, 3];
 const STEPS = [0, 1, 2];
 
 /**
- * Reports in outline while its code loads: the heading, the tabs and Create Reports (report
- * details, TANAW's count, Visitor Details, Next Steps and the notes disclosure), built from the
- * page's own classes so each part keeps its size and place.
+ * Reports in outline while its code loads: the header (title and the two views beside it) and
+ * Create Reports (report details, TANAW's count, Visitor Details, Next Steps and the notes field),
+ * built from the page's own classes so each part keeps its size and place.
  */
 export function ReportsSkeleton({ label = "Loading reports" }: { label?: string }) {
   return (
     <div role="status" aria-label={label} aria-busy="true" className="tanaw-reports-workspace tanaw-skeleton-screen pointer-events-none">
       <div aria-hidden="true">
         <div className="reports-heading">
-          <div>
+          <div className="reports-title">
             <h1>
               <SkeletonLine width="9rem" />
             </h1>
@@ -21,10 +21,11 @@ export function ReportsSkeleton({ label = "Loading reports" }: { label?: string 
               <SkeletonLine width="24rem" />
             </p>
           </div>
-        </div>
-        <div className="reports-tabs">
-          <Skeleton className="h-12.5 w-54 rounded-[14px]" />
-          <Skeleton className="h-12.5 w-54 rounded-[14px]" />
+          {/* As tall and about as wide as the real tabs, so nothing moves when they arrive. */}
+          <div className="reports-tabs">
+            <Skeleton className="h-11 w-41 rounded-tanaw-md" />
+            <Skeleton className="h-11 w-42 rounded-tanaw-md" />
+          </div>
         </div>
         <section className="report-create-card">
           <div className="report-information">

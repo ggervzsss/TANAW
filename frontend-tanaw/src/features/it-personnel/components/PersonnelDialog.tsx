@@ -18,7 +18,8 @@ type Props = {
   account: PersonnelAccount | null;
   lockedRoleReason: string | null;
   onClose: () => void;
-  onInvited: () => void;
+  /** Called with the new account's ID once the list has it. */
+  onInvited: (accountId: string) => void;
 };
 
 const EMPTY_FORM: LguEditState = { firstName: "", middleInitial: "", lastName: "", email: "", phoneLocal: "", role: "staff" };
@@ -46,7 +47,7 @@ export function PersonnelDialog({ account, lockedRoleReason, onClose, onInvited 
     onSuccess: async (created) => {
       await refresh();
       toast.success(toastMessage("Invitation sent", `${created.displayName} will get a link at ${created.email}.`));
-      onInvited();
+      onInvited(created.id);
     },
     onError: (error) => toast.error(toastMessage("Invitation not sent", getApiErrorMessage(error, "The invitation could not be sent. Try again."))),
   });

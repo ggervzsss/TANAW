@@ -1,9 +1,19 @@
 import { LayoutGroup, motion, useReducedMotion, type Transition } from "motion/react";
 import type { ReactNode } from "react";
 import type { SystemLog } from "@/shared/types";
-import { Skeleton, cn } from "@/shared/ui-kit";
+import { Skeleton, SortButton, cn, type TableSort } from "@/shared/ui-kit";
 import type { SystemTimeFormat } from "@/shared/utils/dateTime";
-import { ACTIVITY_PAGE_SIZE, activityKind, activityKindChipLabels, activityTitle, actorRoleLabel, formatActivityDate, formatActivityTime } from "../model/recentActivity";
+import {
+  ACTIVITY_PAGE_SIZE,
+  ACTIVITY_SORT_COLUMNS,
+  activityKind,
+  activityKindChipLabels,
+  activityTitle,
+  actorRoleLabel,
+  formatActivityDate,
+  formatActivityTime,
+  type ActivitySortKey,
+} from "../model/recentActivity";
 
 export const activityChipClass = "inline-flex min-h-6 items-center rounded-tanaw-sm px-2 text-(length:--tanaw-fs-caption,0.8125rem) leading-tight font-semibold whitespace-nowrap";
 
@@ -28,12 +38,16 @@ export const activityRowClass =
 
 /**
  * The flat activity list: grid rows, each a button that opens the details drawer. `pinned` sits
- * between the column headers and the records (the busy places on the Admin page).
+ * between the column headers and the records (the busy places on the Admin page). The column
+ * headers sort the records; a header names its order to screen readers, since the rows are buttons
+ * rather than table cells.
  */
 export function RecentActivityList({
   rows,
   selectedId,
   timeFormat,
+  sort,
+  onSort,
   empty,
   pinned,
   onSelect,
@@ -41,19 +55,25 @@ export function RecentActivityList({
   rows: readonly SystemLog[];
   selectedId: string | null;
   timeFormat: SystemTimeFormat;
+  sort: TableSort<ActivitySortKey> | null;
+  onSort: (key: ActivitySortKey) => void;
   empty: ReactNode;
   pinned?: ReactNode;
   onSelect: (log: SystemLog) => void;
 }) {
   const reduceMotion = useReducedMotion();
   return (
-    <div className="overflow-x-auto max-[60rem]:overflow-x-visible">
+    <div className="overflow-x-auto overscroll-x-contain max-[60rem]:overflow-x-visible">
       <div>
-        <div aria-hidden="true" className={cn(activityColumns, "tanaw-activity-head border-b border-(--tanaw-border-soft) px-3 pb-3 max-md:hidden")}>
-          <span>Date &amp; time</span>
-          <span>Activity</span>
-          <span>Performed by</span>
-          <span>Details</span>
+        <div role="group" aria-label="Sort the records by" className={cn(activityColumns, "tanaw-activity-head border-b border-(--tanaw-border-soft) px-3 pb-3 max-md:hidden")}>
+          {ACTIVITY_SORT_COLUMNS.map(([key, label]) => (
+            <span key={key} className="min-w-0">
+              <SortButton sortKey={key} sort={sort} onSort={onSort} describeState>
+                {label}
+              </SortButton>
+            </span>
+          ))}
+          <span aria-hidden="true">Details</span>
         </div>
         {pinned}
         {rows.length === 0 ? (

@@ -1,6 +1,57 @@
-import type { ReportLedgerRow } from "../components/ReportLedgerTable";
-import { compareMonthReports, isReopenedReport } from "../model/report-lifecycle";
+import type { SortAccessors, SortDirection, TableSort } from "../../../ui-kit";
+import type { ReportLedgerRow } from "../model/report-ledger";
+import { compareMonthReports, isReopenedReport, reportReference } from "../model/report-lifecycle";
+import { REPORTING_STATUSES } from "../model/report-status";
 import { reportingMonthKey, reportingMonthSortValue } from "./reporting-period";
+
+/** The Reports History columns a reader can sort by. Time sorts with Date Submitted, which holds the whole moment. */
+export type ReportLedgerSortKey = "reference" | "period" | "visitors" | "status" | "submitted";
+
+/** What Report ID shows: a sent report's reference, otherwise the month's own ID (the open month reads TANAW-DRAFT). */
+export function ledgerReportId(row: ReportLedgerRow) {
+  return row.kind === "history" ? reportReference(row.report) : row.report.id;
+}
+
+/** When the row's report was sent, or null for a month not sent yet (or a time that cannot be read). */
+export function ledgerSubmittedAt(row: ReportLedgerRow) {
+  const value = row.report.submittedAt;
+  return value && !Number.isNaN(Date.parse(value)) ? value : null;
+}
+
+/**
+ * How each sortable column reads a row. Months sort by the calendar rather than by name, statuses
+ * in the order the status filter lists them, and Date Submitted by the full moment it was sent,
+ * so two reports sent the same day still fall in order. Months not sent yet have no date and stay
+ * at the end either way.
+ */
+export const REPORT_LEDGER_SORT_ACCESSORS: SortAccessors<ReportLedgerRow, ReportLedgerSortKey> = {
+  reference: ledgerReportId,
+  period: (row) => {
+    const value = reportingMonthSortValue(row.report.period ?? row.report.date);
+    return Number.isFinite(value) ? value : null;
+  },
+  visitors: (row) => row.report.unique,
+  status: (row) => REPORTING_STATUSES.indexOf(row.statusLabel),
+  submitted: (row) => {
+    const sentAt = ledgerSubmittedAt(row);
+    return sentAt ? Date.parse(sentAt) : null;
+  },
+};
+
+/** Dates start newest first on their first click; the other columns start ascending. */
+export const REPORT_LEDGER_FIRST_DIRECTION: Record<ReportLedgerSortKey, SortDirection> = {
+  reference: "ascending",
+  period: "descending",
+  visitors: "ascending",
+  status: "ascending",
+  submitted: "descending",
+};
+
+/**
+ * Reports History opens newest month first, the order its rows arrive in (`sortReportLedgerRows`).
+ * The sort is stable, so the rows of one month keep their usual order under it.
+ */
+export const DEFAULT_REPORT_LEDGER_SORT: TableSort<ReportLedgerSortKey> = { key: "period", direction: "descending" };
 
 /**
  * Within a month: the live month first, then its sent report, then a month still waiting for its

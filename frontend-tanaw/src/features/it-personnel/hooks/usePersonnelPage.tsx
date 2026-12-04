@@ -5,8 +5,20 @@ import { useAuthStore } from "@/app/store/authStore";
 import { emailDeliveriesQueryKey } from "@/features/email-deliveries";
 import { lguAccountsQueryKey, listLguAccounts } from "@/features/lgu-accounts/services";
 import { resendAccountActivation, resolveAccountEmailChangeRequest, updateAccountStatus } from "@/shared/services/accountService";
+import { DEFAULT_PAGE_SIZE, useTableView } from "@/shared/ui-kit";
 import { getApiErrorMessage } from "@/shared/utils/apiErrors";
-import { emailChangeCallouts, filterPersonnel, personnelRoleCounts, roleLabelOf, toPersonnelAccounts, type PersonnelAccount, type PersonnelRoleFilter } from "../model";
+import {
+  PERSONNEL_SORT_ACCESSORS,
+  PERSONNEL_SORT_FIRST,
+  emailChangeCallouts,
+  filterPersonnel,
+  personnelRoleCounts,
+  roleLabelOf,
+  toPersonnelAccounts,
+  type PersonnelAccount,
+  type PersonnelRoleFilter,
+  type PersonnelSortKey,
+} from "../model";
 
 /** A two-line toast: a bold title and a plain sentence under it. */
 export function toastMessage(title: string, text: string): ReactElement {
@@ -36,6 +48,24 @@ export function usePersonnelPage() {
   const callouts = useMemo(() => emailChangeCallouts(accounts), [accounts]);
   const dialogAccount = dialog?.mode === "edit" ? (accounts.find((account) => account.id === dialog.accountId) ?? null) : null;
 
+  // One sort and one page for both the table and the stacked list. The accounts arrive newest first, which no
+  // column shows, so no column is marked until someone picks one. A new search, role or checkbox goes back to page one.
+  const view = useTableView({ rows, accessors: PERSONNEL_SORT_ACCESSORS, initialSort: null, resetKey: `${query}\u0000${role}\u0000${showDeactivated}` });
+
+  // Someone just invited, edited, deactivated or activated may now sit on another page (a new invitation joins the
+  // end of the list, a role change moves a row sorted by role), so the list turns to the page that holds them.
+  const [revealId, setRevealId] = useState<string | null>(null);
+  if (revealId !== null) {
+    const index = view.sorted.findIndex((account) => account.id === revealId);
+    if (index >= 0) {
+      setRevealId(null);
+      view.setPage(Math.floor(index / DEFAULT_PAGE_SIZE) + 1);
+    } else if (accounts.some((account) => account.id === revealId)) {
+      // Loaded, but outside the search or role filter: there is no page to show.
+      setRevealId(null);
+    }
+  }
+
   const refreshAccounts = (withEmail = false) =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: lguAccountsQueryKey }),
@@ -56,6 +86,7 @@ export function usePersonnelPage() {
     onSuccess: async (updated, { account, next }) => {
       const invitationSent = next === "active" && !updated.isActivated;
       await refreshAccounts(invitationSent);
+      setRevealId(account.id);
       if (next === "inactive") {
         setConfirmDeactivate(null);
         setShowDeactivated(true);
@@ -94,6 +125,13 @@ export function usePersonnelPage() {
     viewerId,
     accounts,
     rows,
+    /** The page shown: its accounts, in the chosen order, and the counts for the page controls. */
+    current: view.current,
+    setPage: view.setPage,
+    sort: view.sort,
+    setSort: view.setSort,
+    /** Sort by a column header; Last signed in starts with the most recent. */
+    sortBy: (key: PersonnelSortKey) => view.toggleSort(key, PERSONNEL_SORT_FIRST[key]),
     counts,
     callouts,
     isLoading: accountsQuery.isLoading,
@@ -109,10 +147,14 @@ export function usePersonnelPage() {
     dialogAccount,
     openInvite: () => setDialog({ mode: "invite" }),
     openEdit: (account: PersonnelAccount) => setDialog({ mode: "edit", accountId: account.id }),
-    closeDialog: () => setDialog(null),
-    onInvited: () => {
+    closeDialog: () => {
+      if (dialog?.mode === "edit") setRevealId(dialog.accountId);
+      setDialog(null);
+    },
+    onInvited: (accountId: string) => {
       setDialog(null);
       setRole("all");
+      setRevealId(accountId);
     },
     resend: (account: PersonnelAccount) => resendMutation.mutate(account),
     activate: (account: PersonnelAccount) => statusMutation.mutate({ account, next: "active" }),

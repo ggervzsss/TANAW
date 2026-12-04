@@ -1,20 +1,27 @@
 import { describe, expect, it } from "vitest";
 import {
+  ACTIVITY_PAGE_SIZE,
+  ACTIVITY_SORT_COLUMNS,
+  ACTIVITY_SORT_FIRST,
   activityDetailFields,
   activityEmptyMessage,
   activityKind,
   activityLinks,
+  activityPageOf,
+  activityPageSummary,
   activityReference,
   activityRequestId,
   activitySummaryParts,
   activityTitle,
   activityTypeOptions,
+  DEFAULT_ACTIVITY_SORT,
   filterRecentActivity,
   isBusyPlaceRecord,
-  paginateActivity,
   parseActivityType,
+  sortActivity,
 } from "../../../../src/features/system-logs/model/recentActivity";
 import type { SystemLog } from "../../../../src/shared/types";
+import { nextSort, pageOf } from "../../../../src/shared/ui-kit/lib/tableView";
 
 function log(overrides: Partial<SystemLog> & Pick<SystemLog, "id">): SystemLog {
   return {
@@ -115,9 +122,57 @@ describe("Filtering and paging", () => {
     expect(activityEmptyMessage({ type: "busy", query: "plaza", noneBusyNow: true, ...range })).toBe("No busy-place records matching “plaza” for Nov 1 – 28, 2026.");
   });
 
-  it("pages eight records at a time", () => {
-    const many = Array.from({ length: 10 }, (_, index) => log({ id: `log-${index}` }));
-    expect(paginateActivity(many, 2)).toMatchObject({ page: 2, pageCount: 2, summary: "Showing 9–10 of 10" });
+  it("pages five records at a time and says which records show", () => {
+    const many = Array.from({ length: 12 }, (_, index) => log({ id: `log-${index}` }));
+    expect(ACTIVITY_PAGE_SIZE).toBe(5);
+    expect(pageOf(many, 2, ACTIVITY_PAGE_SIZE)).toMatchObject({ page: 2, pageCount: 3, first: 6, last: 10 });
+    expect(activityPageSummary(pageOf(many, 2, ACTIVITY_PAGE_SIZE))).toBe("Showing 6–10 of 12 records");
+    expect(activityPageSummary(pageOf(many, 9, ACTIVITY_PAGE_SIZE))).toBe("Showing 11–12 of 12 records");
+    expect(activityPageSummary(pageOf(many.slice(0, 1), 1, ACTIVITY_PAGE_SIZE))).toBe("Showing 1 record");
+    expect(activityPageSummary(pageOf(many.slice(0, 3), 1, ACTIVITY_PAGE_SIZE))).toBe("Showing 3 records");
+    expect(activityPageSummary(pageOf([], 1, ACTIVITY_PAGE_SIZE))).toBe("Showing 0 records");
+  });
+
+  it("finds the page that holds a record in the sorted list", () => {
+    expect(activityPageOf(-1)).toBe(1);
+    expect(activityPageOf(0)).toBe(1);
+    expect(activityPageOf(4)).toBe(1);
+    expect(activityPageOf(5)).toBe(2);
+    expect(activityPageOf(24)).toBe(5);
+  });
+});
+
+describe("Sorting", () => {
+  const sortable = [
+    log({ id: "b-newest", actor: "Maria Santos", action: "Logout", timestamp: "2026-11-22T06:00:00.000Z" }),
+    log({ id: "a-tie", actor: "Ana Cruz", action: "Password Changed", timestamp: "2026-11-21T06:00:00.000Z" }),
+    log({ id: "c-tie", actor: "TANAW", actorRole: "System", group: "Monitoring", action: "Camera Stopped Counting", timestamp: "2026-11-21T06:00:00.000Z" }),
+    log({ id: "d-oldest", actor: "carlo Mendoza", action: "Create Enterprise Account", group: "Accounts", timestamp: "2026-11-02T06:00:00.000Z" }),
+  ];
+  const ids = (records: readonly SystemLog[]) => records.map((record) => record.id);
+  const newestFirst = filterRecentActivity(sortable, { type: "all", query: "", range: november });
+
+  it("opens newest first, as the list arrives, with Date & time marked", () => {
+    expect(DEFAULT_ACTIVITY_SORT).toEqual({ key: "time", direction: "descending" });
+    expect(ids(sortActivity(newestFirst, DEFAULT_ACTIVITY_SORT))).toEqual(ids(newestFirst));
+    expect(ids(newestFirst)).toEqual(["b-newest", "a-tie", "c-tie", "d-oldest"]);
+  });
+
+  it("sorts the whole list by date, activity or who performed it, keeping ties newest first", () => {
+    expect(ids(sortActivity(newestFirst, { key: "time", direction: "ascending" }))).toEqual(["d-oldest", "a-tie", "c-tie", "b-newest"]);
+    // Titles, not the stored action: "Camera Stopped Counting", "Enterprise Account Created", "Password Changed", "Signed Out".
+    expect(ids(sortActivity(newestFirst, { key: "activity", direction: "ascending" }))).toEqual(["c-tie", "d-oldest", "a-tie", "b-newest"]);
+    // People's names ignore case.
+    expect(ids(sortActivity(newestFirst, { key: "actor", direction: "ascending" }))).toEqual(["a-tie", "d-oldest", "b-newest", "c-tie"]);
+    expect(ids(sortActivity(newestFirst, { key: "actor", direction: "descending" }))).toEqual(["c-tie", "b-newest", "d-oldest", "a-tie"]);
+    expect(ids(sortActivity(newestFirst, null))).toEqual(ids(newestFirst));
+  });
+
+  it("starts Date & time newest first and the text columns from A, in column order", () => {
+    expect(nextSort(DEFAULT_ACTIVITY_SORT, "time", ACTIVITY_SORT_FIRST.time)).toEqual({ key: "time", direction: "ascending" });
+    expect(nextSort({ key: "actor", direction: "ascending" }, "time", ACTIVITY_SORT_FIRST.time)).toEqual({ key: "time", direction: "descending" });
+    expect(nextSort(DEFAULT_ACTIVITY_SORT, "actor", ACTIVITY_SORT_FIRST.actor)).toEqual({ key: "actor", direction: "ascending" });
+    expect(ACTIVITY_SORT_COLUMNS.map(([, label]) => label)).toEqual(["Date & time", "Activity", "Performed by"]);
   });
 });
 

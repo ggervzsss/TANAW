@@ -1,12 +1,13 @@
 import type { ApiSchemas } from "@/contracts/api";
 import { activityLinks, activitySourceId, activityTitle, compareActivity, philippineDay, type ActivityLink } from "@/features/system-logs/model/recentActivity";
 import type { ActivityGroup, SystemLog, SystemLogActorRole } from "@/shared/types";
+import { pageSummary, type SortAccessors, type SortDirection, type TablePage, type TableSort } from "@/shared/ui-kit/lib/tableView";
 import { formatPhilippineDate, type SystemDateFormat } from "@/shared/utils/dateTime";
 
 /*
- * The Activity tab on IT's System page: every record, newest first, in five types. IT reads the
- * technical side of each record too: `itDetail`, and the IP address, browser and session the
- * backend sends only to IT.
+ * The Activity tab on IT's System page: every record in five types, newest first until IT sorts
+ * by another column, five to a page. IT reads the technical side of each record too: `itDetail`,
+ * and the IP address, browser and session the backend sends only to IT.
  */
 
 export type ActivityTechnical = ApiSchemas["ActivityLogTechnical"];
@@ -16,9 +17,6 @@ export type SystemActivityLog = SystemLog & { technical?: ActivityTechnical | nu
 
 export type SystemActivityType = "security" | "requests" | "accounts" | "enterprises" | "system";
 export type SystemActivityFilter = "all" | SystemActivityType;
-
-/** Rows shown at first, and added by each "Show more". */
-export const SYSTEM_ACTIVITY_PAGE_SIZE = 25;
 
 const TYPE_BY_GROUP: Record<ActivityGroup, SystemActivityType> = {
   "Login & Security": "security",
@@ -56,14 +54,41 @@ export function filterSystemActivity<T extends SystemLog>(logs: readonly T[], fi
   return logs.filter((log) => filter === "all" || systemActivityType(log) === filter).sort(compareActivity);
 }
 
-/**
- * How many rows to show: whole pages up to `pages`, and always enough to include the row at
- * `selectedIndex`, so a linked activity is on screen.
- */
-export function visibleActivityCount(total: number, pages: number, selectedIndex = -1, pageSize = SYSTEM_ACTIVITY_PAGE_SIZE) {
-  const wanted = Math.max(1, pages) * pageSize;
-  const withSelected = selectedIndex >= 0 ? Math.ceil((selectedIndex + 1) / pageSize) * pageSize : 0;
-  return Math.min(total, Math.max(wanted, withSelected));
+/** The types in the order the type filter lists them, which is also the order Type sorts in. */
+const TYPE_ORDER = Object.keys(SYSTEM_ACTIVITY_TYPE_LABELS) as SystemActivityType[];
+
+/** Where a record's type falls in that order: Sign-in and security first, System last. */
+export function systemActivityTypeRank(log: Pick<SystemLog, "group">) {
+  return TYPE_ORDER.indexOf(systemActivityType(log));
+}
+
+/** The columns the entries sort by. The chevron that opens a row is not a column to sort. */
+export type SystemActivitySortKey = "when" | "activity" | "by" | "type";
+
+export const SYSTEM_ACTIVITY_SORT_ACCESSORS: SortAccessors<SystemActivityLog, SystemActivitySortKey> = {
+  when: (log) => new Date(log.timestamp),
+  activity: (log) => activityTitle(log),
+  by: (log) => log.actor,
+  type: (log) => systemActivityTypeRank(log),
+};
+
+/** The entries open newest first, the order `filterSystemActivity` gives, so the header shows it. */
+export const DEFAULT_SYSTEM_ACTIVITY_SORT: TableSort<SystemActivitySortKey> = { key: "when", direction: "descending" };
+
+/** A first click on When shows the newest first; the other columns start from the top of their order. */
+export const SYSTEM_ACTIVITY_SORT_FIRST: Partial<Record<SystemActivitySortKey, SortDirection>> = { when: "descending" };
+
+/** The sortable columns and their header text, in column order, for the headers and the Sort by menu. */
+export const SYSTEM_ACTIVITY_SORT_COLUMNS = [
+  ["when", "When"],
+  ["activity", "Activity"],
+  ["by", "By"],
+  ["type", "Type"],
+] as const satisfies readonly (readonly [SystemActivitySortKey, string])[];
+
+/** The line beside the page controls: "Showing 6–10 of 34 entries", or "Showing 3 entries" on one page. */
+export function systemActivityPageSummary(page: Pick<TablePage<unknown>, "first" | "last" | "total" | "pageCount">) {
+  return pageSummary(page, ["entry", "entries"]);
 }
 
 const ROLE_LABELS: Record<SystemLogActorRole, string> = {

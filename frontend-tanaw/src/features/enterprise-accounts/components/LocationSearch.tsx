@@ -178,7 +178,7 @@ export function LocationSearch({ inputId, onSelect }: LocationSearchProps) {
         <div
           id={listboxId}
           role="listbox"
-          className="rounded-tanaw-md shadow-tanaw-raised absolute top-full right-0 left-0 mt-2 max-h-64 overflow-y-auto border border-(--tanaw-border-soft) bg-(--tanaw-surface-raised) p-1.5"
+          className="rounded-tanaw-md shadow-tanaw-raised absolute top-full right-0 left-0 mt-2 max-h-64 overflow-y-auto overscroll-contain border border-(--tanaw-border-soft) bg-(--tanaw-surface-raised) p-1.5"
         >
           {error ? (
             <div role="status" className="flex items-start gap-2 px-3 py-2.5 text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-warn-ink)">

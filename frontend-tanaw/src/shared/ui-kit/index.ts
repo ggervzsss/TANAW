@@ -19,6 +19,8 @@ export { ModalPortal, type ModalPortalProps } from "./components/ModalPortal";
 export { SearchField, type SearchFieldProps } from "./components/SearchField";
 export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from "./components/SegmentedControl";
 export { Pagination, type PaginationProps } from "./components/Pagination";
+export { SortButton, type SortButtonProps } from "./components/SortButton";
+export { TableSortControl, type TableSortControlProps } from "./components/TableSortControl";
 export { Select, type SelectOption, type SelectProps } from "./components/Select";
 export { Skeleton, SkeletonText, Spinner, type SkeletonProps, type SkeletonTextProps, type SpinnerProps } from "./components/Spinner";
 export { StatusPill, type StatusPillProps } from "./components/StatusPill";
@@ -44,6 +46,21 @@ export { ViewSkeleton, type ViewSkeletonProps, type ViewSkeletonVariant } from "
 // Helpers
 export { cn } from "./lib/cn";
 export { visiblePages } from "./lib/pagination";
+export {
+  DEFAULT_PAGE_SIZE,
+  ariaSortFor,
+  compareSortValues,
+  nextSort,
+  pageOf,
+  pageSummary,
+  sortRows,
+  type SortAccessors,
+  type SortDirection,
+  type SortValue,
+  type TablePage,
+  type TableSort,
+} from "./lib/tableView";
+export { useTableView, type TableView, type TableViewOptions } from "./lib/useTableView";
 export { recordStatusTextClass, type RecordStatusTone } from "./lib/recordStatus";
 export {
   DATE_RANGE_PRESETS,

@@ -97,7 +97,7 @@ export function MapAlerts({ alerts, pinnedIds, expanded, onExpandedChange, selec
               Hide <ChevronDown size={14} aria-hidden="true" />
             </button>
           </div>
-          <ol className="m-0 max-h-62 list-none overflow-y-auto p-2" aria-label="Live alerts">
+          <ol className="m-0 max-h-62 list-none overflow-y-auto overscroll-contain p-2" aria-label="Live alerts">
             {alerts.map((alert) => {
               const rowTone = alertTone(alert);
               const content = (
