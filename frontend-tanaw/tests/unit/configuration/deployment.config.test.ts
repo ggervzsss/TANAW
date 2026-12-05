@@ -154,6 +154,8 @@ describe("deployment origin configuration", () => {
     // Photos and fonts keep their names across builds, so they are only cached for a day.
     expect(cacheFor("/images/(.*)")).toBe("public, max-age=86400, stale-while-revalidate=604800");
     expect(cacheFor("/fonts/(.*)")).toBe("public, max-age=86400, stale-while-revalidate=604800");
+    // The public barangay boundaries (versioned by name) are cached the same way.
+    expect(cacheFor("/data/(.*)")).toBe("public, max-age=86400, stale-while-revalidate=604800");
     expect(cacheFor("/index.html")).toBe("no-cache, no-store, must-revalidate, private");
     expect(cacheFor("/")).toBe("no-cache, no-store, must-revalidate, private");
   });

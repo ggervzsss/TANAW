@@ -6,12 +6,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import verify_password
+from app.core.security import verify_password_off_loop
 from app.db.session import get_db
 from app.features.accounts.dependencies import require_roles
 from app.features.accounts.models import Account
 from app.features.accounts.schemas import AuthUser
-from app.features.accounts.service import get_account_by_id, to_auth_user
+from app.features.accounts.service import auth_user, get_account_by_id
 from app.features.activity_logs.service import (
     get_actor_role_label,
 )
@@ -100,7 +100,7 @@ async def confirm_setup(
         ),
         source_id=locked.id,
     )
-    return TwoFactorConfirmResponse(recoveryCodes=recovery_codes, user=to_auth_user(locked))
+    return TwoFactorConfirmResponse(recoveryCodes=recovery_codes, user=await auth_user(db, locked))
 
 
 @router.post("/disable", response_model=AuthUser)
@@ -118,7 +118,7 @@ async def disable(
     remaining = lockout_seconds_remaining(locked)
     if remaining > 0:
         raise_login_locked(policy, remaining)
-    if not verify_password(payload.currentPassword, locked.password_hash):
+    if not await verify_password_off_loop(payload.currentPassword, locked.password_hash):
         remaining = register_failed_login(locked, policy=policy)
         if remaining > 0:
             await record_account_lockout(db, locked, policy)
@@ -130,7 +130,7 @@ async def disable(
         )
     clear_login_failures(locked)
     if not is_two_factor_enabled(locked):
-        return to_auth_user(locked)
+        return await auth_user(db, locked)
     disable_two_factor(locked)
     await record_auth_log(
         db,
@@ -143,4 +143,4 @@ async def disable(
         summary=f"{locked.display_name} turned off two-step verification.",
         source_id=locked.id,
     )
-    return to_auth_user(locked)
+    return await auth_user(db, locked)

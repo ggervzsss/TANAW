@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import patch
 from uuid import UUID, uuid4
 
 from app.config.report_config import reporting_period_submission_error
@@ -798,6 +799,41 @@ class LocalDataStoreTest(unittest.TestCase):
             self.assertEqual(len(submission["camera_breakdown"]), 2)
             self.assertEqual(persisted["camera_breakdown"], submission["camera_breakdown"])
             self.assertEqual(sum(camera["entries"] for camera in persisted["camera_breakdown"]), 2)
+
+    def test_report_lists_load_every_camera_breakdown_in_one_query(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            store = LocalDataStore(str(Path(directory)), "enterprise@example.test")
+            store.append_count_event({**_event("entry", 1, 0, 1, True), "event_id": "a1"})
+            store.append_count_event(
+                {
+                    **_event("entry", 1, 0, 1, True),
+                    "event_id": "a2",
+                    "camera_id": 2,
+                    "camera_name": "Second Camera",
+                }
+            )
+            store.record_report_submission("REP-TWO", "May 2026")
+            store.append_count_event({**_event("entry", 1, 0, 1, True), "event_id": "b1"})
+            store.record_report_submission("REP-ONE", "June 2026")
+            store.record_report_submission("REP-NONE", "July 2026")
+            expected = {
+                report_id: store._report_camera_breakdown(report_id)
+                for report_id in ("REP-TWO", "REP-ONE", "REP-NONE")
+            }
+
+            with patch(
+                "app.storage.local_database.sqlite3.connect", wraps=sqlite3.connect
+            ) as opened:
+                listed = store.list_report_submissions()
+                pending = store.list_pending_report_submissions(10, "")["submissions"]
+
+            self.assertEqual(
+                [len(expected[r]) for r in ("REP-TWO", "REP-ONE", "REP-NONE")], [2, 1, 0]
+            )
+            self.assertEqual({r["report_id"]: r["camera_breakdown"] for r in listed}, expected)
+            self.assertEqual({r["report_id"]: r["camera_breakdown"] for r in pending}, expected)
+            # One connection per list, however many reports it holds.
+            self.assertEqual(opened.call_count, 2)
 
 
 def _event(

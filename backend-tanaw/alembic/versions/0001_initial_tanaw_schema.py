@@ -76,6 +76,8 @@ def upgrade() -> None:
         sa.Column("failed_login_attempts", sa.Integer(), nullable=False),
         sa.Column("locked_until", sa.DateTime(timezone=True), nullable=True),
         sa.Column("preferences_json", sa.Text(), nullable=True),
+        sa.Column("display_image_data_url", sa.Text(), nullable=True),
+        sa.Column("display_image_version", sa.String(length=16), nullable=True),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),
@@ -126,6 +128,12 @@ def upgrade() -> None:
     )
     op.create_index(
         op.f("ix_activity_logs_activity_group"), "activity_logs", ["activity_group"], unique=False
+    )
+    op.create_index(
+        "ix_activity_logs_timestamp_id",
+        "activity_logs",
+        [sa.text("timestamp DESC"), sa.text("id DESC")],
+        unique=False,
     )
     op.execute("CREATE SEQUENCE final_report_code_sequence START WITH 1")
     op.create_table(
@@ -816,6 +824,7 @@ def upgrade() -> None:
         sa.Column("remarks", sa.Text(), nullable=True),
         sa.Column("sync_status", sa.String(length=60), nullable=True),
         sa.Column("payload_json", sa.Text(), nullable=True),
+        sa.Column("payload_summary_json", sa.Text(), nullable=True),
         sa.Column("submitted_by_name", sa.String(length=120), nullable=True),
         sa.Column("submitted_by_position", sa.String(length=80), nullable=True),
         sa.Column("submitted_by_account_id", sa.String(length=36), nullable=True),
@@ -980,6 +989,12 @@ def upgrade() -> None:
         "ix_enterprise_telemetry_snapshots_enterprise_received",
         "enterprise_telemetry_snapshots",
         ["enterprise_profile_id", sa.text("received_at DESC"), sa.text("id DESC")],
+        unique=False,
+    )
+    op.create_index(
+        "ix_enterprise_telemetry_snapshots_enterprise_captured",
+        "enterprise_telemetry_snapshots",
+        ["enterprise_profile_id", "captured_at"],
         unique=False,
     )
     op.create_index(
@@ -1428,6 +1443,16 @@ def upgrade() -> None:
                 END;
 
             ELSIF TG_TABLE_NAME = 'enterprise_profiles' THEN
+                -- Each desktop check-in stamps last_check_in_at (and so updated_at). The
+                -- snapshot it inserts already sends telemetry.updated, so a check-in that changes
+                -- nothing else sends no enterprise.updated: clients would refetch the enterprise
+                -- lists every second for no visible change.
+                IF TG_OP = 'UPDATE'
+                    AND to_jsonb(NEW) - ARRAY['last_check_in_at', 'updated_at']
+                        = to_jsonb(OLD) - ARRAY['last_check_in_at', 'updated_at']
+                THEN
+                    RETURN NEW;
+                END IF;
                 event_type_value := CASE
                     WHEN TG_OP = 'INSERT' THEN 'enterprise.created'
                     ELSE 'enterprise.updated'
@@ -1622,6 +1647,10 @@ def downgrade() -> None:
         table_name="enterprise_telemetry_snapshots",
     )
     op.drop_index(
+        "ix_enterprise_telemetry_snapshots_enterprise_captured",
+        table_name="enterprise_telemetry_snapshots",
+    )
+    op.drop_index(
         "ix_enterprise_telemetry_snapshots_enterprise_received",
         table_name="enterprise_telemetry_snapshots",
     )
@@ -1792,6 +1821,7 @@ def downgrade() -> None:
     op.drop_index(op.f("ix_final_reports_generated_on"), table_name="final_reports")
     op.drop_table("final_reports")
     op.execute("DROP SEQUENCE final_report_code_sequence")
+    op.drop_index("ix_activity_logs_timestamp_id", table_name="activity_logs")
     op.drop_index(op.f("ix_activity_logs_activity_group"), table_name="activity_logs")
     op.drop_index(op.f("ix_activity_logs_actor_role"), table_name="activity_logs")
     op.drop_table("activity_logs")

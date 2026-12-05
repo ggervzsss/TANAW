@@ -9,7 +9,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -45,7 +45,11 @@ from app.features.monitoring.schemas import (
     EnterpriseHealthSummary,
     EnterpriseHealthToday,
 )
-from app.features.monitoring.telemetry import OFFLINE_GATEWAY_SECONDS, STALE_GATEWAY_SECONDS
+from app.features.monitoring.telemetry import (
+    OFFLINE_GATEWAY_SECONDS,
+    STALE_GATEWAY_SECONDS,
+    latest_snapshot_ids,
+)
 
 STOPPED_WITH_APP_NOTE = "Stopped with the desktop app."
 
@@ -238,26 +242,10 @@ async def latest_snapshots(
 ) -> dict[str, EnterpriseTelemetrySnapshot]:
     if not account_ids:
         return {}
-    ranked = (
-        select(
-            EnterpriseTelemetrySnapshot.id.label("snapshot_id"),
-            func.row_number()
-            .over(
-                partition_by=EnterpriseTelemetrySnapshot.enterprise_profile_id,
-                order_by=(
-                    EnterpriseTelemetrySnapshot.received_at.desc(),
-                    EnterpriseTelemetrySnapshot.id.desc(),
-                ),
-            )
-            .label("snapshot_rank"),
-        )
-        .where(EnterpriseTelemetrySnapshot.enterprise_profile_id.in_(account_ids))
-        .subquery()
-    )
     snapshots = await db.scalars(
-        select(EnterpriseTelemetrySnapshot)
-        .join(ranked, EnterpriseTelemetrySnapshot.id == ranked.c.snapshot_id)
-        .where(ranked.c.snapshot_rank == 1)
+        select(EnterpriseTelemetrySnapshot).where(
+            EnterpriseTelemetrySnapshot.id.in_(latest_snapshot_ids(account_ids))
+        )
     )
     return {snapshot.enterprise_profile_id: snapshot for snapshot in snapshots}
 

@@ -1,13 +1,14 @@
 import json
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.json_values import parse_json_object
 from app.features.accounts.attractions import attraction_category
 from app.features.accounts.enterprise import require_enterprise_profile
-from app.features.accounts.models import Account, AccountRole
+from app.features.accounts.models import Account, AccountRole, EnterpriseProfile
 from app.features.monitoring.models import EnterpriseTelemetrySnapshot
 from app.features.monitoring.schemas import (
     DesktopCameraMonitoringSummary,
@@ -72,30 +73,15 @@ async def list_latest_telemetry(
     enterprise_account_id = (
         account.id if account is not None and account.role == AccountRole.ENTERPRISE else None
     )
-    ranked_statement = select(
-        EnterpriseTelemetrySnapshot.id.label("snapshot_id"),
-        func.row_number()
-        .over(
-            partition_by=EnterpriseTelemetrySnapshot.enterprise_profile_id,
-            order_by=(
-                EnterpriseTelemetrySnapshot.received_at.desc(),
-                EnterpriseTelemetrySnapshot.id.desc(),
-            ),
-        )
-        .label("snapshot_rank"),
-    )
-    if enterprise_account_id is not None:
-        ranked_statement = ranked_statement.where(
-            EnterpriseTelemetrySnapshot.enterprise_profile_id == enterprise_account_id
-        )
-    latest_ranked_snapshot = ranked_statement.subquery()
     statement = (
         select(EnterpriseTelemetrySnapshot)
-        .join(
-            latest_ranked_snapshot,
-            EnterpriseTelemetrySnapshot.id == latest_ranked_snapshot.c.snapshot_id,
+        .where(
+            EnterpriseTelemetrySnapshot.id.in_(
+                latest_snapshot_ids(
+                    None if enterprise_account_id is None else [enterprise_account_id]
+                )
+            )
         )
-        .where(latest_ranked_snapshot.c.snapshot_rank == 1)
         .order_by(
             EnterpriseTelemetrySnapshot.received_at.desc(),
             EnterpriseTelemetrySnapshot.id.desc(),
@@ -113,6 +99,30 @@ async def list_latest_telemetry(
         to_telemetry_summary(snapshot, accounts.get(snapshot.enterprise_profile_id))
         for snapshot in snapshots
     ]
+
+
+def latest_snapshot_ids(profile_ids: Sequence[str] | None) -> Select[tuple[str]]:
+    """The id of each enterprise's newest check-in (by received_at, then id), for the given
+    enterprises or every enterprise.
+
+    One ``LIMIT 1`` lookup per enterprise on the (enterprise, received_at DESC, id DESC) index,
+    instead of ranking every stored check-in: the cost follows the number of enterprises, not the
+    weeks of telemetry kept.
+    """
+    newest = (
+        select(EnterpriseTelemetrySnapshot.id)
+        .where(EnterpriseTelemetrySnapshot.enterprise_profile_id == EnterpriseProfile.account_id)
+        .order_by(
+            EnterpriseTelemetrySnapshot.received_at.desc(), EnterpriseTelemetrySnapshot.id.desc()
+        )
+        .limit(1)
+        .correlate(EnterpriseProfile)
+        .scalar_subquery()
+    )
+    statement = select(newest).select_from(EnterpriseProfile)
+    if profile_ids is not None:
+        statement = statement.where(EnterpriseProfile.account_id.in_(profile_ids))
+    return statement
 
 
 async def enterprise_accounts_by_id(db: AsyncSession) -> dict[str, Account]:

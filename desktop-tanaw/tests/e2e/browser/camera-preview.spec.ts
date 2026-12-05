@@ -1,6 +1,6 @@
 // Camera preview and Live Metrics: stream startup, the preview toolbar, and the metrics line field.
 import { expect, test } from "@playwright/test";
-import { switchTheme } from "./support/preload";
+import { reportGpuDrawing, switchTheme } from "./support/preload";
 import { openSettings, settings, setup } from "./support/cameraSetup";
 
 test.describe.configure({ timeout: 60_000 });
@@ -237,6 +237,7 @@ test("Live Metrics explains a sustained low processing rate and clears it on rec
 });
 
 test("Live Metrics aims its lines at the pointer and pauses ambient motion when hidden", async ({ page }, info) => {
+  await reportGpuDrawing(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   const state = await setup(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -320,4 +321,39 @@ test("Live Metrics aims its lines at the pointer and pauses ambient motion when 
   state.setStatus("failed");
   await expect(ambience).toHaveAttribute("data-ambience-tone", "attention");
   await expect(metrics.getByText("Live observations unavailable")).toBeVisible();
+});
+
+test("Live Metrics lets its light rest, colours kept, where the window is drawn without a GPU", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const state = await setup(page);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const metrics = page.getByRole("region", { name: "Live Metrics" });
+  const ambience = metrics.locator(".camera-metrics-ambience");
+  await expect(ambience).toHaveAttribute("data-ambient-active", "");
+  // Headless Chromium composites in software: the app finds no GPU and cancels the drifting light.
+  await expect(page.locator("html")).toHaveAttribute("data-software-rendering", "");
+  const drifts = () =>
+    page.evaluate(() =>
+      document
+        .getAnimations()
+        .map((animation) => (animation as CSSAnimation).animationName)
+        .filter((name) => name === "camera-metrics-ambient-drift" || name === "camera-metrics-glow-drift"),
+    );
+  await expect.poll(drifts).toEqual([]);
+  const drift = () => ambience.evaluate((element) => getComputedStyle(element, "::before").transform);
+  expect(await drift()).toBe("none");
+  // Pausing and resuming through CSS does not bring the drift back.
+  await page.setViewportSize({ width: 800, height: 620 });
+  await expect(ambience).not.toHaveAttribute("data-ambient-active");
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(ambience).toHaveAttribute("data-ambient-active", "");
+  expect(await drifts()).toEqual([]);
+  expect(await drift()).toBe("none");
+  // The light still takes the tone of the count.
+  const palette = () => ambience.evaluate((element) => getComputedStyle(element, "::before").backgroundColor);
+  const calm = await palette();
+  state.setPresence(7);
+  await expect(ambience).toHaveAttribute("data-ambience-tone", "moderate");
+  await expect.poll(palette).not.toBe(calm);
+  expect(await drifts()).toEqual([]);
 });

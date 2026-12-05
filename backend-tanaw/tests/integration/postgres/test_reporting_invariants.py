@@ -39,7 +39,10 @@ from app.features.reporting.final_reports import (
     update_final_report_status,
 )
 from app.features.reporting.intake import (
+    REPORT_PAYLOAD_DETAIL_KEYS,
+    count_intake_reports,
     ingest_report_submission,
+    list_intake_reports,
     to_intake_report_summary,
     update_report_status,
 )
@@ -1280,6 +1283,7 @@ async def test_unified_open_space_report_round_trip_and_single_staff_consolidati
     assert report.payload["counting"]["snapshot_version"] == counting["snapshot_version"]
     assert report.demographics is not None
     assert report.demographics.thisProvMale == report.demographics.thisProvFemale == 1
+    await _assert_lists_carry_the_payload_summary(postgres_runtime, enterprise, report.id)
     final = await _consolidate(
         postgres_runtime, [report.id], prepared_by=f"{TEST_PREPARED_BY_PREFIX} unified"
     )
@@ -1304,5 +1308,49 @@ async def test_unified_open_space_report_round_trip_and_single_staff_consolidati
         assert account is not None
         found = await list_final_reports(db, account)
         retained = next(item for item in found if item.id == final.id)
-        assert retained.sources[0].counting == counting
+        # Lists leave each source's counting snapshot out; the report keeps its frozen copy.
+        assert retained.sources[0].counting is None
         assert retained.sources[0].attractionCode == "411"
+        stored = await db.scalar(select(FinalReport).where(FinalReport.report_code == final.id))
+        assert stored is not None
+        assert (await to_final_report_summary(db, stored)).sources[0].counting == counting
+
+
+async def _assert_lists_carry_the_payload_summary(
+    runtime: PostgresRuntime, enterprise: CreatedEnterprise, report_id: str
+) -> None:
+    """Report lists send the stored payload without its day-by-day detail; the desktop list sends
+    all of it; a report stored before the summary existed is summarized from its payload."""
+
+    async def listed(account: Account, *, full_payload: bool = False) -> IntakeReportSummary:
+        reports = await list_intake_reports(db, account, full_payload=full_payload)
+        return next(item for item in reports if item.id == report_id)
+
+    async with runtime.sessions() as db:
+        account = await db.get(Account, enterprise.id)
+        assert account is not None
+        lean = await listed(account)
+        full = await listed(account, full_payload=True)
+        assert lean.payload is not None and full.payload is not None
+        assert "counting" in full.payload
+        assert lean.payload == {
+            key: value
+            for key, value in full.payload.items()
+            if key not in REPORT_PAYLOAD_DETAIL_KEYS
+        }
+        assert lean.model_dump(exclude={"payload"}) == full.model_dump(exclude={"payload"})
+        everything = await list_intake_reports(db, account)
+        assert await count_intake_reports(db, account) == (
+            len(everything),
+            sum(item.status == "Pending Review" for item in everything),
+        )
+
+        stored = await db.get(EnterpriseReportSubmission, report_id)
+        assert stored is not None
+        stored.payload_summary_json = None
+        await db.commit()
+
+    async with runtime.sessions() as db:
+        account = await db.get(Account, enterprise.id)
+        assert account is not None
+        assert await listed(account) == lean

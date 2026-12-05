@@ -10,6 +10,7 @@ import {
   listLocalReportSubmissions,
   type EstablishmentSummary,
 } from "../../camera/services/ml-service";
+import { useAppWindowShown } from "../../../hooks/useAppWindowShown";
 import { useAuthStore } from "../../login/stores/auth-store";
 import { usePersistentIssue } from "../../toasts/services/persistent-issue";
 import { originsFromPayload } from "../model/daily-origins";
@@ -58,6 +59,9 @@ export function useReportsWorkspaceData({ currentReportingPeriod, period, setRep
   const [ledgerError, setLedgerError] = useState<string | null>(null);
   const metricsSequence = useRef(0);
   const ledgerSequence = useRef(0);
+  // The regular refreshes only feed the screen: they pause while the window is away and catch up
+  // on return. Report events still refresh the ledger while it is away.
+  const windowShown = useAppWindowShown();
   const current = packet && packet.enterpriseId === enterpriseId && isSameReportingMonth(packet.period, period) ? packet : null;
 
   usePersistentIssue({ id: "reports-local-metrics", message: requestError, title: "Establishment report metrics unavailable", tone: "error" });
@@ -159,21 +163,23 @@ export function useReportsWorkspaceData({ currentReportingPeriod, period, setRep
   });
 
   useEffect(() => {
+    if (!windowShown) return;
     void refreshLocalMetrics();
     const timer = window.setInterval(() => void refreshLocalMetrics(), 5000);
     return () => {
       window.clearInterval(timer);
       metricsSequence.current += 1;
     };
-  }, [refreshLocalMetrics]);
+  }, [refreshLocalMetrics, windowShown]);
   useEffect(() => {
+    if (!windowShown) return;
     void refreshLocalReports();
     const timer = window.setInterval(() => void refreshLocalReports(), 15000);
     return () => {
       window.clearInterval(timer);
       ledgerSequence.current += 1;
     };
-  }, [refreshLocalReports]);
+  }, [refreshLocalReports, windowShown]);
 
   return {
     liveMetrics: current ? metricsFromEstablishment(current.selected) : EMPTY,

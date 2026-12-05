@@ -77,6 +77,12 @@ class Account(Base):
     failed_login_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     preferences_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The profile logo or photo as an image data URL, up to about 2.8 MB. Deferred: the account
+    # lookup behind every authenticated request never reads it; only responses that carry the
+    # image load it (see accounts.service.auth_user).
+    display_image_data_url: Mapped[str | None] = mapped_column(Text, nullable=True, deferred=True)
+    # A short hash of the image, set with it, so lists can say which image without loading it.
+    display_image_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

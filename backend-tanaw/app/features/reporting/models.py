@@ -77,6 +77,9 @@ class EnterpriseReportSubmission(Base):
     remarks: Mapped[str | None] = mapped_column(Text, nullable=True)
     sync_status: Mapped[str | None] = mapped_column(String(60), nullable=True)
     payload_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The payload without its day-by-day detail (the counting snapshot and the daily origins),
+    # written with payload_json so report lists never read or parse the full snapshot.
+    payload_summary_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     # The person the establishment named as responsible for the report, as typed on the desktop.
     # Null only for reports sent before TANAW asked for one; set once and never changed.
     submitted_by_name: Mapped[str | None] = mapped_column(String(120), nullable=True)

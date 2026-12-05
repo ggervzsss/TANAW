@@ -650,6 +650,26 @@ class LocalDataStore:
             ).fetchall()
         return [_camera_breakdown_row(row) for row in rows]
 
+    @staticmethod
+    def _report_camera_breakdowns(
+        connection: sqlite3.Connection, report_ids: list[str]
+    ) -> dict[str, list[dict[str, Any]]]:
+        """Every listed report's camera totals in one query, instead of one query per report."""
+        breakdowns: dict[str, list[dict[str, Any]]] = {report_id: [] for report_id in report_ids}
+        if not report_ids:
+            return breakdowns
+        for row in connection.execute(
+            """
+            select report_id, camera_id, camera_name, entries, exits, peak_occupancy, unique_count
+            from report_camera_totals
+            where report_id in (select value from json_each(?))
+            order by report_id, camera_id
+            """,
+            (json.dumps(report_ids),),
+        ):
+            breakdowns[str(row["report_id"])].append(_camera_breakdown_row(row))
+        return breakdowns
+
     def mark_report_synced(
         self, report_id: str, submission_id: str, synced_at: str | None = None
     ) -> bool:
@@ -840,8 +860,11 @@ class LocalDataStore:
                 """,
                 (limit,),
             ).fetchall()
+            breakdowns = self._report_camera_breakdowns(
+                connection, [str(row["report_id"]) for row in rows]
+            )
 
-        return [self._report_record(row) for row in rows]
+        return [self._report_record(row, breakdowns[str(row["report_id"])]) for row in rows]
 
     def list_pending_report_submissions(self, limit: int, after: str) -> dict[str, Any]:
         """Page on the stable report key even when the caller removes rows from the outbox."""
@@ -855,9 +878,15 @@ class LocalDataStore:
                 "order by report_id limit ?",
                 (after, limit + 1),
             ).fetchall()
+            page = rows[:limit]
+            breakdowns = self._report_camera_breakdowns(
+                connection, [str(row["report_id"]) for row in page]
+            )
             return {
                 "next_after": str(rows[limit - 1]["report_id"]) if len(rows) > limit else None,
-                "submissions": [self._report_record(row) for row in rows[:limit]],
+                "submissions": [
+                    self._report_record(row, breakdowns[str(row["report_id"])]) for row in page
+                ],
             }
 
     def get_report_submission(self, report_id: str, submission_id: str) -> dict[str, Any] | None:
@@ -870,10 +899,14 @@ class LocalDataStore:
             ).fetchone()
             return self._report_record(row) if row is not None else None
 
-    def _report_record(self, row: sqlite3.Row) -> dict[str, Any]:
+    def _report_record(
+        self, row: sqlite3.Row, camera_breakdown: list[dict[str, Any]] | None = None
+    ) -> dict[str, Any]:
         return {
             **_report_submission_row(row),
-            "camera_breakdown": self._report_camera_breakdown(str(row["report_id"])),
+            "camera_breakdown": camera_breakdown
+            if camera_breakdown is not None
+            else self._report_camera_breakdown(str(row["report_id"])),
         }
 
     def get_report_draft(self, draft_key: str) -> dict[str, Any] | None:

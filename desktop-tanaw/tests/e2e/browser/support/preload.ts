@@ -137,4 +137,19 @@ export async function mockCameraSetup(page: Page, enterpriseId: string) {
   });
 }
 
+/**
+ * Headless Chromium composites in software, so the app finds no GPU and lets its ambient loops rest.
+ * A spec that checks those loops move reports a GPU: WebGL then grants the app its probe context.
+ */
+export async function reportGpuDrawing(page: Page) {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, type: string, attributes?: unknown) => RenderingContext | null;
+    const probe = { getExtension: () => null } as unknown as WebGLRenderingContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, attributes?: unknown) {
+      if (type === "webgl" && (attributes as WebGLContextAttributes | undefined)?.failIfMajorPerformanceCaveat) return probe;
+      return getContext.call(this, type, attributes);
+    } as typeof HTMLCanvasElement.prototype.getContext;
+  });
+}
+
 export { switchTheme } from "../../support/theme-and-filters";

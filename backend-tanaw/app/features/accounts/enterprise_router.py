@@ -39,6 +39,7 @@ from app.features.accounts.service import (
     get_display_image,
     get_enterprise_account_by_reference,
     list_accounts_by_roles,
+    load_display_image,
     to_account_summaries_with_requests,
     to_account_summary_with_requests,
 )
@@ -140,6 +141,7 @@ async def get_enterprise_display_image(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Enterprise account not found."
         )
+    await load_display_image(db, account)
     image = get_display_image(account)
     if image is None:
         raise HTTPException(

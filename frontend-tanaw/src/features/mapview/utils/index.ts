@@ -25,6 +25,7 @@ export {
   sanPedroRelaxedFallbackBounds,
   SAN_PEDRO_BARANGAYS_URL,
 } from "./enterpriseMapUtils";
+export { loadedSanPedroBoundary, loadSanPedroBoundary } from "./sanPedroBoundary";
 export { getCurrentLeafletMapTheme, mountLeafletThemeLayer } from "./leafletTheme";
 export { calculateAdaptiveMapDuration, getDefaultCitywideCamera, MapMotionController, prefersReducedMapMotion, resolveMapCameraPosition } from "./mapCamera";
 export { initialMapInteractionState, mapInteractionReducer, shouldClearBarangayFromMapClick } from "./mapInteractionState";

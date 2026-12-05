@@ -27,6 +27,14 @@
   --tanaw-border-strong: rgb(174 188 201 / 0.28);
 }
 
+/* The window is in the tray or minimized (useAppWindowShown.ts): looping effects such as the live
+   dots stop drawing frames nobody can see, and carry on from the same point when it returns. */
+html[data-app-window-hidden] *,
+html[data-app-window-hidden] *::before,
+html[data-app-window-hidden] *::after {
+  animation-play-state: paused !important;
+}
+
 /*
  * Fluid root size: everything sized in rem follows the window, so the app fits without zooming.
  * About 15px from the 800 x 500 minimum window to 1200px wide (1280 x 720 at 125% scaling is
@@ -610,13 +618,13 @@ html.dark .tanaw-toast--info .tanaw-toast__icon {
 }
 
 .enterprise-topbar__image--day {
-  background-image: url("/images/enterprise-topbar-building.png");
+  background-image: url("/images/enterprise-topbar-building.webp");
   filter: saturate(0.88) contrast(0.95) brightness(0.92);
   opacity: 0.55;
 }
 
 .enterprise-topbar__image--night {
-  background-image: url("/images/enterprise-topbar-building-night.png");
+  background-image: url("/images/enterprise-topbar-building-night.webp");
   filter: saturate(0.75) contrast(1.05) brightness(0.75);
   opacity: 0;
 }

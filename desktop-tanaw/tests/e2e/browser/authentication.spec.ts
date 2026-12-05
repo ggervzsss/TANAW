@@ -57,12 +57,12 @@ test("applies the complete Enterprise night topbar and preserves the daytime var
   const nightImage = page.locator('[data-topbar-image="night"]');
   await expect(dayImage).toHaveCSS("opacity", "0");
   await expect(nightImage).toHaveCSS("opacity", "0.5");
-  await expect(nightImage).toHaveCSS("background-image", /enterprise-topbar-building-night\.png/);
+  await expect(nightImage).toHaveCSS("background-image", /enterprise-topbar-building-night\.webp/);
   await selectLightThemeInSettings(page);
   await expect(page.locator('[data-topbar-theme="light"]')).toBeVisible();
   await expect(dayImage).toHaveCSS("opacity", "0.55");
   await expect(nightImage).toHaveCSS("opacity", "0");
-  await expect(dayImage).toHaveCSS("background-image", /enterprise-topbar-building\.png/);
+  await expect(dayImage).toHaveCSS("background-image", /enterprise-topbar-building\.webp/);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(dayImage).toHaveCSS("transition-duration", "0s");
 });

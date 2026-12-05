@@ -124,16 +124,16 @@ def test_activation_endpoints_are_post_only() -> None:
 async def test_pending_account_cannot_authenticate(monkeypatch: pytest.MonkeyPatch) -> None:
     account = activation_account(activated_at=None)
     lookup = AsyncMock(return_value=account)
-    password_verifier = MagicMock(return_value=True)
+    password_verifier = AsyncMock(return_value=True)
     monkeypatch.setattr(auth_service, "get_account_by_login_identifier", lookup)
-    monkeypatch.setattr(auth_service, "verify_password", password_verifier)
+    monkeypatch.setattr(auth_service, "verify_password_off_loop", password_verifier)
 
     authenticated = await auth_service.authenticate_account(
         MagicMock(), account.email, "Existing1!Password"
     )
 
     assert authenticated is None
-    password_verifier.assert_not_called()
+    password_verifier.assert_not_awaited()
 
 
 @pytest.mark.asyncio

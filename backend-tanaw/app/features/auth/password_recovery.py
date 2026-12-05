@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.date_time import format_philippine_datetime
 from app.core.password_policy import validate_password_policy
-from app.core.security import hash_password
+from app.core.security import hash_password_off_loop
 from app.features.accounts.models import Account, AccountStatus
 from app.features.accounts.service import get_account_by_email
 from app.features.activity_logs.models import ActivityLog
@@ -367,7 +367,7 @@ async def reset_password_with_token(
         await db.commit()
         raise PasswordRecoveryError("Password reset session is invalid or expired.")
 
-    account.password_hash = hash_password(new_password)
+    account.password_hash = await hash_password_off_loop(new_password)
     account.password_changed_at = now
     account.failed_login_attempts = 0
     account.locked_until = None

@@ -19,6 +19,11 @@ interface Window {
   tanawPrint?: {
     print: () => Promise<import("./report-print").ReportPrintResult>;
   };
+  /** Whether the app window is on screen (not hidden to the tray or minimized); absent in the browser preview. */
+  tanawAppWindow?: {
+    isShown: () => boolean;
+    onShownChange: (listener: (shown: boolean) => void) => () => void;
+  };
   tanawStartup?: {
     onRevealed?: (listener: () => void) => () => void;
     ready: () => void;

@@ -33,6 +33,13 @@ export function configureApiClientAuthentication(next: ApiClientAuthentication) 
   };
 }
 
+/**
+ * A read that has had no answer for this long is abandoned, so a stalled connection (a dropped
+ * mobile link, a captive portal) fails and is retried instead of leaving a page loading forever.
+ * Writes have no limit: a write that timed out here may still have been saved by the server.
+ */
+export const READ_REQUEST_TIMEOUT_MS = 45_000;
+
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   withCredentials: true,
@@ -43,6 +50,10 @@ export const apiClient = axios.create({
 
 apiClient.interceptors.request.use((config) => {
   const token = authentication.getAccessToken();
+
+  if (config.method === "get" && !config.timeout) {
+    config.timeout = READ_REQUEST_TIMEOUT_MS;
+  }
 
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;

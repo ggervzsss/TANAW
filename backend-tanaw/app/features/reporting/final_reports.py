@@ -6,7 +6,7 @@ from typing import cast
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import raiseload
+from sqlalchemy.orm import defer, raiseload
 
 from app.core.date_time import ensure_aware
 from app.features.accounts.models import Account, AccountRole, AccountStatus
@@ -78,25 +78,33 @@ async def list_final_reports(
         .limit(limit)
     )
     reports = list((await db.scalars(statement)).all())
-    sources_by_report = await load_final_report_sources(db, [report.id for report in reports])
+    # A list leaves out each source's counting snapshot: it holds every day of the month and is
+    # most of a consolidated report's size, and no list shows it.
+    sources_by_report = await load_final_report_sources(
+        db, [report.id for report in reports], include_counting=False
+    )
 
     return [
-        final_report_summary(report, sources_by_report.get(report.id, ())) for report in reports
+        final_report_summary(report, sources_by_report.get(report.id, ()), include_counting=False)
+        for report in reports
     ]
 
 
 async def load_final_report_sources(
-    db: AsyncSession, final_report_ids: Sequence[str]
+    db: AsyncSession, final_report_ids: Sequence[str], *, include_counting: bool = True
 ) -> dict[str, list[FinalReportSource]]:
     sources_by_report: defaultdict[str, list[FinalReportSource]] = defaultdict(list)
     if not final_report_ids:
         return {}
 
+    options = [raiseload(FinalReportSource.intake_report)]
+    if not include_counting:
+        options.append(defer(FinalReportSource.counting_json, raiseload=True))
     sources = (
         await db.scalars(
             select(FinalReportSource)
             .where(FinalReportSource.final_report_id.in_(final_report_ids))
-            .options(raiseload(FinalReportSource.intake_report))
+            .options(*options)
             .order_by(
                 FinalReportSource.final_report_id.asc(),
                 FinalReportSource.enterprise.asc(),
@@ -324,7 +332,7 @@ async def to_final_report_summary(db: AsyncSession, report: FinalReport) -> Fina
 
 
 def final_report_summary(
-    report: FinalReport, sources: Sequence[FinalReportSource]
+    report: FinalReport, sources: Sequence[FinalReportSource], *, include_counting: bool = True
 ) -> FinalReportSummary:
     return FinalReportSummary(
         id=report.report_code,
@@ -353,7 +361,7 @@ def final_report_summary(
                 entry=source.entries,
                 exit=source.exits,
                 demographics=source_demographics(source),
-                counting=source.counting_json,
+                counting=source.counting_json if include_counting else None,
                 submittedBy=report_submitter(
                     source.submitted_by_name, source.submitted_by_position
                 ),

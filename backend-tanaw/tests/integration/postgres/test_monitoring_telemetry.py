@@ -4,7 +4,8 @@ from uuid import uuid4
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import delete, select, text
+from sqlalchemy import delete, func, select, text
+from sqlalchemy.orm import selectinload
 
 from app.features.accounts.models import (
     Account,
@@ -13,6 +14,8 @@ from app.features.accounts.models import (
     EnterpriseProfile,
 )
 from app.features.maintenance.retention import _delete_telemetry_snapshots
+from app.features.monitoring import alerts as alerts_module
+from app.features.monitoring.alerts import load_matching_visitor_baseline
 from app.features.monitoring.models import EnterpriseTelemetrySnapshot
 from app.features.monitoring.router import ingest_desktop_telemetry, list_map_enterprises
 from app.features.monitoring.schemas import DesktopTelemetryIngest
@@ -55,6 +58,12 @@ async def _clean_rows(runtime: PostgresRuntime) -> None:
         await db.execute(
             delete(RealtimeOutbox).where(
                 RealtimeOutbox.coalesce_key.like(f"telemetry:{TEST_PREFIX}%")
+            )
+        )
+        await db.execute(
+            delete(RealtimeOutbox).where(
+                RealtimeOutbox.event_type.like("enterprise.%"),
+                RealtimeOutbox.payload["account_id"].astext.like(f"{TEST_PREFIX}%"),
             )
         )
         await db.commit()
@@ -433,3 +442,114 @@ def _ingest_payload(*, captured_at: datetime, occupancy: int) -> DesktopTelemetr
             "monitoring": {"status": "running"},
         }
     )
+
+
+@pytest.mark.asyncio
+async def test_only_check_ins_that_change_the_enterprise_send_an_enterprise_update(
+    postgres_runtime: PostgresRuntime,
+) -> None:
+    enterprise = _enterprise("heartbeat")
+    async with postgres_runtime.sessions() as db:
+        db.add(enterprise)
+        await db.commit()
+
+    async def check_in(**session: object) -> None:
+        payload = _ingest_payload(captured_at=datetime.now(UTC), occupancy=1)
+        payload = payload.model_copy(update={"session": payload.session.model_copy(update=session)})
+        async with postgres_runtime.sessions() as db:
+            account = await db.scalar(
+                select(Account)
+                .where(Account.id == enterprise.id)
+                .options(selectinload(Account.enterprise_profile))
+            )
+            assert account is not None
+            await ingest_telemetry(db, account, payload)
+            await db.commit()
+
+    async def outbox_count(event_type: str, key: str) -> int:
+        async with postgres_runtime.sessions() as db:
+            count = await db.scalar(
+                select(func.count())
+                .select_from(RealtimeOutbox)
+                .where(
+                    RealtimeOutbox.event_type == event_type,
+                    RealtimeOutbox.payload[key].astext == enterprise.id,
+                )
+            )
+            return int(count or 0)
+
+    async def enterprise_updates() -> int:
+        return await outbox_count("enterprise.updated", "account_id")
+
+    await check_in()  # The first check-in connects the gateway.
+    assert await enterprise_updates() == 1
+    await check_in()
+    await check_in()  # Heartbeats only move last_check_in_at.
+    assert await enterprise_updates() == 1
+    await check_in(status="error")  # The gateway goes offline: a visible change.
+    assert await enterprise_updates() == 2
+
+    async with postgres_runtime.sessions() as db:
+        await db.execute(
+            text(
+                "UPDATE enterprise_profiles SET enterprise_name = enterprise_name || ' renamed' "
+                "WHERE account_id = :id"
+            ),
+            {"id": enterprise.id},
+        )
+        await db.commit()
+    assert await enterprise_updates() == 3
+
+
+@pytest.mark.asyncio
+async def test_busy_baseline_reads_matching_hours_exactly_as_a_full_scan(
+    postgres_runtime: PostgresRuntime, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    enterprise = _enterprise("baseline")
+    reference = datetime(2026, 11, 18, 2, 30, tzinfo=UTC)  # 10:30 in Manila, a Wednesday.
+    async with postgres_runtime.sessions() as db:
+        db.add(enterprise)
+        await db.flush()
+        # A check-in every 20 minutes for 37 days, so every hour and both ends are covered.
+        start = reference - timedelta(days=37)
+        db.add_all(
+            [
+                _snapshot(
+                    enterprise,
+                    snapshot_id=str(uuid4()),
+                    captured_at=start + timedelta(minutes=20 * step),
+                    received_at=start + timedelta(minutes=20 * step),
+                    occupancy=(step * 7919) % 97,
+                )
+                for step in range(37 * 72 + 1)
+            ]
+        )
+        await db.commit()
+
+    def whole_window(
+        _local: datetime, earliest: datetime, latest: datetime
+    ) -> list[tuple[datetime, datetime]]:
+        return [(earliest, latest)]
+
+    references = [
+        reference,
+        reference.replace(minute=0),
+        reference.replace(minute=59, second=59),
+        reference + timedelta(hours=13, minutes=40),
+        reference - timedelta(days=3, hours=5),
+    ]
+    async with postgres_runtime.sessions() as db:
+        profile_id = enterprise.id
+        windowed = [
+            await load_matching_visitor_baseline(db, profile_id, moment) for moment in references
+        ]
+        with monkeypatch.context() as patched:
+            patched.setattr(alerts_module, "matching_baseline_hours", whole_window)
+            scanned = [
+                await load_matching_visitor_baseline(db, profile_id, moment)
+                for moment in references
+            ]
+
+    assert windowed == scanned
+    # Up to five matching days each (one to five weeks back), and never none.
+    assert all(1 <= len(days) <= 5 for days in windowed)

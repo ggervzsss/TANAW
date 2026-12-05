@@ -29,17 +29,25 @@ analysis = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    # PyInstaller adds __main__ during analysis. Declare it up front so
-    # subsequent Linux builds can reuse the recorded analysis cache.
+    # polars (with its 175 MB native runtime) is imported only by Ultralytics' training plots, and
+    # tkinter only by its parking-lot solution; detection, tracking, ReID and counting never load
+    # either. Without tkinter, matplotlib (which Ultralytics imports) picks its Agg backend.
     excludes=[
+        "_polars_runtime_32",
+        "_tkinter",
         "gdown",
         "mypy",
         "onnx",
         "onnxscript",
+        "polars",
         "pytest",
         "tensorboard",
+        "tkinter",
         "torchreid",
-    ] + (["tkinter", "__main__"] if sys.platform == "linux" else []),
+    ]
+    # PyInstaller adds __main__ during analysis. Declare it up front so
+    # subsequent Linux builds can reuse the recorded analysis cache.
+    + (["__main__"] if sys.platform == "linux" else []),
     noarchive=False,
 )
 
