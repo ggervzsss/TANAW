@@ -6,7 +6,7 @@ import { useSystemDisplayPreferences } from "../../preferences/system-display-pr
 import { DotFormModal } from "./DotFormModal";
 import { ReportDraftActions } from "./ReportDraftActions";
 import { ReportDraftPanel } from "./ReportDraftPanel";
-import { ReportLedgerTable } from "./ReportLedgerTable";
+import { ReportLedgerTable, type LedgerRowReveal } from "./ReportLedgerTable";
 import { SubmitReportDialog } from "./SubmitReportDialog";
 import type { Camera, ReportRecord } from "../../../types/enterprise";
 import { useReportsWorkspace } from "../hooks/useReportsWorkspace";
@@ -36,6 +36,8 @@ function ReportsWorkspace({ workspace, reportsHistory }: { workspace: ReturnType
   const [tab, setTab] = useState<"create" | "history">("create");
   const [reviewedKey, setReviewedKey] = useState("");
   const [previewedLedgerKey, setPreviewedLedgerKey] = useState<string | null>(null);
+  // The report a notification opened, for Reports History to turn to its page.
+  const [ledgerReveal, setLedgerReveal] = useState<LedgerRowReveal | null>(null);
   const {
     enterpriseName,
     activeLedgerKey,
@@ -145,6 +147,7 @@ function ReportsWorkspace({ workspace, reportsHistory }: { workspace: ReturnType
           : ledgerRows.find((item) => focus.period && isSameReportingMonth(item.report.period ?? item.report.date, focus.period));
         if (!row) return false;
         setPreviewedLedgerKey(row.key);
+        setLedgerReveal((previous) => ({ key: row.key, serial: (previous?.serial ?? 0) + 1 }));
         handlePreviewReport(row.report);
         return true;
       }
@@ -167,6 +170,7 @@ function ReportsWorkspace({ workspace, reportsHistory }: { workspace: ReturnType
           enterpriseName={enterpriseName}
           metrics={previewReport.metrics}
           notes={previewReport.notes}
+          submittedBy={previewReport.submittedBy}
           period={previewReport.period}
           reportId={previewReport.reportId}
           validationMessage={previewPlan?.kind === "export" ? previewValidation : null}
@@ -215,41 +219,41 @@ function ReportsWorkspace({ workspace, reportsHistory }: { workspace: ReturnType
         />
       )}
 
+      {/* The title and the two views share one header row, so the report itself starts higher on the page. */}
       <div className="reports-heading">
-        <div>
+        <div className="reports-title">
           <h1>Reports</h1>
           <p>Create and manage your monthly tourism reports.</p>
         </div>
-      </div>
-
-      <div className="reports-tabs" role="tablist" aria-label="Reports workspace">
-        {(
-          [
-            ["create", "Create Reports", Files],
-            ["history", "Reports History", History],
-          ] as const
-        ).map(([id, label, Icon]) => (
-          <button
-            key={id}
-            id={`reports-tab-${id}`}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            aria-controls={`reports-panel-${id}`}
-            tabIndex={tab === id ? 0 : -1}
-            onClick={() => selectTab(id)}
-            onKeyDown={(event) => {
-              if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-              event.preventDefault();
-              const next = event.key === "Home" ? "create" : event.key === "End" ? "history" : tab === "create" ? "history" : "create";
-              selectTab(next);
-              document.getElementById(`reports-tab-${next}`)?.focus();
-            }}
-          >
-            <Icon aria-hidden="true" />
-            {label}
-          </button>
-        ))}
+        <div className="reports-tabs" role="tablist" aria-label="Reports workspace">
+          {(
+            [
+              ["create", "Create Reports", Files],
+              ["history", "Reports History", History],
+            ] as const
+          ).map(([id, label, Icon]) => (
+            <button
+              key={id}
+              id={`reports-tab-${id}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              aria-controls={`reports-panel-${id}`}
+              tabIndex={tab === id ? 0 : -1}
+              onClick={() => selectTab(id)}
+              onKeyDown={(event) => {
+                if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                event.preventDefault();
+                const next = event.key === "Home" ? "create" : event.key === "End" ? "history" : tab === "create" ? "history" : "create";
+                selectTab(next);
+                document.getElementById(`reports-tab-${next}`)?.focus();
+              }}
+            >
+              <Icon aria-hidden="true" />
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div id="reports-panel-create" role="tabpanel" aria-labelledby="reports-tab-create" hidden={tab !== "create"} className="reports-tab-panel">
@@ -291,6 +295,7 @@ function ReportsWorkspace({ workspace, reportsHistory }: { workspace: ReturnType
           activeLedgerKey={previewedLedgerKey ?? activeLedgerKey}
           ledgerRows={ledgerRows}
           isLoading={isPeriodChanging && !ledgerRows.length}
+          reveal={ledgerReveal}
           onPreviewReport={handlePreviewReport}
           onSelectReport={(row) => setPreviewedLedgerKey(row.key)}
         />

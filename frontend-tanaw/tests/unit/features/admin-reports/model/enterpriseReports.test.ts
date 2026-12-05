@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { AccountSummary, FinalReport, IntakeReport, MapEnterprise, ReportEnterprise, SystemLog } from "@/shared/types";
+import { pageOf, sortRows, type TableSort } from "@/shared/ui-kit";
 import {
+  HISTORY_DEFAULT_SORT,
+  HISTORY_SORT_ACCESSORS,
+  HISTORY_SORT_FIRST,
+  REPORT_DEFAULT_SORT,
+  REPORT_SORT_ACCESSORS,
+  REPORT_SORT_COLUMNS,
+  REPORT_SORT_FIRST,
+  REVIEW_ORDER,
+  SUBMISSION_ORDER,
   allSubmitted,
   buildEnterpriseProfiles,
   buildMonthEntry,
@@ -8,13 +18,16 @@ import {
   cameraSummary,
   filterReportRows,
   historyMonths,
+  historyPageOf,
   historyYears,
   indexReports,
   missingNote,
-  needsAllMonths,
+  pageHolding,
   pendingNote,
   reviewersByReport,
   summarizeYear,
+  type HistorySortKey,
+  type ReportSortKey,
 } from "../../../../../src/features/admin-reports/model/enterpriseReports";
 import { periodLabel, type MonthKey } from "../../../../../src/features/admin-reports/model/reportMonths";
 
@@ -238,10 +251,118 @@ describe("report history", () => {
     expect(missingNote(empty)).toBe("None in 2025");
   });
 
-  it("shows every month when the opened month is beyond the first six", () => {
-    const months = historyMonths(profile, 2026, today);
-    expect(needsAllMonths(months, october)).toBe(false);
-    expect(needsAllMonths(months, { year: 2026, monthIndex: 3 })).toBe(true);
-    expect(needsAllMonths(months, null)).toBe(false);
+  it("opens on the page of five months that holds the opened month", () => {
+    const entries = historyMonths(profile, 2026, today).map((month) => buildMonthEntry("market", month, new Map(), new Map(), today));
+    // November to July on page 1, June to February on page 2, January on page 3.
+    expect(historyPageOf(entries, "2026-10")).toBe(1);
+    expect(historyPageOf(entries, "2026-06")).toBe(2);
+    expect(historyPageOf(entries, "2026-04")).toBe(2);
+    expect(historyPageOf(entries, "2026-01")).toBe(3);
+    expect(historyPageOf(entries, "2025-12")).toBe(1);
+    expect(historyPageOf(entries, null)).toBe(1);
+  });
+});
+
+describe("pageHolding", () => {
+  it("finds the 1-based page of a row by its place in the sorted list", () => {
+    expect(pageHolding(0)).toBe(1);
+    expect(pageHolding(4)).toBe(1);
+    expect(pageHolding(5)).toBe(2);
+    expect(pageHolding(11)).toBe(3);
+    expect(pageHolding(-1)).toBe(1);
+    expect(pageHolding(9, 10)).toBe(1);
+  });
+});
+
+describe("report list sorting", () => {
+  const profiles = buildEnterpriseProfiles(
+    [enterprise("bay", "Bayside Park"), enterprise("aplaya", "Aplaya Resort"), enterprise("cuyab", "Cuyab Museum"), enterprise("dalig", "Dalig Falls"), enterprise("ebony", "Ebony Gardens")],
+    ["bay", "aplaya", "cuyab", "dalig", "ebony"].map((id) => account(id, "2025-01-01T08:00:00")),
+    [],
+    [],
+  );
+  const reports = indexReports([
+    report("bay", "October", 2026, { submittedAt: "2026-11-03T09:00:00", status: "Consolidated" }),
+    report("cuyab", "October", 2026, { submittedAt: "2026-11-12T09:00:00", status: "Pending Review" }),
+    report("ebony", "October", 2026, { submittedAt: "2026-11-07T09:00:00", status: "Ready to Consolidate" }),
+  ]);
+  const reviewers = new Map([
+    ["bay-October-2026", "Maria Santos"],
+    ["ebony-October-2026", "Ana Reyes"],
+  ]);
+  const rows = buildReportRows(profiles, reports, reviewers, october, today);
+  const names = (sort: TableSort<ReportSortKey>) => sortRows(rows, REPORT_SORT_ACCESSORS, sort).map((row) => row.enterprise.name);
+
+  it("opens in the list's own order: by submission, Missing first, then by name", () => {
+    const defaultOrder = rows.map((row) => row.enterprise.name);
+    expect(defaultOrder).toEqual(["Aplaya Resort", "Dalig Falls", "Bayside Park", "Cuyab Museum", "Ebony Gardens"]);
+    expect(names(REPORT_DEFAULT_SORT)).toEqual(defaultOrder);
+  });
+
+  it("keeps arrival order as the opening order once every enterprise has sent", () => {
+    const sentAll = indexReports(
+      ["bay", "aplaya", "cuyab", "dalig", "ebony"].map((id, index) => report(id, "September", 2026, { submittedAt: `2026-10-0${9 - index}T09:00:00` })),
+    );
+    const september = buildReportRows(profiles, sentAll, new Map(), { year: 2026, monthIndex: 8 }, today);
+    expect(allSubmitted(september)).toBe(true);
+    const arrival = september.map((row) => row.enterprise.name);
+    expect(arrival).toEqual(["Ebony Gardens", "Dalig Falls", "Cuyab Museum", "Aplaya Resort", "Bayside Park"]);
+    expect(sortRows(september, REPORT_SORT_ACCESSORS, REPORT_DEFAULT_SORT).map((row) => row.enterprise.name)).toEqual(arrival);
+  });
+
+  it("sorts by name, newest sent first with unsent reports last, and statuses in their own order", () => {
+    expect(names({ key: "enterprise", direction: "descending" })).toEqual(["Ebony Gardens", "Dalig Falls", "Cuyab Museum", "Bayside Park", "Aplaya Resort"]);
+    expect(REPORT_SORT_FIRST).toEqual({ sent: "descending" });
+    expect(names({ key: "sent", direction: "descending" })).toEqual(["Cuyab Museum", "Ebony Gardens", "Bayside Park", "Aplaya Resort", "Dalig Falls"]);
+    expect(names({ key: "sent", direction: "ascending" })).toEqual(["Bayside Park", "Ebony Gardens", "Cuyab Museum", "Aplaya Resort", "Dalig Falls"]);
+    expect(names({ key: "submission", direction: "descending" })).toEqual(["Bayside Park", "Cuyab Museum", "Ebony Gardens", "Aplaya Resort", "Dalig Falls"]);
+    // Waiting, Reviewing, Accepted, Consolidated: the order a report moves through review.
+    expect(names({ key: "review", direction: "ascending" })).toEqual(["Aplaya Resort", "Dalig Falls", "Cuyab Museum", "Ebony Gardens", "Bayside Park"]);
+    // Reports nobody has reviewed stay last both ways.
+    expect(names({ key: "reviewer", direction: "ascending" })).toEqual(["Ebony Gardens", "Bayside Park", "Aplaya Resort", "Dalig Falls", "Cuyab Museum"]);
+    expect(names({ key: "reviewer", direction: "descending" })).toEqual(["Bayside Park", "Ebony Gardens", "Aplaya Resort", "Dalig Falls", "Cuyab Museum"]);
+  });
+
+  it("orders statuses by the product's order, not A to Z", () => {
+    expect(Object.entries(SUBMISSION_ORDER).sort((left, right) => left[1] - right[1]).map(([status]) => status)).toEqual(["Missing", "Pending", "Submitted"]);
+    expect(Object.entries(REVIEW_ORDER).sort((left, right) => left[1] - right[1]).map(([status]) => status)).toEqual(["Waiting", "Reviewing", "Accepted", "Consolidated"]);
+    expect(REPORT_SORT_COLUMNS.map(([, label]) => label)).toEqual(["Enterprise", "Sent on", "Submission", "Staff review", "Reviewed by"]);
+  });
+
+  it("sorts the whole filtered list before taking a page", () => {
+    const newest = sortRows(rows, REPORT_SORT_ACCESSORS, { key: "sent", direction: "descending" });
+    expect(pageOf(newest, 1, 2).rows.map((row) => row.enterprise.name)).toEqual(["Cuyab Museum", "Ebony Gardens"]);
+    expect(pageOf(newest, 3, 2).rows.map((row) => row.enterprise.name)).toEqual(["Dalig Falls"]);
+  });
+});
+
+describe("report history sorting", () => {
+  const reports = indexReports([
+    report("market", "August", 2026, { submittedAt: "2026-09-04T09:00:00", status: "Consolidated", code: "RPT-2026-08-001" }),
+    report("market", "September", 2026, { submittedAt: "2026-10-12T09:00:00", status: "Pending Review", code: "RPT-2026-09-001" }),
+    report("market", "October", 2026, { submittedAt: "2026-11-02T09:00:00", status: "Ready to Consolidate", code: "RPT-2026-10-001" }),
+  ]);
+  const entries = historyMonths({ firstMonth: { year: 2026, monthIndex: 6 } }, 2026, today).map((month) =>
+    buildMonthEntry("market", month, reports, new Map([["market-October-2026", "Maria Santos"]]), today),
+  );
+  const periods = (sort: TableSort<HistorySortKey>) => sortRows(entries, HISTORY_SORT_ACCESSORS, sort).map((entry) => entry.period);
+
+  it("opens newest month first, the order the months arrive in", () => {
+    expect(entries.map((entry) => entry.period)).toEqual(["November 2026", "October 2026", "September 2026", "August 2026", "July 2026"]);
+    expect(periods(HISTORY_DEFAULT_SORT)).toEqual(entries.map((entry) => entry.period));
+    expect(periods({ key: "period", direction: "ascending" })).toEqual(["July 2026", "August 2026", "September 2026", "October 2026", "November 2026"]);
+  });
+
+  it("starts dates newest first and keeps months without a report last", () => {
+    expect(HISTORY_SORT_FIRST).toEqual({ period: "descending", sent: "descending" });
+    expect(periods({ key: "sent", direction: "descending" })).toEqual(["October 2026", "September 2026", "August 2026", "November 2026", "July 2026"]);
+    expect(periods({ key: "reportCode", direction: "ascending" })).toEqual(["August 2026", "September 2026", "October 2026", "November 2026", "July 2026"]);
+    expect(periods({ key: "reviewer", direction: "descending" })).toEqual(["October 2026", "November 2026", "September 2026", "August 2026", "July 2026"]);
+  });
+
+  it("sorts submission and review by their status order", () => {
+    // Missing (July), Pending (November), then the submitted months newest first.
+    expect(periods({ key: "submission", direction: "ascending" })).toEqual(["July 2026", "November 2026", "October 2026", "September 2026", "August 2026"]);
+    expect(periods({ key: "review", direction: "descending" })).toEqual(["August 2026", "October 2026", "September 2026", "November 2026", "July 2026"]);
   });
 });

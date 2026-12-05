@@ -4,23 +4,29 @@ import { routes } from "@/app/routers/routes";
 import { useAlerts } from "@/shared/hooks/useAlerts";
 import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
 import type { SystemLog } from "@/shared/types";
-import { Alert, DateRangePicker, Pagination, PortalPageHeader, SearchField, Select, formatRangeText, monthRange, type DateRange } from "@/shared/ui-kit";
+import { Alert, DateRangePicker, Pagination, PortalPageHeader, SearchField, Select, TableSortControl, formatRangeText, monthRange, useTableView, type DateRange } from "@/shared/ui-kit";
 import { BusyEnterpriseRows } from "../components/BusyEnterpriseRows";
 import { RecentActivityDrawer } from "../components/RecentActivityDrawer";
 import { RecentActivityList, RecentActivitySkeleton } from "../components/RecentActivityList";
 import "../components/recentActivity.css";
 import { useActivityLogs } from "../hooks/useActivityLogs";
+import { useLinkedActivityPage } from "../hooks/useLinkedActivityPage";
 import { busyPinnedLabel, pinnedBusyAlerts, pinnedForPage, rangeIncludes } from "../model/busyEnterprises";
 import {
+  ACTIVITY_PAGE_SIZE,
   ACTIVITY_PARAM,
+  ACTIVITY_SORT_ACCESSORS,
+  ACTIVITY_SORT_COLUMNS,
+  ACTIVITY_SORT_FIRST,
   activityEmptyMessage,
-  activityPageOf,
+  activityPageSummary,
   activitySummaryParts,
   activityTypeOptions,
+  DEFAULT_ACTIVITY_SORT,
   filterRecentActivity,
-  paginateActivity,
   parseActivityType,
   philippineDay,
+  type ActivitySortKey,
   type ActivityTypeFilter,
 } from "../model/recentActivity";
 
@@ -29,10 +35,11 @@ const linkButton = "font-semibold text-(--tanaw-accent-ink) underline-offset-2 h
 const PAGE_TITLE = "Recent Activity";
 
 /**
- * Admin Recent Activity: every record, newest first, in seven groups. Selecting a row opens its
- * details in a drawer. Above the records on the first page, one amber row stays pinned for each
- * place that is busier than usual right now, until it is back to usual; it opens the place on the
- * Dashboard map. IT reads the same records on the System screen.
+ * Admin Recent Activity: every record in seven groups, newest first until the reader sorts by
+ * another column, five to a page. Selecting a row opens its details in a drawer. Above the records
+ * on the first page, one amber row stays pinned for each place that is busier than usual right
+ * now, until it is back to usual; it opens the place on the Dashboard map. IT reads the same
+ * records on the System screen.
  */
 export function ActivityPage() {
   const { timeFormat } = useSystemDisplayPreferences();
@@ -43,15 +50,29 @@ export function ActivityPage() {
   const [type, setType] = useState<ActivityTypeFilter>("all");
   const [query, setQuery] = useState("");
   const [range, setRange] = useState<DateRange>(() => monthRange(now.getFullYear(), now.getMonth(), now));
-  // null until the user pages: the list then opens on the page holding the linked activity.
-  const [pageChoice, setPageChoice] = useState<number | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedId = searchParams.get(ACTIVITY_PARAM);
 
-  const activities = useMemo(() => filterRecentActivity(logs, { type, query, range }), [logs, type, query, range]);
+  const filteredLogs = useMemo(() => filterRecentActivity(logs, { type, query, range }), [logs, type, query, range]);
+  // The whole filtered list is sorted before it is paged, and a new search, type or date range starts again at page 1.
+  const {
+    sort,
+    toggleSort,
+    setSort,
+    sorted: activities,
+    current: paged,
+    setPage,
+  } = useTableView({
+    rows: filteredLogs,
+    accessors: ACTIVITY_SORT_ACCESSORS,
+    initialSort: DEFAULT_ACTIVITY_SORT,
+    pageSize: ACTIVITY_PAGE_SIZE,
+    resetKey: JSON.stringify([type, query, range.start, range.end]),
+  });
   const selectedIndex = selectedId ? activities.findIndex((log) => log.id === selectedId) : -1;
   const selected = selectedId ? (activities[selectedIndex] ?? logs.find((log) => log.id === selectedId) ?? null) : null;
-  const paged = paginateActivity(activities, pageChoice ?? activityPageOf(selectedIndex));
+  // A linked activity, and each one Previous and Next open, shows on its own page.
+  useLinkedActivityPage({ id: selectedId, index: selectedIndex, page: paged.page, setPage });
   const summary = activitySummaryParts(activities, type, query);
   const rangeText = formatRangeText(range);
   const filtered = type !== "all" || Boolean(query.trim());
@@ -82,46 +103,34 @@ export function ActivityPage() {
   };
 
   const moveSelection = (step: number) => {
-    const index = selectedIndex + step;
-    const next = activities[index];
-    if (!next) return;
-    setSelected(next.id);
-    setPageChoice(activityPageOf(index));
+    const next = activities[selectedIndex + step];
+    if (next) setSelected(next.id);
   };
+
+  const sortBy = (key: ActivitySortKey) => toggleSort(key, ACTIVITY_SORT_FIRST[key]);
 
   const changeType = (value: string) => {
     setType(parseActivityType(value));
-    setPageChoice(1);
     setSelected(null);
-  };
-  const changeQuery = (value: string) => {
-    setQuery(value);
-    setPageChoice(1);
   };
   const changeRange = (value: DateRange) => {
     setRange(value);
-    setPageChoice(1);
     setSelected(null);
   };
   const showAll = () => {
     setType("all");
     setQuery("");
-    setPageChoice(1);
     setSelected(null);
   };
 
   const emptyMessage = isLoading ? "Loading activity." : activityEmptyMessage({ type, query, rangeText, noneBusyNow: rangeIncludes(range, today) && pinned.length === 0 });
 
   return (
-    <div className="tanaw-recent-activity pb-14">
-      <PortalPageHeader
-        back={{ to: routes.admin.dashboard, label: "Dashboard" }}
-        title={PAGE_TITLE}
-        description="Everything that happened in TANAW, newest first. Select an activity to see all its details."
-      />
+    <div className="tanaw-recent-activity">
+      <PortalPageHeader back={{ to: routes.admin.dashboard, label: "Dashboard" }} title={PAGE_TITLE} description="Everything that happened in TANAW. Select an activity to see all its details." />
 
       <div role="search" aria-label="Filter activity" className="mt-4.5 grid grid-cols-[minmax(0,1fr)_14rem_14rem] items-center gap-3 max-lg:grid-cols-2 max-sm:grid-cols-1">
-        <SearchField value={query} onChange={changeQuery} placeholder="Search activity, person, or enterprise" className="max-lg:col-span-2 max-sm:col-span-1 [&_input]:h-11" />
+        <SearchField value={query} onChange={setQuery} placeholder="Search activity, person, or enterprise" className="max-lg:col-span-2 max-sm:col-span-1 [&_input]:h-11" />
         <Select
           ariaLabel="Activity type"
           value={type}
@@ -131,6 +140,9 @@ export function ActivityPage() {
         />
         <DateRangePicker value={range} onChange={changeRange} variant="field" ariaLabel={`Choose a date range for ${PAGE_TITLE}`} today={now} />
       </div>
+
+      {/* Below 60rem the records stack and their column headers hide, so the order is chosen here. */}
+      <TableSortControl columns={ACTIVITY_SORT_COLUMNS} sort={sort} onChange={setSort} firstDirections={ACTIVITY_SORT_FIRST} className="mt-3 sm:max-w-sm min-[60rem]:hidden" />
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
         <p role="status" className="tabular-nums">
@@ -162,6 +174,8 @@ export function ActivityPage() {
           rows={paged.rows}
           selectedId={selected?.id ?? null}
           timeFormat={timeFormat}
+          sort={sort}
+          onSort={sortBy}
           pinned={<BusyEnterpriseRows alerts={pinnedForPage(pinned, paged.page)} dashboardPath={routes.admin.dashboard} timeFormat={timeFormat} />}
           onSelect={(log: SystemLog) => setSelected(log.id)}
           empty={
@@ -179,7 +193,8 @@ export function ActivityPage() {
             )
           }
         />
-        <Pagination page={paged.page} pageCount={paged.pageCount} onChange={setPageChoice} summary={paged.summary} ariaLabel="Activity pages" />
+        {/* The page controls sit under the records, outside the list, and only while there are records to page through. */}
+        {!isLoading && paged.total > 0 && <Pagination page={paged.page} pageCount={paged.pageCount} onChange={setPage} summary={activityPageSummary(paged)} ariaLabel="Activity pages" />}
       </section>
 
       {selected && (

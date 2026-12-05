@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { retryEmailDelivery } from "@/features/email-deliveries/services/emailDeliveryService";
 import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
 import { getSystemSettings, systemSettingsQueryKey, updateSystemSettings } from "@/shared/services/systemSettingsService";
-import { PortalPageHeader, Tabs } from "@/shared/ui-kit";
+import { PortalPageHeader, Tabs, cn } from "@/shared/ui-kit";
 import { getApiErrorMessage } from "@/shared/utils/apiErrors";
 import { ActivityTab } from "../components/ActivityTab";
 import { EmailLogTab } from "../components/EmailLogTab";
@@ -179,7 +179,7 @@ export function ITSystemPage() {
   });
 
   return (
-    <div className="it-system pb-14">
+    <div className={cn("it-system", tab === "settings" && "pb-14")}>
       <PortalPageHeader title="System" description="What happened in TANAW, which emails went out, and the rules every account follows." />
 
       {/* Save settings sits over the right end of the tabs row and takes no room, so the tabs never

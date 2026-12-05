@@ -4,14 +4,22 @@ import {
   accountCell,
   accountStateOf,
   appCell,
+  appStateOf,
   appsNote,
   cameraCell,
+  cameraShare,
   camerasNote,
   dayWords,
+  DEFAULT_ENTERPRISE_SORT,
+  ENTERPRISE_SORT_ACCESSORS,
+  ENTERPRISE_SORT_COLUMNS,
+  enterpriseSortParams,
   filterRows,
   joinEnterprises,
   matchesSearch,
   needsAttention,
+  parseEnterpriseSort,
+  parsePageParam,
   parseStatusFilter,
   placeLine,
   registeredNote,
@@ -27,6 +35,7 @@ import {
 } from "@/features/it-enterprises/model/enterprises";
 import { manageEnterprisePath, parseManageTab, requestPath } from "@/features/it-enterprises/model/paths";
 import type { EnterpriseHealth } from "@/shared/services/enterpriseHealth";
+import { pageOf, sortRows } from "@/shared/ui-kit";
 
 // 3:51 PM on Nov 26, 2026 in Manila.
 const NOW = new Date("2026-11-26T07:51:00Z");
@@ -230,6 +239,132 @@ describe("table cells", () => {
     });
     expect(cameraCell(row({}, health("x", {}, { status: "offline" }, { counting: 0 })))).toMatchObject({ tone: "warn", sub: "Stopped with the desktop app" });
     expect(cameraCell(row({}, health("x", { openNow: false }, {}, { counting: 0 })))).toMatchObject({ tone: "muted", sub: "Not expected while closed" });
+  });
+});
+
+describe("sorting and pages", () => {
+  // Arrives A to Z by name, as joinEnterprises sorts it.
+  const rows = joinEnterprises(
+    [
+      account("online", { enterpriseName: "Bayside Garden" }),
+      account("late", { enterpriseName: "Tower Plaza" }),
+      account("silent", { enterpriseName: "Riverside Market" }),
+      account("closed", { enterpriseName: "Old Church" }),
+      account("new", { enterpriseName: "Unit 10 Arcade" }),
+      account("invited", { enterpriseName: "Cuyab River Eco Park", isActivated: false, invitation: invitation(2) }),
+      account("expired", { enterpriseName: "Heritage Museum", isActivated: false, invitation: invitation(9, true) }),
+      account("off", { enterpriseName: "Unit 2 Arcade", status: "inactive" }),
+    ],
+    [
+      health("online", {}, {}, { total: 1, counting: 1 }),
+      health("late", {}, { status: "delayed", lastDataAt: minutesAgo(14) }, { total: 4, counting: 3 }),
+      health("silent", {}, { status: "offline", lastDataAt: minutesAgo(180) }, { total: 3, counting: 0 }),
+      health("closed", { openNow: false, closedReason: "Closed on Sundays" }),
+      health("new", {}, { status: "not_set_up", lastDataAt: null }, { total: 0, counting: 0 }),
+      health("invited", { accountState: "invited" }, { status: "not_set_up", lastDataAt: null }, { total: 0, counting: 0 }),
+      health("off"),
+    ],
+  );
+  const names = (sorted: EnterpriseRow[]) => sorted.map((item) => item.name);
+
+  it("lists the four data columns, A to Z by name first", () => {
+    expect(ENTERPRISE_SORT_COLUMNS).toEqual([
+      ["enterprise", "Enterprise"],
+      ["account", "Account"],
+      ["app", "Desktop app"],
+      ["cameras", "Cameras"],
+    ]);
+    expect(DEFAULT_ENTERPRISE_SORT).toEqual({ key: "enterprise", direction: "ascending" });
+    // The default sort keeps the order the list arrives in.
+    expect(names(sortRows(rows, ENTERPRISE_SORT_ACCESSORS, DEFAULT_ENTERPRISE_SORT))).toEqual(names(rows));
+  });
+
+  it("sorts names with numbers in number order", () => {
+    expect(names(sortRows(rows, ENTERPRISE_SORT_ACCESSORS, { key: "enterprise", direction: "ascending" })).filter((name) => name.startsWith("Unit"))).toEqual(["Unit 2 Arcade", "Unit 10 Arcade"]);
+  });
+
+  it("sorts accounts active, invited, expired, then deactivated, keeping A to Z within each", () => {
+    expect(names(sortRows(rows, ENTERPRISE_SORT_ACCESSORS, { key: "account", direction: "ascending" }))).toEqual([
+      "Bayside Garden",
+      "Old Church",
+      "Riverside Market",
+      "Tower Plaza",
+      "Unit 10 Arcade",
+      "Cuyab River Eco Park",
+      "Heritage Museum",
+      "Unit 2 Arcade",
+    ]);
+    expect(names(sortRows(rows, ENTERPRISE_SORT_ACCESSORS, { key: "account", direction: "descending" })).slice(0, 3)).toEqual(["Unit 2 Arcade", "Heritage Museum", "Cuyab River Eco Park"]);
+  });
+
+  it("reads the desktop app state the way its cell does", () => {
+    const byName = (name: string) => rows.find((item) => item.name === name) as EnterpriseRow;
+    expect(appStateOf(byName("Bayside Garden"))).toBe("online");
+    expect(appStateOf(byName("Tower Plaza"))).toBe("delayed");
+    expect(appStateOf(byName("Riverside Market"))).toBe("offline");
+    expect(appStateOf(byName("Old Church"))).toBe("closed");
+    expect(appStateOf(byName("Unit 10 Arcade"))).toBe("not_set_up");
+    expect(appStateOf(byName("Cuyab River Eco Park"))).toBe("not_set_up");
+    expect(appStateOf(byName("Heritage Museum"))).toBe("not_set_up");
+    expect(appStateOf(byName("Unit 2 Arcade"))).toBe("signed_out");
+    const labels = { online: "Online", delayed: "Delayed", offline: "Offline", closed: "Closed", not_set_up: "Not set up yet", signed_out: "Signed out" };
+    for (const item of rows) expect(appCell(item, formats).label).toBe(labels[appStateOf(item)]);
+  });
+
+  it("sorts desktop apps online, delayed, offline, closed, not set up, then signed out", () => {
+    expect(names(sortRows(rows, ENTERPRISE_SORT_ACCESSORS, { key: "app", direction: "ascending" }))).toEqual([
+      "Bayside Garden",
+      "Tower Plaza",
+      "Riverside Market",
+      "Old Church",
+      "Cuyab River Eco Park",
+      "Heritage Museum",
+      "Unit 10 Arcade",
+      "Unit 2 Arcade",
+    ]);
+  });
+
+  it("sorts cameras by the share counting, places without cameras last both ways", () => {
+    const byName = (name: string) => rows.find((item) => item.name === name) as EnterpriseRow;
+    expect(cameraShare(byName("Tower Plaza"))).toBe(0.75);
+    expect(cameraShare(byName("Unit 10 Arcade"))).toBeNull();
+    const ascending = names(sortRows(rows, ENTERPRISE_SORT_ACCESSORS, { key: "cameras", direction: "ascending" }));
+    expect(ascending.slice(0, 2)).toEqual(["Riverside Market", "Tower Plaza"]);
+    expect(ascending.slice(-3)).toEqual(["Cuyab River Eco Park", "Heritage Museum", "Unit 10 Arcade"]);
+    const descending = names(sortRows(rows, ENTERPRISE_SORT_ACCESSORS, { key: "cameras", direction: "descending" }));
+    expect(descending.slice(0, 3)).toEqual(["Bayside Garden", "Old Church", "Unit 2 Arcade"]);
+    expect(descending.slice(-3)).toEqual(["Cuyab River Eco Park", "Heritage Museum", "Unit 10 Arcade"]);
+  });
+
+  it("pages the sorted list, not just the rows on show", () => {
+    const sorted = sortRows(rows, ENTERPRISE_SORT_ACCESSORS, { key: "enterprise", direction: "descending" });
+    expect(names(pageOf(sorted, 1).rows)).toEqual(["Unit 10 Arcade", "Unit 2 Arcade", "Tower Plaza", "Riverside Market", "Old Church"]);
+    expect(pageOf(sorted, 2)).toMatchObject({ page: 2, pageCount: 2, first: 6, last: 8, total: 8 });
+  });
+
+  it("reads and writes the sort in the address", () => {
+    expect(parseEnterpriseSort(null, null)).toEqual(DEFAULT_ENTERPRISE_SORT);
+    expect(parseEnterpriseSort("nonsense", "desc")).toEqual(DEFAULT_ENTERPRISE_SORT);
+    expect(parseEnterpriseSort("cameras", "desc")).toEqual({ key: "cameras", direction: "descending" });
+    expect(parseEnterpriseSort("account", null)).toEqual({ key: "account", direction: "ascending" });
+    expect(parseEnterpriseSort("app", "sideways")).toEqual({ key: "app", direction: "ascending" });
+    expect(enterpriseSortParams(DEFAULT_ENTERPRISE_SORT)).toEqual({ sort: null, dir: null });
+    expect(enterpriseSortParams({ key: "enterprise", direction: "descending" })).toEqual({ sort: "enterprise", dir: "desc" });
+    expect(enterpriseSortParams({ key: "app", direction: "ascending" })).toEqual({ sort: "app", dir: "asc" });
+    for (const sort of [{ key: "cameras", direction: "descending" }, { key: "account", direction: "ascending" }] as const) {
+      const params = enterpriseSortParams(sort);
+      expect(parseEnterpriseSort(params.sort, params.dir)).toEqual(sort);
+    }
+  });
+
+  it("reads the page from the address", () => {
+    expect(parsePageParam("3")).toBe(3);
+    expect(parsePageParam(null)).toBe(1);
+    expect(parsePageParam("")).toBe(1);
+    expect(parsePageParam("0")).toBe(1);
+    expect(parsePageParam("-2")).toBe(1);
+    expect(parsePageParam("2.5")).toBe(1);
+    expect(parsePageParam("two")).toBe(1);
   });
 });
 

@@ -1,24 +1,27 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useEffect, useId, useRef } from "react";
+import { ReportSubmitterInline } from "@/features/reports/components/ReportSubmitter";
 import { formatShortDate, reviewTone, submissionTone } from "@/features/reports/model/reportStatuses";
-import { Skeleton, StatusPill, cn } from "@/shared/ui-kit";
+import { Pagination, SortButton, Skeleton, StatusPill, cn, pageSummary, type TablePage, type TableSort } from "@/shared/ui-kit";
 import type { FinalReport, SystemLog } from "@/shared/types";
-import { HISTORY_PREVIEW_MONTHS, missingNote, pendingNote, reviewerPending, type ReportMonthEntry, type YearSummary } from "../model/enterpriseReports";
+import { missingNote, pendingNote, reviewerPending, type HistorySortKey, type ReportMonthEntry, type YearSummary } from "../model/enterpriseReports";
 import { buildReportLog } from "../model/reportLog";
 
 type ReportHistoryProps = {
   year: number;
   summary: YearSummary;
-  entries: readonly ReportMonthEntry[];
+  /** The page of months shown, in the chosen order, with the counts for the page controls. */
+  page: TablePage<ReportMonthEntry>;
+  sort: TableSort<HistorySortKey> | null;
+  onSort: (key: HistorySortKey) => void;
+  onPageChange: (page: number) => void;
   expandedKey: string | null;
-  showAll: boolean;
   enterpriseName: string;
   logs: readonly SystemLog[];
   finalReports: readonly FinalReport[];
   /** The activity log and city summaries are still loading: reviewers and report logs show placeholders. */
   reviewersLoading?: boolean;
   onToggleMonth: (key: string) => void;
-  onToggleShowAll: () => void;
 };
 
 /** "Nov 4", or when nothing was sent, the due date that is coming or has passed. */
@@ -28,15 +31,25 @@ function sentLine(entry: ReportMonthEntry) {
   return { text: `Due ${formatShortDate(entry.dueAt)}`, tone: "text-(--tanaw-text-secondary)" };
 }
 
+/** The month list's sortable columns as [key, heading, optional]; optional columns drop out on narrow pages. */
+const HISTORY_COLUMNS: readonly (readonly [HistorySortKey, string, boolean])[] = [
+  ["period", "Period", false],
+  ["reportCode", "Report ID", true],
+  ["sent", "Sent on", false],
+  ["submission", "Submission", false],
+  ["review", "Staff review", false],
+  ["reviewer", "Reviewed by", true],
+];
+
 /**
- * Report Submission History: the year's three figures (each
- * label above its number), and the year's months as a one-open-at-a-time list. The table, header
- * included, scrolls with the page as one piece, and an opened month scrolls its report log into view.
+ * Report Submission History: the year's three figures (each label above its number), and the year's
+ * months as a one-open-at-a-time list, five months a page. Each column heading sorts all of the year's
+ * months, not only the page shown. The table, header included, scrolls with the page as one piece, and
+ * an opened month scrolls its report log into view.
  */
-export function ReportHistory({ year, summary, entries, expandedKey, showAll, enterpriseName, logs, finalReports, reviewersLoading = false, onToggleMonth, onToggleShowAll }: ReportHistoryProps) {
+export function ReportHistory({ year, summary, page, sort, onSort, onPageChange, expandedKey, enterpriseName, logs, finalReports, reviewersLoading = false, onToggleMonth }: ReportHistoryProps) {
   const headingId = useId();
-  const visible = showAll ? entries : entries.slice(0, HISTORY_PREVIEW_MONTHS);
-  const hasMore = entries.length > HISTORY_PREVIEW_MONTHS;
+  const empty = page.total === 0;
 
   // Bring a month the admin opens fully into view, report log included. The month opened with the
   // dialog stays where it is.
@@ -96,20 +109,31 @@ export function ReportHistory({ year, summary, entries, expandedKey, showAll, en
       </dl>
 
       <div className="mt-5">
-        <div aria-hidden="true" className="tanaw-er-month-cols tanaw-er-month-head tanaw-er-head border-b border-(--tanaw-border-soft) px-3 py-2.5">
-          <span />
-          <span>Period</span>
-          <span className="tanaw-er-optional">Report ID</span>
-          <span>Sent on</span>
-          <span>Submission</span>
-          <span>Staff review</span>
-          <span className="tanaw-er-optional">Reviewed by</span>
+        {/* The headings keep the rows' child order: narrow pages hide columns by position (admin-reports.css). */}
+        <div
+          role={empty ? undefined : "group"}
+          aria-label={empty ? undefined : "Sort report months"}
+          aria-hidden={empty || undefined}
+          className="tanaw-er-month-cols tanaw-er-month-head tanaw-er-head border-b border-(--tanaw-border-soft) px-3 py-2.5"
+        >
+          <span aria-hidden="true" />
+          {HISTORY_COLUMNS.map(([key, label, optional]) => (
+            <span key={key} className={optional ? "tanaw-er-optional" : undefined}>
+              {empty ? (
+                label
+              ) : (
+                <SortButton sortKey={key} sort={sort} onSort={onSort} describeState>
+                  {label}
+                </SortButton>
+              )}
+            </span>
+          ))}
         </div>
-        {entries.length === 0 ? (
+        {empty ? (
           <p className="m-0 px-3 py-6 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">No reporting months in {year} yet.</p>
         ) : (
-          <ul key={year} ref={listRef} aria-label={`Report months of ${year}`} className="tanaw-er-fade m-0 list-none p-0">
-            {visible.map((entry) => {
+          <ul key={`${year}:${page.page}:${sort?.key}:${sort?.direction}`} ref={listRef} aria-label={`Report months of ${year}`} className="tanaw-er-fade m-0 list-none border-b border-(--tanaw-border-soft) p-0">
+            {page.rows.map((entry) => {
               const open = entry.key === expandedKey;
               const logId = `er-log-${entry.key}`;
               // A sent report's log reads the activity log, so it waits for it; a month without one shows its due date.
@@ -159,6 +183,11 @@ export function ReportHistory({ year, summary, entries, expandedKey, showAll, en
                       <p className="m-0 text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-secondary)">
                         Report log · <span>{entry.period}</span>
                       </p>
+                      {entry.report && (
+                        <p className="m-0 mt-1 text-(length:--tanaw-fs-meta,0.875rem) wrap-anywhere text-(--tanaw-text-secondary)">
+                          Submitted by <ReportSubmitterInline report={entry.report} />
+                        </p>
+                      )}
                       {logLoading ? (
                         <div role="status" aria-label={`Loading the ${entry.period} report log`} className="mt-3 pl-1.5">
                           {[0, 1].map((index) => (
@@ -192,18 +221,14 @@ export function ReportHistory({ year, summary, entries, expandedKey, showAll, en
             })}
           </ul>
         )}
-        {hasMore && (
-          <div className="border-t border-(--tanaw-border-soft) px-2 pt-1">
-            <button
-              type="button"
-              aria-expanded={showAll}
-              onClick={onToggleShowAll}
-              className="tanaw-er-more rounded-tanaw-md inline-flex min-h-11 items-center gap-1.5 px-3 text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-accent-ink) hover:bg-(--tanaw-control-bg-hover) focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring)"
-            >
-              {showAll ? "Show fewer months" : `Show all ${entries.length} months of ${year}`}
-              <ChevronDown size={15} aria-hidden="true" className={cn(showAll && "rotate-180")} />
-            </button>
-          </div>
+        {!empty && (
+          <Pagination
+            page={page.page}
+            pageCount={page.pageCount}
+            onChange={onPageChange}
+            summary={pageSummary(page, ["month", "months"])}
+            ariaLabel="Report history pages"
+          />
         )}
       </div>
     </section>

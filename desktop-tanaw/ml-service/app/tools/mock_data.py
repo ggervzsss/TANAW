@@ -671,6 +671,8 @@ def _insert_submission(db: Any, submission: Mapping[str, Any]) -> None:
                 "payload": request_payload,
                 "metrics": metrics,
                 "expected_snapshot_version": counting.get("snapshot_version"),
+                "submitted_by_name": submission["submittedByName"],
+                "submitted_by_position": submission["submittedByPosition"],
             },
             sort_keys=True,
             separators=(",", ":"),
@@ -679,8 +681,9 @@ def _insert_submission(db: Any, submission: Mapping[str, Any]) -> None:
     db.execute(
         """insert into report_submissions (
             report_id,submission_id,period,submitted_at,entries,exits,
-            peak_occupancy,unique_count,notes,payload_json,sync_status,synced_at)
-            values (?,?,?,?,?,?,?,?,?,?,'synced',?)""",
+            peak_occupancy,unique_count,notes,submitted_by_name,submitted_by_position,
+            payload_json,sync_status,synced_at)
+            values (?,?,?,?,?,?,?,?,?,?,?,?,'synced',?)""",
         (
             submission["reportId"],
             submission["submissionId"],
@@ -691,6 +694,8 @@ def _insert_submission(db: Any, submission: Mapping[str, Any]) -> None:
             submission["peakOccupancy"],
             submission["uniqueCount"],
             submission["notes"],
+            submission["submittedByName"],
+            submission["submittedByPosition"],
             json.dumps(payload, sort_keys=True),
             submission["syncedAt"],
         ),
@@ -701,6 +706,8 @@ def _insert_submission(db: Any, submission: Mapping[str, Any]) -> None:
         "submission_id": submission["submissionId"],
         "period": submission["period"],
         "submitted_at": submission["submittedAt"],
+        "submitted_by_name": submission["submittedByName"],
+        "submitted_by_position": submission["submittedByPosition"],
         "sync_status": "pending_cloud_sync",
         "payload": payload,
         "counting": counting,
@@ -949,6 +956,7 @@ def _submission(raw: Any) -> dict[str, Any]:
     if payload.get("period", period) != period:
         raise MockDataError(f"{where}: payload period differs from the submission period")
     notes = raw.get("notes", payload.get("notes", ""))
+    submitted_by_name, submitted_by_position = _submitted_by(raw.get("submittedBy"), where)
     return {
         "reportId": report_id,
         "submissionId": _text(raw, "submissionId", where),
@@ -957,8 +965,25 @@ def _submission(raw: Any) -> dict[str, Any]:
         "syncedAt": timestamp(_instant(raw.get("syncedAt"), f"{where} syncedAt")),
         **figures,
         "notes": notes if isinstance(notes, str) else "",
+        "submittedByName": submitted_by_name,
+        "submittedByPosition": submitted_by_position,
         "payload": payload,
     }
+
+
+def _submitted_by(raw: Any, where: str) -> tuple[str | None, str | None]:
+    """The person a bundled report names as responsible; a bundle without one names nobody."""
+    if raw is None:
+        return None, None
+    if not isinstance(raw, dict):
+        raise MockDataError(f"{where}: submittedBy must be an object")
+    name = raw.get("name")
+    position = raw.get("position")
+    if not isinstance(name, str) or len(name.strip()) < 2:
+        raise MockDataError(f"{where}: submittedBy.name must be a name")
+    if position is not None and not isinstance(position, str):
+        raise MockDataError(f"{where}: submittedBy.position must be text")
+    return name.strip(), (position.strip() or None) if position else None
 
 
 def _doorway(value: Any, doorways: set[int], where: str) -> int:

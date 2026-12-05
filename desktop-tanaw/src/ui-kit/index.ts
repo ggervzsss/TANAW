@@ -13,6 +13,8 @@ export { Dialog, type DialogProps, type DialogSize } from "./components/Dialog";
 export { LiquidGlassFilter } from "./components/LiquidGlass";
 export { ExpandableText, type ExpandableTextProps } from "./components/ExpandableText";
 export { ModalPortal, type ModalPortalProps } from "./components/ModalPortal";
+export { Pagination, type PaginationProps } from "./components/Pagination";
+export { SortButton, type SortButtonProps } from "./components/SortButton";
 export { Select, type SelectOption, type SelectProps } from "./components/Select";
 export { Skeleton, SkeletonLine, SkeletonText, Spinner, type SkeletonLineProps, type SkeletonProps, type SkeletonTextProps, type SpinnerProps } from "./components/Spinner";
 export { Switch, type SwitchProps } from "./components/Switch";
@@ -39,6 +41,22 @@ export { dialogIn, easeOut, fadeInDown, popIn } from "./lib/motion";
 export { usePageEnter } from "./lib/page-enter";
 export { hasVisualOverflow } from "./lib/overflow";
 export { useExclusivePopupDismissal } from "./lib/popup-dismissal";
+export { visiblePages } from "./lib/pagination";
+export {
+  DEFAULT_PAGE_SIZE,
+  ariaSortFor,
+  compareSortValues,
+  nextSort,
+  pageOf,
+  pageSummary,
+  sortRows,
+  type SortAccessors,
+  type SortDirection,
+  type SortValue,
+  type TablePage,
+  type TableSort,
+} from "./lib/tableView";
+export { useTableView, type TableView, type TableViewOptions } from "./lib/useTableView";
 export { toSentenceCase } from "./lib/sentence-case";
 export { SAVED_NOTICE_MS, isFloating, savedJustNow, unsavedChangesLine, unsavedChangesStatus, type UnsavedChangesState, type UnsavedChangesStatus } from "./lib/unsavedChanges";
 export { SKELETON_WAIT_MS, SkeletonScreenReveal, syncSkeletonSweep, useSkeletonReveal, useSkeletonScreen } from "./lib/skeleton";

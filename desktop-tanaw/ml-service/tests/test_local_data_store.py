@@ -258,7 +258,12 @@ class LocalDataStoreTest(unittest.TestCase):
             store.append_count_event(_event("entry", entry=1, exit=0, occupancy=1))
 
             store.record_report_submission(
-                "REP-001", "Current Period", "notes", {"demo": {"foreignMale": "2"}}
+                "REP-001",
+                "Current Period",
+                "notes",
+                {"demo": {"foreignMale": "2"}},
+                submitted_by_name="Ana Reyes",
+                submitted_by_position="Front desk officer",
             )
 
             reports = store.list_report_submissions()
@@ -266,6 +271,8 @@ class LocalDataStoreTest(unittest.TestCase):
             self.assertEqual(reports[0]["report_id"], "REP-001")
             self.assertEqual(reports[0]["entries"], 1)
             self.assertEqual(reports[0]["notes"], "notes")
+            self.assertEqual(reports[0]["submitted_by_name"], "Ana Reyes")
+            self.assertEqual(reports[0]["submitted_by_position"], "Front desk officer")
             self.assertEqual(reports[0]["payload"]["demo"]["foreignMale"], "2")
 
     def test_report_submission_identity_persists_and_cannot_be_replaced(self) -> None:

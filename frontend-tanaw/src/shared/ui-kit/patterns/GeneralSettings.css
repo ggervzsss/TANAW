@@ -1207,6 +1207,8 @@
   .tanaw-settings-panel {
     scrollbar-gutter: stable;
     scroll-padding: 0.5rem 0;
+    /* The panel is the page's scroller here, so it stops at its ends rather than stretching (see portal.css). */
+    overscroll-behavior-y: none;
   }
   /* While the save bar floats at the top of the section, a field that takes focus lands below it. */
   .tanaw-settings-panel:has(.tanaw-unsaved-bar[data-floating] .tanaw-unsaved-bar__buttons) {

@@ -476,10 +476,21 @@ class LocalDataStore:
         notes: str | None = None,
         payload: dict[str, Any] | None = None,
         metrics: dict[str, Any] | None = None,
+        *,
+        submitted_by_name: str | None = None,
+        submitted_by_position: str | None = None,
     ) -> dict[str, Any]:
         with self._database.transaction():
             self.finalize_pending_entries()
-            return self._record_report_submission(report_id, period, notes, payload, metrics)
+            return self._record_report_submission(
+                report_id,
+                period,
+                notes,
+                payload,
+                metrics,
+                submitted_by_name=submitted_by_name,
+                submitted_by_position=submitted_by_position,
+            )
 
     def _record_report_submission(
         self,
@@ -488,6 +499,9 @@ class LocalDataStore:
         notes: str | None,
         payload: dict[str, Any] | None,
         metrics: dict[str, Any] | None,
+        *,
+        submitted_by_name: str | None = None,
+        submitted_by_position: str | None = None,
     ) -> dict[str, Any]:
         submitted_at = _utc_now()
         submission_id = str(uuid4())
@@ -526,10 +540,12 @@ class LocalDataStore:
                     peak_occupancy,
                     unique_count,
                     notes,
+                    submitted_by_name,
+                    submitted_by_position,
                     payload_json,
                     sync_status
                 )
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     report_id,
@@ -541,6 +557,8 @@ class LocalDataStore:
                     summary["peak_occupancy"],
                     summary["unique_count"],
                     notes,
+                    submitted_by_name,
+                    submitted_by_position,
                     json.dumps(report_payload, sort_keys=True),
                     "pending_cloud_sync",
                 ),
@@ -589,6 +607,8 @@ class LocalDataStore:
             "report_id": report_id,
             "submission_id": submission_id,
             "submitted_at": submitted_at,
+            "submitted_by_name": submitted_by_name,
+            "submitted_by_position": submitted_by_position,
             "sync_status": "pending_cloud_sync",
             "camera_breakdown": camera_breakdown,
         }
@@ -740,6 +760,8 @@ class LocalDataStore:
                     peak_occupancy,
                     unique_count,
                     notes,
+                    submitted_by_name,
+                    submitted_by_position,
                     payload_json,
                     sync_status,
                     synced_at,
@@ -770,6 +792,8 @@ class LocalDataStore:
                     peak_occupancy,
                     unique_count,
                     notes,
+                    submitted_by_name,
+                    submitted_by_position,
                     payload_json,
                     sync_status,
                     synced_at,
@@ -802,6 +826,8 @@ class LocalDataStore:
                     peak_occupancy,
                     unique_count,
                     notes,
+                    submitted_by_name,
+                    submitted_by_position,
                     payload_json,
                     sync_status,
                     synced_at,

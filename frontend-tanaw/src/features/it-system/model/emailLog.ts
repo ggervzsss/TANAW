@@ -1,9 +1,11 @@
 import type { EmailDelivery } from "@/features/email-deliveries/services/emailDeliveryService";
+import { pageSummary, type SortAccessors, type SortDirection, type TablePage, type TableSort } from "@/shared/ui-kit/lib/tableView";
 import { compareDesc } from "./compare";
 
 /*
- * The Email log tab: every email TANAW sent in the last seven days, in plain words. The outbox
- * statuses fold into three results: Delivered, Sending and Not delivered.
+ * The Email log tab: every email TANAW sent in the last seven days, in plain words, newest first
+ * until IT sorts by another column, five to a page. The outbox statuses fold into three results:
+ * Delivered, Sending and Not delivered.
  */
 
 /** How many days the Email log covers. */
@@ -115,4 +117,36 @@ export function emailRecipientLine(delivery: EmailLogEntry) {
 /** The emails for a filter, newest first. */
 export function filterEmailLog(deliveries: readonly EmailLogEntry[], filter: EmailLogFilter) {
   return deliveries.filter((delivery) => filter === "all" || isEmailProblem(delivery)).sort((left, right) => compareDesc(left.createdAt, right.createdAt) || left.id.localeCompare(right.id));
+}
+
+/** Result sorts in the order the log names them: Delivered, Sending, then Not delivered. */
+const RESULT_ORDER: Record<EmailResult, number> = { delivered: 0, sending: 1, failed: 2 };
+
+/** The columns the Email log sorts by. Try again is an action, not a column to sort. */
+export type EmailLogSortKey = "sent" | "to" | "email" | "result";
+
+export const EMAIL_LOG_SORT_ACCESSORS: SortAccessors<EmailLogEntry, EmailLogSortKey> = {
+  sent: (delivery) => (delivery.createdAt ? new Date(delivery.createdAt) : null),
+  to: (delivery) => delivery.recipient,
+  email: (delivery) => emailKindLabel(delivery.purpose),
+  result: (delivery) => RESULT_ORDER[emailResult(delivery)],
+};
+
+/** The log opens newest first, the order `filterEmailLog` gives, so the Sent header shows it. */
+export const DEFAULT_EMAIL_LOG_SORT: TableSort<EmailLogSortKey> = { key: "sent", direction: "descending" };
+
+/** A first click on Sent shows the newest first; the other columns start from the top of their order. */
+export const EMAIL_LOG_SORT_FIRST: Partial<Record<EmailLogSortKey, SortDirection>> = { sent: "descending" };
+
+/** The sortable columns and their header text, in column order, for the headers and the Sort by menu. */
+export const EMAIL_LOG_SORT_COLUMNS = [
+  ["sent", "Sent"],
+  ["to", "To"],
+  ["email", "Email"],
+  ["result", "Result"],
+] as const satisfies readonly (readonly [EmailLogSortKey, string])[];
+
+/** The line beside the page controls: "Showing 6–7 of 7 emails", or "Showing 3 emails" on one page. */
+export function emailLogPageSummary(page: Pick<TablePage<unknown>, "first" | "last" | "total" | "pageCount">) {
+  return pageSummary(page, ["email", "emails"]);
 }

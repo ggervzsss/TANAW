@@ -32,6 +32,18 @@ export type DayOrigins = { otherCity: OriginSexCounts; otherProvince: OriginSexC
 /** Keyed by business date (YYYY-MM-DD). A day present here has been confirmed by the user. */
 export type DailyOrigins = Record<string, DayOrigins>;
 
+/** The person a report names as responsible for it, as typed when it was sent. */
+export type ReportSubmitter = {
+  name: string;
+  position?: string | null;
+};
+
+/** The TANAW account that sent a report, as TANAW recorded it. */
+export type ReportSubmitterAccount = {
+  accountId: string;
+  email: string;
+};
+
 export type AuditEntry = {
   time: string;
   action: string;
@@ -68,6 +80,10 @@ export type ReportRecord = {
   rejectionReason?: string | null;
   /** When this refused report was reopened to be fixed; the month then waits for the fixed report. */
   reopenedAt?: string | null;
+  /** Who the report names as responsible; null for a sent report that predates the field. */
+  submittedBy?: ReportSubmitter | null;
+  /** The account that sent the report, once TANAW has it. */
+  submittedByAccount?: ReportSubmitterAccount | null;
 };
 
 /** Staff's review state of a sent report, as TANAW names it. */

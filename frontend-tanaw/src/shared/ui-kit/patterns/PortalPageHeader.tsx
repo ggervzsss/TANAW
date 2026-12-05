@@ -27,12 +27,12 @@ export type PortalPageHeaderProps = {
  */
 export function PortalPageHeader({ title, description, back, actions, leading, children, titleId, className }: PortalPageHeaderProps) {
   return (
-    <header className={cn("tanaw-portal-header mb-8 max-sm:mb-6", className)}>
+    <header className={cn("tanaw-portal-header mb-6", className)}>
       {back && (
         <Link
           to={back.to}
           aria-label={back.ariaLabel}
-          className="group mb-4 -ml-1 inline-flex min-h-9 items-center pointer-coarse:mb-2 pointer-coarse:min-h-11 gap-1.5 rounded-tanaw-sm px-1 text-[0.9375rem] font-semibold text-(--tanaw-text-secondary) no-underline transition-colors duration-150 hover:text-(--tanaw-accent-ink)"
+          className="group mb-2 -ml-1 inline-flex min-h-9 items-center pointer-coarse:min-h-11 gap-1.5 rounded-tanaw-sm px-1 text-[0.9375rem] font-semibold text-(--tanaw-text-secondary) no-underline transition-colors duration-150 hover:text-(--tanaw-accent-ink)"
         >
           <ArrowLeft size={17} aria-hidden="true" className="transition-transform duration-150 ease-tanaw-out group-hover:-translate-x-0.5 motion-reduce:transition-none" />
           {back.label}

@@ -13,6 +13,7 @@ import { formatPhilippineDateTime, type SystemTimeFormat } from "../../../utils/
 import { getCurrentReportingPeriod, getReportingPeriodSubmissionError } from "./reporting-calendar";
 import { correctionSource, isReopenedReport, isUploadRejected, reportReference } from "./report-lifecycle";
 import { reportingStatus } from "./report-status";
+import { reportSubmitterFrom } from "./report-submitter";
 
 export type PreparedReportCounts = {
   period: string;
@@ -266,6 +267,7 @@ export function reportFromLocalSubmission(submission: LocalReportSubmissionRecor
     remarks: null,
     submittedAt: submission.submitted_at,
     syncStatus: submission.sync_status,
+    submittedBy: reportSubmitterFrom(submission.submitted_by_name, submission.submitted_by_position),
   };
 }
 
@@ -324,6 +326,8 @@ export function reportFromCloudSubmission(report: EnterpriseIntakeReport, timeFo
     submittedAt: report.submittedAt,
     syncStatus: "synced",
     auditTrail,
+    ...(report.submittedBy ? { submittedBy: reportSubmitterFrom(report.submittedBy.name, report.submittedBy.position) } : {}),
+    ...(report.submittedByAccount ? { submittedByAccount: { accountId: report.submittedByAccount.accountId, email: report.submittedByAccount.email } } : {}),
   };
 }
 
@@ -347,6 +351,7 @@ export function mergeReportHistory(localReports: ReportRecord[], cloudReports: R
         ...report,
         ...localReport,
         remarks: report.remarks ?? localReport.remarks,
+        submittedBy: localReport.submittedBy ?? report.submittedBy ?? null,
         // TANAW holds this report, so its review state and code are current.
         ...cloudReview(report),
       });
@@ -359,6 +364,8 @@ export function mergeReportHistory(localReports: ReportRecord[], cloudReports: R
       demo: localReport.demo ?? report.demo,
       origins: localReport.origins ?? report.origins,
       notes: report.notes || localReport.notes,
+      // A report's submitter never changes; whichever copy recorded it keeps it.
+      submittedBy: report.submittedBy ?? localReport.submittedBy ?? null,
     });
   }
 
@@ -371,6 +378,7 @@ function cloudReview(report: ReportRecord): Partial<ReportRecord> {
     status: report.status,
     ...(report.reference ? { reference: report.reference } : {}),
     ...(report.reviewStatus ? { reviewStatus: report.reviewStatus } : {}),
+    ...(report.submittedByAccount ? { submittedByAccount: report.submittedByAccount } : {}),
   };
 }
 

@@ -55,6 +55,7 @@ from app.features.reporting.schemas import (
     FinalReportSummary,
     IntakeReportSummary,
     ReportStatusUpdate,
+    ReportSubmitterIngest,
 )
 from tests.support.auth_sessions import bearer_headers, ensure_bearer_session
 from tests.support.counting import REPORT_FIXTURES, counting_snapshot
@@ -239,6 +240,7 @@ def _submission(
         exits=exits,
         peakOccupancy=max(entries - exits, 1),
         uniqueCount=unique_count,
+        submittedBy=ReportSubmitterIngest(name="Ana Reyes", position="Front desk officer"),
         payload={
             "counting": counting_snapshot(
                 period,
@@ -1267,6 +1269,7 @@ async def test_unified_open_space_report_round_trip_and_single_staff_consolidati
         exits=None,
         peakOccupancy=2,
         uniqueCount=2,
+        submittedBy=ReportSubmitterIngest(name="Ana Reyes", position="Front desk officer"),
         payload=saved["payload"],
     )
     report = await _ready_report(postgres_runtime, enterprise, payload)

@@ -190,6 +190,10 @@ const row = (page: Page, name: string) =>
   table(page)
     .getByRole("row")
     .filter({ has: page.getByRole("rowheader", { name: new RegExp(name) }) });
+const pager = (page: Page) => page.getByRole("navigation", { name: "Personnel pages" });
+const header = (page: Page, name: string) => table(page).getByRole("columnheader", { name, exact: true });
+const approvalsButton = (page: Page) => page.getByRole("button", { name: /^Approvals, / });
+const approvals = (page: Page) => page.getByRole("dialog", { name: "Sign-in email changes" });
 
 test.describe("IT LGU Personnel", () => {
   test.use({ viewport: { width: 1440, height: 1000 } });
@@ -225,14 +229,27 @@ test.describe("IT LGU Personnel", () => {
     await page.keyboard.press("Escape");
     await expect(roles).toBeHidden();
 
+    // Five people fit one page, in the order the accounts arrive (newest first), with no column marked.
+    await expect(pager(page).getByRole("status")).toHaveText("Showing 5 people");
+    await expect(pager(page)).toContainText("Page 1 of 1");
+    await expect(header(page, "Person")).not.toHaveAttribute("aria-sort");
+
+    // Paolo, the sixth account, is on the second page of five.
     await page.getByRole("checkbox", { name: "Show deactivated accounts" }).check();
     await expect(role).toContainText("6");
+    await expect(pager(page).getByRole("status")).toHaveText("Showing 1–5 of 6 people");
+    await expect(row(page, "Paolo Santos")).toHaveCount(0);
+    await pager(page).getByRole("button", { name: "Next" }).click();
+    await expect(pager(page)).toContainText("Page 2 of 2");
+    await expect(table(page).getByRole("rowheader")).toHaveCount(1);
     await expect(row(page, "Paolo Santos")).toContainText("Turned off Oct 31, 2026 by Carlo Mendoza");
     await expect(row(page, "Paolo Santos").getByRole("button", { name: "Activate Paolo Santos" })).toBeVisible();
 
+    // A new role filter starts again at the first page.
     await role.click();
     await roles.getByRole("option", { name: /^IT/ }).click();
     await expect(role).toContainText("IT");
+    await expect(pager(page)).toContainText("Page 1 of 1");
     await expect(table(page).getByRole("rowheader")).toHaveCount(2);
     await role.click();
     await roles.getByRole("option", { name: /^All/ }).click();
@@ -241,24 +258,79 @@ test.describe("IT LGU Personnel", () => {
     await expect(row(page, "Mark Dela Cruz")).toBeVisible();
   });
 
-  test("approves or declines a sign-in email change", async ({ page }) => {
+  test("approves or declines a sign-in email change from Approvals", async ({ page }) => {
     const { calls } = await openPersonnel(page);
 
-    const carlo = page.getByRole("region", { name: "Carlo Mendoza asked to change the sign-in email" });
-    await expect(carlo).toContainText("From c.mendoza@lgu.example.test to carlo.mendoza@lgu.example.test. The new address is verified.");
-    const lea = page.getByRole("region", { name: "Ana Reyes asked to change Lea Admin's sign-in email" });
+    // No banner over the list: the changes wait behind Approvals, beside Register personnel.
+    await expect(page.getByRole("article")).toHaveCount(0);
+    const trigger = approvalsButton(page);
+    await expect(trigger).toHaveAccessibleName("Approvals, 2 email changes waiting");
+    await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await trigger.click();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+
+    const panel = approvals(page);
+    await expect(panel).toContainText("2 email changes waiting, 1 ready for you to approve");
+    const carlo = panel.getByRole("article", { name: "Carlo Mendoza asked to change the sign-in email" });
+    await expect(carlo).toBeFocused();
+    await expect(carlo).toContainText("Their own request · Nov 24, 2026, 10:00 AM");
+    await expect(carlo).toContainText("c.mendoza@lgu.example.test");
+    await expect(carlo).toContainText("carlo.mendoza@lgu.example.test");
+    await expect(carlo).toContainText("Verified");
+    const lea = panel.getByRole("article", { name: "Ana Reyes asked to change Lea Admin's sign-in email" });
+    await expect(lea).toContainText("Asked by you");
     await expect(lea).toContainText("Another IT account has to approve it.");
     await expect(lea.getByRole("button", { name: /Approve/ })).toHaveCount(0);
 
-    await carlo.getByRole("button", { name: /Approve/ }).click();
+    await carlo.getByRole("button", { name: "Approve Carlo Mendoza's new email carlo.mendoza@lgu.example.test" }).click();
     await expect(page.getByText("Email change approved")).toBeVisible();
     await expect(carlo).toHaveCount(0);
-    await expect(row(page, "Carlo Mendoza")).toContainText("carlo.mendoza@lgu.example.test");
     expect(calls.find((call) => call.url.endsWith("/accounts/carlo/email-change-request"))?.body).toEqual({ action: "approve" });
+    // The next request takes focus, the count follows, and the row's mark is gone with the new email in place.
+    await expect(lea).toBeFocused();
+    await expect(trigger).toHaveAccessibleName("Approvals, 1 email change waiting");
+    await expect(page.getByRole("status").filter({ hasText: "1 email change still waiting for approval." })).toBeAttached();
+    await expect(row(page, "Carlo Mendoza")).toContainText("carlo.mendoza@lgu.example.test");
+    await expect(row(page, "Carlo Mendoza").getByRole("button", { name: /Email change pending/ })).toHaveCount(0);
 
-    await lea.getByRole("button", { name: /Decline/ }).click();
+    await lea.getByRole("button", { name: "Decline Lea Admin's new email lea@lgu.example.test" }).click();
     await expect(page.getByText("Email change declined")).toBeVisible();
     await expect(lea).toHaveCount(0);
+    expect(calls.find((call) => call.url.endsWith("/accounts/admin/email-change-request"))?.body).toEqual({ action: "decline" });
+
+    // With nothing left the list says so; closing it removes Approvals and hands focus to Register personnel.
+    await expect(panel).toContainText("All caught up");
+    await expect(panel.getByRole("button", { name: "Done" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(panel).toBeHidden();
+    await expect(trigger).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Register personnel" })).toBeFocused();
+  });
+
+  test("opens Approvals on a person's request from the mark on their row", async ({ page }) => {
+    await openPersonnel(page);
+
+    const mark = row(page, "Lea Admin").getByRole("button", { name: "Email change pending for Lea Admin. Review it in Approvals" });
+    await expect(row(page, "Mark Dela Cruz").getByRole("button", { name: /Email change pending/ })).toHaveCount(0);
+    await mark.click();
+    const lea = approvals(page).getByRole("article", { name: "Ana Reyes asked to change Lea Admin's sign-in email" });
+    await expect(lea).toBeFocused();
+    // The mark did not also open Edit for the row.
+    await expect(page.getByRole("dialog", { name: /Edit/ })).toHaveCount(0);
+
+    // Escape closes the list and returns focus to the mark that opened it.
+    await page.keyboard.press("Escape");
+    await expect(approvals(page)).toBeHidden();
+    await expect(mark).toBeFocused();
+
+    // From the keyboard, Approvals opens on the first request and Tab reaches its buttons.
+    await approvalsButton(page).focus();
+    await page.keyboard.press("Enter");
+    await expect(approvals(page).getByRole("article").first()).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(approvals(page).getByRole("button", { name: /^Decline Carlo Mendoza/ })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(approvals(page).getByRole("button", { name: /^Approve Carlo Mendoza/ })).toBeFocused();
   });
 
   test("invites personnel from the Register personnel dialog", async ({ page }) => {
@@ -288,7 +360,50 @@ test.describe("IT LGU Personnel", () => {
       phone: "+639171234567",
       role: "it",
     });
+    // The mock lists the new person last, the sixth account, so the list turns to the page that holds them.
+    await expect(pager(page).getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
     await expect(row(page, "Rosa M Villanueva")).toContainText("Send invitation again");
+  });
+
+  test("sorts the whole list by a column header and pages through it", async ({ page }) => {
+    await openPersonnel(page);
+    await page.getByRole("checkbox", { name: "Show deactivated accounts" }).check();
+    const names = table(page).getByRole("rowheader");
+    await expect(names).toHaveCount(5);
+
+    await header(page, "Person").getByRole("button").click();
+    await expect(header(page, "Person")).toHaveAttribute("aria-sort", "ascending");
+    await expect(names).toHaveText([/^Ana Reyes/, /^Carlo Mendoza/, /^Grace Bautista/, /^Lea Admin/, /^Mark Dela Cruz/]);
+    await header(page, "Person").getByRole("button").click();
+    await expect(header(page, "Person")).toHaveAttribute("aria-sort", "descending");
+    await expect(names).toHaveText([/^Paolo Santos/, /^Mark Dela Cruz/, /^Lea Admin/, /^Grace Bautista/, /^Carlo Mendoza/]);
+
+    // Last signed in starts with the most recent sign-in; people who never signed in come last.
+    await header(page, "Last signed in").getByRole("button").click();
+    await expect(header(page, "Last signed in")).toHaveAttribute("aria-sort", "descending");
+    await expect(header(page, "Person")).not.toHaveAttribute("aria-sort");
+    await expect(names).toHaveText([/^Ana Reyes/, /^Carlo Mendoza/, /^Mark Dela Cruz/, /^Paolo Santos/, /^Lea Admin/]);
+    await pager(page).getByRole("button", { name: "Page 2" }).click();
+    await expect(pager(page).getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-current", "page");
+    await expect(names).toHaveText([/^Grace Bautista/]);
+
+    // Access sorts active, invited, then deactivated, and a new sort starts at the first page.
+    await header(page, "Access").getByRole("button").click();
+    await expect(header(page, "Access")).toHaveAttribute("aria-sort", "ascending");
+    await expect(pager(page).getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
+    await expect(names).toHaveText([/^Ana Reyes/, /^Carlo Mendoza/, /^Lea Admin/, /^Mark Dela Cruz/, /^Grace Bautista/]);
+
+    // Role sorts Admin, IT, then Staff.
+    await header(page, "Role").getByRole("button").click();
+    await expect(names).toHaveText([/^Lea Admin/, /^Ana Reyes/, /^Carlo Mendoza/, /^Mark Dela Cruz/, /^Grace Bautista/]);
+
+    // A search keeps the sort and goes back to the first page.
+    await pager(page).getByRole("button", { name: "Page 2" }).click();
+    await expect(names).toHaveText([/^Paolo Santos/]);
+    await page.getByRole("searchbox", { name: "Search" }).fill("lgu.example");
+    await expect(pager(page).getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-current", "page");
+    await expect(header(page, "Role")).toHaveAttribute("aria-sort", "ascending");
+    await expect(names.first()).toHaveText(/^Lea Admin/);
   });
 
   test("edits a person after reviewing the changes", async ({ page }) => {
@@ -358,8 +473,9 @@ test.describe("IT LGU Personnel", () => {
   test("works in dark mode", async ({ page }) => {
     await openPersonnel(page, { theme: "dark" });
     await expect(page.locator("html")).toHaveClass(/dark/);
-    await expect(page.getByRole("region", { name: /asked to change the sign-in email/ })).toBeVisible();
     await expect(row(page, "Mark Dela Cruz")).toBeVisible();
+    await approvalsButton(page).click();
+    await expect(approvals(page).getByRole("article", { name: /asked to change the sign-in email/ })).toBeVisible();
   });
 });
 
@@ -371,7 +487,36 @@ test.describe("IT LGU Personnel on a phone", () => {
     const list = page.getByRole("list", { name: "LGU personnel" });
     await expect(list.getByRole("listitem")).toHaveCount(5);
     await expect(list.getByRole("button", { name: "Deactivate Mark Dela Cruz" })).toBeVisible();
+    await expect(pager(page)).toContainText("Page 1 of 1");
+
+    // The column headers are not shown here, so Sort by orders the records.
+    const sortBy = page.getByRole("combobox", { name: "Sort by" });
+    await expect(sortBy).toContainText("Recently added");
+    await sortBy.click();
+    await page.getByRole("listbox", { name: "Sort by" }).getByRole("option", { name: "Person" }).click();
+    await expect(list.getByRole("listitem").first()).toContainText("Ana Reyes");
+    await page.getByRole("button", { name: "Person, ascending. Reverse the order" }).click();
+    await expect(list.getByRole("listitem").first()).toContainText("Mark Dela Cruz");
+
+    // With the deactivated account the records run to a second page, still Z to A.
+    await page.getByRole("checkbox", { name: "Show deactivated accounts" }).check();
+    await expect(pager(page)).toContainText("Page 1 of 2");
+    await expect(list.getByRole("listitem").first()).toContainText("Paolo Santos");
+    await pager(page).getByRole("button", { name: "Next" }).click();
+    await expect(list.getByRole("listitem")).toHaveCount(1);
+    await expect(list.getByRole("listitem")).toContainText("Ana Reyes");
+
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
+
+    // Approvals rises as a panel inside the screen, with its buttons a thumb's width apart.
+    await approvalsButton(page).click();
+    const panel = approvals(page);
+    await expect(panel.getByRole("article")).toHaveCount(2);
+    const box = await panel.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(812);
   });
 });

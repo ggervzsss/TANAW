@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ReportLedgerTable, type ReportLedgerRow } from "../../../../../../src/features/reports/components/ReportLedgerTable";
+import { ReportLedgerTable, type LedgerRowReveal, type ReportLedgerRow } from "../../../../../../src/features/reports/components/ReportLedgerTable";
 
 const currentRow: ReportLedgerRow = {
   key: "current",
@@ -63,14 +63,38 @@ const submittedRow: ReportLedgerRow = {
     unique: 190,
     submittedAt: "2026-05-04T02:00:00Z",
     syncStatus: "synced",
+    submittedBy: { name: "Ana Reyes", position: "Front desk officer" },
   },
   reportLabel: "REP-202604",
   reportDescription: "Online copy: Up to date",
   statusLabel: "Submitted",
 };
 
-function render(rows: ReportLedgerRow[], activeLedgerKey = rows[0].key) {
-  return renderToStaticMarkup(<ReportLedgerTable activeLedgerKey={activeLedgerKey} ledgerRows={rows} onPreviewReport={() => undefined} onSelectReport={() => undefined} />);
+function render(rows: ReportLedgerRow[], activeLedgerKey = rows[0]?.key ?? "", reveal: LedgerRowReveal | null = null) {
+  return renderToStaticMarkup(
+    <ReportLedgerTable activeLedgerKey={activeLedgerKey} ledgerRows={rows} reveal={reveal} onPreviewReport={() => undefined} onSelectReport={() => undefined} />,
+  );
+}
+
+/** The header cell that holds a column title, with its attributes and contents. */
+function headerCell(markup: string, title: string) {
+  return [...markup.matchAll(/<th scope="col"[^>]*>.*?<\/th>/g)].map((match) => match[0]).find((cell) => cell.includes(`>${title}<`));
+}
+
+/** Months of 2026 sent one after another, newest first, as the ledger lists them. */
+function sentMonths(count: number): ReportLedgerRow[] {
+  return Array.from({ length: count }, (_, index) => {
+    const month = 6 - index;
+    const period = `${["January", "February", "March", "April", "May", "June"][month - 1]} 2026`;
+    return {
+      key: `history-${month}`,
+      kind: "history",
+      report: { id: `REP-20260${month}`, date: period, period, status: "Submitted", entries: 10 * month, unique: 10 * month, submittedAt: `2026-0${month + 1}-02T02:00:00Z`, syncStatus: "synced" },
+      reportLabel: `REP-20260${month}`,
+      reportDescription: "Online copy: Up to date",
+      statusLabel: "Submitted",
+    };
+  });
 }
 
 describe("ReportLedgerTable layout", () => {
@@ -82,7 +106,7 @@ describe("ReportLedgerTable layout", () => {
   it("shows six columns and ends each row with a chevron instead of actions", () => {
     const markup = render([currentRow]);
 
-    for (const heading of ["Report ID", "Reporting Period", "Visitor Counted", "Status", "Date Submitted", "Time"]) expect(markup).toContain(`<th scope="col">${heading}</th>`);
+    for (const heading of ["Report ID", "Reporting Period", "Visitor Counted", "Status", "Submitted by", "Date Submitted", "Time"]) expect(headerCell(markup, heading)).toBeDefined();
     expect(markup).not.toContain(">Actions<");
     expect(markup).not.toContain("View report");
     expect(markup).not.toContain("Download PDF");
@@ -112,10 +136,74 @@ describe("ReportLedgerTable layout", () => {
   });
 
 
+  it("names who submitted each sent report, says Not recorded for older ones, and dashes months not sent", () => {
+    const markup = render([pendingRow, consolidatedRow, submittedRow]);
+    const cells = (key: string) => {
+      const label = { pending: "Report not sent", history: "REP-202605", submitted: "REP-202604" }[key]!;
+      const row = markup.match(new RegExp(`<tr[^>]*aria-label="${label},[^"]*"[^>]*>.*?</tr>`))?.[0] ?? "";
+      return [...row.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map((match) => match[1]);
+    };
+    // Report ID, Reporting Period, Visitor Counted, Status, Submitted by, Date Submitted, Time, open.
+    expect(cells("submitted")[4]).toBe('<span class="report-history-submitter" title="Ana Reyes, Front desk officer"><span>Ana Reyes</span><span>Front desk officer</span></span>');
+    expect(cells("history")[4]).toBe('<span class="report-history-submitter" data-empty=""><span>Not recorded</span></span>');
+    expect(cells("pending")[4]).toBe("—");
+  });
+
   it("renders canonical month and year labels", () => {
     const markup = render([pendingRow]);
 
     expect(markup).toContain("June 2026");
     expect(markup).not.toContain("Jun 1 - Jun 30, 2026");
+  });
+
+  it("sorts from the column titles, opening on Reporting Period newest first", () => {
+    const markup = render([currentRow, pendingRow, consolidatedRow, submittedRow]);
+
+    expect(headerCell(markup, "Reporting Period")).toMatch(/^<th scope="col" aria-sort="descending"><button type="button"/);
+    for (const title of ["Report ID", "Visitor Counted", "Status", "Submitted by", "Date Submitted"]) {
+      const cell = headerCell(markup, title)!;
+      expect(cell).toMatch(/^<th scope="col"><button type="button"/);
+      expect(cell).not.toContain("aria-sort");
+    }
+    // Time sorts with Date Submitted, and the chevron column is not a column to sort by.
+    expect(markup).toContain('<th scope="col">Time</th>');
+    expect(markup).toContain('<th scope="col"><span class="sr-only">Open</span></th>');
+    expect(markup.match(/aria-sort=/g)).toHaveLength(1);
+  });
+
+  it("shows five reports a page, with the count and page controls under the table", () => {
+    const markup = render(sentMonths(6));
+    const rows = markup.match(/<tr[^>]*role="button"/g) ?? [];
+
+    expect(rows).toHaveLength(5);
+    for (const reference of ["REP-202606", "REP-202605", "REP-202604", "REP-202603", "REP-202602"]) expect(markup).toContain(`>${reference}<`);
+    expect(markup).not.toContain(">REP-202601<");
+    expect(markup).toContain('<nav aria-label="Report history pages"');
+    expect(markup).toContain(">Showing 1–5 of 6 reports</p>");
+    expect(markup).toContain(">Page 1 of 2</span>");
+    expect(markup).toContain('aria-current="page" aria-label="Page 1"');
+    // The controls sit under the table, never as a row inside it.
+    expect(markup.indexOf("</table>")).toBeLessThan(markup.indexOf('aria-label="Report history pages"'));
+  });
+
+  it("keeps the count under a single page, and drops the controls with nothing to list", () => {
+    expect(render([currentRow, pendingRow, submittedRow])).toContain(">Showing 3 reports</p>");
+
+    const empty = render([]);
+    expect(empty).toContain("No reporting periods available yet.");
+    expect(empty).not.toContain("Report history pages");
+
+    const loading = renderToStaticMarkup(<ReportLedgerTable activeLedgerKey="" ledgerRows={[]} isLoading onPreviewReport={() => undefined} onSelectReport={() => undefined} />);
+    expect(loading.match(/report-history-skeleton-row/g)).toHaveLength(5);
+    expect(loading).not.toContain("Report history pages");
+  });
+
+  it("turns to the page holding the report a notification opened", () => {
+    const markup = render(sentMonths(6), "history-1", { key: "history-1", serial: 1 });
+
+    expect(markup).toContain(">REP-202601<");
+    expect(markup).not.toContain(">REP-202606<");
+    expect(markup).toContain(">Showing 6–6 of 6 reports</p>");
+    expect(markup).toContain('aria-current="page" aria-label="Page 2"');
   });
 });

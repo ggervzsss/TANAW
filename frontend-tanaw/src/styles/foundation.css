@@ -186,9 +186,22 @@ html[data-portal-theme-transition="fallback"] *::after {
     margin: 0;
   }
 
+  /*
+   * The window never rubber-bands. On wide screens the page scrolls inside <main>, so a touchpad
+   * flick that reaches its top or bottom would otherwise pass on to the window, which then
+   * bounced the whole portal, topbar included, and showed the bare browser canvas above or below
+   * it. Only the vertical bounce is turned off: sideways swipes still go back and forward.
+   */
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+
   body {
     min-width: 320px;
     background: var(--tanaw-page-bg-gradient);
+    /* The canvas colour under the gradient, so any edge a browser does reveal is the page colour, not white. */
+    background-color: var(--tanaw-page-bg);
     font-family: var(--font-sans);
     font-size: var(--tanaw-fs-body);
     color: var(--tanaw-text);

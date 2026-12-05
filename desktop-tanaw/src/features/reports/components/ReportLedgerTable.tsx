@@ -3,31 +3,47 @@ import { ChevronRight, Search } from "lucide-react";
 import { SelectDropdown } from "../../../components/SelectDropdown";
 import { ExpandableText } from "../../../components/ExpandableText";
 import { ReportPopover } from "./ReportPopover";
-import { MonthPicker, Skeleton, useSkeletonReveal } from "../../../ui-kit";
+import { DEFAULT_PAGE_SIZE, MonthPicker, Pagination, Skeleton, SortButton, ariaSortFor, pageSummary, useSkeletonReveal, useTableView } from "../../../ui-kit";
 import type { ReportRecord } from "../../../types/enterprise";
 import { useSystemDisplayPreferences } from "../../preferences/system-display-preferences";
 import { formatPhilippineDateTime } from "../../../utils/date-time";
 import { formatReportingPeriodChoice, formatReportingPeriodLabel, matchesReportingPeriodChoice, reportingMonthBounds, type ReportingPeriodChoice } from "../utils/reporting-period";
+import { DEFAULT_REPORT_LEDGER_SORT, REPORT_LEDGER_FIRST_DIRECTION, REPORT_LEDGER_SORT_ACCESSORS, ledgerReportId, ledgerSubmittedAt, ledgerSubmitter, type ReportLedgerSortKey } from "../utils/report-ledger";
 import type { ReportLedgerRow } from "../model/report-ledger";
 import { uploadStatusLabel } from "../model/report-workspace";
-import { isReopenedReport, isUploadRejected, reportReference } from "../model/report-lifecycle";
+import { isReopenedReport, isUploadRejected } from "../model/report-lifecycle";
 import { REPORTING_STATUSES, REPORTING_STATUS_TONE, isSubmittedStatus } from "../model/report-status";
 import { formatReportingPeriodDueDate } from "../model/reporting-calendar";
 
 export type { ReportLedgerRow } from "../model/report-ledger";
+
+/** A row to bring into view, such as the report a notification opened. `serial` grows with each request, so asking again for the same row still turns to its page. */
+export type LedgerRowReveal = { key: string; serial: number };
+
 type Props = {
   activeLedgerKey: string;
   ledgerRows: ReportLedgerRow[];
   /** True while the first reporting periods load; rows show placeholders instead of "none yet". */
   isLoading?: boolean;
+  /** Turns to the page that holds this row, when it is among the rows the filters show. */
+  reveal?: LedgerRowReveal | null;
   onPreviewReport: (report: ReportRecord) => void;
   onSelectReport: (row: ReportLedgerRow) => void;
 };
 
-const SKELETON_ROWS = 3;
-const SKELETON_WIDTHS = ["72%", "64%", "40%", "70%", "66%", "48%"];
+/** The columns in order; Time has no sort of its own because Date Submitted already sorts by the full moment. */
+const COLUMNS: readonly (readonly [title: string, sortKey: ReportLedgerSortKey | null])[] = [
+  ["Report ID", "reference"],
+  ["Reporting Period", "period"],
+  ["Visitor Counted", "visitors"],
+  ["Status", "status"],
+  ["Submitted by", "submitter"],
+  ["Date Submitted", "submitted"],
+  ["Time", null],
+];
+const SKELETON_WIDTHS = ["72%", "64%", "40%", "70%", "68%", "66%", "48%"];
 
-export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = false, onPreviewReport, onSelectReport }: Props) {
+export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = false, reveal = null, onPreviewReport, onSelectReport }: Props) {
   const openReport = (row: ReportLedgerRow) => {
     onSelectReport(row);
     onPreviewReport(row.report);
@@ -43,14 +59,26 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = fal
     () =>
       ledgerRows.filter((row) => {
         const period = row.report.period ?? row.report.date;
-        const text = [row.report.id, row.reportLabel, row.reportDescription, period, formatReportingPeriodLabel(period), row.statusLabel].join(" ").toLowerCase();
+        const text = [row.report.id, row.reportLabel, row.reportDescription, period, formatReportingPeriodLabel(period), row.statusLabel, row.report.submittedBy?.name ?? "", row.report.submittedBy?.position ?? ""].join(" ").toLowerCase();
         return matchesReportingPeriodChoice(period, periodFilter) && (statusFilter === "All" || row.statusLabel === statusFilter) && (!searchQuery.trim() || text.includes(searchQuery.trim().toLowerCase()));
       }),
     [ledgerRows, periodFilter, statusFilter, searchQuery],
   );
   const periodKey = periodFilter.kind === "all" ? "all" : periodFilter.kind === "year" ? String(periodFilter.year) : `${periodFilter.year}-${periodFilter.monthIndex}`;
+  const filterKey = `${periodKey}:${statusFilter}:${searchQuery}`;
+  // The whole filtered list is sorted before it is split into pages; a new filter or sort starts again at page one.
+  const view = useTableView({ rows: filteredRows, accessors: REPORT_LEDGER_SORT_ACCESSORS, initialSort: DEFAULT_REPORT_LEDGER_SORT, resetKey: filterKey });
+  const { current, sort } = view;
+  const sortBy = (key: ReportLedgerSortKey) => view.toggleSort(key, REPORT_LEDGER_FIRST_DIRECTION[key]);
+  // A report a notification opened shows on its own page (adjusting state while rendering, as React suggests).
+  const [seenReveal, setSeenReveal] = useState<number | null>(null);
+  if (reveal && reveal.serial !== seenReveal) {
+    setSeenReveal(reveal.serial);
+    const index = view.sorted.findIndex((row) => row.key === reveal.key);
+    if (index >= 0) view.setPage(Math.floor(index / DEFAULT_PAGE_SIZE) + 1);
+  }
   // The reports fade in where their placeholder rows stood, when those rows were seen.
-  const reveal = useSkeletonReveal(isLoading && !filteredRows.length);
+  const revealClass = useSkeletonReveal(isLoading && !filteredRows.length);
 
   return (
     <section className="report-ledger" aria-label="Report history">
@@ -102,24 +130,33 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = fal
         <table>
           <thead>
             <tr>
-              {["Report ID", "Reporting Period", "Visitor Counted", "Status", "Date Submitted", "Time"].map((title) => (
-                <th key={title} scope="col">
-                  {title}
-                </th>
-              ))}
+              {COLUMNS.map(([title, sortKey]) =>
+                sortKey ? (
+                  <th key={title} scope="col" aria-sort={ariaSortFor(sort, sortKey)}>
+                    <SortButton sortKey={sortKey} sort={sort} onSort={sortBy} align="center">
+                      {title}
+                    </SortButton>
+                  </th>
+                ) : (
+                  <th key={title} scope="col">
+                    {title}
+                  </th>
+                ),
+              )}
               <th scope="col">
                 <span className="sr-only">Open</span>
               </th>
             </tr>
           </thead>
-          <tbody key={`${periodKey}:${statusFilter}:${searchQuery}`} className="report-history-results">
-            {filteredRows.map((row) => {
+          {/* A new filter, sort or page draws its rows afresh, so each set fades in the same way. */}
+          <tbody key={`${filterKey}:${sort?.key}:${sort?.direction}:${current.page}`} className="report-history-results">
+            {current.rows.map((row) => {
               const report = row.report;
-              const submitted = report.submittedAt && !Number.isNaN(Date.parse(report.submittedAt)) ? report.submittedAt : null;
+              const submitted = ledgerSubmittedAt(row);
               return (
                 <tr
                   key={row.key}
-                  className={reveal}
+                  className={revealClass}
                   role="button"
                   tabIndex={0}
                   aria-selected={activeLedgerKey === row.key}
@@ -136,7 +173,7 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = fal
                   }}
                 >
                   <td className="report-history-id-cell" title={row.reportDescription}>
-                    <ExpandableText primary={row.kind === "history" ? reportReference(report) : report.id} ariaLabel="report name and description" className="report-history-id" />
+                    <ExpandableText primary={ledgerReportId(row)} ariaLabel="report name and description" className="report-history-id" />
                   </td>
                   <td>{formatReportingPeriodLabel(report.period ?? report.date)}</td>
                   <td className="report-history-count">{report.unique.toLocaleString()}</td>
@@ -156,6 +193,9 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = fal
                     )}
                   </td>
                   <td>
+                    <SubmitterCell row={row} />
+                  </td>
+                  <td>
                     {submitted ? formatPhilippineDateTime(submitted, timeFormat, { dateStyle: "medium" }) : "—"}
                     {submitted && (
                       <span className="report-history-time-inline">
@@ -172,7 +212,7 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = fal
             })}
             {!filteredRows.length &&
               isLoading &&
-              Array.from({ length: SKELETON_ROWS }, (_, row) => (
+              Array.from({ length: DEFAULT_PAGE_SIZE }, (_, row) => (
                 <tr key={`loading-${row}`} className="report-history-skeleton-row">
                   {[...SKELETON_WIDTHS, null].map((width, column) => (
                     <td key={column}>
@@ -188,7 +228,7 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = fal
               ))}
             {!filteredRows.length && !isLoading && (
               <tr>
-                <td colSpan={7} className="report-history-empty">
+                <td colSpan={8} className="report-history-empty">
                   {ledgerRows.length ? "No matching reports found." : "No reporting periods available yet."}
                 </td>
               </tr>
@@ -196,7 +236,35 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = fal
           </tbody>
         </table>
       </div>
+      {current.total > 0 && (
+        <Pagination
+          className="report-history-pages"
+          page={current.page}
+          pageCount={current.pageCount}
+          onChange={view.setPage}
+          summary={pageSummary(current, ["report", "reports"])}
+          ariaLabel="Report history pages"
+        />
+      )}
     </section>
+  );
+}
+
+/** Submitted by: the name with the position muted under it, "Not recorded" for an older sent report, or a dash for a month not sent. */
+function SubmitterCell({ row }: { row: ReportLedgerRow }) {
+  const submitter = ledgerSubmitter(row);
+  if (submitter.kind === "none") return <>—</>;
+  if (submitter.kind === "not-recorded")
+    return (
+      <span className="report-history-submitter" data-empty="">
+        <span>Not recorded</span>
+      </span>
+    );
+  return (
+    <span className="report-history-submitter" title={submitter.position ? `${submitter.name}, ${submitter.position}` : submitter.name}>
+      <span>{submitter.name}</span>
+      {submitter.position && <span>{submitter.position}</span>}
+    </span>
   );
 }
 

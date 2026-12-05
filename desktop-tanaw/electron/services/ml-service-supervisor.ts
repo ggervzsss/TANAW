@@ -175,6 +175,9 @@ async function startMlServiceUnlocked() {
       TANAW_ML_MODEL_DIR: path.join(serviceDir, "models"),
       TANAW_ML_SERVICE_PORT: String(mlServicePort),
       TANAW_ML_SERVICE_TOKEN: mlServiceAccessToken,
+      // The service stops itself when this process ends, so a crash, a killed test run or Ctrl+C on
+      // npm run dev never leaves it holding the port and the local database.
+      TANAW_PARENT_PID: String(process.pid),
     },
     stdio: ["ignore", "pipe", "pipe"],
     windowsHide: true,

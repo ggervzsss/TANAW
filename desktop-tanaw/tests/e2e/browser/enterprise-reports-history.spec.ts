@@ -5,6 +5,7 @@ import { mlResponse, mockMlRequest, switchTheme } from "./support/preload";
 import { signIn, defaultEnterpriseUser } from "./support/session";
 import { token } from "../support/theme-and-filters";
 import { openReportMonth } from "../support/reports";
+import { themeServiceFixture, themeUser } from "../support/theme-fixture";
 
 test("keeps the modern Reports workspace dense, rounded, and fully interactive", async ({ page }) => {
   // About sixty steps across both themes, three viewports and the report preview; a busy full
@@ -140,6 +141,141 @@ test("keeps the modern Reports workspace dense, rounded, and fully interactive",
   await expect(workspace).toBeVisible();
   await expect(page.getByRole("button", { name: "Search reports", exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+});
+
+test("sorts Reports History from its column titles and shows five reports a page", async ({ page }, testInfo) => {
+  test.setTimeout(60_000);
+  // Six months of 2026: November (open), October (sent), September (not sent), August
+  // (consolidated), July (sent) and June (a draft, not sent).
+  await page.clock.install({ time: new Date("2026-11-15T02:00:00Z") });
+  await page.addInitScript(() => localStorage.setItem("tanaw-enterprise-theme", "light"));
+  await page.route("**/auth/**", (route) => {
+    const endpoint = new URL(route.request().url()).pathname;
+    return route.fulfill({ json: endpoint.endsWith("/me") ? themeUser : endpoint.endsWith("system-settings") ? { values: {} } : { token: "theme-session", user: themeUser } });
+  });
+  await page.route("**/operational/**", (route) => route.fulfill({ json: [] }));
+  await page.routeWebSocket("**/realtime/ws", (socket) =>
+    socket.onMessage((message) => {
+      if (typeof message === "string" && JSON.parse(message).type === "auth") socket.send(JSON.stringify({ type: "realtime.ready", heartbeat_seconds: 120 }));
+    }),
+  );
+  const respond = themeServiceFixture();
+  await mockMlRequest(page, "*", (request) => {
+    const response = respond(request);
+    return mlResponse({ status: response.status, body: JSON.stringify(response.body) });
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#/login");
+  await page.getByPlaceholder("Enter username or registered email").fill(themeUser.email);
+  await page.getByPlaceholder("Enter your password").fill("Theme test password");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByRole("button", { name: "Reports", exact: true }).click();
+  await page.getByRole("tab", { name: "Reports History", exact: true }).click();
+
+  const table = page.getByRole("region", { name: "Report history table", exact: true });
+  const rows = page.locator(".report-history-results tr[role='button']");
+  const pages = page.getByRole("navigation", { name: "Report history pages", exact: true });
+  const summary = pages.getByRole("status");
+  const header = (name: string) => table.getByRole("columnheader", { name, exact: true });
+  const sortBy = (name: string) => table.getByRole("button", { name, exact: true }).click();
+  const periods = () => rows.evaluateAll((nodes) => nodes.map((row) => row.children[1].textContent!.trim()));
+  const statuses = () => rows.locator(".report-status").allTextContents();
+
+  // Newest month first, five to a page, and the Reporting Period title shows it.
+  await expect(rows).toHaveCount(5);
+  // Every column, Submitted by included, fits at 1440 and 1920 wide; narrower, Time folds under the date.
+  const scroll = page.locator(".report-history-table-scroll");
+  for (const width of [1920, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.screenshot({ path: testInfo.outputPath(`reports-history-${width}.png`) });
+    await expect.poll(() => scroll.evaluate((element) => element.scrollWidth - element.clientWidth), { message: `${width} wide scrolls sideways` }).toBeLessThanOrEqual(1);
+    await expect(header("Submitted by")).toBeVisible();
+    await expect(header("Time")).toBeVisible();
+  }
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect(header("Time")).toBeHidden();
+  await expect(header("Submitted by")).toBeVisible();
+  await expect(rows.filter({ hasText: "October 2026" }).locator(".report-history-submitter")).toHaveText("Ana ReyesFront desk officer");
+  await expect(rows.filter({ hasText: "July 2026" }).locator(".report-history-submitter")).toHaveText("Not recorded");
+  await page.screenshot({ path: testInfo.outputPath("reports-history-900.png") });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect(await periods()).toEqual(["November 2026", "October 2026", "September 2026", "August 2026", "July 2026"]);
+  await expect(header("Reporting Period")).toHaveAttribute("aria-sort", "descending");
+  await expect(summary).toHaveText("Showing 1–5 of 6 reports");
+  await expect(pages).toContainText("Page 1 of 2");
+  await expect(pages.getByRole("button", { name: "Previous", exact: true })).toBeDisabled();
+  await expect(pages.getByRole("button", { name: "Page 1", exact: true })).toHaveAttribute("aria-current", "page");
+  // The pages sit under the table, outside it.
+  await expect(table.getByRole("navigation")).toHaveCount(0);
+
+  // Page 2 holds the sixth month.
+  await pages.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(rows).toHaveCount(1);
+  expect(await periods()).toEqual(["June 2026"]);
+  await expect(summary).toHaveText("Showing 6–6 of 6 reports");
+  await expect(pages).toContainText("Page 2 of 2");
+  await expect(pages.getByRole("button", { name: "Page 2", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(pages.getByRole("button", { name: "Next", exact: true })).toBeDisabled();
+
+  // A title sorts every report, not only the page in view, and starts again at page one.
+  await sortBy("Reporting Period");
+  await expect(header("Reporting Period")).toHaveAttribute("aria-sort", "ascending");
+  await expect(pages.getByRole("button", { name: "Page 1", exact: true })).toHaveAttribute("aria-current", "page");
+  expect(await periods()).toEqual(["June 2026", "July 2026", "August 2026", "September 2026", "October 2026"]);
+
+  // Statuses sort in the filter's order (Pending, Submitted, Missing, Consolidated); one column at a time is marked.
+  await sortBy("Status");
+  await expect(header("Status")).toHaveAttribute("aria-sort", "ascending");
+  await expect(header("Reporting Period")).not.toHaveAttribute("aria-sort");
+  await expect.poll(statuses).toEqual(["Pending", "Submitted", "Submitted", "Missing", "Missing"]);
+  await sortBy("Status");
+  await expect(header("Status")).toHaveAttribute("aria-sort", "descending");
+  await expect.poll(statuses).toEqual(["Consolidated", "Missing", "Missing", "Submitted", "Submitted"]);
+
+  // Date Submitted starts newest first; the months not sent yet stay at the end.
+  await sortBy("Date Submitted");
+  await expect(header("Date Submitted")).toHaveAttribute("aria-sort", "descending");
+  await pages.getByRole("button", { name: "Page 2", exact: true }).click();
+  expect(await periods()).toEqual(["September 2026"]);
+  // A month not sent yet names nobody and has no date.
+  await expect(rows.first().locator("td").nth(4)).toHaveText("—");
+  await expect(rows.first().locator("td").nth(5)).toHaveText("—");
+
+  // Submitted by sorts by name, A to Z; reports naming nobody and months not sent stay at the end.
+  const submitters = () => rows.evaluateAll((nodes) => nodes.map((row) => row.children[4].textContent!.trim()));
+  await sortBy("Submitted by");
+  await expect(header("Submitted by")).toHaveAttribute("aria-sort", "ascending");
+  // The rows naming nobody keep their usual (newest month first) order among themselves.
+  await expect.poll(submitters).toEqual(["Ana ReyesFront desk officer", "Mark Bautista", "—", "—", "Not recorded"]);
+  await sortBy("Submitted by");
+  await expect(header("Submitted by")).toHaveAttribute("aria-sort", "descending");
+  expect((await submitters()).slice(0, 2)).toEqual(["Mark Bautista", "Ana ReyesFront desk officer"]);
+  await sortBy("Date Submitted");
+
+  // A new search starts again at page one, keeping the chosen order.
+  await page.locator(".report-history-search > button").click();
+  await page.getByRole("searchbox", { name: "Search reports" }).fill("2026");
+  await expect(summary).toHaveText("Showing 1–5 of 6 reports");
+  await expect(pages.getByRole("button", { name: "Page 1", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(header("Date Submitted")).toHaveAttribute("aria-sort", "descending");
+  await page.keyboard.press("Escape");
+
+  // A filter narrows every page's reports; what fits one page still shows its count.
+  await page.getByRole("combobox", { name: "Filter reports by status" }).click();
+  await page.getByRole("option", { name: "Missing", exact: true }).click();
+  await expect(rows).toHaveCount(2);
+  await expect(summary).toHaveText("Showing 2 reports");
+  await expect(pages).toContainText("Page 1 of 1");
+
+  // Reporting Period starts newest first again, and a row on a later page still opens its report.
+  await page.getByRole("combobox", { name: "Filter reports by status" }).click();
+  await page.getByRole("option", { name: "All Statuses", exact: true }).click();
+  await sortBy("Reporting Period");
+  await expect(header("Reporting Period")).toHaveAttribute("aria-sort", "descending");
+  await pages.getByRole("button", { name: "Page 2", exact: true }).click();
+  await expect(rows).toHaveCount(1);
+  await rows.filter({ hasText: "June 2026" }).click();
+  await expect(page.getByRole("dialog", { name: "Review Report Form", exact: true })).toBeVisible();
 });
 
 test("presents unified daily history and distinguishes observed zero from missing data", async ({ page }) => {

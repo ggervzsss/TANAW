@@ -53,8 +53,8 @@ const accounts = [
   account("newcomer", "2026-11-15T09:00:00+08:00", "Ana Cruz", "0917 555 0104"),
 ];
 
-function intake(enterpriseId: string, monthIndex: number, status: string, submittedAt: string, code: string) {
-  const enterprise = enterprises.find((item) => item.id === enterpriseId)!;
+function intake(enterpriseId: string, monthIndex: number, status: string, submittedAt: string, code: string, from: readonly (typeof enterprises)[number][] = enterprises) {
+  const enterprise = from.find((item) => item.id === enterpriseId)!;
   return {
     id: `${enterpriseId}-2026-${monthIndex + 1}`,
     enterpriseId,
@@ -74,10 +74,15 @@ function intake(enterpriseId: string, monthIndex: number, status: string, submit
 
 // The market sent every 2026 report except July; October is consolidated.
 const marketReports = [0, 1, 2, 3, 4, 5, 7, 8].map((index) => intake("market", index, "Consolidated", `2026-${String(index + 2).padStart(2, "0")}-03T09:00:00+08:00`, `RPT-2026-${String(index + 1).padStart(2, "0")}-001`));
+// The market's October report names who submitted it; the museum's was sent before TANAW recorded that.
 const reports = [
   ...marketReports,
-  intake("market", 9, "Consolidated", "2026-11-01T08:30:00+08:00", "RPT-2026-10-001"),
-  intake("museum", 9, "Pending Review", "2026-11-12T10:00:00+08:00", "RPT-2026-10-002"),
+  {
+    ...intake("market", 9, "Consolidated", "2026-11-01T08:30:00+08:00", "RPT-2026-10-001"),
+    submittedBy: { name: "Lorna Dizon", position: "Market administrator" },
+    submittedByAccount: { accountId: "account-market", email: "market@example.test" },
+  },
+  { ...intake("museum", 9, "Pending Review", "2026-11-12T10:00:00+08:00", "RPT-2026-10-002"), submittedBy: null, submittedByAccount: null },
 ];
 
 const logs = [
@@ -133,7 +138,35 @@ const mapEnterprises = [
   },
 ];
 
-async function openEnterpriseReports(page: Page, path = "/admin/reports", theme: PortalTheme = "light", heading = "Enterprise Reports") {
+// Twelve enterprises for paging: five missed the October report, seven sent it on different days in November.
+const pagedSent: readonly (readonly [id: string, name: string, novemberDay: number | null])[] = [
+  ["aplaya", "Aplaya Boardwalk", 5],
+  ["bayanan", "Bayanan Park", null],
+  ["calendola", "Calendola Plaza", 2],
+  ["cuyab", "Cuyab Museum", 9],
+  ["estrella", "Estrella Gardens", null],
+  ["fatima", "Fatima Grounds", 1],
+  ["gsis", "GSIS Market", 7],
+  ["landayan", "Landayan Shrine", null],
+  ["laram", "Laram Sports Center", 3],
+  ["magsaysay", "Magsaysay Hall", null],
+  ["narra", "Narra Lakeside", 8],
+  ["pacita", "Pacita Mall", null],
+];
+const pagedEnterprises = pagedSent.map(([id, name]) => ({ id, name, category: "Park", barangay: "Poblacion", complianceOwner: "Edwin Ramos" }));
+
+type ReportFixture = { enterprises: typeof enterprises; accounts: typeof accounts; reports: typeof reports };
+
+const pagedFixture: ReportFixture = {
+  enterprises: pagedEnterprises,
+  accounts: pagedEnterprises.map((enterprise, index) => account(enterprise.id, "2025-06-02T09:00:00+08:00", "Edwin Ramos", `0917 555 02${String(index).padStart(2, "0")}`)),
+  reports: pagedSent.flatMap(([id, , day], index) =>
+    day === null ? [] : [intake(id, 9, "Pending Review", `2026-11-${String(day).padStart(2, "0")}T09:00:00+08:00`, `RPT-2026-10-${String(index + 101)}`, pagedEnterprises)],
+  ),
+};
+
+async function openEnterpriseReports(page: Page, path = "/admin/reports", theme: PortalTheme = "light", heading = "Enterprise Reports", fixture: ReportFixture = { enterprises, accounts, reports }) {
+  const { enterprises, accounts, reports } = fixture;
   // After the October due date (Nov 10), before the November one (Dec 10).
   await page.clock.setFixedTime(new Date("2026-11-24T10:00:00+08:00"));
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -165,6 +198,12 @@ async function openEnterpriseReports(page: Page, path = "/admin/reports", theme:
 }
 
 const reportRows = (page: Page) => page.getByRole("list", { name: "Enterprise reports" }).getByRole("button");
+const listHeadings = (page: Page) => page.getByRole("group", { name: "Sort enterprise reports" });
+const listPages = (page: Page) => page.getByRole("navigation", { name: "Enterprise report pages" });
+/** The report page's "Submitted by" item: the term and what it says. */
+const submitterItem = (page: Page) => page.getByRole("main").locator("dl > div", { has: page.locator("dt", { hasText: /^Submitted by$/ }) });
+/** Rows or months whose text starts with each name, in this order. */
+const startingWith = (names: readonly string[]) => names.map((name) => new RegExp(`^${name}`));
 
 test("lists each enterprise's report for the reporting month, missing first, with working filters", async ({ page }) => {
   await openEnterpriseReports(page);
@@ -187,7 +226,13 @@ test("lists each enterprise's report for the reporting month, missing first, wit
   await expect(reportRows(page).nth(2)).toContainText("Poblacion · RPT-2026-10-001");
   await expect(reportRows(page).nth(2)).toContainText("Consolidated");
   await expect(reportRows(page).nth(2)).toContainText("Maria Santos");
-  await expect(page.getByText("Showing 3 of 3 enterprises", { exact: true })).toBeVisible();
+  // One page of five holds all three; the Submission heading says the list is in its order.
+  await expect(page.getByText("Showing 3 enterprises", { exact: true })).toBeVisible();
+  await expect(listPages(page)).toContainText("Page 1 of 1");
+  await expect(listHeadings(page).getByRole("button", { name: /^Submission/ })).toHaveAccessibleName(/^Submission ?, sorted ascending$/);
+  await expect(listHeadings(page).getByRole("button", { name: /^Enterprise/ })).toHaveAccessibleName("Enterprise");
+  // Wide screens sort from the headings, so the "Sort by" menu for stacked rows is not shown.
+  await expect(page.getByRole("combobox", { name: "Sort by" })).toBeHidden();
 
   await page.getByRole("combobox", { name: "Submission status" }).click();
   await page.getByRole("option", { name: "Missing" }).click();
@@ -244,6 +289,14 @@ test("opens an enterprise's report page with its history and report log, and goe
   await expect(detail.getByText("6/6", { exact: true })).toBeVisible();
   await expect(detail.getByText("Jan 2026")).toBeVisible();
   await expect(detail.getByText("October 2026 report")).toBeVisible();
+  // The person the market named for the report, their position, and the account it was sent from.
+  const submitter = submitterItem(page);
+  await expect(submitter).toBeVisible();
+  await expect(submitter.getByText("Lorna Dizon", { exact: true })).toBeVisible();
+  await expect(submitter.getByText("Market administrator", { exact: true })).toBeVisible();
+  await expect(submitter.getByText("Sent from the market@example.test account", { exact: true })).toBeVisible();
+  // The opened month's report log names them too.
+  await expect(detail.getByText("Submitted by Lorna Dizon, Market administrator · Sent from the market@example.test account")).toBeVisible();
   // The history shows the month it was opened on: no year buttons and no month dropdown.
   await expect(detail.getByRole("radiogroup", { name: "Year" })).toHaveCount(0);
   await expect(detail.getByRole("button", { name: /^Reporting month/ })).toHaveCount(0);
@@ -262,10 +315,33 @@ test("opens an enterprise's report page with its history and report log, and goe
   await expect(log.getByRole("listitem").nth(2)).toContainText("Report submitted");
   await expect(log.getByRole("listitem").nth(2)).toContainText("Nov 1, 8:30 AM");
 
-  // Six months show at first; the rest of the year is one click away.
-  await expect(detail.getByRole("button", { name: /^(January|February|March|April|May) 2026/ })).toHaveCount(0);
-  await detail.getByRole("button", { name: "Show all 11 months of 2026" }).click();
-  await expect(detail.getByRole("button", { name: /^January 2026/ })).toBeVisible();
+  // Five months show a page, newest first, with October open on the first page; the rest of the year is a page away.
+  const months = detail.getByRole("list", { name: "Report months of 2026" }).getByRole("button");
+  const monthHeadings = detail.getByRole("group", { name: "Sort report months" });
+  const historyPages = detail.getByRole("navigation", { name: "Report history pages" });
+  await expect(months).toHaveText(startingWith(["November 2026", "October 2026", "September 2026", "August 2026", "July 2026"]));
+  await expect(monthHeadings.getByRole("button", { name: /^Period/ })).toHaveAccessibleName(/^Period ?, sorted descending$/);
+  await expect(historyPages.getByRole("status")).toHaveText("Showing 1–5 of 11 months");
+  await expect(historyPages).toContainText("Page 1 of 3");
+  await historyPages.getByRole("button", { name: "Page 3", exact: true }).click();
+  await expect(months).toHaveText(startingWith(["January 2026"]));
+  await expect(historyPages.getByRole("status")).toHaveText("Showing 11–11 of 11 months");
+
+  // A heading sorts the whole year, not only the page shown, and starts again on the first page.
+  await monthHeadings.getByRole("button", { name: /^Period/ }).click();
+  await expect(monthHeadings.getByRole("button", { name: /^Period/ })).toHaveAccessibleName(/^Period ?, sorted ascending$/);
+  await expect(historyPages).toContainText("Page 1 of 3");
+  await expect(months).toHaveText(startingWith(["January 2026", "February 2026", "March 2026", "April 2026", "May 2026"]));
+  // Missing first, then Pending, then the months sent, newest first.
+  await monthHeadings.getByRole("button", { name: /^Submission/ }).click();
+  await expect(monthHeadings.getByRole("button", { name: /^Submission/ })).toHaveAccessibleName(/^Submission ?, sorted ascending$/);
+  await expect(monthHeadings.getByRole("button", { name: /^Period/ })).toHaveAccessibleName("Period");
+  await expect(months).toHaveText(startingWith(["July 2026", "November 2026", "October 2026", "September 2026", "August 2026"]));
+  // Back to newest first: a month heading starts there.
+  await monthHeadings.getByRole("button", { name: /^Period/ }).click();
+  await expect(monthHeadings.getByRole("button", { name: /^Period/ })).toHaveAccessibleName(/^Period ?, sorted descending$/);
+  await expect(months).toHaveText(startingWith(["November 2026", "October 2026", "September 2026", "August 2026", "July 2026"]));
+  await expect(october).toHaveAttribute("aria-expanded", "true");
 
   // Opening November closes October and shows its whole log. The status line and contact details stay
   // on the viewed month (October), and the page has no second scroll box for the months.
@@ -306,7 +382,136 @@ test("a link opens one enterprise's report page on the linked month, in dark mod
 
   await waitForStillPage(page);
   await page.screenshot({ path: testInfo.outputPath("enterprise-report-details-dark.png"), fullPage: true });
+
+  // A report sent before TANAW recorded its submitter says so, and borrows no other name.
+  await page.goto("/admin/reports?enterprise=museum&month=October&year=2026");
+  await expect(detail.getByText("Ben Tan")).toBeVisible();
+  await expect(submitterItem(page).getByText("Not recorded", { exact: true })).toBeVisible();
+  await expect(submitterItem(page)).not.toContainText("Ben Tan");
+  await expect(submitterItem(page)).not.toContainText("Sent from");
+  await expect(detail.getByText("Submitted by Not recorded", { exact: true })).toBeVisible();
+  // One that records it names the person, in dark mode too.
+  await page.goto("/admin/reports?enterprise=market&month=October&year=2026");
+  await expect(submitterItem(page)).toContainText("Lorna Dizon");
+  await waitForStillPage(page);
+  await page.screenshot({ path: testInfo.outputPath("enterprise-report-submitter-dark.png"), fullPage: true });
+  await page.goto("/admin/reports?enterprise=resort&month=December&year=2025");
   await page.getByRole("link", { name: "Back to Enterprise Reports" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Enterprise Reports" })).toBeVisible();
   await expect(page).toHaveURL(/month=December&year=2025/);
+
+  // A link to a month further back opens the history on the page that holds it (March to December 2025
+  // is ten months, newest first, so April is on page 2), with that month open.
+  await page.goto("/admin/reports?enterprise=resort&month=April&year=2025");
+  await expect(detail.getByText("April 2025 report", { exact: true })).toBeVisible();
+  const historyPages = detail.getByRole("navigation", { name: "Report history pages" });
+  await expect(historyPages).toContainText("Page 2 of 2");
+  await expect(historyPages.getByRole("status")).toHaveText("Showing 6–10 of 10 months");
+  await expect(detail.getByRole("list", { name: "Report months of 2025" }).getByRole("button")).toHaveText(startingWith(["July 2025", "June 2025", "May 2025", "April 2025", "March 2025"]));
+  await expect(detail.getByRole("button", { name: /^April 2025/ })).toHaveAttribute("aria-expanded", "true");
+  await expect(detail.getByRole("list", { name: "April 2025 report log" })).toBeVisible();
+});
+
+test("pages the list five enterprises at a time and sorts all of them by any column", async ({ page }) => {
+  await openEnterpriseReports(page, "/admin/reports", "light", "Enterprise Reports", pagedFixture);
+  const pager = listPages(page);
+  const headings = listHeadings(page);
+
+  // Missing reports first, then by name: the five that missed October fill the first page.
+  await expect(page.getByText("12 of 12 enterprises", { exact: true })).toBeVisible();
+  await expect(reportRows(page)).toHaveText(startingWith(["Bayanan Park", "Estrella Gardens", "Landayan Shrine", "Magsaysay Hall", "Pacita Mall"]));
+  await expect(pager.getByRole("status")).toHaveText("Showing 1–5 of 12 enterprises");
+  await expect(pager).toContainText("Page 1 of 3");
+  await expect(pager.getByRole("button", { name: "Page 1", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(pager.getByRole("button", { name: "Previous" })).toBeDisabled();
+  await expect(headings.getByRole("button", { name: /^Submission/ })).toHaveAccessibleName(/^Submission ?, sorted ascending$/);
+
+  await pager.getByRole("button", { name: "Page 2", exact: true }).click();
+  await expect(reportRows(page)).toHaveText(startingWith(["Aplaya Boardwalk", "Calendola Plaza", "Cuyab Museum", "Fatima Grounds", "GSIS Market"]));
+  await expect(pager.getByRole("status")).toHaveText("Showing 6–10 of 12 enterprises");
+  await expect(pager).toContainText("Page 2 of 3");
+  await pager.getByRole("button", { name: "Next" }).click();
+  await expect(reportRows(page)).toHaveText(startingWith(["Laram Sports Center", "Narra Lakeside"]));
+  await expect(pager.getByRole("status")).toHaveText("Showing 11–12 of 12 enterprises");
+  await expect(pager.getByRole("button", { name: "Next" })).toBeDisabled();
+
+  // A heading sorts all twelve, not only the page shown, and starts again on the first page. Sent on
+  // starts newest first; reports not sent stay last both ways.
+  await headings.getByRole("button", { name: /^Sent on/ }).click();
+  await expect(headings.getByRole("button", { name: /^Sent on/ })).toHaveAccessibleName(/^Sent on ?, sorted descending$/);
+  await expect(headings.getByRole("button", { name: /^Submission/ })).toHaveAccessibleName("Submission");
+  await expect(pager).toContainText("Page 1 of 3");
+  await expect(reportRows(page)).toHaveText(startingWith(["Cuyab Museum", "Narra Lakeside", "GSIS Market", "Aplaya Boardwalk", "Laram Sports Center"]));
+  await headings.getByRole("button", { name: /^Sent on/ }).click();
+  await expect(headings.getByRole("button", { name: /^Sent on/ })).toHaveAccessibleName(/^Sent on ?, sorted ascending$/);
+  await expect(reportRows(page)).toHaveText(startingWith(["Fatima Grounds", "Calendola Plaza", "Laram Sports Center", "Aplaya Boardwalk", "GSIS Market"]));
+  await pager.getByRole("button", { name: "Page 3", exact: true }).click();
+  await expect(reportRows(page)).toHaveText(startingWith(["Magsaysay Hall", "Pacita Mall"]));
+
+  await headings.getByRole("button", { name: /^Enterprise/ }).click();
+  await expect(headings.getByRole("button", { name: /^Enterprise/ })).toHaveAccessibleName(/^Enterprise ?, sorted ascending$/);
+  await expect(pager).toContainText("Page 1 of 3");
+  await expect(reportRows(page)).toHaveText(startingWith(["Aplaya Boardwalk", "Bayanan Park", "Calendola Plaza", "Cuyab Museum", "Estrella Gardens"]));
+  await headings.getByRole("button", { name: /^Enterprise/ }).click();
+  await expect(headings.getByRole("button", { name: /^Enterprise/ })).toHaveAccessibleName(/^Enterprise ?, sorted descending$/);
+  await expect(reportRows(page)).toHaveText(startingWith(["Pacita Mall", "Narra Lakeside", "Magsaysay Hall", "Laram Sports Center", "Landayan Shrine"]));
+
+  // A filter or a search starts again on the first page and keeps the order.
+  await pager.getByRole("button", { name: "Page 2", exact: true }).click();
+  await page.getByRole("combobox", { name: "Submission status" }).click();
+  await page.getByRole("option", { name: "Submitted" }).click();
+  await expect(page.getByText("7 of 12 enterprises", { exact: true })).toBeVisible();
+  await expect(pager.getByRole("status")).toHaveText("Showing 1–5 of 7 enterprises");
+  await expect(pager).toContainText("Page 1 of 2");
+  await expect(reportRows(page)).toHaveText(startingWith(["Narra Lakeside", "Laram Sports Center", "GSIS Market", "Fatima Grounds", "Cuyab Museum"]));
+  await pager.getByRole("button", { name: "Page 2", exact: true }).click();
+  await expect(reportRows(page)).toHaveText(startingWith(["Calendola Plaza", "Aplaya Boardwalk"]));
+  await page.getByRole("searchbox", { name: "Search reports" }).fill("Plaza");
+  await expect(pager.getByRole("status")).toHaveText("Showing 1 enterprise");
+  await expect(pager).toContainText("Page 1 of 1");
+  await page.getByRole("searchbox", { name: "Search reports" }).fill("");
+  await page.getByRole("combobox", { name: "Submission status" }).click();
+  await page.getByRole("option", { name: "All statuses" }).click();
+  await expect(pager.getByRole("status")).toHaveText("Showing 1–5 of 12 enterprises");
+
+  // Back from an enterprise's page, the list keeps its order and page, with focus on the row it was opened from.
+  await pager.getByRole("button", { name: "Page 2", exact: true }).click();
+  const fatima = reportRows(page).filter({ hasText: "Fatima Grounds" });
+  await fatima.click();
+  await expect(page.getByRole("heading", { level: 1, name: "Fatima Grounds" })).toBeVisible();
+  await page.getByRole("link", { name: "Back to Enterprise Reports" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Enterprise Reports" })).toBeVisible();
+  await expect(pager).toContainText("Page 2 of 3");
+  await expect(fatima).toBeFocused();
+  await expect(headings.getByRole("button", { name: /^Enterprise/ })).toHaveAccessibleName(/^Enterprise ?, sorted descending$/);
+});
+
+test("back from an enterprise opened by a link, the list shows the page that holds its row", async ({ page }) => {
+  await openEnterpriseReports(page, "/admin/reports?enterprise=narra&month=October&year=2026", "light", "Narra Lakeside", pagedFixture);
+
+  await page.getByRole("link", { name: "Back to Enterprise Reports" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Enterprise Reports" })).toBeVisible();
+  await expect(listPages(page)).toContainText("Page 3 of 3");
+  await expect(reportRows(page)).toHaveText(startingWith(["Laram Sports Center", "Narra Lakeside"]));
+  await expect(reportRows(page).filter({ hasText: "Narra Lakeside" })).toBeFocused();
+});
+
+test("on tablets the stacked list sorts from Sort by in place of the headings", async ({ page }) => {
+  await openEnterpriseReports(page, "/admin/reports", "light", "Enterprise Reports", pagedFixture);
+  // Below 60rem each row stacks and the column headings hide.
+  await page.setViewportSize({ width: 820, height: 1000 });
+  await expect(listHeadings(page)).toBeHidden();
+  const sortBy = page.getByRole("combobox", { name: "Sort by" });
+  await expect(sortBy).toContainText("Submission");
+
+  await listPages(page).getByRole("button", { name: "Page 2", exact: true }).click();
+  await sortBy.click();
+  await page.getByRole("option", { name: "Sent on" }).click();
+  await expect(sortBy).toContainText("Sent on");
+  await expect(listPages(page)).toContainText("Page 1 of 3");
+  await expect(reportRows(page)).toHaveText(startingWith(["Cuyab Museum", "Narra Lakeside", "GSIS Market", "Aplaya Boardwalk", "Laram Sports Center"]));
+
+  await page.getByRole("button", { name: "Sent on, descending. Reverse the order" }).click();
+  await expect(page.getByRole("button", { name: "Sent on, ascending. Reverse the order" })).toBeVisible();
+  await expect(reportRows(page)).toHaveText(startingWith(["Fatima Grounds", "Calendola Plaza", "Laram Sports Center", "Aplaya Boardwalk", "GSIS Market"]));
 });

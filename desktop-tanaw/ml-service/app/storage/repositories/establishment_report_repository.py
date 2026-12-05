@@ -91,6 +91,8 @@ class EstablishmentReportRepository:
         *,
         request_id: str | None = None,
         expected_snapshot_version: str | None = None,
+        submitted_by_name: str | None = None,
+        submitted_by_position: str | None = None,
         now: datetime | None = None,
     ) -> dict[str, Any]:
         now = now or datetime.now(UTC)
@@ -110,6 +112,8 @@ class EstablishmentReportRepository:
                     "payload": supplied,
                     "metrics": metrics,
                     "expected_snapshot_version": expected_snapshot_version,
+                    "submitted_by_name": submitted_by_name,
+                    "submitted_by_position": submitted_by_position,
                 },
                 sort_keys=True,
                 separators=(",", ":"),
@@ -201,8 +205,9 @@ class EstablishmentReportRepository:
             db.execute(
                 """insert into report_submissions (
                     report_id,submission_id,period,submitted_at,entries,exits,
-                    peak_occupancy,unique_count,notes,payload_json,sync_status)
-                    values (?,?,?,?,?,?,?,?,?,?,'pending_cloud_sync')""",
+                    peak_occupancy,unique_count,notes,submitted_by_name,
+                    submitted_by_position,payload_json,sync_status)
+                    values (?,?,?,?,?,?,?,?,?,?,?,?,'pending_cloud_sync')""",
                 (
                     report_id,
                     request_id,
@@ -213,6 +218,8 @@ class EstablishmentReportRepository:
                     authoritative["peak_occupancy"],
                     authoritative["unique_count"],
                     notes,
+                    submitted_by_name,
+                    submitted_by_position,
                     json.dumps(supplied, sort_keys=True),
                 ),
             )
@@ -236,6 +243,8 @@ class EstablishmentReportRepository:
                 "submission_id": request_id,
                 "period": period,
                 "submitted_at": submitted_at,
+                "submitted_by_name": submitted_by_name,
+                "submitted_by_position": submitted_by_position,
                 "sync_status": "pending_cloud_sync",
                 "payload": supplied,
                 "counting": snapshot,

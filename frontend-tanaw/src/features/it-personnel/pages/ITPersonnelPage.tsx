@@ -1,33 +1,51 @@
 import { Plus } from "lucide-react";
 import { AnimatePresence } from "motion/react";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { PageMotion } from "@/shared/components/ui";
 import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
-import { Alert, Button, PortalPageHeader, SearchField, Select } from "@/shared/ui-kit";
+import { Alert, Button, Pagination, PortalPageHeader, SearchField, Select, TableSortControl, pageSummary } from "@/shared/ui-kit";
 import { DeactivateDialog } from "../components/DeactivateDialog";
-import { EmailChangeCallouts } from "../components/EmailChangeCallouts";
+import { EmailChangeApprovals } from "../components/EmailChangeApprovals";
 import { PersonnelDialog } from "../components/PersonnelDialog";
 import { PersonnelTable, type PersonnelRow } from "../components/PersonnelTable";
 import { usePersonnelPage } from "../hooks/usePersonnelPage";
-import { PERSONNEL_ROLE_FILTERS, describeAccess, describeLastSignIn, lockedRoleReason, parsePersonnelRoleFilter, personnelActions, personnelTag, roleLabelOf } from "../model";
+import {
+  PERSONNEL_DEFAULT_ORDER_LABEL,
+  PERSONNEL_ROLE_FILTERS,
+  PERSONNEL_SORT_COLUMNS,
+  PERSONNEL_SORT_FIRST,
+  describeAccess,
+  describeLastSignIn,
+  lockedRoleReason,
+  parsePersonnelRoleFilter,
+  personnelActions,
+  personnelTag,
+  roleLabelOf,
+} from "../model";
 
 const filterLabel = "mb-2 block text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-secondary)";
 
 export function ITPersonnelPage() {
   const page = usePersonnelPage();
   const { dateFormat, timeFormat } = useSystemDisplayPreferences();
+  const formats = useMemo(() => ({ dateFormat, timeFormat }), [dateFormat, timeFormat]);
+  const registerRef = useRef<HTMLButtonElement | null>(null);
 
+  // Only the page shown is described; the order and the page come from usePersonnelPage.
+  const pageAccounts = page.current.rows;
+  const callouts = page.callouts;
   const rows = useMemo<PersonnelRow[]>(
     () =>
-      page.rows.map((account) => ({
+      pageAccounts.map((account) => ({
         account,
         role: roleLabelOf(account.role),
         tag: personnelTag(account, page.viewerId),
-        access: describeAccess(account, { dateFormat, timeFormat }),
-        lastSignIn: describeLastSignIn(account, { dateFormat, timeFormat }),
+        access: describeAccess(account, formats),
+        lastSignIn: describeLastSignIn(account, formats),
         actions: personnelActions(account, page.accounts, page.viewerId),
+        emailChangePending: callouts.some((callout) => callout.accountId === account.id),
       })),
-    [page.rows, page.accounts, page.viewerId, dateFormat, timeFormat],
+    [pageAccounts, page.accounts, page.viewerId, formats, callouts],
   );
 
   // Each Role option shows how many people it holds once the list has loaded.
@@ -49,15 +67,30 @@ export function ITPersonnelPage() {
         title="LGU Personnel"
         description="The Admin, Staff and IT accounts of the LGU. Register people, change their role, and turn access off when they leave."
         actions={
-          <Button size="lg" leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={page.openInvite}>
-            Register personnel
-          </Button>
+          <>
+            {/* Sign-in email changes waiting on IT sit here rather than in a banner over the list. */}
+            <EmailChangeApprovals
+              callouts={page.callouts}
+              open={page.approvalsOpen}
+              focusAccountId={page.approvalsFocusId}
+              resolvingAccountId={page.resolvingAccountId}
+              formats={formats}
+              onOpen={() => page.openApprovals()}
+              onClose={page.closeApprovals}
+              onResolve={page.resolveEmailChange}
+              fallbackFocus={registerRef}
+            />
+            <Button ref={registerRef} size="lg" leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={page.openInvite}>
+              Register personnel
+            </Button>
+          </>
         }
       />
 
-      <EmailChangeCallouts callouts={page.callouts} resolvingAccountId={page.resolvingAccountId} onResolve={page.resolveEmailChange} />
-
-      {/* Search, Role and the deactivated checkbox share one row; tablets wrap it, phones stack it full width. */}
+      {/*
+       * Search, Role and the deactivated checkbox share one row; tablets wrap it, phones stack it full width.
+       * Below 1024px the records stack without column headers, so Sort by joins the row there.
+       */}
       <div className="mt-6 flex flex-wrap items-end gap-x-4 gap-y-4">
         <div className="min-w-0 flex-[1_1_20rem] max-sm:basis-full sm:max-w-96">
           <label htmlFor="personnel-search" className={filterLabel}>
@@ -75,6 +108,15 @@ export function ITPersonnelPage() {
           <input type="checkbox" checked={page.showDeactivated} onChange={(event) => page.setShowDeactivated(event.target.checked)} className="it-personnel__check" />
           Show deactivated accounts
         </label>
+        <TableSortControl
+          columns={PERSONNEL_SORT_COLUMNS}
+          sort={page.sort}
+          onChange={page.setSort}
+          firstDirections={PERSONNEL_SORT_FIRST}
+          defaultLabel={PERSONNEL_DEFAULT_ORDER_LABEL}
+          onReset={() => page.setSort(null)}
+          className="w-64 min-w-0 max-sm:w-full lg:hidden"
+        />
       </div>
 
       {page.isError ? (
@@ -91,18 +133,32 @@ export function ITPersonnelPage() {
           Check the connection, then try again.
         </Alert>
       ) : (
-        <PersonnelTable
-          rows={rows}
-          isLoading={page.isLoading}
-          emptyText={emptyText}
-          onEdit={page.openEdit}
-          onResend={page.resend}
-          onDeactivate={page.askDeactivate}
-          onActivate={page.activate}
-          pendingAccountId={page.pendingAccountId}
-        />
+        <>
+          <PersonnelTable
+            rows={rows}
+            isLoading={page.isLoading}
+            emptyText={emptyText}
+            sort={page.sort}
+            onSort={page.sortBy}
+            onEdit={page.openEdit}
+            onReviewEmailChange={(account) => page.openApprovals(account.id)}
+            onResend={page.resend}
+            onDeactivate={page.askDeactivate}
+            onActivate={page.activate}
+            pendingAccountId={page.pendingAccountId}
+          />
+          {!page.isLoading && page.current.total > 0 && (
+            <Pagination
+              page={page.current.page}
+              pageCount={page.current.pageCount}
+              onChange={page.setPage}
+              summary={pageSummary(page.current, ["person", "people"])}
+              ariaLabel="Personnel pages"
+            />
+          )}
+        </>
       )}
-      <p className="mt-4 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">
+      <p className="mt-3 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">
         TANAW always keeps at least one active IT account, and nobody can change the first IT account’s role or turn it off.
       </p>
 

@@ -73,6 +73,8 @@ def record_local_report_submission(
                 metrics=payload.metrics.model_dump() if payload.metrics else None,
                 request_id=str(payload.request_id) if payload.request_id else None,
                 expected_snapshot_version=payload.expected_snapshot_version,
+                submitted_by_name=payload.submitted_by_name,
+                submitted_by_position=payload.submitted_by_position,
             )
         )
     except ValueError as exc:

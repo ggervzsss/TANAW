@@ -26,9 +26,24 @@
   color: var(--reports-text);
 }
 
-/* ---- Page heading and tabs */
+/*
+ * ---- Page heading and tabs. One header row: the title and its description on the left, a thin
+ * upright hairline, then the two views beside them, centred on the title block. The hairline under
+ * the whole header separates it from the view below. When the row runs out of room the views move
+ * under the title and the upright hairline goes, so nothing wraps halfway.
+ */
 .tanaw-reports-workspace .reports-heading {
-  padding: 0 var(--reports-inline);
+  container: reports-heading / inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 0;
+  margin: 0 var(--reports-inline);
+  padding: 0 0 1rem;
+  border-bottom: 1px solid var(--reports-border);
+}
+.tanaw-reports-workspace .reports-title {
+  min-width: 0;
 }
 .tanaw-reports-workspace .reports-heading h1 {
   margin: 0;
@@ -44,17 +59,25 @@
   color: var(--reports-muted);
 }
 /*
- * The two views sit side by side, each as wide as its label, on the row's hairline. The chosen one
- * takes the soft green tint chosen rows have across the app; the other is quiet ink that tints on
- * hover. Icons sit a touch closer to the left edge than the label to the right, so each reads as
- * centred.
+ * The two views sit side by side, each as wide as its label. The chosen one takes the soft green
+ * tint chosen rows have across the app; the other is quiet ink that tints on hover. Icons sit a
+ * touch closer to the left edge than the label to the right, so each reads as centred.
  */
 .reports-tabs {
   display: flex;
   gap: 0.375rem;
-  margin: 1.25rem var(--reports-inline) 0;
-  padding-bottom: 0.625rem;
-  border-bottom: 1px solid var(--reports-border);
+  margin-left: 1.5rem;
+  padding-left: 1.5rem;
+  /* A step firmer than the section hairlines, so it still reads on the green wash at the top of the page. */
+  border-left: 1px solid var(--tanaw-border);
+}
+@container reports-heading (width < 60rem) {
+  .reports-tabs {
+    flex-basis: 100%;
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
+  }
 }
 .reports-tabs > button {
   display: inline-flex;
@@ -114,7 +137,10 @@
   }
 }
 
-/* ---- Create Reports: open sheet, no card chrome */
+/*
+ * ---- Create Reports: open sheet, no card chrome. Sections keep 16px of air above and below their
+ * hairlines, so the report details, Visitor Details, Next Steps and the notes field fit one window.
+ */
 .report-create-card {
   margin: 0 var(--reports-inline);
   border: 0;
@@ -127,7 +153,7 @@
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   align-items: center;
   gap: 2rem;
-  padding: 1.25rem 0;
+  padding: 1rem 0;
 }
 .report-information-left > header h2 {
   margin: 0;
@@ -187,7 +213,8 @@
 }
 .report-system-count {
   position: relative;
-  min-height: 8.25rem;
+  /* No taller than the report details beside it, so the count adds no height to the row. */
+  min-height: 7.75rem;
   display: grid;
   grid-template-columns: 60% 40%;
   align-items: center;
@@ -270,7 +297,7 @@
   display: grid;
   grid-template-columns: minmax(0, 2.28fr) minmax(0, 1fr);
   column-gap: 2rem;
-  padding: 1.125rem 0 0;
+  padding: 1rem 0 0;
   border-top: 1px solid var(--reports-border);
 }
 .report-visitor-card,
@@ -1066,6 +1093,34 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+/*
+ * Who the sent report names as responsible, on the same line as the confirmation. It gives way first:
+ * a long name ends in an ellipsis (the full text is its title) rather than adding a line, so sending a
+ * report never moves the panel or the buttons under it.
+ */
+.report-status-line-submitter {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+:is(.report-status-line-submitter, .var1-viewer-submitter) strong {
+  font-weight: 600;
+  color: var(--tanaw-text);
+}
+:is(.report-status-line-submitter, .var1-viewer-submitter) > span,
+:is(.report-status-line-submitter, .var1-viewer-submitter)[data-empty] > span {
+  color: var(--tanaw-text-muted);
+}
+.var1-viewer-submitter {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: var(--tanaw-fs-caption);
+  line-height: 1.125rem;
+  color: var(--tanaw-text-secondary);
+  overflow-wrap: anywhere;
+}
 .report-review-pill {
   display: inline-flex;
   align-items: center;
@@ -1353,6 +1408,106 @@
 .report-submit-issue {
   margin-top: 1rem;
 }
+/* Who is responsible for the report: typed before it can be sent, under a hairline like the notes. */
+.report-submit-signer {
+  min-width: 0;
+  margin: 1.25rem 0 0;
+  padding: 1.25rem 0 0;
+  border: 0;
+  border-top: 1px solid var(--tanaw-border-soft);
+}
+.report-submit-signer legend {
+  float: left;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  font-size: var(--tanaw-fs-body);
+  line-height: 1.375rem;
+  font-weight: 650;
+  color: var(--tanaw-text);
+}
+.report-submit-signer legend > svg {
+  flex: none;
+  color: var(--tanaw-accent-ink);
+}
+.report-submit-signer-fields {
+  clear: both;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 0.75rem 1rem;
+}
+@media (width < 36rem) {
+  .report-submit-signer-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.report-submit-signer-field {
+  display: grid;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.report-submit-signer-field label {
+  font-size: var(--tanaw-fs-meta);
+  line-height: 1.125rem;
+  font-weight: 600;
+  color: var(--tanaw-label);
+}
+.report-submit-signer-field label > span {
+  color: var(--tanaw-error);
+}
+.report-submit-signer-field input {
+  width: 100%;
+  min-width: 0;
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--tanaw-control-border);
+  border-radius: var(--radius-tanaw-md);
+  background: var(--tanaw-control-bg);
+  color: var(--tanaw-text);
+  font: inherit;
+  font-size: var(--tanaw-fs-control);
+  transition:
+    border-color var(--tanaw-duration-base) var(--ease-tanaw-out),
+    box-shadow var(--tanaw-duration-base) var(--ease-tanaw-out);
+}
+.report-submit-signer-field input::placeholder {
+  color: var(--tanaw-text-muted);
+  opacity: 1;
+}
+@media (hover: hover) {
+  .report-submit-signer-field input:not(:disabled):hover {
+    border-color: var(--tanaw-control-border-hover);
+  }
+}
+.report-submit-signer-field input:focus-visible {
+  border-color: var(--tanaw-accent-ink);
+  outline: 2px solid var(--tanaw-focus-ring);
+  outline-offset: 1px;
+}
+.report-submit-signer-field input[aria-invalid="true"] {
+  border-color: var(--tanaw-error);
+}
+.report-submit-signer-field input:disabled {
+  background: var(--tanaw-control-disabled);
+  color: var(--tanaw-interactive-disabled-text);
+  cursor: not-allowed;
+}
+.report-submit-signer-note,
+.report-submit-signer-suggestion {
+  margin: 0.5rem 0 0;
+  font-size: var(--tanaw-fs-meta);
+  line-height: 1.25rem;
+  color: var(--tanaw-text-muted);
+}
+.report-submit-signer-note[data-tone="error"] {
+  color: var(--tanaw-error);
+}
+.report-submit-signer-suggestion .reports-text-button {
+  font-size: inherit;
+}
 @media (prefers-reduced-motion: reduce) {
   .report-submit-origin-bar::after {
     animation: none;
@@ -1378,7 +1533,7 @@
   grid-template-columns: repeat(auto-fit, minmax(17.5rem, 1fr));
   align-items: start;
   gap: 1.25rem 2.5rem;
-  margin-top: 1.25rem;
+  margin-top: 1rem;
   font-size: var(--text-sm);
   line-height: 1.25rem;
   color: var(--reports-muted);
@@ -1458,7 +1613,8 @@
 .tanaw-reports-workspace .report-ledger {
   position: relative;
   margin: 0 var(--reports-inline);
-  padding: 1.125rem 0 0;
+  /* The same 16px under the header's hairline as Create Reports, so switching views moves nothing. */
+  padding: 1rem 0 0;
   border: 0;
   border-radius: var(--radius-tanaw-lg);
   background: transparent;
@@ -1524,7 +1680,7 @@
 }
 .report-history-search {
   position: absolute;
-  top: 1.125rem;
+  top: 1rem;
   right: 0;
   z-index: 20;
 }
@@ -1589,10 +1745,13 @@
   border: 0;
   border-radius: 0;
   overflow: auto;
+  /* A sideways swipe at the table's edge stays with the table instead of moving the page. */
+  overscroll-behavior-x: contain;
   container: report-history / inline-size;
 }
 .tanaw-reports-workspace .report-ledger table {
-  min-width: 36rem;
+  /* Wide enough for each title and its sort arrow; a narrower window scrolls the table sideways. */
+  min-width: 52rem;
   width: 100%;
   table-layout: fixed;
   border-collapse: separate;
@@ -1622,6 +1781,22 @@
   color: var(--tanaw-label);
   white-space: nowrap;
 }
+/* A sortable title is a button in its header; it sits on the same line as the plain Time title. */
+.report-ledger th > button {
+  vertical-align: middle;
+}
+/*
+ * When the columns narrow, a sortable title gives up the balancing space before it and may take two
+ * lines, so its arrow always fits beside it instead of running into the next column.
+ */
+@container report-history (width < 96rem) {
+  .report-ledger th {
+    white-space: normal;
+  }
+  .report-ledger th > button > [data-sort-spacer] {
+    display: none;
+  }
+}
 .report-ledger th,
 .report-ledger td {
   padding: 0.625rem 0.875rem;
@@ -1631,25 +1806,52 @@
   height: 3.75rem;
   cursor: pointer;
 }
-/* Column shares: Report ID, Reporting Period, Visitor Counted, Status, Date Submitted, Time, open. */
+/*
+ * Column shares: Report ID, Reporting Period, Visitor Counted, Status, Submitted by, Date
+ * Submitted, Time, open. Submitted by gets the most room, for a full name; the longest titles keep
+ * room for their sort arrows.
+ */
 .report-ledger thead th:nth-child(1) {
-  width: 17%;
+  width: 14%;
 }
 .report-ledger thead th:nth-child(2) {
-  width: 18%;
+  width: 15%;
 }
 .report-ledger thead th:nth-child(3),
+.report-ledger thead th:nth-child(4) {
+  width: 14%;
+}
 .report-ledger thead th:nth-child(5) {
   width: 16%;
 }
-.report-ledger thead th:nth-child(4) {
-  width: 17%;
-}
 .report-ledger thead th:nth-child(6) {
-  width: 11%;
+  width: 14.5%;
 }
 .report-ledger thead th:nth-child(7) {
-  width: 5%;
+  width: 8.5%;
+}
+.report-ledger thead th:nth-child(8) {
+  width: 4%;
+}
+/* Submitted by: the name, and the position muted under it; a long one ends in an ellipsis. */
+.report-history-submitter {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25rem;
+}
+.report-history-submitter > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.report-history-submitter > span:first-child {
+  color: var(--reports-text);
+}
+.report-history-submitter > span + span,
+.report-history-submitter[data-empty] > span:first-child {
+  font-size: var(--tanaw-fs-caption);
+  line-height: 1.125rem;
+  color: var(--reports-muted);
 }
 /* The time moves under the date when the Time column folds away. */
 .report-history-time-inline {
@@ -1660,29 +1862,29 @@
  * Submitted, the other columns share the room, and headers may take two lines.
  */
 @container report-history (width < 60rem) {
-  .report-ledger :is(th, td):nth-child(6) {
+  .report-ledger :is(th, td):nth-child(7) {
     display: none;
   }
   .report-ledger thead th:nth-child(1) {
-    width: 22%;
-  }
-  .report-ledger thead th:nth-child(2) {
     width: 19%;
   }
-  .report-ledger thead th:nth-child(3) {
+  .report-ledger thead th:nth-child(2) {
     width: 15%;
   }
+  .report-ledger thead th:nth-child(3) {
+    width: 12%;
+  }
   .report-ledger thead th:nth-child(4) {
-    width: 20%;
+    width: 16%;
   }
   .report-ledger thead th:nth-child(5) {
-    width: 18%;
+    width: 17%;
   }
-  .report-ledger thead th:nth-child(7) {
+  .report-ledger thead th:nth-child(6) {
+    width: 15%;
+  }
+  .report-ledger thead th:nth-child(8) {
     width: 6%;
-  }
-  .report-ledger th {
-    white-space: normal;
   }
   .report-ledger th,
   .report-ledger td {

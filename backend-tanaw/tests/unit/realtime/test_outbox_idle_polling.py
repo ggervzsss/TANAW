@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 import pytest
 
 from app.core.config import get_settings
-from app.db.commit_signal import notify_commit
+from app.db.commit_signal import CommitSubscription, notify_commit
 from app.features.realtime import runtime as realtime_runtime
 
 
@@ -60,14 +60,27 @@ async def check_number(outbox: FakeOutbox, number: int, timeout: float = 2.0) ->
 
 @pytest.mark.asyncio
 async def test_idle_worker_backs_off_to_the_cap(monkeypatch: pytest.MonkeyPatch) -> None:
+    # The delays the worker asks for, not the gaps a busy machine happens to measure: Windows
+    # timers tick about every 15.6 ms, so measured gaps of 20-80 ms drift past any tight tolerance.
+    requested: list[float] = []
+    wait_for_wake = realtime_runtime.wait_for_wake
+
+    async def recording_wait(
+        wake: CommitSubscription, stop_event: asyncio.Event, timeout: float
+    ) -> None:
+        requested.append(timeout)
+        await wait_for_wake(wake, stop_event, timeout)
+
+    monkeypatch.setattr(realtime_runtime, "wait_for_wake", recording_wait)
     async with outbox_loop(monkeypatch, initial=0.02, maximum=0.16) as (outbox, _, _):
         await asyncio.sleep(0.75)
 
-    gaps = outbox.gaps()
-    # A fixed 0.02 s poll would have checked about 37 times in this window.
+    # A fixed 0.02 s poll would have checked about 37 times in this window; a slow machine only
+    # checks less often.
     assert len(outbox.checks) <= 9
-    assert gaps[:3] == pytest.approx([0.02, 0.04, 0.08], abs=0.015)
-    assert all(gap == pytest.approx(0.16, abs=0.03) for gap in gaps[4:])
+    assert len(requested) >= 5
+    assert requested[:4] == pytest.approx([0.02, 0.04, 0.08, 0.16])
+    assert all(delay == pytest.approx(0.16) for delay in requested[4:])
 
 
 @pytest.mark.asyncio

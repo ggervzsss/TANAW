@@ -1,5 +1,6 @@
 import { formatShortDate, reportDueDate, reportSentAt, reviewStatus, submissionNote, submissionStatus, type ReviewStatus, type SubmissionStatus } from "@/features/reports/model/reportStatuses";
 import type { AccountSummary, FinalReport, IntakeReport, MapEnterprise, ReportEnterprise, SystemLog } from "@/shared/types";
+import { DEFAULT_PAGE_SIZE, type SortAccessors, type SortDirection, type TableSort } from "@/shared/ui-kit";
 import { getReportDueDay } from "@/shared/utils/reportDueDay";
 
 import { addMonths, minMonth, monthFromKeyId, monthKeyId, monthName, monthOfDate, monthOrdinal, parseTimestamp, periodLabel, reportMonthOf, type MonthKey } from "./reportMonths";
@@ -46,7 +47,11 @@ export type ReportRowFilters = { query: string; enterpriseId: string; submission
 export const REVIEW_LOG_ACTIONS = new Set(["Report Ready to Consolidate", "Report Consolidated"]);
 export const SUBMIT_LOG_ACTION = "Submit Enterprise Report";
 
-const SUBMISSION_ORDER: Record<SubmissionStatus, number> = { Missing: 0, Pending: 1, Submitted: 2 };
+/** Submission statuses in the order the list reads them: late reports first, then those still due, then those sent. */
+export const SUBMISSION_ORDER: Record<SubmissionStatus, number> = { Missing: 0, Pending: 1, Submitted: 2 };
+
+/** Staff review statuses in the order a report moves through review. */
+export const REVIEW_ORDER: Record<ReviewStatus, number> = { Waiting: 0, Reviewing: 1, Accepted: 2, Consolidated: 3 };
 
 /** Cameras monitoring out of all set up: "6/6", "4/6", "0/2"; "None set up", or null without a camera summary. */
 export function cameraSummary(enterprise: Pick<MapEnterprise, "cameraMonitoring"> | undefined) {
@@ -210,6 +215,43 @@ export function filterReportRows(rows: readonly EnterpriseReportRow[], filters: 
   });
 }
 
+export type ReportSortKey = "enterprise" | "sent" | "submission" | "review" | "reviewer";
+
+/**
+ * How each column of the report list sorts. Statuses sort in the order the product uses, not A to Z;
+ * a report not sent yet and a report nobody has reviewed always go last.
+ */
+export const REPORT_SORT_ACCESSORS: SortAccessors<EnterpriseReportRow, ReportSortKey> = {
+  enterprise: (row) => row.enterprise.name,
+  sent: (row) => row.entry.sentAt,
+  submission: (row) => SUBMISSION_ORDER[row.entry.submission],
+  review: (row) => REVIEW_ORDER[row.entry.review],
+  reviewer: (row) => row.entry.reviewedBy,
+};
+
+/** The sortable columns with their header text, in list order (the chevron column does not sort). */
+export const REPORT_SORT_COLUMNS = [
+  ["enterprise", "Enterprise"],
+  ["sent", "Sent on"],
+  ["submission", "Submission"],
+  ["review", "Staff review"],
+  ["reviewer", "Reviewed by"],
+] as const satisfies readonly (readonly [ReportSortKey, string])[];
+
+/** Dates start newest first; names and statuses start from the top of their order. */
+export const REPORT_SORT_FIRST: Partial<Record<ReportSortKey, SortDirection>> = { sent: "descending" };
+
+/**
+ * The list opens in the order buildReportRows gives it: by submission, Missing first. A month in which
+ * everyone has sent stays in arrival order, since every row then ties on submission and keeps its place.
+ */
+export const REPORT_DEFAULT_SORT: TableSort<ReportSortKey> = { key: "submission", direction: "ascending" };
+
+/** The 1-based page that holds the row at `index`; the first page when the row is not listed. */
+export function pageHolding(index: number, pageSize = DEFAULT_PAGE_SIZE) {
+  return index < 0 ? 1 : Math.floor(index / Math.max(1, pageSize)) + 1;
+}
+
 /** The years the enterprise has been registered, newest first. */
 export function historyYears(profile: Pick<EnterpriseReportProfile, "firstMonth">, today: Date) {
   const last = today.getFullYear();
@@ -260,13 +302,27 @@ export function missingNote(summary: YearSummary) {
     .join(", ");
 }
 
-/** The months shown before "Show all": six, or all when the opened month is further back. */
-export const HISTORY_PREVIEW_MONTHS = 6;
+export type HistorySortKey = "period" | "reportCode" | "sent" | "submission" | "review" | "reviewer";
 
-export function needsAllMonths(months: readonly MonthKey[], focus: MonthKey | null) {
-  if (!focus) return false;
-  const position = months.findIndex((month) => month.year === focus.year && month.monthIndex === focus.monthIndex);
-  return position >= HISTORY_PREVIEW_MONTHS;
+/** How each column of the report history sorts. A month with no report, no send date or no reviewer goes last. */
+export const HISTORY_SORT_ACCESSORS: SortAccessors<ReportMonthEntry, HistorySortKey> = {
+  period: (entry) => monthOrdinal(entry.month),
+  reportCode: (entry) => entry.reportCode,
+  sent: (entry) => entry.sentAt,
+  submission: (entry) => SUBMISSION_ORDER[entry.submission],
+  review: (entry) => REVIEW_ORDER[entry.review],
+  reviewer: (entry) => entry.reviewedBy,
+};
+
+/** Months and send dates start newest first; the other columns start from the top of their order. */
+export const HISTORY_SORT_FIRST: Partial<Record<HistorySortKey, SortDirection>> = { period: "descending", sent: "descending" };
+
+/** The history opens newest month first, the order historyMonths gives. */
+export const HISTORY_DEFAULT_SORT: TableSort<HistorySortKey> = { key: "period", direction: "descending" };
+
+/** The history page that shows a month, so a month opened from a link is in view; the first page without one. */
+export function historyPageOf(entries: readonly Pick<ReportMonthEntry, "key">[], key: string | null, pageSize = DEFAULT_PAGE_SIZE) {
+  return pageHolding(key ? entries.findIndex((entry) => entry.key === key) : -1, pageSize);
 }
 
 /**

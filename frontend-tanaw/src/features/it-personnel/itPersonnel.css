@@ -224,6 +224,218 @@
   }
 }
 
+/*
+ * Approvals: sign-in email changes waiting on IT. A quiet tinted button beside Register personnel,
+ * edged with a Seal Gold hairline and an amber count, opens a raised list anchored under it (16px
+ * corners; the entries inside take the concentric 8px). It greets the page with two soft gold halos
+ * so it is not overlooked, then stays still. On phones the list rises as a panel from the bottom.
+ */
+.it-personnel__approvals-trigger {
+  --it-personnel-gold-ring: inset 0 0 0 1px color-mix(in srgb, var(--tanaw-gold-line) 60%, transparent);
+  background: var(--tanaw-control-bg);
+  box-shadow: var(--it-personnel-gold-ring);
+  cursor: pointer;
+  transition:
+    background-color var(--tanaw-duration-fast) var(--ease-tanaw-out),
+    box-shadow var(--tanaw-duration-fast) var(--ease-tanaw-out),
+    translate 200ms var(--ease-tanaw-out),
+    scale var(--tanaw-duration-press) var(--ease-tanaw-out);
+  animation: it-personnel-approvals-halo 1.6s var(--ease-tanaw-out) 0.5s 2 both;
+}
+
+.it-personnel__approvals-trigger[data-open] {
+  --it-personnel-gold-ring: inset 0 0 0 1px var(--tanaw-gold-line);
+  background: var(--tanaw-control-bg-hover);
+}
+
+.it-personnel__approvals-trigger:active {
+  scale: var(--tanaw-press-scale, 0.97);
+}
+
+.it-personnel__approvals-trigger:focus-visible {
+  outline: 2px solid var(--tanaw-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .it-personnel__approvals-trigger:hover {
+    --it-personnel-gold-ring: inset 0 0 0 1px var(--tanaw-gold-line);
+    background: var(--tanaw-control-bg-hover);
+    translate: 0 -1px;
+  }
+
+  .it-personnel__approvals-trigger:active {
+    translate: 0 0;
+  }
+}
+
+@keyframes it-personnel-approvals-halo {
+  0% {
+    box-shadow:
+      var(--it-personnel-gold-ring),
+      0 0 0 0 color-mix(in srgb, var(--tanaw-gold-line) 45%, transparent);
+  }
+
+  100% {
+    box-shadow:
+      var(--it-personnel-gold-ring),
+      0 0 0 8px color-mix(in srgb, var(--tanaw-gold-line) 0%, transparent);
+  }
+}
+
+.it-personnel__approvals-count {
+  display: inline-grid;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  overflow: hidden;
+  padding-inline: 0.375rem;
+  border-radius: 999px;
+  background: var(--tanaw-warning-bg);
+  color: var(--tanaw-warn-ink);
+  font-size: var(--tanaw-fs-caption, 0.8125rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.it-personnel__approvals {
+  --tanaw-radius-outer: var(--radius-tanaw-lg);
+  --tanaw-inset: 0.5rem;
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: min(36rem, calc(100dvh - 10rem));
+  border-radius: var(--radius-tanaw-lg);
+  transform-origin: top right;
+}
+
+/* Under 1024px the header actions wrap to the left, so the list opens to the right of its button. */
+@media (max-width: 1023px) {
+  .it-personnel__approvals {
+    right: auto;
+    left: 0;
+    transform-origin: top left;
+  }
+}
+
+.it-personnel__approval {
+  position: relative;
+}
+
+/* Entries are split by hairlines inset to their text, not boxed. */
+.it-personnel__approval + .it-personnel__approval::before {
+  content: "";
+  position: absolute;
+  inset-inline: 12px;
+  top: 0;
+  height: 1px;
+  background: var(--tanaw-border-soft);
+}
+
+.it-personnel__approval-body {
+  outline: none;
+  transition: background-color var(--tanaw-duration-fast) var(--ease-tanaw-out);
+}
+
+.it-personnel__approval-body:focus-visible {
+  outline: 2px solid var(--tanaw-focus-ring);
+  outline-offset: -2px;
+}
+
+/* The request a row's mark opened on glows amber for a moment, then settles back. */
+.it-personnel__approval-body[data-highlight] {
+  animation: it-personnel-approval-flash 1.6s var(--ease-tanaw-out) 0.15s both;
+}
+
+@keyframes it-personnel-approval-flash {
+  0%,
+  35% {
+    background: var(--tanaw-warning-surface);
+  }
+
+  100% {
+    background: transparent;
+  }
+}
+
+/* The mark on a person's row: a small amber chip that opens their request in Approvals. */
+.it-personnel__email-mark {
+  display: inline-flex;
+  min-height: 1.5rem;
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline: 0.5rem;
+  border-radius: var(--radius-tanaw-sm);
+  background: var(--tanaw-warning-bg);
+  color: var(--tanaw-warn-ink);
+  font-size: var(--tanaw-fs-caption, 0.8125rem);
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  transition:
+    background-color var(--tanaw-duration-fast) var(--ease-tanaw-out),
+    box-shadow var(--tanaw-duration-fast) var(--ease-tanaw-out),
+    scale var(--tanaw-duration-press) var(--ease-tanaw-out);
+}
+
+.it-personnel__email-mark:active {
+  scale: var(--tanaw-press-scale, 0.97);
+}
+
+.it-personnel__email-mark:focus-visible {
+  outline: 2px solid var(--tanaw-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .it-personnel__email-mark:hover {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tanaw-gold-line) 70%, transparent);
+  }
+}
+
+@media (max-width: 639px) {
+  .it-personnel__approvals {
+    position: fixed;
+    top: auto;
+    right: 0.75rem;
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    left: 0.75rem;
+    width: auto;
+    max-height: min(80dvh, calc(100dvh - 4rem - 1.5rem));
+    transform-origin: bottom center;
+  }
+
+  .it-personnel__email-mark {
+    min-height: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .it-personnel__approvals-trigger,
+  .it-personnel__approval-body,
+  .it-personnel__email-mark {
+    transition: none;
+    animation: none;
+  }
+
+  .it-personnel__approvals-trigger:active,
+  .it-personnel__email-mark:active {
+    scale: none;
+  }
+
+  .it-personnel__approvals-trigger:hover {
+    translate: none;
+  }
+
+  /* The request opened on keeps a still amber tint instead of a fading glow. */
+  .it-personnel__approval-body[data-highlight] {
+    background: var(--tanaw-warning-surface);
+  }
+}
+
 /* A record that opens keeps its chevron in the top right corner when the rows stack. */
 .it-personnel__row-chevron {
   position: absolute;

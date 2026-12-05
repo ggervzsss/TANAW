@@ -169,6 +169,20 @@ describe("TANAW's review state and refused reports", () => {
     expect(merged[0]).toMatchObject({ id: "REP-OCT", reference: "REP-OCT", reviewStatus: "Ready to Consolidate" });
   });
 
+  it("keep who submitted a report, from either copy, and never make one up", () => {
+    const local = { id: "REP-OCT", date: "October 2026", period: "October 2026", status: "Submitted", entries: 2, unique: 2, syncStatus: "synced", submittedBy: { name: "Ana Reyes", position: null } };
+    const named = reportFromCloudSubmission(
+      intake({ submittedBy: { name: "Ana Reyes", position: null }, submittedByAccount: { accountId: "acct-1", email: "park@example.com" } }),
+      "12-hour",
+    );
+    expect(named).toMatchObject({ submittedBy: { name: "Ana Reyes", position: null }, submittedByAccount: { accountId: "acct-1", email: "park@example.com" } });
+    const legacy = reportFromCloudSubmission(intake({ submittedBy: null, submittedByAccount: null }), "12-hour");
+    expect("submittedBy" in legacy).toBe(false);
+    expect(mergeReportHistory([local], [legacy])[0].submittedBy).toEqual({ name: "Ana Reyes", position: null });
+    expect(mergeReportHistory([], [legacy])[0].submittedBy).toBeUndefined();
+    expect(mergeReportHistory([{ ...local, submittedBy: null }], [named])[0]).toMatchObject({ submittedBy: { name: "Ana Reyes" }, submittedByAccount: { email: "park@example.com" } });
+  });
+
   it("apply one month's review state from TANAW to the reports shown", () => {
     const shown = reportFromCloudSubmission(intake(), "12-hour");
     const accepted = reportFromCloudSubmission(intake({ status: "Ready to Consolidate" }), "12-hour");

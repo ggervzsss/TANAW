@@ -34,10 +34,21 @@ import {
   systemActivityType,
   timeFormatOptions,
   unsavedChangesText,
-  visibleActivityCount,
+  DEFAULT_EMAIL_LOG_SORT,
+  DEFAULT_SYSTEM_ACTIVITY_SORT,
+  EMAIL_LOG_SORT_ACCESSORS,
+  EMAIL_LOG_SORT_COLUMNS,
+  EMAIL_LOG_SORT_FIRST,
+  emailLogPageSummary,
+  SYSTEM_ACTIVITY_SORT_ACCESSORS,
+  SYSTEM_ACTIVITY_SORT_COLUMNS,
+  SYSTEM_ACTIVITY_SORT_FIRST,
+  systemActivityPageSummary,
+  systemActivityTypeRank,
   type EmailLogEntry,
   type SystemActivityLog,
 } from "../../../../src/features/it-system/model";
+import { pageOf, sortRows } from "../../../../src/shared/ui-kit/lib/tableView";
 
 describe("report due day example", () => {
   it("uses the chosen day and the Philippine calendar month", () => {
@@ -124,12 +135,39 @@ describe("Activity types", () => {
     expect(activityDayLabel("not a date", now, "MMM d, yyyy")).toBe("Date unavailable");
   });
 
-  it("shows more rows a page at a time and always includes the linked row", () => {
-    expect(visibleActivityCount(100, 1)).toBe(25);
-    expect(visibleActivityCount(100, 2)).toBe(50);
-    expect(visibleActivityCount(10, 1)).toBe(10);
-    expect(visibleActivityCount(100, 1, 30)).toBe(50);
-    expect(visibleActivityCount(40, 1, 30)).toBe(40);
+  it("sorts the whole list by when, activity, who or type, keeping ties newest first", () => {
+    const records = filterSystemActivity(
+      [
+        log({ id: "camera", group: "Monitoring", actor: "TANAW", actorRole: "System", action: "Camera Stopped Counting", timestamp: "2026-11-24T06:00:00.000Z" }),
+        log({ id: "reply", group: "Requests", actor: "carlo Mendoza", action: "Reply to Request", timestamp: "2026-11-25T06:00:00.000Z" }),
+        log({ id: "sign-in", timestamp: "2026-11-25T05:00:00.000Z" }),
+        log({ id: "invite", group: "Enterprises", actor: "Ana Reyes", action: "Resend Account Activation", timestamp: "2026-11-20T06:00:00.000Z" }),
+        log({ id: "staff", group: "Accounts", actor: "Bea Lim", action: "Create LGU Account", timestamp: "2026-11-25T05:00:00.000Z" }),
+      ],
+      "all",
+    );
+    const ids = (rows: readonly SystemActivityLog[]) => rows.map((row) => row.id);
+    expect(ids(records)).toEqual(["reply", "sign-in", "staff", "camera", "invite"]);
+    expect(DEFAULT_SYSTEM_ACTIVITY_SORT).toEqual({ key: "when", direction: "descending" });
+    expect(ids(sortRows(records, SYSTEM_ACTIVITY_SORT_ACCESSORS, DEFAULT_SYSTEM_ACTIVITY_SORT))).toEqual(ids(records));
+    expect(ids(sortRows(records, SYSTEM_ACTIVITY_SORT_ACCESSORS, { key: "when", direction: "ascending" }))).toEqual(["invite", "camera", "sign-in", "staff", "reply"]);
+    // Titles: Camera Stopped Counting, Invitation Resent, LGU Account Created, Reply Sent, Signed In.
+    expect(ids(sortRows(records, SYSTEM_ACTIVITY_SORT_ACCESSORS, { key: "activity", direction: "ascending" }))).toEqual(["camera", "invite", "staff", "reply", "sign-in"]);
+    // Names ignore case, and the two Ana Reyes entries keep their newest-first order.
+    expect(ids(sortRows(records, SYSTEM_ACTIVITY_SORT_ACCESSORS, { key: "by", direction: "ascending" }))).toEqual(["sign-in", "invite", "staff", "reply", "camera"]);
+    // Types sort in the filter's order, Sign-in and security first, System last.
+    expect(ids(sortRows(records, SYSTEM_ACTIVITY_SORT_ACCESSORS, { key: "type", direction: "ascending" }))).toEqual(["sign-in", "reply", "staff", "invite", "camera"]);
+    expect(ids(sortRows(records, SYSTEM_ACTIVITY_SORT_ACCESSORS, { key: "type", direction: "descending" }))).toEqual(["camera", "invite", "staff", "reply", "sign-in"]);
+    expect([systemActivityTypeRank({ group: "Login & Security" }), systemActivityTypeRank({ group: "Reports" })]).toEqual([0, 4]);
+  });
+
+  it("starts When newest first, names the sortable columns, and pages five entries at a time", () => {
+    expect(SYSTEM_ACTIVITY_SORT_FIRST).toEqual({ when: "descending" });
+    expect(SYSTEM_ACTIVITY_SORT_COLUMNS.map(([, label]) => label)).toEqual(["When", "Activity", "By", "Type"]);
+    const entries = Array.from({ length: 34 }, (_, index) => log({ id: `entry-${index}` }));
+    expect(pageOf(entries, 1)).toMatchObject({ page: 1, pageCount: 7, first: 1, last: 5 });
+    expect(systemActivityPageSummary(pageOf(entries, 7))).toBe("Showing 31–34 of 34 entries");
+    expect(systemActivityPageSummary(pageOf(entries.slice(0, 1), 1))).toBe("Showing 1 entry");
   });
 });
 
@@ -213,6 +251,34 @@ describe("Email log", () => {
     expect(failedEmailCount(deliveries)).toBe(1);
     expect(filterEmailLog(deliveries, "all").map((delivery) => delivery.id)).toEqual(["newer", "ok", "failed"]);
     expect(filterEmailLog(deliveries, "problems").map((delivery) => delivery.id)).toEqual(["failed"]);
+  });
+
+  it("sorts every email by sent, recipient, kind or result, and pages five at a time", () => {
+    const deliveries = filterEmailLog(
+      [
+        email({ id: "ok", recipient: "museum@example.test", purpose: "request_reply", createdAt: "2026-11-25T01:00:00.000Z" }),
+        email({ id: "failed", recipient: "Ana@example.test", status: "terminal_failed", canRetry: true, createdAt: "2026-11-24T01:00:00.000Z" }),
+        email({ id: "sending", recipient: "grace@example.test", purpose: "password_reset", status: "queued", createdAt: "2026-11-25T05:00:00.000Z" }),
+        email({ id: "recorded", recipient: "carlo@example.test", status: "recorded", createdAt: "2026-11-23T05:00:00.000Z" }),
+      ],
+      "all",
+    );
+    const ids = (rows: readonly EmailLogEntry[]) => rows.map((row) => row.id);
+    expect(ids(deliveries)).toEqual(["sending", "ok", "failed", "recorded"]);
+    expect(DEFAULT_EMAIL_LOG_SORT).toEqual({ key: "sent", direction: "descending" });
+    expect(EMAIL_LOG_SORT_FIRST).toEqual({ sent: "descending" });
+    expect(EMAIL_LOG_SORT_COLUMNS.map(([, label]) => label)).toEqual(["Sent", "To", "Email", "Result"]);
+    expect(ids(sortRows(deliveries, EMAIL_LOG_SORT_ACCESSORS, DEFAULT_EMAIL_LOG_SORT))).toEqual(ids(deliveries));
+    expect(ids(sortRows(deliveries, EMAIL_LOG_SORT_ACCESSORS, { key: "sent", direction: "ascending" }))).toEqual(["recorded", "failed", "ok", "sending"]);
+    expect(ids(sortRows(deliveries, EMAIL_LOG_SORT_ACCESSORS, { key: "to", direction: "ascending" }))).toEqual(["failed", "recorded", "sending", "ok"]);
+    // Kinds: Password reset code, Request reply, Sign-in invitation (twice, newest first).
+    expect(ids(sortRows(deliveries, EMAIL_LOG_SORT_ACCESSORS, { key: "email", direction: "ascending" }))).toEqual(["sending", "ok", "failed", "recorded"]);
+    // Results: Delivered, Sending, then Not delivered; reversed, the emails that failed come first.
+    expect(ids(sortRows(deliveries, EMAIL_LOG_SORT_ACCESSORS, { key: "result", direction: "ascending" }))).toEqual(["ok", "recorded", "sending", "failed"]);
+    expect(ids(sortRows(deliveries, EMAIL_LOG_SORT_ACCESSORS, { key: "result", direction: "descending" }))[0]).toBe("failed");
+    const week = Array.from({ length: 7 }, (_, index) => email({ id: `mail-${index}` }));
+    expect(emailLogPageSummary(pageOf(week, 2))).toBe("Showing 6–7 of 7 emails");
+    expect(emailLogPageSummary(pageOf(week.slice(0, 3), 1))).toBe("Showing 3 emails");
   });
 });
 

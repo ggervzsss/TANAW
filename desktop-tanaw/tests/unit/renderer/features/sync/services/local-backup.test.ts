@@ -71,6 +71,8 @@ function localBackup(overrides: Partial<LocalBackup> = {}): LocalBackup {
         peak_occupancy: 30,
         unique_count: 90,
         notes: null,
+        submitted_by_name: "Ana Reyes",
+        submitted_by_position: "Front desk officer",
         payload: { status: "Submitted" },
         camera_breakdown: [{ camera_id: 1, camera_name: "Main entrance", entries: 120, exits: 108, peak_occupancy: 30, unique_count: 90 }],
       },
@@ -152,7 +154,7 @@ describe("desktop local backup", () => {
       baseRevision: 3,
       days: [{ businessDate: "2026-11-16", finalized: false, metrics: { entries: 12, unique_count: 9 } }],
       drafts: [{ draftKey: "period:November 2026", period: "November 2026", reportId: null }],
-      submissions: [{ reportId: "REP-OCT", submissionId: "SUB-OCT", cameraBreakdown: [{ cameraId: 1, peakOccupancy: 30 }] }],
+      submissions: [{ reportId: "REP-OCT", submissionId: "SUB-OCT", submittedByName: "Ana Reyes", submittedByPosition: "Front desk officer", cameraBreakdown: [{ cameraId: 1, peakOccupancy: 30 }] }],
     });
     expect(toRestoreRequest(serverBackup(), ENTERPRISE_ID, LEDGER_ID, 3)).toEqual({
       enterprise_id: ENTERPRISE_ID,

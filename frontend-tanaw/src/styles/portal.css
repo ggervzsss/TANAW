@@ -87,6 +87,17 @@ body:has(:is([data-dialog], [data-portal-nav-sheet])) .tanaw-connection-notice {
   scrollbar-width: thin;
 }
 
+/*
+ * The page scroller stops at its top and bottom. Without this a touchpad overscroll stretched
+ * <main> itself (Firefox and Safari do this on any scroller): the green wash, which scrolls with
+ * the content, slid down and left a pale band between the topbar and the page. "none" rather than
+ * "contain" stops both that stretch and the hand-off to the window. Menus, dialogs, tables and
+ * other inner scrollers keep scrolling as usual.
+ */
+[data-page-scroller] {
+  overscroll-behavior-y: none;
+}
+
 :is(.tanaw-portal-content, [data-page-scroller]):has(.tanaw-skeleton) {
   scrollbar-color: transparent transparent;
 }

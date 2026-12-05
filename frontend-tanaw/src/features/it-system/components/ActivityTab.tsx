@@ -1,22 +1,27 @@
 import { ChevronDown, ScrollText } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Button, cn, EmptyState, SegmentedControl, Skeleton } from "@/shared/ui-kit";
+import { useLinkedActivityPage } from "@/features/system-logs/hooks/useLinkedActivityPage";
+import { Alert, cn, DEFAULT_PAGE_SIZE, EmptyState, Pagination, SegmentedControl, Skeleton, SortButton, TableSortControl, useTableView } from "@/shared/ui-kit";
 import { formatPhilippineTime, type SystemDateFormat, type SystemTimeFormat } from "@/shared/utils/dateTime";
 import {
   activityIdFields,
   activityOriginFields,
+  DEFAULT_SYSTEM_ACTIVITY_SORT,
   filterSystemActivity,
   parseSystemActivityFilter,
-  SYSTEM_ACTIVITY_PAGE_SIZE,
+  SYSTEM_ACTIVITY_SORT_ACCESSORS,
+  SYSTEM_ACTIVITY_SORT_COLUMNS,
+  SYSTEM_ACTIVITY_SORT_FIRST,
   SYSTEM_ACTIVITY_TYPE_LABELS,
   systemActivityFilterOptions,
   systemActivityLinks,
+  systemActivityPageSummary,
   systemActivityRow,
-  visibleActivityCount,
   type SystemActivityFilter,
   type SystemActivityLog,
   type SystemActivityRow,
+  type SystemActivitySortKey,
   type SystemActivityType,
   type TechnicalField,
 } from "../model";
@@ -29,7 +34,7 @@ const TYPE_TEXT: Record<SystemActivityType, string> = {
   system: "text-(--tanaw-text-secondary)",
 };
 
-const ROW_GRID = "grid grid-cols-[9.5rem_minmax(0,1fr)_12rem_8.5rem_1.25rem] gap-4 max-lg:grid-cols-[minmax(0,1fr)_1.25rem] max-lg:gap-x-3 max-lg:gap-y-1";
+const ROW_GRID = "grid grid-cols-[9.5rem_minmax(0,1fr)_minmax(12rem,17rem)_11rem_1.25rem] gap-4 max-lg:grid-cols-[minmax(0,1fr)_1.25rem] max-lg:gap-x-3 max-lg:gap-y-1";
 const linkButton = "font-semibold text-(--tanaw-accent-ink) underline-offset-2 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-(--tanaw-focus-ring)";
 
 type ActivityTabProps = {
@@ -44,17 +49,26 @@ type ActivityTabProps = {
   timeFormat: SystemTimeFormat;
 };
 
-/** Every activity record, newest first, filtered by type. A row opens to show its technical detail. */
+/**
+ * Every activity record, filtered by type, newest first until IT sorts by another column, five to a
+ * page. A row opens to show its technical detail.
+ */
 export function ActivityTab({ logs, isLoading, isError, onRetry, expandedId, onExpand, now, dateFormat, timeFormat }: ActivityTabProps) {
   const [filter, setFilter] = useState<SystemActivityFilter>("all");
-  const [pages, setPages] = useState(1);
   const filtered = useMemo(() => filterSystemActivity(logs, filter), [logs, filter]);
-  const expandedIndex = expandedId ? filtered.findIndex((log) => log.id === expandedId) : -1;
-  const shown = visibleActivityCount(filtered.length, pages, expandedIndex);
-  const rows = useMemo(() => filtered.slice(0, shown).map((log) => systemActivityRow(log, now, dateFormat)), [filtered, shown, now, dateFormat]);
-  const remaining = filtered.length - shown;
+  // The whole list of the type is sorted before it is paged, and choosing another type starts again at page 1.
+  const { sort, toggleSort, setSort, sorted, current, setPage } = useTableView({
+    rows: filtered,
+    accessors: SYSTEM_ACTIVITY_SORT_ACCESSORS,
+    initialSort: DEFAULT_SYSTEM_ACTIVITY_SORT,
+    resetKey: filter,
+  });
+  const expandedIndex = expandedId ? sorted.findIndex((log) => log.id === expandedId) : -1;
+  // A linked activity (?activity=<id>) opens on the page that holds it.
+  useLinkedActivityPage({ id: expandedId, index: expandedIndex, page: current.page, setPage });
+  const rows = useMemo(() => current.rows.map((log) => systemActivityRow(log, now, dateFormat)), [current.rows, now, dateFormat]);
 
-  // A linked activity (?activity=<id>) scrolls into view once its row exists.
+  // A linked activity scrolls into view once its row exists.
   const scrolledTo = useRef<string | null>(null);
   useEffect(() => {
     if (!expandedId || scrolledTo.current === expandedId || expandedIndex < 0) return;
@@ -63,17 +77,22 @@ export function ActivityTab({ logs, isLoading, isError, onRetry, expandedId, onE
     row?.scrollIntoView({ block: "center" });
   }, [expandedId, expandedIndex]);
 
-  const changeFilter = (value: string) => {
-    setFilter(parseSystemActivityFilter(value));
-    setPages(1);
-  };
+  const sortBy = (key: SystemActivitySortKey) => toggleSort(key, SYSTEM_ACTIVITY_SORT_FIRST[key]);
 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <SegmentedControl className="it-system__pills" ariaLabel="Activity type" options={systemActivityFilterOptions} value={filter} onChange={changeFilter} />
-        <p className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">Newest first. Entries never change. Select one to see the technical detail.</p>
+        <SegmentedControl
+          className="it-system__pills"
+          ariaLabel="Activity type"
+          options={systemActivityFilterOptions}
+          value={filter}
+          onChange={(value) => setFilter(parseSystemActivityFilter(value))}
+        />
+        <p className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">Entries never change. Select one to see the technical detail.</p>
       </div>
+      {/* Below 1024px the column headers hide and the entries stack, so the order is chosen here. */}
+      <TableSortControl columns={SYSTEM_ACTIVITY_SORT_COLUMNS} sort={sort} onChange={setSort} firstDirections={SYSTEM_ACTIVITY_SORT_FIRST} className="mt-3 sm:max-w-sm lg:hidden" />
 
       {isError && (
         <Alert
@@ -89,21 +108,26 @@ export function ActivityTab({ logs, isLoading, isError, onRetry, expandedId, onE
       )}
 
       <div className="mt-4">
+        {/* The entries are buttons rather than table cells, so each header names its order to screen readers. */}
         <div
-          aria-hidden="true"
+          role="group"
+          aria-label="Sort the entries by"
           className={cn(ROW_GRID, "it-system__head tracking-label px-3 py-3 text-(length:--tanaw-fs-caption,0.8125rem) leading-5 font-semibold text-(--tanaw-label) uppercase max-lg:hidden")}
         >
-          <span>When</span>
-          <span>Activity</span>
-          <span>By</span>
-          <span>Type</span>
-          <span />
+          {SYSTEM_ACTIVITY_SORT_COLUMNS.map(([key, label]) => (
+            <span key={key} className="min-w-0">
+              <SortButton sortKey={key} sort={sort} onSort={sortBy} describeState>
+                {label}
+              </SortButton>
+            </span>
+          ))}
+          <span aria-hidden="true" />
         </div>
 
         {isLoading ? (
           <div role="status" aria-label="Loading activity" aria-busy="true">
-            {[0, 1, 2, 3, 4].map((index) => (
-              <div key={index} className={cn(ROW_GRID, "items-start border-b border-(--tanaw-border-soft) px-3 py-4")}>
+            {Array.from({ length: DEFAULT_PAGE_SIZE }, (_, index) => (
+              <div key={index} className={cn(ROW_GRID, "items-start border-b border-(--tanaw-border-soft) px-3 py-3")}>
                 {/* When, activity, by and type, each bar in its text line's height; on phones they stack under the activity. */}
                 <span className="max-lg:order-2 max-lg:col-start-1">
                   <span className="flex h-5 items-center">
@@ -154,18 +178,7 @@ export function ActivityTab({ logs, isLoading, isError, onRetry, expandedId, onE
         )}
       </div>
 
-      {!isLoading && filtered.length > 0 && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
-          <p role="status" className="tabular-nums">
-            Showing {rows.length.toLocaleString("en-US")} of {filtered.length.toLocaleString("en-US")} {filtered.length === 1 ? "entry" : "entries"}
-          </p>
-          {remaining > 0 && (
-            <Button variant="secondary" size="sm" className="max-sm:w-full pointer-coarse:min-h-11" onClick={() => setPages(Math.ceil(shown / SYSTEM_ACTIVITY_PAGE_SIZE) + 1)}>
-              Show {Math.min(remaining, SYSTEM_ACTIVITY_PAGE_SIZE)} more
-            </Button>
-          )}
-        </div>
-      )}
+      {!isLoading && current.total > 0 && <Pagination page={current.page} pageCount={current.pageCount} onChange={setPage} summary={systemActivityPageSummary(current)} ariaLabel="Activity pages" />}
     </div>
   );
 }
@@ -183,7 +196,7 @@ function ActivityRow({ row, expanded, onToggle, timeFormat }: { row: SystemActiv
         onClick={onToggle}
         className={cn(
           ROW_GRID,
-          "w-full cursor-pointer items-start px-3 py-4 text-left text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)",
+          "w-full cursor-pointer items-start px-3 py-3 text-left text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)",
         )}
       >
         <span className="text-(length:--tanaw-fs-body,1rem) max-lg:order-2 max-lg:col-start-1 max-lg:flex max-lg:gap-1.5 max-lg:text-(length:--tanaw-fs-meta,0.875rem) max-lg:text-(--tanaw-text-secondary)">

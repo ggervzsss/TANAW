@@ -88,6 +88,8 @@ test("answers from the topbar panel, follows the page on screen and opens the pa
   // The panel stays open on the next page, and questions now follow its reporting month.
   await link.click();
   await expect(page).toHaveURL(/\/admin\/reports\?month=November&year=2026$/);
+  // The URL changes before the lazily loaded page mounts and names itself to the assistant; wait for the page.
+  await expect(page.getByRole("heading", { level: 1, name: "Enterprise Reports" })).toBeVisible();
   await expect(panel).toBeVisible();
   await panel.getByRole("textbox", { name: "Ask TANAW Insights" }).fill("Who has sent their report?");
   await panel.getByRole("button", { name: "Send question" }).click();

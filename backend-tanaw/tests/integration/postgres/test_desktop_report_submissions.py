@@ -47,6 +47,7 @@ class CreatedAccount:
     display_name: str
     enterprise_key: str | None = None
     enterprise_name: str | None = None
+    email: str = ""
 
 
 @pytest_asyncio.fixture
@@ -165,6 +166,7 @@ async def _create_account(
         display_name=name,
         enterprise_key=profile.enterprise_id if profile else None,
         enterprise_name=profile.enterprise_name if profile else None,
+        email=account.email,
     )
 
 
@@ -210,6 +212,7 @@ def _submission(
         "uniqueCount": unique_count,
         "notes": None,
         "syncStatus": "pending_cloud_sync",
+        "submittedBy": {"name": "Ana Reyes", "position": "Front desk officer"},
         "payload": {
             "counting": counting_snapshot(period, entries=entries, exits=7, peak=5, unique=6),
             "status": "Submitted",
@@ -302,3 +305,94 @@ async def test_enterprises_list_only_their_own_reports_newest_first(
     assert [report["id"] for report in june_only.json()] == [june["id"]]
     assert [report["id"] for report in other_listed.json()] == [others["id"]]
     assert staff_listed.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_reports_record_who_submitted_them_and_from_which_account(
+    postgres_runtime: PostgresRuntime,
+) -> None:
+    enterprise = await _create_account(postgres_runtime, AccountRole.ENTERPRISE, label="signer")
+    staff = await _create_account(postgres_runtime, AccountRole.STAFF, label="signer")
+    body = _submission()
+    body["submittedBy"] = {"name": "  Ana   Reyes ", "position": " Front desk officer "}
+    # The sending account comes from the session; a value in the upload is ignored.
+    body["submittedByAccount"] = {"accountId": staff.id, "email": "someone@example.com"}
+
+    async with _client(postgres_runtime) as client:
+        missing = _submission(report_id="REP-NO-SIGNER")
+        del missing["submittedBy"]
+        refused_missing = await _submit(client, enterprise, missing)
+        blank = _submission(report_id="REP-BLANK-SIGNER")
+        blank["submittedBy"] = {"name": "   ", "position": None}
+        refused_blank = await _submit(client, enterprise, blank)
+
+        sent = await _submit(client, enterprise, body)
+        report_id = sent.json()["id"]
+        accepted = await _accept(client, staff, report_id)
+        staff_listed = await client.get(
+            "/operational/reports/intake", headers=_authorization(staff)
+        )
+        own_listed = await client.get(
+            "/operational/desktop/report-submissions", headers=_authorization(enterprise)
+        )
+
+    assert refused_missing.status_code == 422
+    assert refused_blank.status_code == 422
+    assert sent.status_code == 202
+    expected_submitter = {"name": "Ana Reyes", "position": "Front desk officer"}
+    expected_account = {"accountId": enterprise.id, "email": enterprise.email}
+    assert sent.json()["submittedBy"] == expected_submitter
+    assert sent.json()["submittedByAccount"] == expected_account
+    # A review decision never changes who submitted the report.
+    assert accepted.json()["submittedBy"] == expected_submitter
+    staff_report = next(item for item in staff_listed.json() if item["id"] == report_id)
+    assert staff_report["submittedBy"] == expected_submitter
+    assert staff_report["submittedByAccount"] == expected_account
+    assert own_listed.json()[0]["submittedBy"] == expected_submitter
+
+    async with postgres_runtime.sessions() as db:
+        row = await db.get(EnterpriseReportSubmission, report_id)
+        assert row is not None
+        assert row.submitted_by_name == "Ana Reyes"
+        assert row.submitted_by_position == "Front desk officer"
+        assert row.submitted_by_account_id == enterprise.id
+        assert row.submitted_by_account_email == enterprise.email
+        log = await db.scalar(select(ActivityLog).where(ActivityLog.source_id == report_id))
+        assert log is not None
+        assert log.summary.endswith("Submitted by Ana Reyes (Front desk officer).")
+
+
+@pytest.mark.asyncio
+async def test_reports_without_a_recorded_submitter_read_as_null(
+    postgres_runtime: PostgresRuntime,
+) -> None:
+    enterprise = await _create_account(postgres_runtime, AccountRole.ENTERPRISE, label="legacy")
+    staff = await _create_account(postgres_runtime, AccountRole.STAFF, label="legacy")
+    async with postgres_runtime.sessions() as db:
+        legacy = EnterpriseReportSubmission(
+            report_id="REP-LEGACY-001",
+            enterprise_profile_id=enterprise.id,
+            enterprise_name=enterprise.enterprise_name or "Legacy",
+            attraction_code="411",
+            barangay="Poblacion",
+            period="May 2026",
+            month="May",
+            submitted_at=datetime(2026, 6, 2, tzinfo=UTC),
+            unique_count=0,
+            status="Submitted",
+            review_status="Pending Review",
+        )
+        db.add(legacy)
+        await db.commit()
+        legacy_id = legacy.id
+
+    async with _client(postgres_runtime) as client:
+        listed = await client.get(
+            "/operational/reports/intake",
+            headers=_authorization(staff),
+            params={"period": "May 2026"},
+        )
+
+    report = next(item for item in listed.json() if item["id"] == legacy_id)
+    assert report["submittedBy"] is None
+    assert report["submittedByAccount"] is None

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import type { DailyOrigins, DemoBreakdown, Metrics, ReportRecord, SystemLogPeriod } from "../../../types/enterprise";
+import type { DailyOrigins, DemoBreakdown, Metrics, ReportRecord, ReportSubmitter, SystemLogPeriod } from "../../../types/enterprise";
 import { DEFAULT_ML_SERVICE_BASE_URL, deleteLocalReportDraft, getMlServiceStatus, recordLocalReportSubmission, reopenLocalReportSubmission } from "../../camera/services/ml-service";
 import { DESKTOP_REPORT_SYNC_EVENT } from "../../sync/services/cloud-sync";
 import { isSameReportingMonth } from "../utils/reporting-period";
@@ -31,9 +31,20 @@ import { useAuthStore } from "../../login/stores/auth-store";
 import { useOriginsDraft } from "./useOriginsDraft";
 import { monthlyDemoFromDays, reportDays } from "../model/daily-origins";
 import { useReportsWorkspaceData } from "./useReportsWorkspaceData";
+import { rememberSubmitter, submitterNameIssue, submitterPositionIssue } from "../model/report-submitter";
 
 type Options = { enterpriseName: string; reportsHistory: ReportRecord[]; setReportsHistory: Dispatch<SetStateAction<ReportRecord[]>> };
-type Preview = { attractionType?: string; demo: DemoBreakdown; origins?: DailyOrigins; metrics: Metrics; notes: string; period: SystemLogPeriod; reportId: string };
+type Preview = {
+  attractionType?: string;
+  demo: DemoBreakdown;
+  origins?: DailyOrigins;
+  metrics: Metrics;
+  notes: string;
+  period: SystemLogPeriod;
+  reportId: string;
+  /** Who a sent report names as responsible (null when not recorded); absent for a month not sent. */
+  submittedBy?: ReportSubmitter | null;
+};
 
 export function useReportsWorkspace({ enterpriseName, reportsHistory, setReportsHistory }: Options) {
   const { timeFormat } = useSystemDisplayPreferences();
@@ -129,6 +140,7 @@ export function useReportsWorkspace({ enterpriseName, reportsHistory, setReports
       notes: report.notes ?? "",
       period: report.period ?? report.date,
       reportId: report.id,
+      ...(report.submittedAt && report.status !== "Draft" ? { submittedBy: report.submittedBy ?? null } : {}),
     });
   const openSubmitDialog = () => {
     setSubmitIssue(null);
@@ -140,8 +152,13 @@ export function useReportsWorkspace({ enterpriseName, reportsHistory, setReports
     setSubmitIssue(null);
     setShowConfirm(false);
   };
-  const executeSubmit = async () => {
+  const executeSubmit = async (submittedBy: ReportSubmitter) => {
     if (submitting.current || isReadOnly) return;
+    const submitterIssue = submitterNameIssue(submittedBy.name) ?? submitterPositionIssue(submittedBy.position ?? "");
+    if (submitterIssue) {
+      setSubmitIssue({ message: submitterIssue, canRetry: false });
+      return;
+    }
     const error = blockingMetricsError ?? validateReportDraft(displayedMetrics, demo, days, period, reportsHistory, activeReportId, { checkDuplicatePeriod: true, checkReportingPeriod: true });
     if (error) {
       setSubmitIssue({ message: error, canRetry: false });
@@ -169,7 +186,7 @@ export function useReportsWorkspace({ enterpriseName, reportsHistory, setReports
     submitting.current = true;
     setIsSubmitting(true);
     setSubmitIssue(null);
-    const key = JSON.stringify({ enterpriseId, attractionCode, attractionDescription, activeReportId, period, notes, origins, snapshot: counting.snapshot_version });
+    const key = JSON.stringify({ enterpriseId, attractionCode, attractionDescription, activeReportId, period, notes, origins, snapshot: counting.snapshot_version, submittedBy });
     if (pendingOperation.current?.key !== key)
       pendingOperation.current = {
         key,
@@ -193,6 +210,7 @@ export function useReportsWorkspace({ enterpriseName, reportsHistory, setReports
         notes,
         period,
         reportId,
+        submittedBy,
         reportPayload: {
           attractionCode,
           attractionDescription,
@@ -208,8 +226,12 @@ export function useReportsWorkspace({ enterpriseName, reportsHistory, setReports
       });
       if (useAuthStore.getState().user?.enterpriseId !== enterpriseId) return;
       pendingOperation.current = null;
+      rememberSubmitter(submittedBy);
       // Keep the durable local record available even if the online submission fails.
-      const report = reportFromLocalSubmission({ ...submission, notes, synced_at: null }, timeFormat);
+      const report = reportFromLocalSubmission(
+        { ...submission, notes, synced_at: null, submitted_by_name: submission.submitted_by_name ?? submittedBy.name, submitted_by_position: submission.submitted_by_position ?? submittedBy.position ?? null },
+        timeFormat,
+      );
       setReportsHistory((current) => upsertReport(current, report));
       const cloudResult = await syncSubmittedReportToCloud(submission.report_id, submission.submission_id);
       if (useAuthStore.getState().user?.enterpriseId !== enterpriseId) return;

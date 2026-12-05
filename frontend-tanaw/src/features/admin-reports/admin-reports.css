@@ -32,7 +32,7 @@
 
 .tanaw-er-row {
   width: 100%;
-  padding: 14px 12px;
+  padding: 13px 12px;
   border-radius: 12px;
   text-align: left;
   color: var(--tanaw-text);
@@ -413,29 +413,6 @@
   translate: none;
 }
 
-/* "Show all months": the chevron dips toward the months it will add. */
-.tanaw-er-more {
-  transition:
-    background-color 200ms var(--ease-tanaw-out),
-    scale 120ms var(--ease-tanaw-out);
-}
-
-.tanaw-er-more:active {
-  scale: 0.97;
-}
-
-.tanaw-er-more svg {
-  transition:
-    rotate 220ms var(--ease-tanaw-out),
-    translate 200ms var(--ease-tanaw-out);
-}
-
-@media (hover: hover) {
-  .tanaw-er-more:hover svg {
-    translate: 0 1px;
-  }
-}
-
 .tanaw-er-log {
   animation: tanaw-er-log-in 200ms var(--ease-tanaw-out);
 }
@@ -499,9 +476,7 @@
   .tanaw-er-row .tanaw-er-row__chevron,
   .tanaw-er-month-item,
   .tanaw-er-month-row,
-  .tanaw-er-month-chevron,
-  .tanaw-er-more,
-  .tanaw-er-more svg {
+  .tanaw-er-month-chevron {
     transition: none;
   }
 
@@ -509,11 +484,8 @@
     transform: none;
   }
 
-  .tanaw-er-month-row:hover .tanaw-er-month-chevron,
-  .tanaw-er-more:active,
-  .tanaw-er-more:hover svg {
+  .tanaw-er-month-row:hover .tanaw-er-month-chevron {
     translate: none;
-    scale: none;
   }
 
   .tanaw-er-log,

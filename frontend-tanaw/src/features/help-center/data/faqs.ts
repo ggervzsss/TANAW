@@ -467,7 +467,7 @@ export const helpFaqs: HelpFaq[] = [
   {
     id: "faq-it-activity-search",
     question: "Can I search Activity by person or date?",
-    answer: ["Activity lists every event newest first, filtered by type only. Choose a type, such as Sign-in and security, and use Show more to go further back. Select an event for its technical detail."],
+    answer: ["Activity lists every event newest first, filtered by type only. Choose a type, such as Sign-in and security, and use the page controls under the list to go further back, or select a column name to sort by it. Select an event for its technical detail."],
     roles: ["it"],
     category: "System",
     keywords: ["search activity", "filter", "date", "person", "find event"],

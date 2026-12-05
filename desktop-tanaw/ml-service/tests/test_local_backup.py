@@ -734,6 +734,10 @@ def test_a_report_submitted_offline_is_restored_ready_to_upload(tmp_path: Path) 
     assert submission["sync_status"] == "pending_cloud_sync"
     assert submission["payload"] == {"status": "Submitted", "metrics": {"unique": 90}}
     assert submission["camera_breakdown"][0]["entries"] == 120
+    # Who the report names as responsible travels with it through the backup.
+    assert backup["submissions"][0]["submitted_by_name"] == "Ana Reyes"
+    assert submission["submitted_by_name"] == "Ana Reyes"
+    assert submission["submitted_by_position"] == "Front desk officer"
     assert {day[:7] for day in daily_summaries(restored)} == {"2026-10"}
     assert store.mark_report_synced("REP-OCT", "SUB-OCT")
 
@@ -902,8 +906,9 @@ def _insert_submission(
     with service.database.connection() as db:
         db.execute(
             "insert into report_submissions (report_id, submission_id, period, submitted_at, "
-            "entries, exits, peak_occupancy, unique_count, payload_json) "
-            "values (?,?,?,?,?,?,?,?,?)",
+            "entries, exits, peak_occupancy, unique_count, submitted_by_name, "
+            "submitted_by_position, payload_json) "
+            "values (?,?,?,?,?,?,?,?,?,?,?)",
             (
                 report_id,
                 submission_id,
@@ -913,6 +918,8 @@ def _insert_submission(
                 108,
                 30,
                 90,
+                "Ana Reyes",
+                "Front desk officer",
                 json.dumps({"status": "Submitted", "metrics": {"unique": 90}}),
             ),
         )

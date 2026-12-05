@@ -77,6 +77,24 @@ class EnterpriseReportSubmission(Base):
     remarks: Mapped[str | None] = mapped_column(Text, nullable=True)
     sync_status: Mapped[str | None] = mapped_column(String(60), nullable=True)
     payload_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The person the establishment named as responsible for the report, as typed on the desktop.
+    # Null only for reports sent before TANAW asked for one; set once and never changed.
+    submitted_by_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    submitted_by_position: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    # The signed-in account that sent the report, taken from the session rather than the upload.
+    # RESTRICT keeps the link: an account that sent a report cannot be deleted out from under it.
+    submitted_by_account_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey(
+            "accounts.id",
+            name="fk_enterprise_report_submissions_submitted_by_account_id",
+            ondelete="RESTRICT",
+        ),
+        index=True,
+        nullable=True,
+    )
+    # The account's email when it sent the report, kept even if the account's email changes.
+    submitted_by_account_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
@@ -211,4 +229,9 @@ class FinalReportSource(Base):
     other_prov_female: Mapped[int | None] = mapped_column(Integer, nullable=True)
     foreign_male: Mapped[int | None] = mapped_column(Integer, nullable=True)
     foreign_female: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Who the source report names as submitted by, copied from it when it was consolidated.
+    submitted_by_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    submitted_by_position: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    submitted_by_account_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    submitted_by_account_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     intake_report: Mapped[EnterpriseReportSubmission] = relationship(lazy="joined")
