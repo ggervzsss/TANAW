@@ -606,7 +606,6 @@ test("a reminder for a month this computer has no counts for says so", async ({ 
   await page.getByRole("button", { name: "Notifications", exact: true }).click();
   await page.getByRole("list", { name: "Recent notifications" }).getByRole("button", { name: /Please send your August 2026 monthly report/ }).click();
   await expect(page).toHaveURL(/#\/enterprise\/reports$/);
-  await page.clock.fastForward(11_000);
-  await expect(page.getByText("The August 2026 report could not be opened. This computer has no counts for that month.")).toBeVisible();
+  await expect(page.getByText("The August 2026 report could not be opened. This computer has no counts for that month.")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("dialog", { name: "Review Report Form", exact: true })).toHaveCount(0);
 });

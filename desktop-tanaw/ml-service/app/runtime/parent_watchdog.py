@@ -36,7 +36,7 @@ def watch_parent(
     poll_seconds: float = POLL_SECONDS,
 ) -> threading.Thread:
     """Call ``on_parent_exit`` once, from a daemon thread, after process ``pid`` ends."""
-    wait = _windows_waiter(pid) if sys.platform == "win32" else None
+    wait = _windows_waiter(pid)
     if wait is None:
         wait = _polling_waiter(pid, poll_seconds)
 
@@ -60,6 +60,9 @@ def _polling_waiter(pid: int, poll_seconds: float) -> Callable[[], None]:
 
 def _windows_waiter(pid: int) -> Callable[[], None] | None:
     """Waits on a handle opened now, so a later process that reuses the ID is never mistaken for it."""
+    if sys.platform != "win32":
+        return None
+
     import ctypes
     from ctypes import wintypes
 
@@ -88,18 +91,15 @@ def _windows_waiter(pid: int) -> Callable[[], None] | None:
 
 
 def is_process_alive(pid: int) -> bool:
-    if sys.platform == "win32":
-        return _windows_process_alive(pid)
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
+    if sys.platform != "win32":
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            return True
         return True
-    return True
 
-
-def _windows_process_alive(pid: int) -> bool:
     import ctypes
     from ctypes import wintypes
 
