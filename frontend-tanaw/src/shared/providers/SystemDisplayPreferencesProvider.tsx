@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { loadAccountPreferences, updateAccountPreferences } from "../services/accountService";
 import { getSystemSettings } from "../services/systemSettingsService";
 import { resolveSystemDateFormat, resolveSystemTimeFormat } from "../utils/dateTime";
@@ -126,11 +126,12 @@ export function SystemDisplayPreferencesProvider({ authenticated, accountId, chi
     persist(retry, accountId);
   }, [accountId, persist]);
 
-  return (
-    <SystemDisplayPreferencesContext.Provider
-      value={{ timeFormat, dateFormat, reportDueDay, idleSignOutMinutes, cameraAlertRecipients, settingsValues, displayPreferences, saveStatus, updateDisplayPreferences, resetDisplayPreferences, retryDisplayPreferencesSave }}
-    >
-      {children}
-    </SystemDisplayPreferencesContext.Provider>
+  // The provider re-renders with every navigation; the value changes only with the settings, so the
+  // components reading it (every formatted date and time) re-render only then.
+  const value = useMemo(
+    () => ({ timeFormat, dateFormat, reportDueDay, idleSignOutMinutes, cameraAlertRecipients, settingsValues, displayPreferences, saveStatus, updateDisplayPreferences, resetDisplayPreferences, retryDisplayPreferencesSave }),
+    [timeFormat, dateFormat, reportDueDay, idleSignOutMinutes, cameraAlertRecipients, settingsValues, displayPreferences, saveStatus, updateDisplayPreferences, resetDisplayPreferences, retryDisplayPreferencesSave],
   );
+
+  return <SystemDisplayPreferencesContext.Provider value={value}>{children}</SystemDisplayPreferencesContext.Provider>;
 }

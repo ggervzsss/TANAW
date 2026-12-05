@@ -8,11 +8,12 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal, cast
 
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.password_policy import validate_password_policy
-from app.core.security import hash_password, verify_password
+from app.core.security import hash_password_off_loop, verify_password_off_loop
 from app.features.accounts.attractions import ATTRACTION_CLASSIFICATIONS, attraction_category
 from app.features.accounts.models import (
     Account,
@@ -37,7 +38,6 @@ from app.features.auth.email_change import (
 )
 from app.features.auth.models import AccountActivationToken
 
-DISPLAY_IMAGE_DATA_URL_KEY = "displayImageDataUrl"
 # The profile logo formats the upload schemas accept, by the subtype named in the data URL.
 DISPLAY_IMAGE_MEDIA_TYPES = {
     "png": "image/png",
@@ -113,12 +113,12 @@ def clear_pending_profile_change_request(
 
 
 def set_display_image_data_url(account: Account, data_url: str | None) -> None:
-    values = get_account_preferences(account)
-    if data_url:
-        values[DISPLAY_IMAGE_DATA_URL_KEY] = data_url
-    else:
-        values.pop(DISPLAY_IMAGE_DATA_URL_KEY, None)
-    set_account_preferences(account, values)
+    """Store (or with None, remove) the profile image, with the version lists show for it."""
+    account.display_image_data_url = data_url or None
+    accepted = bool(data_url) and DISPLAY_IMAGE_DATA_URL_PATTERN.fullmatch(data_url or "")
+    account.display_image_version = (
+        display_image_version(data_url) if accepted and data_url else None
+    )
 
 
 @dataclass(frozen=True)
@@ -131,11 +131,36 @@ class DisplayImage:
 
 
 def get_display_image_data_url(account: Account) -> str | None:
-    """The stored profile logo data URL when it is in a format the upload schemas accept."""
-    value = get_account_preferences(account).get(DISPLAY_IMAGE_DATA_URL_KEY)
-    if not isinstance(value, str) or DISPLAY_IMAGE_DATA_URL_PATTERN.fullmatch(value) is None:
+    """The stored profile logo data URL when it is in a format the upload schemas accept.
+
+    None as well when the image was not loaded with the account; ``load_display_image`` loads it.
+    """
+    value = _loaded_display_image_data_url(account)
+    if value is None or DISPLAY_IMAGE_DATA_URL_PATTERN.fullmatch(value) is None:
         return None
     return value
+
+
+def _loaded_display_image_data_url(account: Account) -> str | None:
+    if "display_image_data_url" in sa_inspect(account).unloaded:
+        return None
+    return account.display_image_data_url
+
+
+async def load_display_image(db: AsyncSession, account: Account) -> None:
+    """Load the account's deferred profile image, when it is not loaded yet.
+
+    Only a stored account can be refreshed; one that was never saved has no image to load.
+    """
+    state = sa_inspect(account)
+    if state.persistent and "display_image_data_url" in state.unloaded:
+        await db.refresh(account, attribute_names=["display_image_data_url"])
+
+
+async def auth_user(db: AsyncSession, account: Account) -> AuthUser:
+    """``to_auth_user`` with the profile image loaded, for the responses that carry it."""
+    await load_display_image(db, account)
+    return to_auth_user(account)
 
 
 def display_image_version(data_url: str) -> str:
@@ -165,7 +190,7 @@ def get_display_image(account: Account) -> DisplayImage | None:
 
 
 def to_auth_user(account: Account) -> AuthUser:
-    display_image_data_url = get_account_preferences(account).get(DISPLAY_IMAGE_DATA_URL_KEY)
+    display_image_data_url = _loaded_display_image_data_url(account)
     profile = account.enterprise_profile
     return AuthUser(
         id=account.id,
@@ -234,8 +259,9 @@ def to_account_summary(
     viewer: Account | None = None,
 ) -> AccountSummary:
     profile = account.enterprise_profile
-    # The logo can be megabytes, so the summary only says whether there is one and which upload.
-    display_image_data_url = get_display_image_data_url(account)
+    # The logo can be megabytes, so the summary only says whether there is one and which upload,
+    # from the version stored beside it: the image itself is not loaded.
+    image_version = account.display_image_version
     return AccountSummary(
         id=account.id,
         email=account.email,
@@ -264,10 +290,8 @@ def to_account_summary(
         status=account.status.value,
         isActivated=account.activated_at is not None,
         isProtectedDefault=is_protected_startup_account(account),
-        hasDisplayImage=display_image_data_url is not None,
-        displayImageVersion=display_image_version(display_image_data_url)
-        if display_image_data_url is not None
-        else None,
+        hasDisplayImage=image_version is not None,
+        displayImageVersion=image_version,
         invitation=to_account_invitation(account, activation_token),
         deactivatedAt=account.deactivated_at,
         deactivatedByName=account.deactivated_by_name,
@@ -532,7 +556,7 @@ async def create_account_with_activation(
         phone=phone,
         first_name=first_name,
         last_name=last_name,
-        password_hash=hash_password(secrets.token_urlsafe(48)),
+        password_hash=await hash_password_off_loop(secrets.token_urlsafe(48)),
         role=role,
         display_name=display_name,
         title=title,
@@ -551,12 +575,12 @@ async def create_account_with_activation(
 async def change_account_password(
     db: AsyncSession, account: Account, current_password: str, new_password: str
 ) -> bool:
-    if not verify_password(current_password, account.password_hash):
+    if not await verify_password_off_loop(current_password, account.password_hash):
         return False
 
     validate_password_policy(new_password)
     now = datetime.now(UTC)
-    account.password_hash = hash_password(new_password)
+    account.password_hash = await hash_password_off_loop(new_password)
     account.password_changed_at = now
     account.token_invalid_before = now
     await invalidate_password_reset_challenges(db, account.id, invalidated_at=now)

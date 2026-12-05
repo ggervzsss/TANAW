@@ -47,7 +47,7 @@ export function RequestPhotos({ attachments }: { attachments: RequestAttachment[
 function AttachmentImage({ attachment, alt, className, large = false }: { attachment: RequestAttachment; alt: string; className: string; large?: boolean }) {
   const { error, imageUrl, isLoading } = useTicketAttachmentImageUrl(attachment);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  if (imageUrl && failedUrl !== imageUrl && !error) return <img src={imageUrl} alt={alt} className={className} onError={() => setFailedUrl(imageUrl)} />;
+  if (imageUrl && failedUrl !== imageUrl && !error) return <img src={imageUrl} alt={alt} decoding="async" className={className} onError={() => setFailedUrl(imageUrl)} />;
 
   const message = isLoading ? "Loading photo" : "Photo could not be shown";
   if (isLoading) {

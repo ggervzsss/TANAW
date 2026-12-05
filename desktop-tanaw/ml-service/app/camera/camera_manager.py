@@ -1295,6 +1295,7 @@ class CameraProcessingManager:
             if not config.preview_only:
                 self._tracker.warmup()
             while not session.stop_event.is_set() and self._is_current_session(session):
+                cycle_started_at = time.monotonic()
                 if time.monotonic() - last_identity_sweep_at >= PENDING_IDENTITY_SWEEP_SECONDS:
                     self._finalize_pending_identities()
                     last_identity_sweep_at = time.monotonic()
@@ -1366,10 +1367,13 @@ class CameraProcessingManager:
                         self._record_completed_frame_locked(time.monotonic(), frame_age_ms)
                     self._raw_frame_condition.notify_all()
 
-                elapsed = time.monotonic() - started_at
                 # Keep the configured rate even when capture runs ahead: the next frame read is
                 # always the newest one, so pacing never makes overlays lag the video, while
-                # running flat out would starve the other cameras of shared compute.
+                # running flat out would starve the other cameras of shared compute. The interval
+                # counts from when this cycle began waiting for its frame: capture converts a
+                # frame only while the loop waits, so that wait belongs to the frame's budget.
+                # Adding it on top of the interval analysed 25-30% below the profile's rate.
+                elapsed = time.monotonic() - cycle_started_at
                 remaining = frame_interval - elapsed
                 if remaining > 0:
                     session.stop_event.wait(remaining)

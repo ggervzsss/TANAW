@@ -24,8 +24,8 @@ from app.features.accounts.schemas import (
 from app.features.accounts.service import (
     PENDING_CONTACT_NUMBER_CHANGE_KEY,
     PENDING_ENTERPRISE_NAME_CHANGE_KEY,
+    auth_user,
     set_display_image_data_url,
-    to_auth_user,
 )
 from app.features.activity_logs.service import (
     get_actor_role_label,
@@ -146,7 +146,7 @@ async def update_profile(
         summary=f"{account.display_name} updated their profile information.",
         source_id=account.id,
     )
-    return to_auth_user(account)
+    return await auth_user(db, account)
 
 
 @router.patch("/profile/display-image", response_model=AuthUser)
@@ -169,7 +169,7 @@ async def update_profile_display_image(
         summary=f"{account.display_name} updated their profile logo.",
         source_id=account.id,
     )
-    return to_auth_user(account)
+    return await auth_user(db, account)
 
 
 @router.patch("/profile/lead-admin", response_model=AuthUser)
@@ -193,7 +193,7 @@ async def update_lead_admin_name(
         summary=f"{account.display_name} updated the lead admin name.",
         source_id=account.id,
     )
-    return to_auth_user(account)
+    return await auth_user(db, account)
 
 
 @router.patch("/profile/building-capacity", response_model=AuthUser)
@@ -222,7 +222,7 @@ async def update_building_capacity(
             "buildingCapacity": profile.building_capacity,
         },
     )
-    return to_auth_user(account)
+    return await auth_user(db, account)
 
 
 @router.post("/profile/business-email-change", response_model=AccountChangeRequestResponse)

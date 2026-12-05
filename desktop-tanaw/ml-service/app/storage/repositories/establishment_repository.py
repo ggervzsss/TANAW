@@ -808,7 +808,13 @@ class EstablishmentRepository:
             )
         return metrics
 
-    def summary(self, start: datetime, end: datetime, *, fresh: bool = True) -> dict[str, Any]:
+    def summary(
+        self, start: datetime, end: datetime, *, fresh: bool = True, rebuild: bool = True
+    ) -> dict[str, Any]:
+        """The period's figures from its daily summaries, rebuilding changed days first.
+
+        ``rebuild=False`` is for a caller that has just rebuilt them itself, for several periods.
+        """
         begin, stop = timestamp(start), timestamp(end)
         if begin >= stop or end - start > timedelta(days=180):
             raise ValueError("Select an increasing report range of at most 180 days.")
@@ -819,7 +825,8 @@ class EstablishmentRepository:
             or stop != day_bounds(end.astimezone(TIMEZONE).date().isoformat())[0]
         ):
             raise ValueError("Daily summaries require Asia/Manila midnight boundaries.")
-        self.rebuild_changed_days(fresh=fresh)
+        if rebuild:
+            self.rebuild_changed_days(fresh=fresh)
         with self.database.connection() as db:
             days = []
             for row in db.execute(

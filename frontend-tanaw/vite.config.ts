@@ -13,6 +13,7 @@ export default defineConfig(({ command, mode }) => {
   const apiBaseUrl = resolveApiBaseUrl(process.env.VITE_API_BASE_URL ?? env.VITE_API_BASE_URL, { publicDeployment });
   const cartoBasemapApiKey = resolveCartoBasemapApiKey(process.env.VITE_CARTO_BASEMAP_API_KEY ?? env.VITE_CARTO_BASEMAP_API_KEY, { publicDeployment });
   const developmentCspNonce = command === "serve" ? randomBytes(16).toString("base64") : undefined;
+  const apiOrigin = absoluteOrigin(apiBaseUrl);
   const contentSecurityPolicy = buildContentSecurityPolicy(apiBaseUrl, {
     upgradeInsecureRequests: publicDeployment,
     inlineElementNonce: developmentCspNonce,
@@ -34,6 +35,9 @@ export default defineConfig(({ command, mode }) => {
               },
               injectTo: "head-prepend",
             },
+            // The session check is the first request; opening the API connection while the scripts
+            // download saves its DNS, TCP and TLS round trips. Credentialed, like the API client.
+            ...(apiOrigin ? [{ tag: "link", attrs: { rel: "preconnect", href: apiOrigin, crossorigin: "use-credentials" }, injectTo: "head" as const }] : []),
           ],
         },
       },
@@ -52,3 +56,11 @@ export default defineConfig(({ command, mode }) => {
     },
   };
 });
+
+function absoluteOrigin(url: string) {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+}

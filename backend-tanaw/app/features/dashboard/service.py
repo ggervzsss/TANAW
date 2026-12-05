@@ -3,12 +3,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.features.accounts.models import Account
 from app.features.monitoring.schemas import OperationalSummary
 from app.features.monitoring.telemetry import list_latest_telemetry
-from app.features.reporting.intake import list_intake_reports
+from app.features.reporting.intake import count_intake_reports
 
 
 async def get_operational_summary(db: AsyncSession, account: Account | None) -> OperationalSummary:
     latest = await list_latest_telemetry(db, account)
-    reports = await list_intake_reports(db, account)
+    report_count, pending_report_count = await count_intake_reports(db, account)
     last_sync_at = max((item.receivedAt for item in latest), default=None)
     entries = [item.entries for item in latest if item.entries is not None]
     exits = [item.exits for item in latest if item.exits is not None]
@@ -23,7 +23,7 @@ async def get_operational_summary(db: AsyncSession, account: Account | None) -> 
         totalEntries=sum(entries) if entries else None,
         totalExits=sum(exits) if exits else None,
         totalUniqueCount=sum(item.uniqueCount or 0 for item in latest),
-        activeReports=len(reports),
-        pendingReports=sum(1 for report in reports if report.status == "Pending Review"),
+        activeReports=report_count,
+        pendingReports=pending_report_count,
         lastSyncAt=last_sync_at,
     )

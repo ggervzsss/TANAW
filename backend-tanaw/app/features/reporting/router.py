@@ -114,8 +114,9 @@ async def list_desktop_report_submissions(
     ] = None,
 ) -> list[IntakeReportSummary]:
     """The calling enterprise's own reports, newest first: whether each waits for staff review,
-    was accepted, or is in a consolidated report."""
-    return await list_intake_reports(db, account, period=period)
+    was accepted, or is in a consolidated report. Each carries its full payload, day-by-day
+    counting included, so the desktop can rebuild a report sent from another computer."""
+    return await list_intake_reports(db, account, period=period, full_payload=True)
 
 
 @router.get("/reports/intake", response_model=list[IntakeReportSummary])
@@ -133,6 +134,8 @@ async def list_intake_report_submissions(
         ),
     ] = None,
 ) -> list[IntakeReportSummary]:
+    """Reports for review, newest first. Each payload leaves out the day-by-day detail (the
+    counting snapshot and daily origins); the desktop's own list carries it."""
     if period is not None:
         return await list_intake_reports(db, account, PERIOD_REPORT_LIMIT, period=period)
     return await list_intake_reports(db, account)

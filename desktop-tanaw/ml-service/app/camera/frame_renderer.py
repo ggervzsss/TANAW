@@ -10,6 +10,32 @@ from app.config.open_space_config import OpenSpaceConfig
 NormalizedPath = tuple[tuple[float, float], ...]
 
 
+def _blend_rectangle(
+    frame: np.ndarray,
+    corners: tuple[int, int, int, int],
+    color: tuple[int, int, int],
+    alpha: float,
+    beta: float,
+) -> None:
+    """Tint a filled rectangle into the frame, ``alpha`` of ``color`` over ``beta`` of the frame.
+
+    The same pixels as drawing the rectangle on a copy of the whole frame and blending the two,
+    but only the rectangle is copied and blended: the rest of the frame would blend with itself.
+    """
+    frame_height, frame_width = frame.shape[:2]
+    x1, y1, x2, y2 = corners
+    left = max(0, min(x1, x2))
+    top = max(0, min(y1, y2))
+    right = min(frame_width - 1, max(x1, x2))
+    bottom = min(frame_height - 1, max(y1, y2))
+    if right < left or bottom < top:
+        return
+    region = frame[top : bottom + 1, left : right + 1]
+    fill = np.empty_like(region)
+    fill[:] = color
+    region[:] = cv2.addWeighted(fill, alpha, region, beta, 0)
+
+
 @dataclass(frozen=True)
 class DisplayTrack:
     track_id: int
@@ -153,9 +179,7 @@ class CameraFrameRenderer:
         if right <= left or bottom <= top:
             return
 
-        overlay = frame.copy()
-        cv2.rectangle(overlay, (left, top), (right, bottom), color, -1)
-        cv2.addWeighted(overlay, 0.07, frame, 0.93, 0, frame)
+        _blend_rectangle(frame, (left, top, right, bottom), color, 0.07, 0.93)
 
         shadow = (15, 23, 42)
         cv2.rectangle(frame, (left, top), (right, bottom), shadow, 1)
@@ -197,9 +221,7 @@ class CameraFrameRenderer:
         right = min(frame_width - 1, left + label_width)
         bottom = min(frame_height - 1, top + label_height)
 
-        overlay = frame.copy()
-        cv2.rectangle(overlay, (left, top), (right, bottom), (15, 23, 42), -1)
-        cv2.addWeighted(overlay, 0.78, frame, 0.22, 0, frame)
+        _blend_rectangle(frame, (left, top, right, bottom), (15, 23, 42), 0.78, 0.22)
         cv2.rectangle(frame, (left, top), (right, bottom), color, 1)
         cv2.rectangle(frame, (left, top), (min(right, left + 3), bottom), color, -1)
         cv2.putText(

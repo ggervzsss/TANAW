@@ -6,6 +6,7 @@ import type { WebContents } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApplicationWindows } from "../../../electron/application-windows";
 import { SPLASH_MIN_DISPLAY_MS } from "../../../electron/startup-transition";
+import { APP_WINDOW_SHOWN_CHANNEL } from "../../../src/types/app-window";
 
 const electron = vi.hoisted(() => ({
   BrowserWindow: vi.fn(),
@@ -30,6 +31,7 @@ class FakeWindow extends EventEmitter {
   hide = vi.fn();
   isMaximized = vi.fn(() => true);
   isMinimized = vi.fn(() => false);
+  isVisible = vi.fn(() => true);
   loadFile = vi.fn().mockResolvedValue(undefined);
   loadURL = vi.fn().mockResolvedValue(undefined);
   maximize = vi.fn();
@@ -126,6 +128,25 @@ describe("application window behavior", () => {
     windows[0].emit("close", quitEvent);
     expect(quitEvent.preventDefault).not.toHaveBeenCalled();
     expect(windows[0].hide).toHaveBeenCalledOnce();
+  });
+
+  it("tells the renderer when its window leaves and returns to the screen", () => {
+    create();
+    const main = windows[0];
+    const shownNotices = () => main.webContents.send.mock.calls.filter(([channel]) => channel === APP_WINDOW_SHOWN_CHANNEL).map(([, shown]) => shown);
+
+    main.isVisible.mockReturnValue(false);
+    main.emit("hide");
+    main.isVisible.mockReturnValue(true);
+    main.emit("show");
+    main.isMinimized.mockReturnValue(true);
+    main.emit("minimize");
+    main.isMinimized.mockReturnValue(false);
+    main.emit("restore");
+    main.destroyed = true;
+    main.emit("hide");
+
+    expect(shownNotices()).toEqual([false, true, false, true]);
   });
 
   it("restores the existing main window instead of creating a second one", async () => {

@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import asyncpg  # type: ignore[import-untyped]
-from sqlalchemy import select, text
+from sqlalchemy import bindparam, delete, select, text
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.types import String
 
 from app.core.config import Settings
 from app.db.commit_signal import (
@@ -20,12 +22,21 @@ from app.features.realtime.constants import (
     REALTIME_OUTBOX_BATCH_SIZE,
     REALTIME_OUTBOX_IDLE_POLL_MAX_SECONDS,
     REALTIME_OUTBOX_POLL_SECONDS,
+    REALTIME_OUTBOX_PRUNE_BATCH_SIZE,
+    REALTIME_OUTBOX_PRUNE_FIRST_DELAY_SECONDS,
+    REALTIME_OUTBOX_PRUNE_INTERVAL_SECONDS,
+    REALTIME_OUTBOX_PRUNE_MAX_BATCHES,
+    REALTIME_OUTBOX_RETENTION_SECONDS,
 )
 from app.features.realtime.contracts import RealtimeActor, RealtimeEnvelope, RealtimeScope
 from app.features.realtime.manager import realtime_manager
 from app.features.realtime.models import RealtimeOutbox
 
 POSTGRES_REALTIME_CHANNEL = "tanaw_application_realtime_v1"
+# One round trip notifies a whole batch; unnest keeps the events in outbox order.
+NOTIFY_EVENTS_STATEMENT = text(
+    "SELECT pg_notify(:channel, event_id) FROM unnest(:event_ids) AS pending(event_id)"
+).bindparams(bindparam("event_ids", type_=ARRAY(String())))
 logger = logging.getLogger("uvicorn.error")
 
 
@@ -35,6 +46,7 @@ class RealtimeRuntime:
         self._stop_event: asyncio.Event | None = None
         self._worker_task: asyncio.Task[None] | None = None
         self._subscriber_task: asyncio.Task[None] | None = None
+        self._prune_task: asyncio.Task[None] | None = None
         self._subscriber_connection: asyncpg.Connection | None = None
         self._notification_queue: asyncio.Queue[str] = asyncio.Queue(maxsize=2048)
         self._listener_ready = asyncio.Event()
@@ -64,18 +76,24 @@ class RealtimeRuntime:
             self._outbox_loop(stop_event),
             name="tanaw-realtime-outbox",
         )
+        self._prune_task = asyncio.create_task(
+            self._prune_loop(stop_event),
+            name="tanaw-realtime-outbox-prune",
+        )
 
     async def stop(self) -> None:
         stop_event = self._stop_event
         worker_task = self._worker_task
         subscriber_task = self._subscriber_task
+        prune_task = self._prune_task
         self._stop_event = None
         self._worker_task = None
         self._subscriber_task = None
+        self._prune_task = None
         self._listener_ready.clear()
         if stop_event is not None:
             stop_event.set()
-        tasks = [task for task in (worker_task, subscriber_task) if task is not None]
+        tasks = [task for task in (worker_task, subscriber_task, prune_task) if task is not None]
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
         await self._disconnect_subscriber()
@@ -122,16 +140,57 @@ class RealtimeRuntime:
             if not rows:
                 return 0
             published_at = datetime.now(UTC)
+            await db.execute(
+                NOTIFY_EVENTS_STATEMENT,
+                {
+                    "channel": POSTGRES_REALTIME_CHANNEL,
+                    "event_ids": [row.event_id for row in rows],
+                },
+            )
             for row in rows:
-                await db.execute(
-                    text("SELECT pg_notify(:channel, :payload)"),
-                    {"channel": POSTGRES_REALTIME_CHANNEL, "payload": row.event_id},
-                )
                 row.published_at = published_at
                 row.attempt_count += 1
                 row.last_error = None
             await db.commit()
             return len(rows)
+
+    async def _prune_loop(self, stop_event: asyncio.Event) -> None:
+        """Prune published events shortly after start, then hourly, beside the publisher so a
+        large delete never holds up delivery."""
+        delay = REALTIME_OUTBOX_PRUNE_FIRST_DELAY_SECONDS
+        while not stop_event.is_set():
+            try:
+                await asyncio.wait_for(stop_event.wait(), timeout=delay)
+                return
+            except TimeoutError:
+                pass
+            delay = REALTIME_OUTBOX_PRUNE_INTERVAL_SECONDS
+            try:
+                await self.prune_published_events()
+            except Exception:
+                logger.exception("Realtime outbox pruning failed.")
+
+    async def prune_published_events(self, now: datetime | None = None) -> int:
+        """Delete events published more than a day ago, in batches. Unpublished events stay."""
+        cutoff = (now or datetime.now(UTC)) - timedelta(seconds=REALTIME_OUTBOX_RETENTION_SECONDS)
+        deleted = 0
+        for _ in range(REALTIME_OUTBOX_PRUNE_MAX_BATCHES):
+            async with AsyncSessionLocal() as db:
+                oldest = (
+                    select(RealtimeOutbox.sequence)
+                    .where(RealtimeOutbox.published_at < cutoff)
+                    .order_by(RealtimeOutbox.published_at.asc(), RealtimeOutbox.sequence.asc())
+                    .limit(REALTIME_OUTBOX_PRUNE_BATCH_SIZE)
+                )
+                result = await db.execute(
+                    delete(RealtimeOutbox).where(RealtimeOutbox.sequence.in_(oldest))
+                )
+                await db.commit()
+            batch = int(getattr(result, "rowcount", 0) or 0)
+            deleted += batch
+            if batch < REALTIME_OUTBOX_PRUNE_BATCH_SIZE:
+                break
+        return deleted
 
     async def _subscriber_loop(self, stop_event: asyncio.Event) -> None:
         first_connection = True

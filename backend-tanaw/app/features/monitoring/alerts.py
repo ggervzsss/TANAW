@@ -12,7 +12,7 @@ from math import ceil
 from statistics import fmean
 from typing import Literal, cast
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.date_time import PHILIPPINE_TIME_ZONE, ensure_aware
@@ -348,6 +348,23 @@ def _ceil_percent_of(value: int, percent: int) -> int:
     return -(-value * percent // 100)
 
 
+def matching_baseline_hours(
+    local_reference: datetime, earliest: datetime, latest: datetime
+) -> list[tuple[datetime, datetime]]:
+    """The one-hour ranges, between ``earliest`` and ``latest``, that fall on the reference's
+    local weekday and hour: the same hour one, two, three, four and five weeks back. Wall-clock
+    arithmetic in the local zone keeps the hour right across any offset change."""
+    hour_start = local_reference.replace(minute=0, second=0, microsecond=0)
+    ranges: list[tuple[datetime, datetime]] = []
+    for weeks_back in range(1, VISITOR_ACTIVITY_BASELINE_DAYS // 7 + 1):
+        start = hour_start - timedelta(weeks=weeks_back)
+        end = start + timedelta(hours=1)
+        start, end = max(start, earliest), min(end, latest)
+        if start < end:
+            ranges.append((start, end))
+    return ranges
+
+
 async def load_matching_visitor_baseline(
     db: AsyncSession,
     enterprise_profile_id: str,
@@ -360,14 +377,27 @@ async def load_matching_visitor_baseline(
     )
     local_day = func.date_trunc("day", local_timestamp)
     weekday = (local_reference.weekday() + 1) % 7
+    earliest = reference - timedelta(days=VISITOR_ACTIVITY_BASELINE_DAYS)
+    latest = reference - timedelta(days=1)
     statement = (
         select(func.avg(EnterpriseTelemetrySnapshot.current_occupancy))
         .where(
             EnterpriseTelemetrySnapshot.enterprise_profile_id == enterprise_profile_id,
             EnterpriseTelemetrySnapshot.current_occupancy.is_not(None),
-            EnterpriseTelemetrySnapshot.captured_at
-            >= reference - timedelta(days=VISITOR_ACTIVITY_BASELINE_DAYS),
-            EnterpriseTelemetrySnapshot.captured_at < reference - timedelta(days=1),
+            EnterpriseTelemetrySnapshot.captured_at >= earliest,
+            EnterpriseTelemetrySnapshot.captured_at < latest,
+            # Only the same hour on the same weekday counts. The weekday and hour tests below
+            # decide that; these exact one-hour ranges let the (enterprise, captured_at) index
+            # read just those hours instead of every check-in of the past five weeks.
+            or_(
+                *(
+                    and_(
+                        EnterpriseTelemetrySnapshot.captured_at >= start,
+                        EnterpriseTelemetrySnapshot.captured_at < end,
+                    )
+                    for start, end in matching_baseline_hours(local_reference, earliest, latest)
+                )
+            ),
             func.extract("dow", local_timestamp) == weekday,
             func.extract("hour", local_timestamp) == local_reference.hour,
         )

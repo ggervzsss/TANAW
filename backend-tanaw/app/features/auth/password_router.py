@@ -19,8 +19,8 @@ from app.features.accounts.schemas import (
     PasswordChangeRequest,
 )
 from app.features.accounts.service import (
+    auth_user,
     change_account_password,
-    to_auth_user,
 )
 from app.features.activity_logs.service import (
     get_actor_role_label,
@@ -110,7 +110,7 @@ async def change_password(
         signed_in_at=token_signed_in_at(credentials.credentials) if credentials else None,
     )
     set_auth_session_cookie(response, token, remember=remember)
-    return LoginResponse(token=token, user=to_auth_user(account))
+    return LoginResponse(token=token, user=await auth_user(db, account))
 
 
 @router.post("/forgot-password/request", response_model=ForgotPasswordRequestResponse)

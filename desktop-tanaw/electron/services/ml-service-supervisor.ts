@@ -466,7 +466,7 @@ export async function getMlServiceStatusPayload() {
     desktopVersion: app.getVersion(),
     error: mlServiceError,
     packaged: app.isPackaged,
-    pid: mlServiceProcess?.pid ?? (mlServiceConnectedExternally ? await findMlServiceListenerPid() : null),
+    pid: mlServiceProcess?.pid ?? (mlServiceConnectedExternally ? await attachedMlServicePid() : null),
     running: isMlServiceRunning(),
   };
 }
@@ -813,6 +813,23 @@ async function stopExternalMlService(waitMs = 0) {
 
   await terminateProcessId(pid, waitMs);
   notifyStatusChange();
+}
+
+/** How long the status payload reuses the attached service's process id before looking it up again. */
+export const ATTACHED_SERVICE_PID_TTL_MS = 60_000;
+let attachedPidLookup: { at: number; pid: Promise<number | null> } | null = null;
+
+/**
+ * The process id shown for a service this app attached to rather than started. Looking it up starts
+ * PowerShell on Windows, and the renderer reads the status every few seconds, so the answer is shared
+ * by concurrent reads and kept for a minute; it only labels diagnostics.
+ */
+function attachedMlServicePid() {
+  const now = Date.now();
+  if (!attachedPidLookup || now - attachedPidLookup.at >= ATTACHED_SERVICE_PID_TTL_MS) {
+    attachedPidLookup = { at: now, pid: findMlServiceListenerPid() };
+  }
+  return attachedPidLookup.pid;
 }
 
 async function findMlServiceListenerPid() {
