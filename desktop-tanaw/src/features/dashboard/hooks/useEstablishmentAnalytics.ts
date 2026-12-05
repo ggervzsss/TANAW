@@ -10,6 +10,7 @@ import {
   type EstablishmentLive,
   type EstablishmentSummary,
 } from "../../camera/services/ml-service";
+import { useAppWindowShown } from "../../../hooks/useAppWindowShown";
 import { useAuthStore } from "../../login/stores/auth-store";
 import { usePersistentIssue } from "../../toasts/services/persistent-issue";
 import type { DashboardRange } from "../types/dashboard";
@@ -26,8 +27,11 @@ export function useEstablishmentAnalytics(cameras: Camera[], range: DashboardRan
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   usePersistentIssue({ id: "dashboard-visitor-counts", message: error, title: "Establishment counts unavailable", tone: "error" });
+  // The counts only feed the screen: they pause while the window is away and refresh on return.
+  const windowShown = useAppWindowShown();
 
   useEffect(() => {
+    if (!windowShown) return;
     let disposed = false;
     let busy = false;
     const [expectedEnterprise, selectedRange, oneDay] = JSON.parse(key) as [string | undefined, { start: string; end: string }, boolean];
@@ -65,7 +69,7 @@ export function useEstablishmentAnalytics(cameras: Camera[], range: DashboardRan
       disposed = true;
       window.clearInterval(timer);
     };
-  }, [key]);
+  }, [key, windowShown]);
 
   const current = snapshot?.key === key ? snapshot : null;
   return {

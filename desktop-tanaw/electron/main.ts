@@ -6,6 +6,7 @@ import path from "node:path";
 import { readDesktopAppInfo } from "./app-info";
 import { createApplicationTray } from "./application-tray";
 import { createApplicationWindows } from "./application-windows";
+import { createGpuCrashMonitor, readGpuFallbackRecord, shouldStartWithoutGpu } from "./gpu-fallback";
 import { registerIpcHandlers } from "./ipc/register-ipc-handlers";
 import { resolvePackagedRendererAsset } from "./renderer-protocol";
 import {
@@ -40,6 +41,14 @@ if (process.platform === "linux") {
   app.disableHardwareAcceleration();
   app.commandLine.appendSwitch("disable-features", "VaapiVideoDecoder,VaapiVideoEncoder");
 }
+
+// A graphics driver that crashed the GPU process repeatedly is skipped on later launches; see gpu-fallback.ts.
+const gpuFallbackFile = path.join(app.getPath("userData"), "gpu-fallback.json");
+if (process.platform !== "linux" && shouldStartWithoutGpu(readGpuFallbackRecord(gpuFallbackFile), app.getVersion(), Date.now())) {
+  console.warn("[tanaw] Starting without hardware acceleration after repeated GPU process failures.");
+  app.disableHardwareAcceleration();
+}
+const gpuCrashMonitor = createGpuCrashMonitor({ file: gpuFallbackFile, appVersion: app.getVersion() });
 
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) app.quit();
@@ -122,6 +131,7 @@ if (gotSingleInstanceLock) {
   });
   app.on("activate", windows.showMainWindow);
   app.on("second-instance", windows.showMainWindow);
+  app.on("child-process-gone", (_event, details) => gpuCrashMonitor.childProcessGone(details));
 
   app.whenReady().then(() => {
     registerApplicationProtocols();

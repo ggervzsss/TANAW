@@ -19,7 +19,7 @@ from app.features.accounts.opening_hours import (
     dump_opening_hours,
 )
 from app.features.accounts.schemas import AuthUser
-from app.features.accounts.service import get_account_by_id, to_auth_user
+from app.features.accounts.service import auth_user, get_account_by_id
 from app.features.activity_logs.service import get_actor_role_label, record_activity_log
 
 router = APIRouter(tags=["opening hours"])
@@ -183,7 +183,7 @@ async def update_own_opening_hours(
         summary=f"{profile.enterprise_name} changed its opening hours.",
         source_id=enterprise.id,
     )
-    return to_auth_user(enterprise)
+    return await auth_user(db, enterprise)
 
 
 @router.get("/auth/profile/closures", response_model=list[ClosureSummary])

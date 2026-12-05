@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
+import { APP_WINDOW_SHOWN_CHANNEL } from "../src/types/app-window";
 import { DESKTOP_APP_INFO_CHANNEL } from "../src/types/desktop-app-info";
 import { REPORT_PRINT_CHANNEL } from "../src/types/report-print";
 import { ML_REPORT_LIVE_EVENT_CHANNELS, type MlReportLiveEvent } from "../src/types/ml-report-live-events";
@@ -19,6 +20,15 @@ window.addEventListener("unload", () => {
     reportEventListeners.clear();
   }
   ipcRenderer.removeListener(ML_REPORT_LIVE_EVENT_CHANNELS.event, handleReportEvent);
+});
+
+let appWindowShown = true;
+const appWindowShownListeners = new Set<(shown: boolean) => void>();
+
+ipcRenderer.on(APP_WINDOW_SHOWN_CHANNEL, (_event, shown: unknown) => {
+  if (typeof shown !== "boolean" || shown === appWindowShown) return;
+  appWindowShown = shown;
+  for (const listener of appWindowShownListeners) listener(shown);
 });
 
 ipcRenderer.on("startup:revealed", () => {
@@ -93,6 +103,18 @@ contextBridge.exposeInMainWorld("tanawAuthSession", {
   },
   clear() {
     return ipcRenderer.invoke("auth-session:clear");
+  },
+});
+
+contextBridge.exposeInMainWorld("tanawAppWindow", {
+  isShown() {
+    return appWindowShown;
+  },
+  onShownChange(listener: (shown: boolean) => void) {
+    appWindowShownListeners.add(listener);
+    return () => {
+      appWindowShownListeners.delete(listener);
+    };
   },
 });
 

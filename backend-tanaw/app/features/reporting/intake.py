@@ -1,10 +1,11 @@
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from app.core.date_time import ensure_aware
 from app.core.json_values import parse_json_object
@@ -47,6 +48,29 @@ CITY_DEMOGRAPHIC_FIELDS = (
     ("thisCityFemale", "thisProvFemale"),
     ("thisCityUnspecified", "thisProvUnspecified"),
 )
+# The day-by-day parts of a report payload: the counting snapshot holds every day of the month
+# (about nine tenths of a stored report) and the origins hold the operator's daily entries.
+# Report lists leave them out; the desktop's own report list keeps them.
+REPORT_PAYLOAD_DETAIL_KEYS = frozenset({"counting", "origins"})
+
+
+def stored_report_payload(
+    payload: Mapping[str, object], attraction_code: str, attraction_description: str | None
+) -> tuple[str, str]:
+    """The report payload as TANAW stores it, and its summary without the day-by-day detail."""
+    stored = {
+        **payload,
+        "attractionCode": attraction_code,
+        "attractionDescription": attraction_description,
+    }
+    return json.dumps(stored, sort_keys=True), json.dumps(
+        report_payload_summary(stored), sort_keys=True
+    )
+
+
+def report_payload_summary(payload: Mapping[str, object]) -> dict[str, object]:
+    """The payload without the counting snapshot and daily origins, for report lists."""
+    return {key: value for key, value in payload.items() if key not in REPORT_PAYLOAD_DETAIL_KEYS}
 
 
 async def ingest_report_submission(
@@ -74,6 +98,9 @@ async def ingest_report_submission(
             "An existing report ID cannot be moved to a different reporting period."
         )
 
+    payload_json, payload_summary_json = stored_report_payload(
+        payload.payload, profile.attraction_code, profile.attraction_description
+    )
     report = EnterpriseReportSubmission(
         report_id=payload.reportId,
         enterprise_profile_id=profile.account_id,
@@ -97,14 +124,8 @@ async def ingest_report_submission(
         # The sending account comes from the session, never from the upload.
         submitted_by_account_id=account.id,
         submitted_by_account_email=account.email,
-        payload_json=json.dumps(
-            {
-                **payload.payload,
-                "attractionCode": profile.attraction_code,
-                "attractionDescription": profile.attraction_description,
-            },
-            sort_keys=True,
-        ),
+        payload_json=payload_json,
+        payload_summary_json=payload_summary_json,
     )
     db.add(report)
     try:
@@ -125,8 +146,14 @@ async def list_intake_reports(
     limit: int = 500,
     *,
     period: str | None = None,
+    full_payload: bool = False,
 ) -> list[IntakeReportSummary]:
-    """Every report, newest first. Enterprise accounts see only their own reports."""
+    """Every report, newest first. Enterprise accounts see only their own reports.
+
+    The payload of each report is its summary, without the day-by-day detail, unless
+    ``full_payload`` asks for the whole stored payload (the desktop rebuilds its own past reports
+    from it). The summary is read from its own column, so a list never loads the full snapshots.
+    """
     statement = (
         select(EnterpriseReportSubmission)
         .order_by(
@@ -135,13 +162,64 @@ async def list_intake_reports(
         )
         .limit(limit)
     )
+    if not full_payload:
+        statement = statement.options(defer(EnterpriseReportSubmission.payload_json))
     if account is not None and account.role == AccountRole.ENTERPRISE:
         statement = statement.where(EnterpriseReportSubmission.enterprise_profile_id == account.id)
     if period is not None:
         statement = statement.where(EnterpriseReportSubmission.period == period)
 
     reports = (await db.scalars(statement)).all()
-    return [to_intake_report_summary(report) for report in reports]
+    if full_payload:
+        return [to_intake_report_summary(report) for report in reports]
+    summaries = await load_report_payload_summaries(db, reports)
+    return [intake_report_summary(report, summaries.get(report.id)) for report in reports]
+
+
+async def load_report_payload_summaries(
+    db: AsyncSession, reports: Sequence[EnterpriseReportSubmission]
+) -> dict[str, dict | None]:
+    """Each report's payload summary: its stored summary, or for a row stored without one, the
+    summary of its full payload, read in one query for all such rows."""
+    summaries: dict[str, dict | None] = {}
+    missing: list[str] = []
+    for report in reports:
+        if report.payload_summary_json is None:
+            missing.append(report.id)
+        else:
+            summaries[report.id] = parse_report_payload(report.payload_summary_json)
+    if missing:
+        rows = await db.execute(
+            select(EnterpriseReportSubmission.id, EnterpriseReportSubmission.payload_json).where(
+                EnterpriseReportSubmission.id.in_(missing)
+            )
+        )
+        for report_id, payload_json in rows.tuples():
+            payload = parse_report_payload(payload_json)
+            summaries[report_id] = None if payload is None else report_payload_summary(payload)
+    return summaries
+
+
+async def count_intake_reports(
+    db: AsyncSession, account: Account | None, limit: int = 500
+) -> tuple[int, int]:
+    """How many reports ``list_intake_reports`` would list, and how many of them await review,
+    counted in the database instead of loading the reports."""
+    newest = select(EnterpriseReportSubmission.review_status).order_by(
+        EnterpriseReportSubmission.submitted_at.desc(), EnterpriseReportSubmission.id.asc()
+    )
+    if account is not None and account.role == AccountRole.ENTERPRISE:
+        newest = newest.where(EnterpriseReportSubmission.enterprise_profile_id == account.id)
+    listed = newest.limit(limit).subquery()
+    total, pending = (
+        await db.execute(
+            select(
+                func.count(),
+                func.count().filter(listed.c.review_status == "Pending Review"),
+            ).select_from(listed)
+        )
+    ).one()
+    return int(total), int(pending)
 
 
 # A month's reports: one per enterprise plus any resubmissions, far below this in practice.
@@ -199,7 +277,15 @@ async def find_report_for_update(
 
 
 def to_intake_report_summary(report: EnterpriseReportSubmission) -> IntakeReportSummary:
-    payload = parse_report_payload(report.payload_json)
+    """The API view of a report with its stored payload in full."""
+    return intake_report_summary(report, parse_report_payload(report.payload_json))
+
+
+def intake_report_summary(
+    report: EnterpriseReportSubmission, payload: dict | None
+) -> IntakeReportSummary:
+    """The API view of a report carrying ``payload``: the full payload or its summary. The
+    demographics need only the summary's demo and var1."""
     return IntakeReportSummary(
         id=report.id,
         enterpriseId=report.enterprise_profile.enterprise_id,

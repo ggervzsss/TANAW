@@ -70,6 +70,13 @@ Index(
     EnterpriseTelemetrySnapshot.received_at.desc(),
     EnterpriseTelemetrySnapshot.id.desc(),
 )
+# One enterprise's check-ins in a captured_at range: the busy-alert baseline windows, the
+# health strip's day and the visitor history.
+Index(
+    "ix_enterprise_telemetry_snapshots_enterprise_captured",
+    EnterpriseTelemetrySnapshot.enterprise_profile_id,
+    EnterpriseTelemetrySnapshot.captured_at,
+)
 
 
 class DesktopLocalBackup(Base):

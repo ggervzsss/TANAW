@@ -24,6 +24,7 @@ import {
 import { MlServiceRequestError } from "../services/ml-service";
 import { deleteCameraCredential, getCameraPasswordReplacement, loadCameraCredentialMetadata, saveCameraCredential, type CameraCredentialMetadataRecords } from "../services/camera-credentials";
 import { notifyError, notifyInfo, notifySuccess, notifyWarning } from "../../toasts/services/toast-service";
+import { useAppWindowShown } from "../../../hooks/useAppWindowShown";
 import { useCameraRuntimeController } from "./useCameraRuntimeController";
 import { createBackoffPoller } from "../../../utils/backoff-poller";
 import { useBackupRestoreGeneration } from "../../sync/hooks/useBackupRestoreGeneration";
@@ -78,6 +79,7 @@ export function useCameraManagement({ cameras, setCameras, storageKey }: CameraM
   const lastPersistedCameraFingerprintRef = useRef<string | null>(null);
   // Cameras restored from the server backup replace the empty list loaded before the restore.
   const backupRestoreGeneration = useBackupRestoreGeneration();
+  const appWindowShown = useAppWindowShown();
 
   const activeCam = cameras.find((camera) => camera.id === activeCamId);
   const {
@@ -127,7 +129,9 @@ export function useCameraManagement({ cameras, setCameras, storageKey }: CameraM
   cameraProfilesForStorageRef.current = cameras.map(redactCameraForStorage);
   const previewIsReady = !isActiveCameraStarting && !isRestartingService && isCameraPreviewReady(activeState);
   const streamGeneration = activeState?.health.stream_generation ?? undefined;
-  const streamUrl = getPreviewStreamUrl(mlBaseUrl, activeCam, streamVersion, previewIsReady, streamGeneration);
+  // The preview stream pauses once the window has been off screen for a while: the service then
+  // skips drawing and encoding preview frames, and the app stops decoding them. Counting goes on.
+  const streamUrl = getPreviewStreamUrl(mlBaseUrl, activeCam, streamVersion, previewIsReady && appWindowShown, streamGeneration);
   const newCameraIpConflict = useMemo(() => findCameraIpConflict(cameras, newCam.cameraHost), [cameras, newCam.cameraHost]);
   const editedCameraIpConflict = useMemo(() => (editForm ? findCameraIpConflict(cameras, editForm.cameraHost ?? "", editForm.id) : undefined), [cameras, editForm]);
 

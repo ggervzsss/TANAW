@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Camera, DemoBreakdown, Metrics, ReportRecord, SystemLogPeriod } from "../../../types/enterprise";
 import { useNavigate } from "react-router-dom";
 import { routePaths } from "../../../app/router/routePaths";
+import { useAppWindowShown } from "../../../hooks/useAppWindowShown";
 import { DotFormModal } from "../../reports/components/DotFormModal";
 import { ReportDraftActions } from "../../reports/components/ReportDraftActions";
 import { isSubmittedStatus, reportingStatus } from "../../reports/model/report-status";
@@ -70,8 +71,11 @@ export function DashboardView({ enterpriseName, cameras = [] }: { enterpriseName
   usePersistentIssue({ id: "dashboard-report-previews", message: ledgerError, title: "Report previews unavailable", tone: "warning" });
 
   const refreshReports = useCallback(() => loadLocalReportLedger(enterpriseId), [enterpriseId]);
+  const windowShown = useAppWindowShown();
 
+  // The ledger only feeds the screen: it pauses while the window is away and refreshes on return.
   useEffect(() => {
+    if (!windowShown) return;
     let disposed = false;
     let busy = false;
     const refresh = async () => {
@@ -95,7 +99,7 @@ export function DashboardView({ enterpriseName, cameras = [] }: { enterpriseName
       disposed = true;
       window.clearInterval(timer);
     };
-  }, [refreshReports, enterpriseId]);
+  }, [refreshReports, enterpriseId, windowShown]);
 
   const isToday = single && range.from === today;
   const elapsedHours = isToday ? (now - dayStartMs(today)) / 3_600_000 : null;

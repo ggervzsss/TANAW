@@ -1,15 +1,14 @@
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
-from starlette.responses import Response
 
 from app.api.router import api_router
 from app.api.system_router import router as system_router
 from app.core.config import Settings, get_settings
-from app.core.http_security import apply_security_headers
+from app.core.http_security import ResponseCompressionMiddleware, SecurityHeadersMiddleware
 from app.core.request_context import RequestContextMiddleware
 from app.db.migrations import validate_database_migration_head
 from app.db.session import AsyncSessionLocal, engine
@@ -30,6 +29,9 @@ from app.features.realtime.runtime import start_realtime_runtime, stop_realtime_
 # PUT is needed by the desktop backup upload; OPTIONS answers preflights.
 CORS_ALLOWED_METHODS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
 CORS_ALLOWED_HEADERS = ("Authorization", "Content-Type")
+# Browsers cache each URL's preflight for this long (Chromium caps it at 2 hours). Every portal
+# request sends Authorization, so without it each new URL costs an extra OPTIONS round trip.
+CORS_PREFLIGHT_MAX_AGE_SECONDS = 7200
 
 
 def create_lifespan(
@@ -82,23 +84,19 @@ def create_app(
         openapi_url="/openapi.json" if public_docs else None,
     )
     application.state.settings = resolved_settings
+    # The last middleware added runs first. Compression sits innermost, so the CORS and security
+    # headers land on the compressed response.
+    application.add_middleware(ResponseCompressionMiddleware)
     application.add_middleware(
         CORSMiddleware,
         allow_origins=resolved_settings.cors_origin_list,
         allow_credentials=True,
         allow_methods=list(CORS_ALLOWED_METHODS),
         allow_headers=list(CORS_ALLOWED_HEADERS),
+        max_age=CORS_PREFLIGHT_MAX_AGE_SECONDS,
     )
     application.add_middleware(RequestContextMiddleware)
-
-    @application.middleware("http")
-    async def security_headers_middleware(
-        request: Request,
-        call_next: Callable[[Request], Awaitable[Response]],
-    ) -> Response:
-        response = await call_next(request)
-        apply_security_headers(request, response)
-        return response
+    application.add_middleware(SecurityHeadersMiddleware)
 
     application.include_router(system_router)
     application.include_router(api_router)

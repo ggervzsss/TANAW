@@ -4,6 +4,7 @@ import path from "node:path";
 import { getWindowIcon } from "./application-icons";
 import { PACKAGED_RENDERER_ENTRY_URL } from "./renderer-protocol";
 import { createStartupTransitionController, DEV_STARTUP_READY_FALLBACK_MS, type StartupRevealReason, type StartupTransitionController } from "./startup-transition";
+import { APP_WINDOW_SHOWN_CHANNEL } from "../src/types/app-window";
 
 const MAIN_WINDOW_BACKGROUND_COLOR = "#f4f8f5";
 const SPLASH_WINDOW_BACKGROUND_COLOR = "#f7f7f3";
@@ -153,6 +154,15 @@ export function createApplicationWindows({ devServerUrl, isQuitting, onMainWindo
       if (startupTransition?.hasRevealed()) void revealMainWindow("ready");
       else startupTransition?.markMainReady();
     });
+    // Hiding to the tray or minimizing leaves the page "visible" (background throttling is off), so the
+    // renderer is told directly; it pauses the camera preview stream while nobody can see it.
+    const sendWindowShown = () => {
+      if (!window.isDestroyed()) targetWebContents.send(APP_WINDOW_SHOWN_CHANNEL, window.isVisible() && !window.isMinimized());
+    };
+    window.on("show", sendWindowShown);
+    window.on("hide", sendWindowShown);
+    window.on("minimize", sendWindowShown);
+    window.on("restore", sendWindowShown);
     window.on("close", (event) => {
       if (isQuitting()) return;
       event.preventDefault();

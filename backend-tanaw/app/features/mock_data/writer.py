@@ -6,7 +6,6 @@ codes from their sequences, alert rules). The realtime events the inserts queue 
 the end, so the live channel is not flooded with years of history.
 """
 
-import json
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -84,7 +83,11 @@ from app.features.reporting.final_reports import (
     mark_source_consolidated,
 )
 from app.features.reporting.idempotency import report_submission_fingerprint
-from app.features.reporting.intake import month_from_submission, to_intake_report_summary
+from app.features.reporting.intake import (
+    month_from_submission,
+    stored_report_payload,
+    to_intake_report_summary,
+)
 from app.features.reporting.models import (
     EnterpriseReportSubmission,
     FinalReport,
@@ -120,6 +123,9 @@ def intake_row(plan: IntakePlan, account: Account) -> EnterpriseReportSubmission
     if profile is None:
         raise RuntimeError("Enterprise account is missing its profile.")
     report = plan.report
+    payload_json, payload_summary_json = stored_report_payload(
+        report.payload, profile.attraction_code, profile.attraction_description
+    )
     return EnterpriseReportSubmission(
         id=str(uuid4()),
         report_id=report.report_id,
@@ -146,14 +152,8 @@ def intake_row(plan: IntakePlan, account: Account) -> EnterpriseReportSubmission
         submitted_by_position=report.submitted_by_position,
         submitted_by_account_id=account.id,
         submitted_by_account_email=account.email,
-        payload_json=json.dumps(
-            {
-                **report.payload,
-                "attractionCode": profile.attraction_code,
-                "attractionDescription": profile.attraction_description,
-            },
-            sort_keys=True,
-        ),
+        payload_json=payload_json,
+        payload_summary_json=payload_summary_json,
         updated_at=report.received_at,
     )
 

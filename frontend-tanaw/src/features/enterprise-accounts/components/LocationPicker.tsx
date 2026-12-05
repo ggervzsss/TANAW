@@ -12,10 +12,10 @@ import {
   isBoundaryPolygonFeature,
   isPointInsideSanPedro,
   mountLeafletThemeLayer,
-  normalizeGeoJson,
+  loadedSanPedroBoundary,
+  loadSanPedroBoundary,
   sanPedroFallbackCenter,
   sanPedroRelaxedFallbackBounds,
-  SAN_PEDRO_BARANGAYS_URL,
   type BarangayPointResolution,
   type GeoJsonFeatureCollection,
   type LeafletMapTheme,
@@ -56,8 +56,9 @@ export function LocationPicker({
   const boundaryRef = useRef<GeoJsonFeatureCollection | null>(null);
   const lastBoundaryDetectionKeyRef = useRef("");
   const selectLocationRef = useRef<(latitude: number, longitude: number) => boolean>(() => false);
-  const [boundary, setBoundary] = useState<GeoJsonFeatureCollection | null>(null);
-  const [isBoundaryLoading, setIsBoundaryLoading] = useState(true);
+  // Boundaries another map already loaded in this tab show at once.
+  const [boundary, setBoundary] = useState<GeoJsonFeatureCollection | null>(loadedSanPedroBoundary);
+  const [isBoundaryLoading, setIsBoundaryLoading] = useState(() => loadedSanPedroBoundary() === null);
   const [isBoundaryError, setIsBoundaryError] = useState(false);
   const [mapTheme, setMapTheme] = useState<LeafletMapTheme>(() => getCurrentLeafletMapTheme());
 
@@ -119,15 +120,12 @@ export function LocationPicker({
 
   useEffect(() => {
     let isMounted = true;
+    if (loadedSanPedroBoundary()) return undefined;
 
-    fetch(SAN_PEDRO_BARANGAYS_URL)
-      .then((response) => {
-        if (!response.ok) throw new Error("Unable to load San Pedro barangay boundaries.");
-        return response.json() as Promise<GeoJsonFeatureCollection>;
-      })
+    loadSanPedroBoundary()
       .then((payload) => {
         if (!isMounted) return;
-        setBoundary(normalizeGeoJson(payload));
+        setBoundary(payload);
         setIsBoundaryError(false);
       })
       .catch(() => {

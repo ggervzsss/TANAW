@@ -1,21 +1,19 @@
 import { useEffect, useState } from "react";
-import { normalizeGeoJson, SAN_PEDRO_BARANGAYS_URL, type GeoJsonFeatureCollection } from "../utils";
+import { loadedSanPedroBoundary, loadSanPedroBoundary, type GeoJsonFeatureCollection } from "../utils";
 
 export function useSanPedroBoundary() {
-  const [boundary, setBoundary] = useState<GeoJsonFeatureCollection | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  // Boundaries another map already loaded in this tab show at once.
+  const [boundary, setBoundary] = useState<GeoJsonFeatureCollection | null>(loadedSanPedroBoundary);
+  const [isLoading, setIsLoading] = useState(() => loadedSanPedroBoundary() === null);
   const [isError, setIsError] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
-    fetch(SAN_PEDRO_BARANGAYS_URL)
-      .then((response) => {
-        if (!response.ok) throw new Error("Unable to load barangay boundary GeoJSON.");
-        return response.json() as Promise<GeoJsonFeatureCollection>;
-      })
+    if (loadedSanPedroBoundary()) return undefined;
+    loadSanPedroBoundary()
       .then((payload) => {
         if (!isMounted) return;
-        setBoundary(normalizeGeoJson(payload));
+        setBoundary(payload);
         setIsError(false);
       })
       .catch(() => {

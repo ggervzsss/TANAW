@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import DateTime, String, Text, event, func
+from sqlalchemy import DateTime, Index, String, Text, event, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.request_context import current_request_context
@@ -29,6 +29,10 @@ class ActivityLog(Base):
     ip_address: Mapped[str | None] = mapped_column(String(64), nullable=True)
     user_agent: Mapped[str | None] = mapped_column(String(400), nullable=True)
     session_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+# Activity lists the newest records first and retention deletes the oldest: both by timestamp.
+Index("ix_activity_logs_timestamp_id", ActivityLog.timestamp.desc(), ActivityLog.id.desc())
 
 
 @event.listens_for(ActivityLog, "init")

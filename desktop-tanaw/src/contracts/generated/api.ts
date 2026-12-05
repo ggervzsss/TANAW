@@ -1083,7 +1083,8 @@ export interface paths {
         /**
          * List Desktop Report Submissions
          * @description The calling enterprise's own reports, newest first: whether each waits for staff review,
-         *     was accepted, or is in a consolidated report.
+         *     was accepted, or is in a consolidated report. Each carries its full payload, day-by-day
+         *     counting included, so the desktop can rebuild a report sent from another computer.
          */
         get: operations["list_desktop_report_submissions_operational_desktop_report_submissions_get"];
         put?: never;
@@ -1296,7 +1297,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Intake Report Submissions */
+        /**
+         * List Intake Report Submissions
+         * @description Reports for review, newest first. Each payload leaves out the day-by-day detail (the
+         *     counting snapshot and daily origins); the desktop's own list carries it.
+         */
         get: operations["list_intake_report_submissions_operational_reports_intake_get"];
         put?: never;
         post?: never;

@@ -83,6 +83,19 @@ export async function verifyThemeAndFilters(page: Page, info: TestInfo, download
   await switchTheme(page, "light");
   await expect(page.locator(".dash-figure").first()).toHaveCSS("opacity", "1");
   await page.mouse.move(0, 0);
+  // Coming back from Settings lifts the page in over 260 ms; measure once it has landed, however
+  // quickly the dashboard loaded.
+  await page.locator(".overview-layout").evaluate((layout) =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => {
+          const target = (animation.effect as KeyframeEffect | null)?.target;
+          return target instanceof Element && target.contains(layout) && animation.effect?.getTiming().iterations !== Infinity;
+        })
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  );
   const before = await geometry(page, DASHBOARD_PARTS);
   await page.evaluate(() => {
     const key = "tanaw-enterprise-theme";

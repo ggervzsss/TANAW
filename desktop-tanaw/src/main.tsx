@@ -16,11 +16,18 @@ import "./ui-kit/patterns/GeneralSettings.css";
 import { preloadLoginBackgroundImages } from "./features/login/utils/login-background-assets.ts";
 import { applyThemePreference, getInitialThemePreference } from "./features/security/utils/theme.ts";
 import { syncSkeletonSweep } from "./ui-kit/lib/skeleton.ts";
+import { startAdaptiveAmbientMotion } from "./ui-kit/lib/ambient-motion.ts";
+import { syncAppWindowHiddenMark } from "./hooks/useAppWindowShown.ts";
 
 applyThemePreference(getInitialThemePreference());
 void preloadLoginBackgroundImages();
 // Every loading skeleton shimmers with the same passing band of light, whenever it appears.
 syncSkeletonSweep();
+// Looping animations stop drawing while the window sits in the tray or is minimized.
+syncAppWindowHiddenMark();
+// Ambient loops (live pulses, the sign-in stage, the camera panel's light) draw 30 times a second,
+// and rest where the window is drawn without a GPU.
+startAdaptiveAmbientMotion();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

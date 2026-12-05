@@ -67,14 +67,15 @@ class EstablishmentReportRepository:
                     "or json_extract(metrics_json,'$.qualified_observations')>0 order by 1 desc"
                 )
             ]
+        # The changed days were rebuilt above, once for every month listed.
         return [
-            self.period_summary(datetime.strptime(month, "%Y-%m").strftime("%B %Y"))
+            self.period_summary(datetime.strptime(month, "%Y-%m").strftime("%B %Y"), rebuild=False)
             for month in months
         ]
 
-    def period_summary(self, period: str) -> dict[str, Any]:
+    def period_summary(self, period: str, *, rebuild: bool = True) -> dict[str, Any]:
         begin, end = period_bounds(period)
-        snapshot = self.establishment.summary(begin, end)
+        snapshot = self.establishment.summary(begin, end, rebuild=rebuild)
         return {
             "period": begin.strftime("%B %Y"),
             "metrics": report_metrics(snapshot),

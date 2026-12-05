@@ -19,9 +19,9 @@ from app.features.accounts.schemas import (
     AuthUser,
 )
 from app.features.accounts.service import (
+    auth_user,
     get_account_by_id,
     get_account_by_login_identifier,
-    to_auth_user,
 )
 from app.features.activity_logs.service import (
     get_actor_role_label,
@@ -169,7 +169,7 @@ async def _complete_sign_in(
         source_id=account.id,
     )
     set_auth_session_cookie(response, token, remember=remember)
-    return LoginResponse(token=token, user=to_auth_user(account))
+    return LoginResponse(token=token, user=await auth_user(db, account))
 
 
 @router.post("/login", response_model=LoginResponse | TwoFactorChallengeResponse)
@@ -209,7 +209,7 @@ async def login(
         if remaining > 0:
             raise_login_locked(lockout_policy, remaining)
 
-    account = authenticate_loaded_account(candidate, payload.password)
+    account = await authenticate_loaded_account(candidate, payload.password)
     if (
         account is None
         or account.status != AccountStatus.ACTIVE
@@ -370,12 +370,15 @@ async def restore_session(
         signed_in_at=token_signed_in_at(token),
     )
     set_auth_session_cookie(response, refreshed_token, remember=remember)
-    return LoginResponse(token=refreshed_token, user=to_auth_user(account))
+    return LoginResponse(token=refreshed_token, user=await auth_user(db, account))
 
 
 @router.get("/me", response_model=AuthUser)
-async def me(account: Annotated[Account, Depends(get_current_account)]) -> AuthUser:
-    return to_auth_user(account)
+async def me(
+    account: Annotated[Account, Depends(get_current_account)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> AuthUser:
+    return await auth_user(db, account)
 
 
 @router.post("/logout")

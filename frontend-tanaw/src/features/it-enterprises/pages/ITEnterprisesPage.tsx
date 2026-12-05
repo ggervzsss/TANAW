@@ -1,6 +1,6 @@
 import { Building2, ChevronRight, Plus } from "lucide-react";
 import { AnimatePresence } from "motion/react";
-import { useMemo, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   Alert,
@@ -24,7 +24,6 @@ import {
   type TableSort,
 } from "@/shared/ui-kit";
 import { useMediaQuery } from "@/shared/ui-kit/lib/media";
-import { RegisterEnterpriseDialog } from "../components/RegisterEnterpriseDialog";
 import { StateText } from "../components/StateText";
 import { toneText } from "../components/tones";
 import { useResendInvitation } from "../hooks/useEnterpriseActions";
@@ -56,6 +55,12 @@ import {
 } from "../model/enterprises";
 import { manageEnterprisePath } from "../model/paths";
 import "../itEnterprises.css";
+
+// The Register dialog carries the location map (Leaflet), so it loads when it is first opened, or
+// when the pointer or focus reaches a Register button, instead of with the list.
+const loadRegisterEnterpriseDialog = () => import("../components/RegisterEnterpriseDialog");
+const RegisterEnterpriseDialog = lazy(() => loadRegisterEnterpriseDialog().then((module) => ({ default: module.RegisterEnterpriseDialog })));
+const preloadRegisterEnterpriseDialog = () => void loadRegisterEnterpriseDialog();
 
 const filterLabel = "mb-2 block text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-secondary)";
 
@@ -113,7 +118,7 @@ export function ITEnterprisesPage() {
         title="Enterprises"
         description="Register enterprises, send their sign-in invitations, and keep their desktop apps and cameras sending data."
         actions={
-          <Button size="lg" leadingIcon={<Plus size={16} aria-hidden="true" />} onClick={() => setParam({ register: "1" })}>
+          <Button size="lg" leadingIcon={<Plus size={16} aria-hidden="true" />} onPointerEnter={preloadRegisterEnterpriseDialog} onFocus={preloadRegisterEnterpriseDialog} onClick={() => setParam({ register: "1" })}>
             Register enterprise
           </Button>
         }
@@ -185,7 +190,7 @@ export function ITEnterprisesPage() {
                   title="No enterprises registered yet"
                   description="Register an enterprise to send its owner a sign-in invitation."
                   action={
-                    <Button size="sm" onClick={() => setParam({ register: "1" })}>
+                    <Button size="sm" onPointerEnter={preloadRegisterEnterpriseDialog} onFocus={preloadRegisterEnterpriseDialog} onClick={() => setParam({ register: "1" })}>
                       Register enterprise
                     </Button>
                   }
@@ -211,7 +216,13 @@ export function ITEnterprisesPage() {
         </>
       )}
 
-      <AnimatePresence>{registerOpen && <RegisterEnterpriseDialog key="register-enterprise" onClose={() => setParam({ register: null })} />}</AnimatePresence>
+      <AnimatePresence>
+        {registerOpen && (
+          <Suspense key="register-enterprise" fallback={null}>
+            <RegisterEnterpriseDialog onClose={() => setParam({ register: null })} />
+          </Suspense>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

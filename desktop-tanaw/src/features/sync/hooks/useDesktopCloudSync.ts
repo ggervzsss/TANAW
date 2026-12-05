@@ -7,8 +7,8 @@ import { createConnectionTracker, isConnectionFailure, reportConnectionGap } fro
 import { DESKTOP_REPORT_SYNC_EVENT, syncDesktopReportSubmissions, syncDesktopTelemetry } from "../services/cloud-sync";
 import { CAMERA_FRAME_STALE_AFTER_MS } from "../services/camera-monitoring";
 import { DESKTOP_BACKUP_RESTORED_EVENT, captureBackupSession, createDesktopBackupRunner, type BackupSession } from "../services/local-backup";
+import { liveTelemetryIntervalMs } from "../services/live-telemetry-pacing";
 
-const TELEMETRY_LIVE_MIN_INTERVAL_MS = 1_000;
 const TELEMETRY_RECONCILE_INTERVAL_MS = 30_000;
 const REPORT_SYNC_INTERVAL_MS = 20_000;
 /** The server backup is refreshed hourly; an unchanged backup is not uploaded again. */
@@ -36,6 +36,8 @@ export function restoredBackupMessage(result: LocalBackupRestoreResult) {
 type LiveTelemetryState = {
   lastSignature: string | null;
   lastSyncedAt: number;
+  lastDurationMs: number;
+  consecutiveFailures: number;
   queued: boolean;
   timerId: number | undefined;
 };
@@ -60,6 +62,8 @@ export function useDesktopCloudSync(contextReady: boolean) {
   const liveTelemetryRef = useRef<LiveTelemetryState>({
     lastSignature: null,
     lastSyncedAt: 0,
+    lastDurationMs: 0,
+    consecutiveFailures: 0,
     queued: false,
     timerId: undefined,
   });
@@ -93,7 +97,7 @@ export function useDesktopCloudSync(contextReady: boolean) {
       if (liveTelemetryRef.current.timerId !== undefined) return;
 
       const elapsedMs = Date.now() - liveTelemetryRef.current.lastSyncedAt;
-      const throttleDelayMs = Math.max(0, TELEMETRY_LIVE_MIN_INTERVAL_MS - elapsedMs);
+      const throttleDelayMs = Math.max(0, liveTelemetryIntervalMs(liveTelemetryRef.current) - elapsedMs);
       const nextDelayMs = Math.max(delayMs, throttleDelayMs);
 
       liveTelemetryRef.current.timerId = window.setTimeout(() => {
@@ -114,18 +118,22 @@ export function useDesktopCloudSync(contextReady: boolean) {
       liveTelemetryRef.current.queued = false;
       liveTelemetryRef.current.lastSyncedAt = Date.now();
 
+      const startedAt = Date.now();
       try {
         await syncDesktopTelemetry();
+        liveTelemetryRef.current.lastDurationMs = Date.now() - startedAt;
+        liveTelemetryRef.current.consecutiveFailures = 0;
         const gap = connection.succeeded(Date.now());
         if (!isDisposed) setConnectionLost(false);
         if (gap) void reportConnectionGap(gap).catch(() => undefined);
       } catch (error) {
-        // The desktop keeps counting offline; the next interval retries.
+        // The desktop keeps counting offline; the next check-in waits longer after each failure.
+        liveTelemetryRef.current.consecutiveFailures += 1;
         if (isConnectionFailure(error) && connection.failed(Date.now()) && !isDisposed) setConnectionLost(true);
       } finally {
         syncStateRef.current.telemetry = false;
         if (liveTelemetryRef.current.queued && !isDisposed) {
-          scheduleTelemetrySync(TELEMETRY_LIVE_MIN_INTERVAL_MS);
+          scheduleTelemetrySync(liveTelemetryIntervalMs(liveTelemetryRef.current));
         }
       }
     };
@@ -191,6 +199,14 @@ export function useDesktopCloudSync(contextReady: boolean) {
       void runReportSync();
     };
 
+    // The network is back: check in now rather than at the end of a failure backoff.
+    const handleOnline = () => {
+      if (liveTelemetryRef.current.consecutiveFailures === 0) return;
+      liveTelemetryRef.current.consecutiveFailures = 0;
+      clearLiveTelemetryTimer();
+      runAllSync();
+    };
+
     runAllSync();
     void runBackup();
     const telemetryIntervalId = window.setInterval(scheduleTelemetrySync, TELEMETRY_RECONCILE_INTERVAL_MS);
@@ -198,6 +214,7 @@ export function useDesktopCloudSync(contextReady: boolean) {
     const backupIntervalId = window.setInterval(runDueBackup, BACKUP_CHECK_INTERVAL_MS);
     window.addEventListener(DESKTOP_REPORT_SYNC_EVENT, runReportSync);
     window.addEventListener(LOCAL_DATA_CHANGED_EVENT, scheduleBackupAfterChange);
+    window.addEventListener("online", handleOnline);
 
     return () => {
       isDisposed = true;
@@ -211,6 +228,7 @@ export function useDesktopCloudSync(contextReady: boolean) {
       if (backupState.changeTimerId !== undefined) window.clearTimeout(backupState.changeTimerId);
       window.removeEventListener(DESKTOP_REPORT_SYNC_EVENT, runReportSync);
       window.removeEventListener(LOCAL_DATA_CHANGED_EVENT, scheduleBackupAfterChange);
+      window.removeEventListener("online", handleOnline);
     };
   }, [contextReady, enterpriseScope, role, token]);
 }

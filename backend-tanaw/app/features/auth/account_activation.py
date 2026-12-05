@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.date_time import format_philippine_datetime
 from app.core.password_policy import validate_password_policy
-from app.core.security import hash_password
+from app.core.security import hash_password_off_loop
 from app.features.accounts.models import Account, AccountStatus
 from app.features.auth.challenge_service import invalidate_password_reset_challenges
 from app.features.auth.models import AccountActivationToken
@@ -157,7 +157,7 @@ async def complete_account_activation(
     token, account = await _resolve_activation(db, raw_token, lock=True)
     now = _now()
 
-    account.password_hash = hash_password(new_password)
+    account.password_hash = await hash_password_off_loop(new_password)
     account.activated_at = now
     account.password_changed_at = now
     account.token_invalid_before = now

@@ -69,7 +69,7 @@ function TicketAttachmentImage({ alt, attachment, className, isFullPreview = fal
   if (!isSafeRequestImage(attachment)) return <AttachmentImageFallback className={className} isFullPreview={isFullPreview} message="Unsupported image type" />;
   if (error || renderError) return <AttachmentImageFallback className={className} isFullPreview={isFullPreview} message={renderError || error || "Image could not be loaded"} />;
   if (isLoading || !imageUrl) return <Skeleton className={cn(className, isFullPreview && "min-h-72")} label="Loading image" />;
-  return <img src={imageUrl} alt={alt} className={className} onError={() => setFailedImageUrl(imageUrl)} />;
+  return <img src={imageUrl} alt={alt} decoding="async" className={className} onError={() => setFailedImageUrl(imageUrl)} />;
 }
 
 function AttachmentImageFallback({ className, isFullPreview, message }: { className: string; isFullPreview: boolean; message: string }) {

@@ -1,6 +1,11 @@
 from collections.abc import AsyncGenerator
 
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 from sqlalchemy.orm import DeclarativeBase
 
 from app.core.config import get_settings
@@ -10,8 +15,20 @@ class Base(DeclarativeBase):
     pass
 
 
+def create_database_engine(database_url: str) -> AsyncEngine:
+    """The API's connection pool.
+
+    A hosted database or its pooler closes connections that sit idle (and all of them when it
+    scales down or restarts). Each pooled connection is checked as it is handed out, so the next
+    request reconnects instead of failing on a dropped connection; the check is one round trip.
+    """
+    return create_async_engine(
+        database_url, echo=False, pool_pre_ping=True, connect_args={"timeout": 5}
+    )
+
+
 settings = get_settings()
-engine = create_async_engine(settings.database_url, echo=False, connect_args={"timeout": 5})
+engine = create_database_engine(settings.database_url)
 AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 
 
