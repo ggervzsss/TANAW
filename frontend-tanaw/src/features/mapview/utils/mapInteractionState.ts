@@ -1,4 +1,4 @@
-export type MapDeselectReason = "all-barangays" | "back" | "inactive" | "map-background";
+export type MapDeselectReason = "all-barangays" | "back" | "inactive" | "map-background" | "reset-view";
 
 export type MapCameraTarget = { type: "citywide"; fit?: true } | { type: "barangay"; barangayName: string } | { type: "enterprise"; barangayName: string; enterpriseId: string };
 
@@ -49,8 +49,8 @@ export function mapInteractionReducer(state: MapInteractionState, action: MapInt
         selectedBarangayName: action.barangayName,
         selectedEnterpriseId: action.enterpriseId,
       };
-    // However the barangay is left (All barangays, Back, a click outside San Pedro), the map returns
-    // to the whole-city view it opened with.
+    // However the barangay is left (All barangays, Back, a click outside San Pedro, the reset button),
+    // the map returns to the whole-city view it opened with.
     case "clear-barangay":
       return { ...initialMapInteractionState, cameraTarget: { type: "citywide", fit: true } };
     case "close-enterprise":

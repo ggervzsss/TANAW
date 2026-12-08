@@ -164,6 +164,37 @@ test("returns to the citywide camera when the map is clicked outside San Pedro a
   await expect(pins).toHaveCount(1);
 });
 
+test("Reset map view under the zoom buttons returns a zoomed or opened map to the city view", async ({ page }) => {
+  test.setTimeout(60_000);
+  await configureAdminMapSession(page, { enterprises: [mapEnterprise, neighbour] });
+  const map = page.locator("#admin-enterprise-map");
+  const initial = await readSettledMapGeometry(page);
+  const reset = map.locator(".leaflet-control-zoom").getByRole("button", { name: "Reset map view" });
+  await expect(reset).toBeVisible();
+  // It is the third button in the zoom bar, the same size as zoom in and zoom out.
+  const zoomIn = (await map.locator(".leaflet-control-zoom-in").boundingBox())!;
+  const resetBox = (await reset.boundingBox())!;
+  expect(resetBox.width).toBeCloseTo(zoomIn.width, 0);
+  expect(resetBox.height).toBeCloseTo(zoomIn.height, 0);
+  expect(resetBox.y).toBeGreaterThan(zoomIn.y + zoomIn.height);
+
+  await map.locator(".leaflet-control-zoom-in").click();
+  const zoomed = await readCameraAfterChange(page, initial);
+  expect(zoomed.boundary.width).toBeGreaterThan(initial.boundary.width);
+  await reset.click();
+  expectSameCamera(await readCameraAfterChange(page, zoomed), initial);
+
+  const pins = map.locator(".leaflet-marker-icon");
+  await pins.first().click();
+  await expect(page.getByRole("heading", { name: "Barangay San Antonio 2 enterprises" })).toBeVisible();
+  const drilled = await readCameraAfterChange(page, initial);
+  await reset.click();
+  await expect(page.getByRole("heading", { name: "San Pedro, Laguna" })).toBeVisible();
+  await expect(map.locator('.tanaw-boundary-path[data-boundary-state="selected"]')).toHaveCount(0);
+  expectSameCamera(await readCameraAfterChange(page, drilled), initial);
+  await expect(pins).toHaveCount(1);
+});
+
 test("refits the city when the window resizes", async ({ page }) => {
   await configureAdminMapSession(page);
   const map = page.locator("#admin-enterprise-map");

@@ -137,7 +137,7 @@ test("Staff reviews, accepts and consolidates the frozen desktop establishment r
   const intakeDialog = page.getByRole("dialog", { name: "Enterprise report", exact: true });
   await expect(intakeDialog).toBeVisible();
   await expect(intakeDialog.getByText("Park · October 2026")).toBeVisible();
-  await expect(intakeDialog.getByText(`${saved.report_id} · Submitted Nov 2 from the TANAW desktop app`)).toBeVisible();
+  await expect(intakeDialog).not.toContainText(saved.report_id);
   await expect(intakeDialog.getByText("Monthly visitor count submitted for LGU review.")).toBeVisible();
   const table = intakeDialog.getByRole("table", { name: "Park VAR 2M" });
   await expect(table.getByRole("cell", { name: "411", exact: true })).toBeVisible();

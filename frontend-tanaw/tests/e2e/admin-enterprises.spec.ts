@@ -335,7 +335,8 @@ test("Admin filters the registered enterprises and opens one enterprise's detail
   await openEnterprises(page);
 
   await expect(page.getByRole("heading", { level: 1, name: "Registered Enterprises" })).toBeVisible();
-  await expect(page.getByText("Camera status is live.")).toBeVisible();
+  // The header carries no camera status line, and the list no "enterprises found" count.
+  await expect(page.getByText(/Camera status is live|Last update/)).toHaveCount(0);
   const figures = page.locator("dl").first();
   await expect(figures.locator(":scope > div").filter({ hasText: "Registered enterprises" })).toContainText("3");
   await expect(figures).toContainText("3 running right now, 3 not reporting");
@@ -349,7 +350,7 @@ test("Admin filters the registered enterprises and opens one enterprise's detail
   await expect(plaza).toContainText("1 camera not reporting");
   await expect(table.getByRole("row", { name: /Pacita Sports Complex/ })).toContainText(/No connection since/);
   await expect(table.getByRole("row", { name: /Museo ng San Pedro/ })).toContainText("Monitoring");
-  await expect(page.getByRole("status").filter({ hasText: "3 enterprises found" })).toBeVisible();
+  await expect(page.getByText(/enterprises? found/)).toHaveCount(0);
 
   // The list opens by name, A to Z, and says so in the Enterprise header; three fit on one page.
   await expect(table.getByRole("columnheader", { name: "Enterprise", exact: true })).toHaveAttribute("aria-sort", "ascending");
@@ -362,10 +363,12 @@ test("Admin filters the registered enterprises and opens one enterprise's detail
 
   // Needs attention, then remove the chip.
   await page.getByRole("button", { name: "Show these 2" }).click();
-  await expect(page.getByText("2 of 3 enterprises need attention")).toBeVisible();
+  await expect(table.getByRole("link")).toHaveCount(2);
   await expect(table.getByRole("row", { name: /Museo ng San Pedro/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Remove filter: Needs attention" }).click();
-  await expect(page.getByText("3 enterprises found")).toBeVisible();
+  await expect(table.getByRole("link")).toHaveCount(3);
+  // With no filter left, neither the chip nor Clear filters shows.
+  await expect(page.getByRole("button", { name: "Clear filters" })).toHaveCount(0);
 
   // Dropdown and search filters actually filter.
   await page.getByRole("combobox", { name: "Attraction type" }).click();
@@ -376,7 +379,7 @@ test("Admin filters the registered enterprises and opens one enterprise's detail
 
   await page.getByRole("combobox", { name: "Camera status" }).click();
   await page.getByRole("option", { name: "Camera issue" }).click();
-  await expect(page.getByText("1 of 3 enterprises found")).toBeVisible();
+  await expect(table.getByRole("link")).toHaveText(["City Plaza"]);
   await page.getByRole("searchbox", { name: "Search enterprises" }).fill("museo");
   await expect(page.getByText("No enterprises match these filters")).toBeVisible();
   await page.getByRole("searchbox", { name: "Search enterprises" }).fill("plaza");
@@ -465,7 +468,6 @@ test("Admin sorts the whole list by any column and pages through it five at a ti
   const pages = page.getByRole("navigation", { name: "Enterprise pages" });
   const summary = pages.getByRole("status");
 
-  await expect(page.getByRole("status").filter({ hasText: "7 enterprises found" })).toBeVisible();
   await expect(header("Enterprise")).toHaveAttribute("aria-sort", "ascending");
   await expect(header("Cameras")).not.toHaveAttribute("aria-sort");
   await expect(names).toHaveText(["Abella Botanical Garden", "City Plaza", "Museo ng San Pedro", "Pacita Sports Complex", "Riverside Market"]);
@@ -505,7 +507,6 @@ test("Admin sorts the whole list by any column and pages through it five at a ti
   // A filter keeps the order but returns to page 1; clearing it shows page 1 of the full list.
   await page.getByRole("combobox", { name: "Camera status" }).click();
   await page.getByRole("option", { name: "Camera issue" }).click();
-  await expect(page.getByText("2 of 7 enterprises found")).toBeVisible();
   await expect(page).not.toHaveURL(/[?&]page=/);
   await expect(page).toHaveURL(/sort=cameras&dir=desc/);
   await expect(names).toHaveText(["City Plaza", "Tagumpay Lakeside Park"]);

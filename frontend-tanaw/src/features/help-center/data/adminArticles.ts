@@ -212,7 +212,7 @@ export const adminArticles: HelpArticle[] = [
     roles: ["admin"],
     category: "Dashboard and analytics",
     kind: "guide",
-    keywords: ["map", "pin", "marker", "barangay", "enterprise", "legend", "map key", "camera status", "view details", "all barangays", "map labels"],
+    keywords: ["map", "pin", "marker", "barangay", "enterprise", "legend", "map key", "camera status", "view details", "all barangays", "map labels", "reset map view", "zoom"],
     recommended: true,
     sections: [
       {
@@ -239,7 +239,7 @@ export const adminArticles: HelpArticle[] = [
           { text: "Select View details.", result: "Enterprise Details opens for that place." },
           { text: "Select All barangays to see the whole city again.", result: "The map returns to San Pedro, Laguna." },
         ],
-        callouts: [{ tone: "tip", text: "You can also select a barangay's outline to open it. The Map labels button shows or hides place names." }],
+        callouts: [{ tone: "tip", text: "You can also select a barangay's outline to open it. The Map labels button shows or hides place names, and Reset map view, under the zoom buttons, returns to the whole city however far you zoomed or moved." }],
       },
       {
         heading: "Alerts at the foot of the map",

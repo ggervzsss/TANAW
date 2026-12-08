@@ -21,7 +21,7 @@ type MostVisitedProps = {
 /** Five rank rows in the shape of the real ones while the ranking loads. */
 function RankSkeleton() {
   return (
-    <div aria-hidden="true" className="mt-3 space-y-1">
+    <div aria-hidden="true" className="space-y-1">
       {[72, 60, 48, 38, 30].map((width, index) => (
         <div key={width} className="tanaw-rank-row">
           <Skeleton className="h-3.5 w-3" />
@@ -60,55 +60,57 @@ export function MostVisited({ range, onRangeChange, today }: MostVisitedProps) {
 
       <SegmentedControl ariaLabel="Rank by" options={scopeOptions} value={scope} onChange={(value) => setScope(value as RankScope)} className="mt-4 grid w-full grid-cols-3 [&>button]:justify-center" />
 
-      {rankingQuery.isError ? (
-        <p role="status" className="mt-4 flex flex-wrap items-center gap-2 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
-          Visitor counts could not be loaded.
-          <button type="button" className="tanaw-dashboard-link" onClick={() => void rankingQuery.refetch()}>
-            Try again
-          </button>
-        </p>
-      ) : loading ? (
-        <RankSkeleton />
-      ) : rows.length === 0 ? (
-        // Holds the ranking's own height, so Peak Occupancy below does not leave a gap in the column.
-        <div className="tanaw-dashboard-fade tanaw-dashboard-empty mt-3">
-          <span aria-hidden="true" className="tanaw-dashboard-empty__icon">
-            <ChartBarDecreasing size={18} />
-          </span>
-          <p className="m-0 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">No visitors were counted for this range yet.</p>
-        </div>
-      ) : (
-        <ol key={scope} className="tanaw-dashboard-fade mt-3 list-none space-y-1 p-0" aria-label={`Most visited ${scope}`}>
-          {rows.map((row, index) => {
-            const content = (
-              <>
-                <span className="text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-muted) tabular-nums">{index + 1}</span>
-                <span className="tanaw-rank-label truncate text-(length:--tanaw-fs-body,1rem) font-medium text-(--tanaw-text)">{row.label}</span>
-                <span className="tanaw-rank-bar" aria-hidden="true">
-                  <span style={{ width: `${top > 0 ? Math.max(2, (row.visitors / top) * 100) : 0}%`, background: `var(--dash-r${index + 1})` }} />
-                </span>
-                <span className="text-right text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text) tabular-nums" title={`${row.visitors.toLocaleString("en-US")} visitors`}>
-                  {formatCompactCount(row.visitors)}
-                </span>
-              </>
-            );
-            const label = `${index + 1}. ${row.label}, ${row.visitors.toLocaleString("en-US")} visitors`;
-            return (
-              <li key={row.key}>
-                {row.enterpriseId ? (
-                  <Link to={adminEnterpriseDetailsPath(row.enterpriseId)} className="tanaw-dashboard-row tanaw-rank-row" aria-label={`${label}. View details`}>
-                    {content}
-                  </Link>
-                ) : (
-                  <div className="tanaw-dashboard-row tanaw-rank-row" aria-label={label} role="group">
-                    {content}
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      )}
+      {/* Five rows' height whatever the range holds, so Peak Occupancy below stays put. */}
+      <div className="tanaw-rank-body">
+        {rankingQuery.isError ? (
+          <p role="status" className="flex flex-wrap items-center gap-2 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
+            Visitor counts could not be loaded.
+            <button type="button" className="tanaw-dashboard-link" onClick={() => void rankingQuery.refetch()}>
+              Try again
+            </button>
+          </p>
+        ) : loading ? (
+          <RankSkeleton />
+        ) : rows.length === 0 ? (
+          <div className="tanaw-dashboard-fade tanaw-dashboard-empty tanaw-rank-empty">
+            <span aria-hidden="true" className="tanaw-dashboard-empty__icon">
+              <ChartBarDecreasing size={18} />
+            </span>
+            <p className="m-0 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">No visitors were counted for this range yet.</p>
+          </div>
+        ) : (
+          <ol key={scope} className="tanaw-dashboard-fade list-none space-y-1 p-0" aria-label={`Most visited ${scope}`}>
+            {rows.map((row, index) => {
+              const content = (
+                <>
+                  <span className="text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-muted) tabular-nums">{index + 1}</span>
+                  <span className="tanaw-rank-label truncate text-(length:--tanaw-fs-body,1rem) font-medium text-(--tanaw-text)">{row.label}</span>
+                  <span className="tanaw-rank-bar" aria-hidden="true">
+                    <span style={{ width: `${top > 0 ? Math.max(2, (row.visitors / top) * 100) : 0}%`, background: `var(--dash-r${index + 1})` }} />
+                  </span>
+                  <span className="text-right text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text) tabular-nums" title={`${row.visitors.toLocaleString("en-US")} visitors`}>
+                    {formatCompactCount(row.visitors)}
+                  </span>
+                </>
+              );
+              const label = `${index + 1}. ${row.label}, ${row.visitors.toLocaleString("en-US")} visitors`;
+              return (
+                <li key={row.key}>
+                  {row.enterpriseId ? (
+                    <Link to={adminEnterpriseDetailsPath(row.enterpriseId)} className="tanaw-dashboard-row tanaw-rank-row" aria-label={`${label}. View details`}>
+                      {content}
+                    </Link>
+                  ) : (
+                    <div className="tanaw-dashboard-row tanaw-rank-row" aria-label={label} role="group">
+                      {content}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </div>
     </section>
   );
 }

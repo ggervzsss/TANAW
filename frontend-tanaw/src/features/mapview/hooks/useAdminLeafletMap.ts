@@ -26,6 +26,10 @@ import { useEnterpriseMarkers } from "./useEnterpriseMarkers";
 import { useEnterpriseCallout } from "./useEnterpriseCallout";
 import { useMapCameraSync } from "./useMapCameraSync";
 
+/** Lucide's rotate-ccw, drawn in the zoom buttons' ink. */
+const RESET_VIEW_ICON =
+  '<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>';
+
 type AdminLeafletMapOptions = {
   ariaLabelFor: (enterprise: MapEnterprise) => string;
   boundary: GeoJsonFeatureCollection | null;
@@ -152,12 +156,14 @@ export function useAdminLeafletMap({
   const mapThemeRef = useRef(mapTheme);
   const applyBoundarySelectionRef = useRef(applyBoundarySelection);
   const selectBarangayRef = useRef(selectBarangay);
+  const clearBarangaySelectionRef = useRef(clearBarangaySelection);
 
   useLayoutEffect(() => {
     mapThemeRef.current = mapTheme;
     applyBoundarySelectionRef.current = applyBoundarySelection;
     selectBarangayRef.current = selectBarangay;
-  }, [applyBoundarySelection, mapTheme, selectBarangay]);
+    clearBarangaySelectionRef.current = clearBarangaySelection;
+  }, [applyBoundarySelection, clearBarangaySelection, mapTheme, selectBarangay]);
 
   useLayoutEffect(() => {
     if (!boundary || mapRef.current) return undefined;
@@ -187,7 +193,19 @@ export function useAdminLeafletMap({
     if (boundaryPane) boundaryPane.style.zIndex = "410";
     const tileLayers = mountAdminLeafletLayers(map, setMapTheme);
     tileLayersRef.current = tileLayers;
-    L.control.zoom({ position: "bottomright" }).addTo(map);
+    const zoomControl = L.control.zoom({ position: "bottomright" }).addTo(map);
+    // Under zoom out, a third button returns to the whole-city view the map opened with.
+    const resetButton = L.DomUtil.create("a", "tanaw-map-reset", zoomControl.getContainer());
+    resetButton.href = "#";
+    resetButton.title = "Reset map view";
+    resetButton.setAttribute("role", "button");
+    resetButton.setAttribute("aria-label", "Reset map view");
+    resetButton.innerHTML = RESET_VIEW_ICON;
+    L.DomEvent.disableClickPropagation(resetButton);
+    L.DomEvent.on(resetButton, "click", (event) => {
+      L.DomEvent.preventDefault(event);
+      clearBarangaySelectionRef.current("reset-view");
+    });
     const resize = new ResizeObserver(() => mapMotionControllerRef.current?.resize());
     resize.observe(map.getContainer());
 

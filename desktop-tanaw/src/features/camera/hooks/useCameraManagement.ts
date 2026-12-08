@@ -198,7 +198,7 @@ export function useCameraManagement({ cameras, setCameras, storageKey }: CameraM
     if (activeCam && !isEditMode) setEditForm({ ...structuredClone(activeCam), password: undefined });
   }, [activeCam, isEditMode]);
 
-  const handleSave = async (countingEnabled?: boolean) => {
+  const handleSave = async () => {
     if (!editForm || !activeCam) return;
     const cameraId = editForm.id;
     if (cameraUpdateGateRef.current.isActive(cameraId)) return;
@@ -227,9 +227,10 @@ export function useCameraManagement({ cameras, setCameras, storageKey }: CameraM
     });
     const countingConfigChanged = hasCameraCountingConfigChange(activeCam, nextCamera);
     const restartRequired = hasCameraRestartRequiredChange(activeCam, nextCamera, Boolean(replacementPassword));
-    const desiredRunning = countingEnabled ?? isRunning;
     const hasOtherProfileChanges = getCameraStorageFingerprint([{ ...activeCam, config: nextCamera.config }]) !== getCameraStorageFingerprint([nextCamera]);
-    const shouldRestart = desiredRunning && (!isRunning || runtimeAction === "restart" || (countingConfigChanged && hasOtherProfileChanges));
+    // Counting is always on while a camera runs: saving keeps a running camera running, restarting it
+    // when its changes need a fresh worker, and leaves a stopped camera stopped.
+    const shouldRestart = isRunning && (runtimeAction === "restart" || (countingConfigChanged && hasOtherProfileChanges));
     const shouldUpdateCounting = countingConfigChanged && !restartRequired && !hasOtherProfileChanges;
     const credentialChanged = activeCam.username !== nextCamera.username || Boolean(replacementPassword);
     const savedCamera: Camera = { ...nextCamera, status: isRunning ? activeCam.status : connectionChanged ? "untested" : activeCam.status };
@@ -273,20 +274,8 @@ export function useCameraManagement({ cameras, setCameras, storageKey }: CameraM
       return;
     }
 
-    if (!desiredRunning && isRunning) {
-      try {
-        await stopCameraProcessing(mlBaseUrl, cameraId);
-        await refreshCameraStates().catch(() => undefined);
-      } catch (error) {
-        setCameraError(cameraId, toErrorMessage(error));
-        notifyWarning("Camera configuration saved, but counting could not be stopped. Check Camera Setup.");
-        setCameraAction(cameraId);
-        cameraUpdateGateRef.current.end(cameraId);
-        return false;
-      }
-    }
     if (!shouldRestart) {
-      notifySuccess(shouldUpdateCounting ? "Counting configuration saved." : !desiredRunning && isRunning ? "Camera configuration saved and counting stopped." : "Camera configuration saved.");
+      notifySuccess(shouldUpdateCounting ? "Counting configuration saved." : "Camera configuration saved.");
       setCameraAction(cameraId);
       cameraUpdateGateRef.current.end(cameraId);
       return true;

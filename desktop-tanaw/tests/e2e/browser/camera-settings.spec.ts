@@ -272,15 +272,18 @@ test("Add Camera text and actions fit in a compact window in both themes", async
   await expect(connection.getByRole("button", { name: "Test & Add Camera" })).toBeInViewport({ ratio: 1 });
 });
 
-test("Enable Visitor Counting waits for Save and stops only the selected camera", async ({ page }) => {
+test("Counting Area has no counting switch and saving keeps the camera counting", async ({ page }) => {
   const state = await setup(page);
   await openSettings(page);
   await page.getByRole("tab", { name: "Counting Area", exact: true }).click();
-  await page.getByRole("switch", { name: "Enable Visitor Counting", exact: true }).click();
-  expect(state.requests.filter((value) => value.path.endsWith("/stop"))).toHaveLength(0);
+  await expect(settings(page).getByRole("switch")).toHaveCount(0);
+  await expect(settings(page).getByRole("button", { name: "Edit Counting Area" })).toBeVisible();
+  await page.getByRole("tab", { name: "Information", exact: true }).click();
+  await page.getByLabel("Camera Name", { exact: true }).fill("Front Door");
   await page.getByRole("button", { name: "Save Changes", exact: true }).click();
   await expect(settings(page)).toHaveCount(0);
-  await expect.poll(() => state.requests.filter((value) => value.path.endsWith("/stop")).map(({ path }) => path)).toEqual(["/camera/1/stop"]);
+  expect(state.profiles()[0].name).toBe("Front Door");
+  expect(state.requests.filter((value) => value.path.endsWith("/stop"))).toHaveLength(0);
   expect(lineAnchors(state.profiles()[0])).toEqual(lineAnchors(camera(1)));
   expect(lineAnchors(state.profiles()[1])).toEqual(lineAnchors(camera(2)));
 });

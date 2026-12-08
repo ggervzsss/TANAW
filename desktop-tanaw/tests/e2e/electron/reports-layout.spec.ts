@@ -183,21 +183,20 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
     const mainCard = (await page.locator(".report-create-card").boundingBox())!;
     const createTab = (await page.getByRole("tab", { name: "Create Reports" }).boundingBox())!;
     expect(Math.abs(mainCard.x - 46)).toBeLessThanOrEqual(3);
-    // The two views share the header row with the title: just after the title block and its
-    // upright hairline (not pushed to the far right), centred on it. The report starts right under
-    // the header's own hairline, with no separate row of tabs in between.
+    // The two views share the header row with the title, at its far right end, centred on the
+    // title block. The report starts right under the header's own hairline, with no separate row
+    // of tabs in between.
     const root = await rootFontSize(page);
     const heading = page.locator(".reports-heading");
     const headingBox = (await heading.boundingBox())!;
     const title = (await page.locator(".reports-title").boundingBox())!;
     const tablist = page.getByRole("tablist", { name: "Reports workspace", exact: true });
     const tabs = (await tablist.boundingBox())!;
-    expect(tabs.x).toBeGreaterThan(title.x + title.width);
-    expect(tabs.x - (title.x + title.width)).toBeCloseTo(1.5 * root, 0);
-    expect(createTab.x - tabs.x).toBeCloseTo(1.5 * root + 1, 0);
-    expect(mainCard.x + mainCard.width - (tabs.x + tabs.width)).toBeGreaterThan(tabs.width);
+    expect(tabs.x - (title.x + title.width)).toBeGreaterThan(tabs.width);
+    expect(Math.abs(tabs.x + tabs.width - (headingBox.x + headingBox.width))).toBeLessThan(1);
+    expect(Math.abs(createTab.x - tabs.x)).toBeLessThan(1);
     expect(Math.abs(tabs.y + tabs.height / 2 - (title.y + title.height / 2))).toBeLessThan(2);
-    await expect(tablist).toHaveCSS("border-left-width", "1px");
+    await expect(tablist).toHaveCSS("border-left-width", "0px");
     await expect(heading).toHaveCSS("border-bottom-width", "1px");
     expect(Math.abs(mainCard.y - (headingBox.y + headingBox.height))).toBeLessThan(1);
     // Each view is as wide as its label: 2.75rem tall, 0.375rem apart, following the window's fluid root size.

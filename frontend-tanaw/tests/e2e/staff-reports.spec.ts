@@ -87,12 +87,12 @@ test("A submitted report is Reviewing and can only be accepted; an enterprise ye
   const dialog = page.getByRole("dialog", { name: "Enterprise report", exact: true });
   await expect(dialog.getByText("City Plaza Shops · October 2026")).toBeVisible();
   await expect(dialog.getByText("No notes were sent with this report.")).toBeVisible();
-  await expect(dialog.getByText("Reviewing", { exact: true })).toBeVisible();
-  // Who answers for the report: the person the enterprise named and the account it was sent from.
-  await expect(dialog.getByText("Submitted by", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("Joy Mercado", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("Front desk officer", { exact: true })).toBeVisible();
-  await expect(dialog.getByText("Sent from the plaza@example.test account", { exact: true })).toBeVisible();
+  // The report opens on its VAR 2M sheet: no status, report number, submitter or account above it.
+  await expect(dialog.getByRole("table", { name: "City Plaza Shops VAR 2M" })).toBeVisible();
+  await expect(dialog.getByText("Reviewing", { exact: true })).toHaveCount(0);
+  await expect(dialog.getByText("Submitted by", { exact: true })).toHaveCount(0);
+  await expect(dialog).not.toContainText("Joy Mercado");
+  await expect(dialog).not.toContainText(/Sent from the \S+ account|from the TANAW desktop app/);
   // The enterprise report has no download or print.
   await expect(dialog.getByRole("button", { name: "Download PDF" })).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Print" })).toHaveCount(0);
@@ -280,15 +280,16 @@ for (const theme of ["light", "dark"] as const) {
     await waitForStillPage(page);
     await page.screenshot({ path: testInfo.outputPath(`staff-reports-${theme}.png`), animations: "disabled" });
 
-    // Its report says Not recorded too, and names no account.
+    // The report itself names no submitter or account, recorded or not: the table above does.
     await page.getByRole("button", { name: "View the report from Laguna Lakeside Resort" }).click();
     const dialog = page.getByRole("dialog", { name: "Enterprise report", exact: true });
-    await expect(dialog.getByText("Not recorded", { exact: true })).toBeVisible();
-    await expect(dialog).not.toContainText(/Sent from the \S+ account/);
+    await expect(dialog.getByRole("table", { name: "Laguna Lakeside Resort VAR 2M" })).toBeVisible();
+    await expect(dialog).not.toContainText(/Not recorded|Sent from the \S+ account/);
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await page.getByRole("button", { name: "Review the report from City Plaza Shops" }).click();
-    await expect(dialog.getByText("Joy Mercado", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("table", { name: "City Plaza Shops VAR 2M" })).toBeVisible();
+    await expect(dialog).not.toContainText("Joy Mercado");
     await waitForStillPage(page);
     await page.screenshot({ path: testInfo.outputPath(`staff-report-dialog-${theme}.png`), animations: "disabled" });
     await page.keyboard.press("Escape");

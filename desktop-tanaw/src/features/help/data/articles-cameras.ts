@@ -200,7 +200,7 @@ export const cameraArticles: HelpArticle[] = [
       {
         heading: "Performance",
         paragraphs: [
-          "The line under Live Metrics, such as Performance: Balanced (12.5 AI FPS), names the performance profile this computer uses and how many video frames each second the counting model reads. Select Change to open Developer Settings.",
+          "The line under Live Metrics, such as Performance: Balanced (12.5 AI FPS), names the performance profile this computer uses and how many video frames each second the counting model reads. Select Change to pick another profile right there; Developer Settings has the same choice.",
         ],
         callouts: [{ tone: "tip", text: "If the computer struggles, choose a lighter profile. If it has a graphics card, a heavier profile can count more accurately." }],
       },
@@ -232,7 +232,7 @@ export const cameraArticles: HelpArticle[] = [
         terms: [
           { term: "Information", definition: "Camera Name, Camera Brand and Camera Location." },
           { term: "Connection", definition: "The IP or RTSP address, Camera Username and Camera Password. Leave the password blank to keep the saved one." },
-          { term: "Counting Area", definition: "Enable Visitor Counting and Edit Counting Area, where you move the Entry and Exit lines." },
+          { term: "Counting Area", definition: "Edit Counting Area, where you move the Entry and Exit lines." },
           { term: "Display", definition: "Show Detected People and Show Counting Area on the preview. They apply to this camera on this computer only, and do not change how it counts." },
           { term: "Maintenance", definition: "Reconnect, diagnostics, restoring defaults and removing the camera." },
         ],

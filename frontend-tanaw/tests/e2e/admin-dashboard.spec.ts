@@ -193,9 +193,17 @@ test("shows the map, Most Visited, Peak Occupancy and the recent lists from real
   await expect(ranked.nth(1)).toContainText(mapEnterprise.name);
   await expect(ranked.first().getByRole("link")).toHaveAttribute("href", `/admin/enterprises/${plaza.id}`);
 
+  // The ranking keeps five rows' height however many it lists, so Peak Occupancy below stays put.
+  const rankBody = mostVisited.locator(".tanaw-rank-body");
+  const peakHeading = page.getByRole("heading", { name: "Peak Occupancy" });
+  const twoRows = { body: (await rankBody.boundingBox())!.height, peak: (await peakHeading.boundingBox())!.y };
   const rankBy = mostVisited.getByRole("radiogroup", { name: "Rank by" });
   await rankBy.getByRole("radio", { name: "Barangays" }).click();
   await expect(mostVisited.getByRole("list", { name: "Most visited barangays" }).getByRole("listitem")).toHaveCount(1);
+  expect(Math.abs((await rankBody.boundingBox())!.height - twoRows.body)).toBeLessThan(1);
+  expect(Math.abs((await peakHeading.boundingBox())!.y - twoRows.peak)).toBeLessThan(1);
+  const rowHeight = (await mostVisited.locator(".tanaw-rank-row").first().boundingBox())!.height;
+  expect(twoRows.body).toBeGreaterThanOrEqual(5 * rowHeight);
   await expect(mostVisited.getByRole("list", { name: "Most visited barangays" })).toContainText("San Antonio");
   await rankBy.getByRole("radio", { name: "Enterprises" }).click();
 

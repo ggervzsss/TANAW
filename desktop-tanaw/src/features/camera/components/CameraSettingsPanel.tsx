@@ -50,15 +50,6 @@ export function CameraSettingsPanel(props: Props) {
   const initial = useRef(JSON.stringify(editForm));
   const initialDisplay = useRef(readCameraDisplay(displayKey));
   const [display, setDisplay] = useState(initialDisplay.current);
-  const [countingEnabled, setCountingEnabled] = useState(counts.running);
-  const initialCounting = useRef(counts.running);
-  const runtimeInitialized = useRef(props.runtimeReady !== false);
-  useEffect(() => {
-    if (runtimeInitialized.current || props.runtimeReady === false) return;
-    runtimeInitialized.current = true;
-    initialCounting.current = counts.running;
-    setCountingEnabled(counts.running);
-  }, [counts.running, props.runtimeReady]);
   const [resetPrompt, setResetPrompt] = useState(false);
   const [discard, setDiscard] = useState<"settings" | "editor" | null>(null);
   const [saving, setSaving] = useState(false);
@@ -77,7 +68,7 @@ export function CameraSettingsPanel(props: Props) {
     onEditFormChange(next);
   };
   const busy = props.isSaving || saving || reconnecting || testing || diagnosing || props.isStopping;
-  const dirty = JSON.stringify(editForm) !== initial.current || JSON.stringify(display) !== JSON.stringify(initialDisplay.current) || countingEnabled !== initialCounting.current;
+  const dirty = JSON.stringify(editForm) !== initial.current || JSON.stringify(display) !== JSON.stringify(initialDisplay.current);
   const cameraLabel = `CAM-${String(activeCam.id).padStart(3, "0")}`;
   const videoStatus =
     props.runtimeReady === false
@@ -264,7 +255,7 @@ export function CameraSettingsPanel(props: Props) {
       previousDisplay = localStorage.getItem(displayKey);
       localStorage.setItem(displayKey, JSON.stringify(display));
       displayWritten = true;
-      configurationSaved = (await onSave(countingEnabled)) === true;
+      configurationSaved = (await onSave()) === true;
       if (configurationSaved) onCancelEdit();
     } catch (issue) {
       setValidation(messageOf(issue));
@@ -448,15 +439,7 @@ export function CameraSettingsPanel(props: Props) {
           )}
           {tab === "counting" && (
             <>
-              <SectionHeading title="Visitor Counting" description="This camera counts people as they cross its Entry and Exit lines." />
-              <DesignSwitch
-                label="Enable Visitor Counting"
-                description="Detect and count people using this camera."
-                checked={countingEnabled}
-                disabled={props.runtimeReady === false}
-                onChange={setCountingEnabled}
-              />
-              <SectionHeading title="Entry and Exit Lines" description="Place the lines across the doorway where visitors come in and go out." />
+              <SectionHeading title="Entry and Exit Lines" description="This camera counts people as they cross these lines. Place them across the doorway where visitors come in and go out." />
               <button className="design-button full-width" type="button" onClick={openEditor}>
                 <Pencil size={17} aria-hidden="true" /> Edit Counting Area
               </button>

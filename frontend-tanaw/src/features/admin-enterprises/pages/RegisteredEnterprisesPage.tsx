@@ -78,7 +78,7 @@ export function RegisteredEnterprisesPage() {
 
   return (
     <div className="admin-enterprises w-full">
-      <Header updatedAt={directory.updatedAt} now={now} isLoading={directory.isLoading} />
+      <PortalPageHeader title="Registered Enterprises" description="View and manage the enterprises monitored by TANAW." />
 
       {directory.isError && directory.rows.length === 0 ? (
         <Alert
@@ -150,10 +150,9 @@ export function RegisteredEnterprisesPage() {
             <TableSortControl columns={SORT_COLUMNS} sort={sort} onChange={changeSort} />
           </div>
 
+          {/* The active filters, when there are any: the attention chip and Clear filters. */}
+          {hasActiveFilters(filters) && (
           <div className="mt-2 flex min-h-7 flex-wrap items-center gap-x-3 gap-y-2">
-            <p role="status" className="text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text) tabular-nums">
-              {directory.isLoading ? "Loading enterprises" : resultLine(filtered.length, directory.rows.length, filters)}
-            </p>
             {filters.attention && (
               <button
                 type="button"
@@ -164,12 +163,11 @@ export function RegisteredEnterprisesPage() {
                 Needs attention <X size={14} aria-hidden="true" />
               </button>
             )}
-            {hasActiveFilters(filters) && (
-              <button type="button" onClick={() => update(DEFAULT_FILTERS, { page: 1 })} className="ae-text-action rounded-sm text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-accent-ink) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)">
-                Clear filters
-              </button>
-            )}
+            <button type="button" onClick={() => update(DEFAULT_FILTERS, { page: 1 })} className="ae-text-action rounded-sm text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-accent-ink) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)">
+              Clear filters
+            </button>
           </div>
+          )}
 
           <EnterpriseTable
             rows={current.rows}
@@ -214,26 +212,6 @@ export function RegisteredEnterprisesPage() {
 /** The dropdown filters that differ from their defaults; the search and the attention chip show on the page. */
 function activeSelectCount(filters: EnterpriseFilters) {
   return [filters.barangay !== ALL, filters.attractionType !== ALL, filters.attractionCategory !== ALL, filters.camera !== DEFAULT_FILTERS.camera].filter(Boolean).length;
-}
-
-function Header({ updatedAt, now, isLoading }: { updatedAt: number; now: Date; isLoading: boolean }) {
-  const status = isLoading || !updatedAt ? "Loading camera status" : `Camera status is live. Last update ${minutesAgo(updatedAt, now.getTime())}.`;
-  return (
-    <PortalPageHeader
-      title="Registered Enterprises"
-      description="View and manage the enterprises monitored by TANAW."
-      actions={
-        <p role="status" className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">
-          {status}
-        </p>
-      }
-    />
-  );
-}
-
-function minutesAgo(updatedAt: number, now: number) {
-  const minutes = Math.floor(Math.max(0, now - updatedAt) / 60_000);
-  return minutes < 1 ? "less than a minute ago" : `${minutes.toLocaleString("en-US")} min ago`;
 }
 
 function FigureStrip({

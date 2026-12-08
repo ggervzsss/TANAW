@@ -1,6 +1,6 @@
 // Camera preview and Live Metrics: stream startup, the preview toolbar, and the metrics line field.
 import { expect, test } from "@playwright/test";
-import { reportGpuDrawing, switchTheme } from "./support/preload";
+import { mlResponse, mockMlRequest, reportGpuDrawing, switchTheme } from "./support/preload";
 import { openSettings, settings, setup } from "./support/cameraSetup";
 
 test.describe.configure({ timeout: 60_000 });
@@ -151,6 +151,28 @@ test("uses the preview toolbar and keeps the selected stream aligned while resiz
   await expect(sidebar.getByRole("button", { name: /^Dahua Camera/, pressed: false })).toBeVisible();
   await expect(metrics.locator(".camera-metrics-footer")).toContainText("Performance:");
   await expect(page.locator(".camera-page-heading")).not.toContainText("Performance:");
+  // Change opens the profiles in a dialog on Camera Setup itself, not Developer Settings.
+  const profileRequests: unknown[] = [];
+  await mockMlRequest(page, "/cameras/performance-profile", (request) => {
+    profileRequests.push(JSON.parse(request.body ?? "null"));
+    return mlResponse({ status: 200, body: JSON.stringify({ restarted_count: 0 }) });
+  });
+  await metrics.locator(".camera-metrics-footer").getByRole("button", { name: "Change", exact: true }).click();
+  const profileDialog = page.getByRole("dialog", { name: "Performance profile" });
+  await expect(profileDialog).toBeVisible();
+  await expect(page).toHaveURL(/enterprise\/cameras/);
+  await expect(profileDialog.getByRole("radio", { name: /^Auto/ })).toBeChecked();
+  await profileDialog.getByText("Balanced", { exact: true }).click();
+  await expect(profileDialog.getByRole("status")).toHaveText("Using Balanced. Cameras use it when they start.");
+  expect(profileRequests).toEqual([{ processing_profile: "balanced", reid_mode: "auto" }]);
+  await expect(profileDialog.getByRole("radio", { name: /^Balanced/ })).toBeChecked();
+  await expect(profileDialog.getByRole("radio", { name: /^Auto/ })).not.toBeChecked();
+  // The chosen row takes the selected wash once its short transition ends.
+  await expect(profileDialog.locator("label.tanaw-choice", { hasText: "Balanced" })).toHaveCSS("background-color", "rgb(236, 253, 245)");
+  await page.screenshot({ path: info.outputPath("performance-profile-dialog.png") });
+  await profileDialog.getByRole("button", { name: "Done" }).click();
+  await expect(profileDialog).toHaveCount(0);
+  await expect(metrics.locator(".camera-metrics-footer")).toContainText("Performance: Balanced");
   await expect(video).toHaveAttribute("data-test-original-frame", "true");
   await switchTheme(page, "dark");
   await expect(page.locator("html")).toHaveClass(/dark/);

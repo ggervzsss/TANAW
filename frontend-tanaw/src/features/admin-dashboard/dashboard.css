@@ -316,6 +316,23 @@ a.tanaw-rank-row:hover .tanaw-rank-bar > span {
   padding: 4px 8px;
 }
 
+/*
+ * The ranking always takes five rows' height, 0.25rem apart: a range with one enterprise, none at
+ * all, the loading rows and the error line all leave Peak Occupancy where five rows would.
+ */
+.tanaw-rank-body {
+  --rank-row-height: 2.5rem;
+  display: flex;
+  min-height: calc(5 * var(--rank-row-height) + 4 * 0.25rem);
+  margin-top: 0.75rem;
+  flex-direction: column;
+}
+
+.tanaw-rank-empty {
+  min-height: 0;
+  flex: 1 1 auto;
+}
+
 .tanaw-rank-bar {
   display: block;
   height: 10px;
@@ -413,6 +430,12 @@ a.tanaw-rank-row:hover .tanaw-rank-bar > span {
 
 .tanaw-dashboard-map .leaflet-control-zoom a:active {
   background: var(--tanaw-selected-bg) !important;
+}
+
+/* Reset map view, the third button under zoom in and zoom out, centres its icon like their signs. */
+.tanaw-dashboard-map .leaflet-control-zoom a.tanaw-map-reset {
+  display: grid;
+  place-items: center;
 }
 
 /* The map credit: a quiet caption on frosted glass in the corner, not a white strip. */
@@ -954,6 +977,10 @@ a.tanaw-rank-row:hover .tanaw-rank-bar > span {
 
   .tanaw-rank-row {
     min-height: 44px;
+  }
+
+  .tanaw-rank-body {
+    --rank-row-height: 44px;
   }
 
   .tanaw-dashboard-row {

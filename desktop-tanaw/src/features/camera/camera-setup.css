@@ -1049,6 +1049,7 @@ html.dark .camera-live-metrics {
 }
 .camera-performance-change {
   flex: none;
+  cursor: pointer;
   border-radius: 4px;
   color: var(--tanaw-accent-ink);
   font-weight: 600;

@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 /**
  * How hard this computer works on every camera. It belongs to the device, not to a camera or an
  * account: the same account may run TANAW on a strong desktop and on an old laptop. It is set in
- * Developer Settings.
+ * Developer Settings or from Camera Setup's Performance line.
  */
 export type DevicePerformanceProfile = "auto" | "emergency" | "compatibility" | "balanced" | "high_accuracy";
 
