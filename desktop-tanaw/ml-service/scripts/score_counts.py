@@ -79,20 +79,6 @@ def _aggregate(per_clip: dict[str, Report], independent: bool) -> Report:
                 "wilson_95": wilson(any_error, len(data)) if independent else None,
             },
         }
-    presence = [clip["presence"] for clip in per_clip.values() if "presence" in clip]
-    if presence:
-        aligned = [row for row in presence if row["aligned_samples"]]
-        total = sum(row["aligned_samples"] for row in aligned)
-        result["presence"] = {
-            "mae": sum(row["mae"] * row["aligned_samples"] for row in aligned) / total
-            if total
-            else None,
-            "aligned_samples": total,
-            "labelled_samples": sum(row["labelled_samples"] for row in presence),
-            "ignored_samples": sum(row["ignored_samples"] for row in presence),
-            "unaligned_samples": sum(len(row["unaligned_samples"]) for row in presence),
-            "clip_mae": bootstrap_mean([row["mae"] for row in aligned], independent),
-        }
     tracking = [clip["tracking"] for clip in per_clip.values() if "tracking" in clip]
     if tracking:
         tracking_totals: Report = {
@@ -143,17 +129,13 @@ def score(
     manifest_path: Path,
     *,
     event_tolerance: float = 1.0,
-    presence_max_age: float = 1.0,
     iou: float = 0.5,
-    compare_presence_anchors: bool = False,
 ) -> Report:
     labels = load_verified(label_paths)
-    if (
-        not all(isfinite(number) for number in (event_tolerance, presence_max_age, iou))
-        or min(event_tolerance, presence_max_age) < 0
-        or not 0 < iou <= 1
-    ):
-        raise ValueError("Tolerances must be finite and non-negative and IoU must be in (0, 1].")
+    if not (isfinite(event_tolerance) and isfinite(iou)) or event_tolerance < 0 or not 0 < iou <= 1:
+        raise ValueError(
+            "The event tolerance must be finite and non-negative and IoU must be in (0, 1]."
+        )
     manifest = Manifest.model_validate_json(manifest_path.read_bytes())
     per_clip: dict[str, Report] = {}
     counts: Counter[str] = Counter()
@@ -169,24 +151,17 @@ def score(
                 label_file,
                 ReplayInputs(manifest_path.parent, sources, label_file),
                 event_tolerance,
-                presence_max_age,
                 iou,
-                sources.anchor_zone if compare_presence_anchors else None,
             )
         except (ValueError, OSError) as error:
             raise ValueError(f"{clip}: {error}") from error
         per_clip[clip] = {"verified_records_by_kind": dict(review_counts), **results}
     aggregate = _aggregate(per_clip, manifest.independent_clips)
     if not aggregate:
-        raise ValueError("No verified scoring windows, samples, frames or visitor inventories.")
-    if compare_presence_anchors and not any(
-        "offline_anchor_comparison" in row for row in per_clip.values()
-    ):
-        raise ValueError("Offline anchor comparison needs at least one configured anchor_zone.")
+        raise ValueError("No verified scoring windows, frames or visitor inventories.")
     return {
         "settings": {
             "event_tolerance_seconds": event_tolerance,
-            "presence_max_age_seconds": presence_max_age,
             "iou_threshold": iou,
             "independent_clips_declared": manifest.independent_clips,
             "minimum_independent_clips_for_bootstrap": MIN_BOOTSTRAP_CLIPS,
@@ -213,9 +188,7 @@ def main() -> int:
     parser.add_argument("--labels", nargs="+", required=True, type=Path)
     parser.add_argument("--predictions", required=True, type=Path, help="Replay sources manifest.")
     parser.add_argument("--event-tolerance", type=float, default=1.0)
-    parser.add_argument("--presence-max-age", type=float, default=1.0)
     parser.add_argument("--iou", type=float, default=0.5)
-    parser.add_argument("--compare-presence-anchors", action="store_true")
     parser.add_argument("--output", type=Path, help="Optional local score report path.")
     args = parser.parse_args()
     try:
@@ -223,9 +196,7 @@ def main() -> int:
             args.labels,
             args.predictions,
             event_tolerance=args.event_tolerance,
-            presence_max_age=args.presence_max_age,
             iou=args.iou,
-            compare_presence_anchors=args.compare_presence_anchors,
         )
         encoded = json.dumps(report, indent=2, allow_nan=False) + "\n"
         if args.output is not None:

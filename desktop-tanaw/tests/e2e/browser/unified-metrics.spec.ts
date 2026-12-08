@@ -129,7 +129,6 @@ async function signIn(page: Page, reportCount = 1) {
           hours: Array.from({ length: 24 }, (_, hour) => ({
             hour,
             entries: hour === 14 ? 9 : 0,
-            area_visits: 0,
             peak_occupancy: hour === 14 ? 18 : hour === 10 ? 6 : null,
             covered_ms: 3600000,
           })),

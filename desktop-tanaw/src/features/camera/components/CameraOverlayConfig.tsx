@@ -164,6 +164,7 @@ export function CameraOverlayConfig({ config, isEditMode, onConfigChange, onEdit
         )}
 
       <svg
+        data-testid="counting-lines"
         className={`absolute inset-0 h-full w-full touch-none ${canEdit ? "cursor-default" : ""}`}
         preserveAspectRatio="none"
         viewBox="0 0 100 100"

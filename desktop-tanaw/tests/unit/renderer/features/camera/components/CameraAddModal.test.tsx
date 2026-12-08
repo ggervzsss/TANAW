@@ -21,10 +21,11 @@ describe("CameraAddModal", () => {
     }
   });
 
-  it("names the camera mode and describes it", () => {
+  it("explains Entry / Exit counting and camera placement without a mode choice", () => {
     const markup = render(values({}), {});
-    expect(markup).toContain("Camera Mode");
-    expect(markup).toContain("Counts people crossing the line into or out of the establishment.");
+    expect(markup).toContain("Entry and Exit lines");
+    expect(markup).toContain("angle the camera toward people");
+    expect(markup).not.toContain("Camera Mode");
     expect(markup).not.toContain("Area Type");
   });
 
@@ -36,7 +37,7 @@ describe("CameraAddModal", () => {
   });
   it("opens with the reference information fields and keeps connection setup in a second step", () => {
     const markup = render(values(), {});
-    const labels = ["Camera Name", "Camera Brand", "Camera Location (optional)", "Camera Mode"];
+    const labels = ["Camera Name", "Camera Brand", "Camera Location (optional)", "Entry and Exit lines"];
     const positions = labels.map((label) => markup.indexOf(label));
     expect(positions.every((position) => position >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((left, right) => left - right));

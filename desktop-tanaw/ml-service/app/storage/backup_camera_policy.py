@@ -23,13 +23,6 @@ _PROCESSING_PROFILES = frozenset(
 _REID_MODES = frozenset({"auto", "off", "fast", "quality"})
 _UNIQUE_MODES = frozenset({"entry_only", "estimated_reid"})
 _CONNECTION_PROFILES = frozenset({"channel", "channel_ampersand", "profile", "h264", "manual"})
-_OPEN_SPACE_NUMBERS = (
-    "entry_confirmation_seconds",
-    "exit_confirmation_seconds",
-    "minimum_visit_seconds",
-    "gap_grace_seconds",
-    "boundary_tolerance",
-)
 MAX_TRIPWIRE_POINTS = 80
 MAX_TRIPWIRE_SAMPLED_POINTS = 320
 
@@ -69,16 +62,11 @@ def backup_camera_profile(profile: dict[str, Any]) -> dict[str, Any] | None:
         "trackingConfidence": _unit(profile.get("trackingConfidence")),
         "reidMode": _choice(profile.get("reidMode"), _REID_MODES),
         "uniqueCountingMode": _choice(profile.get("uniqueCountingMode"), _UNIQUE_MODES),
-        "analysisMode": _choice(
-            profile.get("analysisMode"), frozenset({"entrance_exit", "open_space"})
-        ),
     }
     if brand == "tapo":
         # A Tapo address is fixed by its host and stream, so the two must agree.
         optional["rtspStream"] = stream_url.rsplit("/", 1)[-1]
     camera.update({key: value for key, value in optional.items() if value is not None})
-    if camera.get("analysisMode") == "open_space":
-        camera["openSpace"] = _open_space(profile.get("openSpace"))
     return camera
 
 
@@ -137,21 +125,6 @@ def _line(value: Any) -> dict[str, Any] | None:
     if curve is not None:
         line["curve"] = curve
     return line
-
-
-def _open_space(value: Any) -> dict[str, Any] | None:
-    if not isinstance(value, dict):
-        return None
-    zone_id, zone_name = _text(value.get("zone_id"), 80), _text(value.get("zone_name"), 120)
-    polygon = _points(value.get("polygon"), 12)
-    if not zone_id or not zone_name or polygon is None or len(polygon) < 3:
-        return None
-    area: dict[str, Any] = {"zone_id": zone_id, "zone_name": zone_name, "polygon": polygon}
-    for key in _OPEN_SPACE_NUMBERS:
-        number = _number(value.get(key))
-        if number is not None:
-            area[key] = number
-    return area
 
 
 def _points(value: Any, limit: int) -> list[dict[str, float]] | None:

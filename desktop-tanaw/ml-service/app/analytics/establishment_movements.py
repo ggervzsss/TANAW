@@ -31,26 +31,17 @@ def daily_movements(
     when their wall time ties or falls before it.
     """
     events: list[tuple[str, int, str, str | None]] = []
-    measured = False
+    measured = bool(rows)
     for row in rows:
-        if row["analysis_mode"] != "entrance_exit":
-            continue
-        measured = True
         identity = (
             str(row["visitor_id"])
             if row["visitor_id"] is not None and row["identity_confidence"] == "high"
             else None
         )
-        for direction, supported, at in (
-            ("entry", row["kind"] == "entry" or row["arrival_observed"], row["first_at"]),
-            (
-                "exit",
-                row["kind"] == "exit" or row["departure_observed"],
-                row["ended_at"] or row["last_at"],
-            ),
-        ):
-            if supported and _within(at, business_date):
-                events.append((at, 0, direction, identity))
+        direction = row["kind"]
+        at = row["first_at"] if direction == "entry" else row["ended_at"] or row["last_at"]
+        if _within(at, business_date):
+            events.append((at, 0, direction, identity))
     entries = exits = returns = balance = 0
     departed: set[str] = set()
     latest_movement_at = next_movement_at = cutoff = None

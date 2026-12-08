@@ -303,7 +303,6 @@ def test_doorway_refresh_survives_a_backward_step_across_midnight(
         observation_id="entry",
         camera_id=1,
         track_key="track",
-        analysis_mode="entrance_exit",
         kind="entry",
         qualified=True,
         first_at=clock.wall,

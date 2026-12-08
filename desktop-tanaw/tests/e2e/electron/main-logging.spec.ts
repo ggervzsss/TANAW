@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { FakeMlSidecar } from "./support/fake-ml-sidecar";
 import { themeServiceFixture, themeUser } from "../support/theme-fixture";
+import { FIXED_DISPLAY_SWITCHES } from "./support/display";
 
 type TestMainState = typeof globalThis & { stdioDialogs: string[] };
 
@@ -64,7 +65,7 @@ for (const mode of ["built", "development"] as const) {
       Object.assign(env, { APPDATA: directory, LOCALAPPDATA: directory, TANAW_ML_SERVICE_PORT: String(sidecar.port) });
       if (devUrl) env.VITE_DEV_SERVER_URL = devUrl;
       for (let attempt = 0; attempt < 3; attempt++) {
-        app = await playwright._electron.launch({ args: [".", `--user-data-dir=${profile}`], env });
+        app = await playwright._electron.launch({ args: [".", `--user-data-dir=${profile}`, ...FIXED_DISPLAY_SWITCHES], env });
         await app.evaluate(({ dialog }) => {
           const state = globalThis as TestMainState;
           state.stdioDialogs = [];

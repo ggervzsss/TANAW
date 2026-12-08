@@ -1,15 +1,9 @@
-// Shared camera workspace for camera-settings.spec.ts and camera-preview.spec.ts: two mocked cameras,
-// a fake ML bridge whose status, presence, stream and failures each test controls, and helpers.
+// Shared camera workspace for camera-settings.spec.ts and camera-preview.spec.ts: two mocked Entry / Exit
+// cameras, a fake ML bridge whose status, occupancy, stream and failures each test controls, and helpers.
 import { expect, type Page } from "@playwright/test";
 import { mlResponse, mockMlRequest } from "./preload";
 import type { Camera } from "../../../../src/types/enterprise";
 
-export const polygon = [
-  { x: 0.15, y: 0.2 },
-  { x: 0.85, y: 0.2 },
-  { x: 0.85, y: 0.85 },
-  { x: 0.15, y: 0.85 },
-];
 export const camera = (id: number): Camera => ({
   id,
   name: id === 1 ? "Tapo Camera" : "Dahua Camera",
@@ -17,8 +11,6 @@ export const camera = (id: number): Camera => ({
   cameraBrand: "tapo",
   cameraHost: `192.168.1.${id + 10}`,
   rtsp: `rtsp://192.168.1.${id + 10}/stream2`,
-  analysisMode: "open_space",
-  openSpace: { zone_id: "main", zone_name: "Park area", polygon },
   username: "operator",
   status: "running",
   processingProfile: "auto",
@@ -35,7 +27,9 @@ export async function setup(page: Page) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   let profiles = [camera(1), camera(2)];
   let status = "running";
-  let presence = 1;
+  // The shared Entry / Exit balance; every camera reports it as its occupancy.
+  let occupancy = 1;
+  const exits = 11;
   // Frames analysed per second while the service reports a sustained low processing rate.
   let lowRate: number | null = null;
   let streamGeneration = 1;
@@ -109,9 +103,10 @@ export async function setup(page: Page) {
       raw_frame_stale_ms: 50,
       stream_frame_stale_ms: 50,
       analytics_fps: lowRate ?? 12,
+      estimated_unique_count: status === "failed" ? null : 8,
       low_processing_rate: lowRate !== null,
       service_version: "test",
-      api_contract_version: 7,
+      api_contract_version: 8,
       reid_tasks_completed: 0,
       reid_tasks_failed: 0,
       reid_tasks_empty: 0,
@@ -140,18 +135,9 @@ export async function setup(page: Page) {
         active_camera_count: 2,
         cameras: profiles.map((value) => ({
           camera_id: value.id,
-          analysis_mode: value.analysisMode,
-          counts: { entry: null, exit: null, occupancy: null, running: status !== "stopped" && status !== "failed", status, error: status === "failed" ? "Camera unreachable" : null },
+          counts: { entry: occupancy + exits, exit: exits, occupancy, running: status !== "stopped" && status !== "failed", status, error: status === "failed" ? "Camera unreachable" : null },
           detections: { running: true, status, frame_width: 640, frame_height: 360, tracks: [{ track_id: 5, source_track_id: 5, confidence: 0.95, bbox: [280, 70, 360, 190], centroid: [320, 130] }] },
           health,
-          area: {
-            available: status === "running",
-            presence: status === "running" ? presence : null,
-            unique_visitors_available: status !== "failed",
-            unique_visitors: status === "failed" ? null : 8,
-            active_visits: [{ track_generation: 5 }],
-            zone_name: value.openSpace?.zone_name,
-          },
           session: {},
         })),
       });
@@ -176,9 +162,34 @@ export async function setup(page: Page) {
     }
     if (path === "/reports/local" || path === "/reports/submissions") return reply([]);
     if (path === "/metrics/establishment/live")
-      return reply({ enterprise_id: user.enterpriseId, occupancy: 1, state: "estimated", contributions: [], missing_camera_ids: [], excluded_camera_ids: [] });
+      return reply({
+        enterprise_id: user.enterpriseId,
+        occupancy,
+        partial_occupancy: occupancy,
+        state: "estimated",
+        contributions: [{ camera_ids: profiles.map((value) => value.id), occupancy, state: "estimated", basis: "entry_exit_balance" }],
+        missing_camera_ids: [],
+        movement_available: true,
+        identification_available: true,
+      });
     if (path === "/metrics/establishment/summary")
-      return reply({ enterprise_id: user.enterpriseId, days: [], entries: 0, exits: 0, unique_count: 0, peak_occupancy: 0, days_available: 0, days_requested: 1 });
+      return reply(establishmentSummary(user.enterpriseId, new URL(request.url).searchParams, occupancy + exits, exits));
+    if (path === "/metrics/establishment/hourly")
+      return reply({
+        enterprise_id: user.enterpriseId,
+        from_at: new URL(request.url).searchParams.get("start"),
+        to_at: new URL(request.url).searchParams.get("end"),
+        timezone: "Asia/Manila",
+        days_requested: 1,
+        days_retained: 1,
+        state: "available",
+        hours: Array.from({ length: 24 }, (_, hour) => ({
+          hour,
+          entries: hour === 9 ? 5 : hour === 14 ? occupancy + exits - 5 : 0,
+          peak_occupancy: hour === 14 ? occupancy + 4 : hour === 9 ? 3 : null,
+          covered_ms: hour >= 8 && hour <= 17 ? 3_600_000 : 0,
+        })),
+      });
     return reply({});
   });
   await page.goto("/#/login");
@@ -195,8 +206,8 @@ export async function setup(page: Page) {
     setStatus: (next: string) => {
       status = next;
     },
-    setPresence: (next: number) => {
-      presence = next;
+    setOccupancy: (next: number) => {
+      occupancy = next;
     },
     setLowRate: (framesPerSecond: number | null) => {
       lowRate = framesPerSecond;
@@ -212,6 +223,52 @@ export async function setup(page: Page) {
     holdTest: (until: Promise<void> | null) => {
       testHold = until;
     },
+  };
+}
+/** Today's establishment figures: this camera pair's doorway counts, as the Dashboard reads them. */
+function establishmentSummary(enterpriseId: string, query: URLSearchParams, entries: number, exits: number) {
+  const from = query.get("start") ?? new Date().toISOString();
+  const to = query.get("end") ?? new Date().toISOString();
+  const days = Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000));
+  const values = {
+    unique_count: 8,
+    confirmed_unique_count: 8,
+    entries,
+    exits,
+    repeat_entry_count: entries - 8,
+    unresolved_observations: 0,
+    qualified_observations: entries,
+    identification_state: "available",
+    reconciliation_state: "estimated",
+    movement_state: "available",
+    peak_occupancy: 5,
+    covered_ms: 36_000_000,
+    coverage_ratio: 36_000_000 / (days * 86_400_000),
+    counting_basis: "sum_of_daily_establishment_unique_visitors",
+    policy_version: 1,
+  };
+  return {
+    ...values,
+    enterprise_id: enterpriseId,
+    from_at: from,
+    to_at: to,
+    timezone: "Asia/Manila",
+    snapshot_version: "camera-setup",
+    days_available: 1,
+    days_requested: days,
+    source_breakdown: [],
+    days: [
+      {
+        ...values,
+        business_date: new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString().slice(0, 10),
+        finalized: false,
+        sources: [1, 2],
+        identification_coverage: 1,
+        first_event_at: from,
+        last_event_at: to,
+        incompatible_identity_models: false,
+      },
+    ],
   };
 }
 export const settings = (page: Page) => page.getByRole("region", { name: "Camera Settings", exact: true });

@@ -24,7 +24,7 @@ def counting_snapshot(
     peak: int = 5,
     unique: int = 6,
 ) -> dict[str, Any]:
-    path = REPORT_FIXTURES / "open-space-establishment-report.json"
+    path = REPORT_FIXTURES / "entrance-exit-establishment-report.json"
     snapshot: dict[str, Any] = json.loads(path.read_text())["counting"]
     begin = datetime.strptime(period, "%B %Y").replace(tzinfo=ZoneInfo("Asia/Manila"))
     end = begin.replace(

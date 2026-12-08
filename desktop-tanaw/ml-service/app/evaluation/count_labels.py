@@ -6,7 +6,6 @@ from typing import Annotated, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 type Name = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$")]
-type ZoneId = Annotated[str, Field(min_length=1, max_length=80)]
 type Reviewer = Annotated[str, Field(pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,31}$")]
 type PersonRef = Annotated[str, Field(pattern=r"^p[1-9][0-9]{0,8}$")]
 type Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
@@ -14,7 +13,7 @@ type Seconds = Annotated[float, Field(ge=0)]
 type Count = Annotated[int, Field(ge=0)]
 type BBox = tuple[float, float, float, float]
 type Direction = Literal["entry", "exit"]
-type Scope = Literal["crossings", "presence", "tracking"]
+type Scope = Literal["crossings", "tracking"]
 
 
 class AnnotationModel(BaseModel):
@@ -39,13 +38,6 @@ class Crossing(Verification):
     direction: Direction
     person_ref: PersonRef
     line: Name | None = None
-
-
-class Presence(Verification):
-    kind: Literal["presence"] = "presence"
-    t_seconds: Seconds
-    zone_id: ZoneId
-    count: Count
 
 
 class Detection(AnnotationModel):
@@ -121,14 +113,7 @@ class Visitor(Verification):
 
 
 type Label = Annotated[
-    Crossing
-    | Presence
-    | Frame
-    | CrossingWindow
-    | IgnoredInterval
-    | Visibility
-    | Visitor
-    | VisitorInventory,
+    Crossing | Frame | CrossingWindow | IgnoredInterval | Visibility | Visitor | VisitorInventory,
     Field(discriminator="kind"),
 ]
 
@@ -152,7 +137,7 @@ class ClipLabels(AnnotationModel):
             if isinstance(record, Interval) and record.end_seconds > duration:
                 raise ValueError("An interval extends beyond the clip.")
             if (
-                isinstance(record, Crossing | Presence | Visitor)
+                isinstance(record, Crossing | Visitor)
                 and record.t_seconds is not None
                 and record.t_seconds >= duration
             ):

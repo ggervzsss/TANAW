@@ -142,7 +142,7 @@ describe("ML service recovery", () => {
         requests.push(request);
         const intercepted = intercept(request);
         if (intercepted) return intercepted;
-        if (path === "/health") return json({ api_contract_version: 7, live_stream_frames_only: true, tripwire_hot_update: true, max_configured_cameras: 6, max_concurrent_cameras: 6 });
+        if (path === "/health") return json({ api_contract_version: 8, live_stream_frames_only: true, tripwire_hot_update: true, max_configured_cameras: 6, max_concurrent_cameras: 6 });
         if (path === "/context/enterprise") {
           bound = String(request.body.enterprise_id);
           return json({ enterprise_id: bound, changed: true });
@@ -399,7 +399,7 @@ describe("ML service recovery", () => {
     intercept.mockImplementation(({ path, method }) => path === "/cameras" && method === "GET" ? profiles.promise : undefined);
     const resume = service.resumeCounting();
 
-    const replacement: Camera = { ...camera(1), name: "Lobby", analysisMode: "open_space", openSpace: null, rtsp: "rtsp://10.0.0.8/stream2", confidence: 0.44, trackingConfidence: 0.19 };
+    const replacement: Camera = { ...camera(1), name: "Lobby", rtsp: "rtsp://10.0.0.8/stream2", confidence: 0.44, trackingConfidence: 0.19 };
     await replace(service, [replacement]);
     profiles.resolve(json([]));
     await resume;
@@ -409,7 +409,7 @@ describe("ML service recovery", () => {
     await service.resumeCounting();
     expect(starts()).toHaveLength(2);
     expect(starts()[1].body).toMatchObject({
-      camera_name: "Lobby", analysis_mode: "open_space", open_space: null, preview_only: true,
+      camera_name: "Lobby",
       stream_url: replacement.rtsp, counting_confidence: 0.44, tracking_confidence: 0.19,
       processing_profile: "balanced", reid_mode: "auto",
     });

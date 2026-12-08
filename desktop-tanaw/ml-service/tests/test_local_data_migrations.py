@@ -29,11 +29,6 @@ class LocalDataMigrationsTest(unittest.TestCase):
                 {
                     "schema_migrations",
                     "server_backup_state",
-                    "camera_analysis_revisions",
-                    "analysis_runs",
-                    "area_visits",
-                    "area_presence_intervals",
-                    "area_hourly_rollups",
                     "establishment_observations",
                     "establishment_daily_summaries",
                     "establishment_occupancy_intervals",
@@ -74,6 +69,16 @@ class LocalDataMigrationsTest(unittest.TestCase):
             }
             self.assertIn("processing_profile", camera_columns)
             self.assertEqual(camera_columns["counting_confidence"][3], 1)
+            self.assertNotIn("analysis_mode", camera_columns)
+            observation_columns = {
+                str(row[1])
+                for row in connection.execute("pragma table_info(establishment_observations)")
+            }
+            self.assertIn("ended_at", observation_columns)
+            self.assertFalse(
+                {"analysis_mode", "revision_id", "arrival_observed", "departure_observed"}
+                & observation_columns
+            )
 
             count_event_foreign_keys = connection.execute(
                 "pragma foreign_key_list(count_events)"

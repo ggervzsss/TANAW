@@ -1,6 +1,14 @@
-// Camera Settings: tabs, drafts, area editing, Add Camera, counting methods, and unsaved changes.
+// Camera Settings: tabs, drafts, Entry and Exit line editing, Add Camera, counting, and unsaved changes.
 import { expect, test } from "@playwright/test";
-import { openSettings, polygon, settings, setup } from "./support/cameraSetup";
+import { camera, openSettings, settings, setup } from "./support/cameraSetup";
+import { switchTheme } from "./support/preload";
+import type { Camera, TripwireLine } from "../../../src/types/enterprise";
+
+/** Each line's anchor points, however the saved profile spells them. */
+function lineAnchors(profile: Camera) {
+  const anchors = (line: TripwireLine) => line.points ?? [line.start, line.end];
+  return { entry: anchors(profile.config.tripwires.entry), exit: anchors(profile.config.tripwires.exit) };
+}
 import { expectRem, rootFontSize } from "../support/type-scale";
 
 test.describe.configure({ timeout: 60_000 });
@@ -24,7 +32,7 @@ test("Camera Settings keeps its actions visible while the active tab scrolls", a
   ]) {
     await page.setViewportSize(size);
     const tabs = [
-      ["Information", panel.getByRole("combobox", { name: "Camera Mode" })],
+      ["Information", panel.getByRole("textbox", { name: "Camera Location" })],
       ["Connection", panel.getByRole("button", { name: "Test Camera Connection" })],
       ["Counting Area", panel.getByRole("button", { name: "Edit Counting Area" })],
       ["Display", panel.getByRole("switch", { name: "Show Counting Area" })],
@@ -106,45 +114,42 @@ test("all settings tabs keep drafts, test real bridge requests and save only the
   await expect(page.getByRole("switch", { name: "Show Detected People", exact: true })).toBeChecked();
 });
 
-test("area dragging, Undo, validation, cancel and resize preserve the saved polygon", async ({ page }, info) => {
+test("line editing, Undo, cancel and resize keep the saved Entry and Exit lines until Save", async ({ page }, info) => {
   const state = await setup(page);
   await page.setViewportSize({ width: 1440, height: 1209 });
   await openSettings(page);
   await page.getByRole("tab", { name: "Counting Area", exact: true }).click();
   await page.getByRole("button", { name: "Edit Counting Area", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Edit Counting Area", exact: true });
-  const svg = dialog.getByRole("group", { name: "Monitored area polygon" });
-  await expect(svg).toBeVisible();
-  const point = svg.getByRole("button", { name: "Zone vertex 1" });
-  const bounds = (await svg.boundingBox())!;
-  await point.hover();
-  await page.mouse.down();
-  await page.mouse.move(bounds.x + bounds.width * 0.25, bounds.y + bounds.height * 0.3, { steps: 10 });
-  await page.mouse.up();
-  await expect.poll(async () => Number(await point.getAttribute("cx"))).toBeCloseTo(25, 0);
-  await dialog.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(point).toHaveAttribute("cx", "15");
-  await point.focus();
-  await point.press("ArrowRight");
+  const tools = dialog.getByRole("group", { name: "Counting area tools" });
+  const undo = tools.getByRole("button", { name: "Undo", exact: true });
+  await expect(dialog.getByTestId("counting-lines")).toBeVisible();
+  await expect(undo).toBeDisabled();
+  await tools.getByRole("button", { name: "Exit", exact: true }).click();
+  await tools.getByRole("button", { name: "Add point", exact: true }).click();
+  await expect(tools.getByRole("button", { name: "Delete point", exact: true })).toBeEnabled();
+  await expect(undo).toBeEnabled();
+  await undo.click();
+  await expect(tools.getByRole("button", { name: "Delete point", exact: true })).toBeDisabled();
+  await tools.getByRole("button", { name: "Add point", exact: true }).click();
   await dialog.getByRole("button", { name: "Use this Area", exact: true }).click();
-  expect(state.profiles()[0].openSpace!.polygon[0].x).toBe(0.15);
+  // The new point waits in the draft until Save.
+  expect(lineAnchors(state.profiles()[0])).toEqual(lineAnchors(camera(1)));
   await page.getByRole("button", { name: "Edit Counting Area", exact: true }).click();
-  await expect(point).toHaveAttribute("cx", "15.5");
   await page.setViewportSize({ width: 1024, height: 768 });
-  await expect(point).toHaveAttribute("cx", "15.5");
+  await expect(dialog.getByTestId("counting-lines")).toBeVisible();
   await page.screenshot({ path: info.outputPath("counting-area-1024.png"), fullPage: true });
-  await point.hover();
-  await page.mouse.down();
-  const resized = (await svg.boundingBox())!;
-  await page.mouse.move(resized.x + resized.width * 0.5, resized.y + resized.height * 0.95, { steps: 10 });
-  await page.mouse.up();
-  await expect(dialog.getByRole("button", { name: "Use this Area", exact: true })).toBeEnabled();
+  await tools.getByRole("button", { name: "Entry", exact: true }).click();
+  await tools.getByRole("button", { name: "Add point", exact: true }).click();
   await dialog.getByRole("button", { name: "Close Edit Counting Area", exact: true }).click();
   await page.getByRole("dialog", { name: "Discard unsaved changes?" }).getByRole("button", { name: "Discard Changes", exact: true }).click();
   await page.getByRole("button", { name: "Save Changes", exact: true }).click();
   await expect(settings(page)).toHaveCount(0);
-  expect(state.profiles()[0].openSpace!.polygon[0].x).toBe(0.155);
-  expect(state.profiles()[1].openSpace!.polygon[0].x).toBe(0.15);
+  // A running camera takes the new lines straight away, without a restart; the discarded Entry point is not sent.
+  const update = state.requests.find(({ path }) => path === "/camera/1/counting-config")!.body as Record<string, { points: unknown[] }>;
+  expect(update.exit_line.points).toHaveLength(3);
+  expect(update.entry_line.points).toHaveLength(2);
+  expect(state.requests.filter(({ path }) => path === "/camera/start" || path.startsWith("/camera/2"))).toHaveLength(0);
 });
 
 test("dropdowns and unsaved dialogs dismiss predictably, and maintenance uses real responses", async ({ page }, info) => {
@@ -152,9 +157,8 @@ test("dropdowns and unsaved dialogs dismiss predictably, and maintenance uses re
   await page.setViewportSize({ width: 1440, height: 1000 });
   await openSettings(page);
   await page.getByRole("combobox", { name: "Camera brand / type" }).click();
-  await page.getByRole("combobox", { name: "Camera Mode" }).click();
   await expect(page.getByRole("listbox")).toHaveCount(1);
-  await expect(page.getByRole("listbox", { name: "Camera Mode" })).toBeVisible();
+  await expect(page.getByRole("listbox", { name: "Camera brand / type" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("listbox")).toHaveCount(0);
   await expect(settings(page)).toBeVisible();
@@ -166,7 +170,7 @@ test("dropdowns and unsaved dialogs dismiss predictably, and maintenance uses re
   await expect(page.getByRole("list", { name: "Camera diagnostics" })).toContainText("Raw frame age: 50 ms");
   await page.getByRole("button", { name: "Restore Camera Defaults", exact: true }).click();
   await page.getByRole("dialog", { name: "Restore Camera Defaults", exact: true }).getByRole("button", { name: "Cancel", exact: true }).click();
-  expect(state.profiles()[0].openSpace).not.toBeNull();
+  expect(lineAnchors(state.profiles()[0])).toEqual(lineAnchors(camera(1)));
   await page.screenshot({ path: info.outputPath("camera-maintenance.png"), fullPage: true });
   await page.getByRole("button", { name: "Remove Camera", exact: true }).click();
   const remove = page.getByRole("dialog", { name: "Remove Camera", exact: true });
@@ -188,8 +192,7 @@ test("Add Camera keeps the reference form and verifies connection before persist
   await modal.getByRole("button", { name: "Add Camera", exact: true }).click();
   await expect(modal.getByRole("alert")).toContainText("Camera name");
   await modal.getByLabel("Camera Name", { exact: false }).fill("Gate Camera");
-  await modal.getByRole("combobox", { name: "Camera Mode" }).click();
-  await page.getByRole("option", { name: "Open Space", exact: true }).click();
+  await expect(modal.getByText("TANAW counts people who cross this camera's Entry and Exit lines.", { exact: false })).toBeVisible();
   await page.screenshot({ path: info.outputPath("add-camera-information.png"), fullPage: true });
   await modal.getByRole("button", { name: "Add Camera", exact: true }).click();
   const connection = page.getByRole("dialog", { name: "Camera Connection", exact: true });
@@ -233,7 +236,7 @@ test("Add Camera keeps the reference form and verifies connection before persist
   releaseAddTest();
   await expect(connection).toHaveCount(0);
   await expect.poll(() => state.profiles().length).toBe(3);
-  expect(state.profiles()[2]).toMatchObject({ name: "Gate Camera", zone: "", analysisMode: "open_space" });
+  expect(state.profiles()[2]).toMatchObject({ name: "Gate Camera", zone: "", config: { tripwire: 50 } });
   expect(JSON.stringify(state.profiles())).not.toContain("camera-secret");
 });
 
@@ -243,7 +246,7 @@ test("Add Camera text and actions fit in a compact window in both themes", async
   await page.getByRole("button", { name: "Add Camera", exact: true }).click();
   const modal = page.getByRole("dialog", { name: "Camera Information" });
   const input = modal.getByLabel("Camera Name");
-  const mode = modal.getByRole("combobox", { name: "Camera Mode" });
+  const brand = modal.getByRole("combobox", { name: "Camera brand / type" });
   const label = modal.locator("label[for='camera-name']");
   const hint = modal.getByText("Example: Main Gate, Lobby, or Park");
   for (const dark of [false, true]) {
@@ -252,13 +255,13 @@ test("Add Camera text and actions fit in a compact window in both themes", async
     expect(await rootFontSize(page)).toBeCloseTo(15, 3);
     await expectRem(label, 0.9375);
     await expectRem(input, 1);
-    await expectRem(mode, 1);
+    await expectRem(brand, 1);
     await expectRem(hint, 0.875);
     // DESIGN.md keeps 13px as the smallest text.
     expect(await hint.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(13);
-    await mode.click();
-    await expectRem(page.getByRole("option", { name: "Open Space", exact: true }), 1);
-    await mode.press("Escape");
+    await brand.click();
+    await expectRem(page.getByRole("option", { name: "Dahua", exact: true }), 1);
+    await brand.press("Escape");
     await expect(modal.getByRole("button", { name: "Cancel" })).toBeInViewport({ ratio: 1 });
     await expect(modal.getByRole("button", { name: "Add Camera" })).toBeInViewport({ ratio: 1 });
   }
@@ -269,26 +272,17 @@ test("Add Camera text and actions fit in a compact window in both themes", async
   await expect(connection.getByRole("button", { name: "Test & Add Camera" })).toBeInViewport({ ratio: 1 });
 });
 
-test("switching counting methods preserves calibration and stages counting until Save", async ({ page }) => {
+test("Enable Visitor Counting waits for Save and stops only the selected camera", async ({ page }) => {
   const state = await setup(page);
   await openSettings(page);
   await page.getByRole("tab", { name: "Counting Area", exact: true }).click();
-  await page.getByRole("radio", { name: /Entry \/ Exit/ }).check();
-  await page.getByRole("radio", { name: /Open Space/ }).check();
-  await page.getByRole("button", { name: "Save Changes", exact: true }).click();
-  await expect(settings(page)).toHaveCount(0);
-  expect(state.profiles()[0].openSpace!.polygon).toEqual(polygon);
-  expect(state.requests.filter((value) => value.path === "/camera/start")).toHaveLength(0);
-  await openSettings(page);
-  await page.getByRole("tab", { name: "Counting Area", exact: true }).click();
-  await page.getByRole("radio", { name: /Entry \/ Exit/ }).check();
   await page.getByRole("switch", { name: "Enable Visitor Counting", exact: true }).click();
   expect(state.requests.filter((value) => value.path.endsWith("/stop"))).toHaveLength(0);
   await page.getByRole("button", { name: "Save Changes", exact: true }).click();
   await expect(settings(page)).toHaveCount(0);
-  expect(state.profiles()[0].analysisMode).toBe("entrance_exit");
-  expect(state.profiles()[1].analysisMode).toBe("open_space");
-  expect(state.requests.find((value) => value.path.endsWith("/stop"))!.path).toBe("/camera/1/stop");
+  await expect.poll(() => state.requests.filter((value) => value.path.endsWith("/stop")).map(({ path }) => path)).toEqual(["/camera/1/stop"]);
+  expect(lineAnchors(state.profiles()[0])).toEqual(lineAnchors(camera(1)));
+  expect(lineAnchors(state.profiles()[1])).toEqual(lineAnchors(camera(2)));
 });
 
 test("unsaved navigation can be cancelled without retaining a stale navigation action", async ({ page }) => {
@@ -311,4 +305,105 @@ test("unsaved navigation can be cancelled without retaining a stale navigation a
   await confirm.getByRole("button", { name: "Discard Changes" }).click();
   await expect(page).toHaveURL(/enterprise\/reports/);
   expect(state.profiles()[0].name).toBe("Tapo Camera");
+});
+
+test("camera settings tabs, scoped display saves, cancellation, editor undo and responsive layout", async ({ page }, testInfo) => {
+  test.setTimeout(90_000);
+  const state = await setup(page);
+  await page.setViewportSize({ width: 1440, height: 1024 });
+  await switchTheme(page, "light");
+  await page.goto("/#/enterprise/cameras");
+  await page.getByRole("button", { name: "Edit configuration" }).click();
+  const cameraSettings = settings(page);
+  await expect(cameraSettings).toBeVisible();
+  await expect(cameraSettings.getByRole("tab")).toHaveCount(5);
+  await page.screenshot({ path: testInfo.outputPath("camera-information.png"), fullPage: true });
+  await cameraSettings.getByRole("textbox", { name: "Camera Name", exact: true }).fill("");
+  await cameraSettings.getByRole("button", { name: "Save Changes", exact: true }).click();
+  await expect(cameraSettings.getByRole("alert")).toContainText("Enter a camera name between 2 and 120 characters.");
+  await expect(cameraSettings.getByRole("textbox", { name: "Camera Name", exact: true })).toBeFocused();
+  await cameraSettings.getByRole("textbox", { name: "Camera Name", exact: true }).fill("Unsaved name");
+  await cameraSettings.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("dialog", { name: "Discard unsaved changes?" }).getByRole("button", { name: "Discard Changes", exact: true }).click();
+  expect(state.profiles()[0].name).toBe("Tapo Camera");
+  await page.getByRole("button", { name: "Edit configuration" }).click();
+  await expect(cameraSettings.getByRole("textbox", { name: "Camera Name", exact: true })).toHaveValue("Tapo Camera");
+  for (const tab of ["Connection", "Counting Area", "Display", "Maintenance"]) {
+    await cameraSettings.getByRole("tab", { name: tab, exact: true }).click();
+    await expect(cameraSettings.getByRole("tab", { name: tab, exact: true })).toHaveAttribute("aria-selected", "true");
+    await page.screenshot({ path: testInfo.outputPath("camera-" + tab.replaceAll(" ", "-") + ".png"), fullPage: true });
+  }
+  await cameraSettings.getByRole("button", { name: "Reconnect Camera", exact: true }).click();
+  await expect.poll(() => state.requests.filter(({ path }) => path === "/camera/start").length).toBe(1);
+  await expect(cameraSettings.getByRole("button", { name: "Run Diagnostics", exact: true })).toBeEnabled();
+  await cameraSettings.getByRole("button", { name: "Run Diagnostics", exact: true }).click();
+  await expect(cameraSettings.getByRole("list", { name: "Camera diagnostics" })).toBeVisible();
+  await cameraSettings.getByRole("button", { name: "Restore Camera Defaults", exact: true }).click();
+  const reset = page.getByRole("dialog", { name: "Restore Camera Defaults", exact: true });
+  await expect(reset).toBeVisible();
+  await reset.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cameraSettings.getByRole("tab", { name: "Display", exact: true }).click();
+  const people = cameraSettings.getByRole("switch", { name: "Show Detected People" });
+  await people.click();
+  await expect(people).toHaveAttribute("aria-checked", "false");
+  await cameraSettings.getByRole("button", { name: "Save Changes", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Edit configuration" })).toBeVisible();
+  await page.getByRole("button", { name: "Edit configuration" }).click();
+  await cameraSettings.getByRole("tab", { name: "Display", exact: true }).click();
+  await expect(people).toHaveAttribute("aria-checked", "false");
+  await people.click();
+  await cameraSettings.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("dialog", { name: "Discard unsaved changes?" }).getByRole("button", { name: "Discard Changes", exact: true }).click();
+  await page.getByRole("button", { name: "Edit configuration" }).click();
+  await cameraSettings.getByRole("tab", { name: "Display", exact: true }).click();
+  await expect(people).toHaveAttribute("aria-checked", "false");
+  await cameraSettings.getByRole("tab", { name: "Counting Area", exact: true }).click();
+  await cameraSettings.getByRole("button", { name: "Edit Counting Area", exact: true }).click();
+  const editor = page.getByRole("dialog", { name: "Edit Counting Area", exact: true });
+  await expect(editor).toBeVisible();
+  const undo = editor.getByRole("button", { name: "Undo", exact: true });
+  await expect(undo).toBeDisabled();
+  await editor.getByRole("button", { name: "Add point", exact: true }).click();
+  await expect(undo).toBeEnabled();
+  await undo.click();
+  await expect(undo).toBeDisabled();
+  await expect(editor.getByRole("button", { name: "Use this Area", exact: true })).toBeEnabled();
+  await page.screenshot({ path: testInfo.outputPath("camera-counting-editor.png"), fullPage: true });
+  await editor.press("Escape");
+  await expect(editor).toHaveCount(0);
+  for (const width of [1024, 760, 430]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(cameraSettings.getByRole("button", { name: "Save Changes", exact: true })).toBeVisible();
+    await expect.poll(() => cameraSettings.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath("camera-settings-" + width + ".png"), fullPage: true });
+  }
+});
+
+// Design review capture (DESIGN.md), tagged @design-capture: run it with `npm run capture:design`.
+test("captures Dashboard and Camera Setup for design review", { tag: "@design-capture" }, async ({ page }) => {
+  const folder = process.env.TANAW_DESIGN_CAPTURE;
+  test.skip(!folder, "Run design captures with npm run capture:design.");
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await setup(page);
+  for (const theme of ["light", "dark"] as const) {
+    await switchTheme(page, theme);
+    await page.goto("/#/enterprise/dashboard");
+    await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible({ timeout: 20_000 });
+    await page.screenshot({ path: `${folder}/dashboard-${theme}.png`, fullPage: true });
+    await page.goto("/#/enterprise/cameras");
+    await expect(page.getByRole("heading", { name: "Live Metrics", exact: true })).toBeVisible({ timeout: 20_000 });
+    // Wait for live video and counts, so the capture shows the running camera.
+    await expect(page.locator(".camera-preview-state")).toHaveClass(/is-hidden/);
+    await expect(page.getByRole("region", { name: "Live Metrics" }).getByText("12", { exact: true })).toBeVisible();
+    await page.screenshot({ path: `${folder}/cameras-${theme}.png` });
+    await page.getByRole("button", { name: "Edit configuration" }).click();
+    await expect(settings(page)).toBeVisible();
+    await page.screenshot({ path: `${folder}/camera-settings-${theme}.png` });
+    await settings(page).getByRole("tab", { name: "Counting Area", exact: true }).click();
+    await page.screenshot({ path: `${folder}/camera-counting-area-${theme}.png` });
+    await page.goto("/#/enterprise/developer-settings");
+    await expect(page.getByRole("heading", { name: "Developer Settings", exact: true })).toBeVisible();
+    await page.screenshot({ path: `${folder}/developer-settings-${theme}.png`, fullPage: true });
+  }
 });

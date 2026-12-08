@@ -77,8 +77,8 @@ describe("CameraList", () => {
       <CameraList cameras={[camera(1), { ...camera(2), status: "stopped" }]} activeCamId={2} cameraLimit={2} {...actions} />,
     );
 
-    expect(markup).toMatch(/aria-label="Camera 2, Zone 2, Entry \/ Exit, stopped"[^>]*aria-pressed="true"/);
-    expect(markup).toContain('aria-label="Camera 1, Zone 1, Entry / Exit, running"');
+    expect(markup).toMatch(/aria-label="Camera 2, Zone 2, stopped"[^>]*aria-pressed="true"/);
+    expect(markup).toContain('aria-label="Camera 1, Zone 1, running"');
     expect(markup).toContain('aria-describedby="camera-configuration-limit"');
     expect(markup).toContain("disabled");
   });

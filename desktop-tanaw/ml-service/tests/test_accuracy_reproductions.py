@@ -2,7 +2,6 @@
 
 import json
 from collections.abc import Iterator
-from datetime import UTC, datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -14,14 +13,12 @@ import torch
 from fastapi.testclient import TestClient
 from support.cameras import (
     doorway_crossing,
-    open_space_configuration,
     processing_session,
     track_result,
 )
 from ultralytics.engine.results import Boxes
 
 from app.analytics.establishment_movements import daily_movements
-from app.analytics.open_space import AreaVisitTracker
 from app.analytics.visitor_sex import daily_sex_counts
 from app.attributes.sex_estimator import SexEvidence
 from app.camera.camera_manager import CameraProcessingManager
@@ -38,7 +35,6 @@ from app.reid import ReIdGeneration, ReIdResult
 from app.tracking.identity_resolver import EmbeddingResolution
 
 VECTOR = np.array([1.0, 0.0, 0.0], dtype=np.float32)
-WALL_ANCHOR = datetime(2026, 11, 26, 1, tzinfo=UTC)
 PERSON = track_result(11, (80, 30, 120, 150))
 
 
@@ -49,12 +45,6 @@ def manager(tmp_path: Path) -> Iterator[CameraProcessingManager]:
         yield camera
     finally:
         camera.close()
-
-
-def area_tracker() -> AreaVisitTracker:
-    config = open_space_configuration().open_space
-    assert config is not None
-    return AreaVisitTracker(config, wall_anchor=WALL_ANCHOR, id_factory=lambda: "synthetic")
 
 
 def walker_entries(profile: str, step: int, rate: float) -> int:
@@ -80,24 +70,7 @@ def test_sparse_walker_produces_a_countable_track(profile: str, rate: float) -> 
     assert walker_entries(profile, step=40, rate=rate) == 1
 
 
-@pytest.mark.parametrize("interval", [1.0, 1.9, 2.0, 2.1, 2.5])
-def test_slow_open_space_frames_confirm_one_visit(interval: float) -> None:
-    tracker = area_tracker()
-    presence = []
-    for frame in range(20):
-        tracker.update({1: (0.5, 0.5)}, frame * interval)
-        presence.append(tracker.snapshot()["presence"])
-    tracker.interrupt(20 * interval, "test_end")
-
-    assert (presence, [visit["qualified"] for visit in tracker.drain()]) == (
-        [0] + [1] * 19,
-        [True],
-    )
-
-
-def reid_result(
-    session_id: int, track_id: int, requested_at: float, run: str | None = None
-) -> ReIdResult:
+def reid_result(session_id: int, track_id: int, requested_at: float) -> ReIdResult:
     return ReIdResult(
         session_id=session_id,
         track_id=track_id,
@@ -106,7 +79,7 @@ def reid_result(
         quality=0.9,
         requested_at=requested_at,
         completed_at=requested_at + 0.3,
-        generation=ReIdGeneration(0, run),
+        generation=ReIdGeneration(0),
     )
 
 
@@ -266,7 +239,7 @@ def test_distinct_doorway_entrant_does_not_inherit_predecessor_entry(
             patch.object(manager._tracker, "track_people", return_value=[source]),
             patch("app.camera.camera_manager.time.monotonic", return_value=at),
         ):
-            manager._detect_and_count_for_mode(session, frame, 0.15, 0.35, observed_at=at)
+            manager._detect_and_count_locked(session, frame, 0.15, 0.35, observed_at=at)
 
         if second in (2, 3):
             resolver = manager._counting_track_resolver
@@ -332,59 +305,6 @@ def test_tracking_confidence_filters_tracks_used_by_tanaw() -> None:
     )
 
 
-def test_open_space_presence_uses_observed_tracks_during_missing_grace() -> None:
-    tracker = area_tracker()
-    observations = {1: (0.5, 0.5)}
-    for at in (0.0, 1.0, 2.0):
-        tracker.update(observations, at)
-    assert tracker.snapshot()["presence"] == 1
-
-    tracker.update({}, 3.0)
-    snapshot = tracker.snapshot()
-    assert (snapshot["presence"], snapshot["temporarily_missing"]) == (1, 1)
-    assert not snapshot["observed_track_ids"]
-    assert len(snapshot["active_visits"]) == 1
-    assert snapshot["active_visits"][0]["qualified"] is True
-
-    tracker.update(observations, 4.0)
-    assert tracker.snapshot()["presence"] == 1
-    assert tracker.drain() == []
-
-
-def test_open_space_keeps_a_result_through_one_missing_frame(
-    manager: CameraProcessingManager,
-) -> None:
-    config = open_space_configuration()
-    session = processing_session(1, analysis_mode="open_space", open_space=config.open_space)
-    manager._effective_reid_mode = "fast"
-    resolver = manager._counting_track_resolver
-    tracker = area_tracker()
-    manager._area_tracker = tracker
-    manager._area_run_id = "synthetic"
-    manager._area_stream_generation = manager._stream_generation
-    no_pixels = np.empty(0)
-    for at in (0.0, 1.0):
-        [track] = resolver.resolve([PERSON], at, 200, 200)
-        tracker.update({track.track_id: (0.5, 0.5)}, at)
-    assert tracker.observed_track_ids == {track.track_id}
-
-    missing = resolver.resolve([], 2.0, 200, 200)
-    tracker.update({}, 2.0)
-    result = reid_result(session.session_id, track.track_id, 1.0, "synthetic")
-    with (
-        patch.object(manager._reid_worker, "poll", side_effect=[[result], []]),
-        patch("app.camera.camera_manager.time.monotonic", return_value=2.0),
-    ):
-        manager._update_area_visitors(session, no_pixels, missing, tracker, 2.0)
-        [resumed] = resolver.resolve([PERSON], 3.0, 200, 200)
-        tracker.update({resumed.track_id: (0.5, 0.5)}, 3.0)
-        with patch.object(manager, "_admit_track_embeddings"):
-            manager._update_area_visitors(session, no_pixels, [resumed], tracker, 3.0)
-
-    assert resumed.track_id == track.track_id
-    assert manager._appearance_buffer.sample_count_for_track(resumed.track_id) == 1
-
-
 def test_live_appearance_remap_preserves_partial_doorway_crossing(
     manager: CameraProcessingManager,
 ) -> None:
@@ -410,12 +330,9 @@ def test_shared_balance_trace_with_missed_entry_or_exit() -> None:
     def movement(kind: str, time: str) -> dict[str, Any]:
         at = f"{day}T{time}+08:00"
         return {
-            "analysis_mode": "entrance_exit",
             "kind": kind,
             "visitor_id": None,
             "identity_confidence": "degraded",
-            "arrival_observed": False,
-            "departure_observed": False,
             "first_at": at,
             "last_at": at,
             "ended_at": None,
@@ -486,9 +403,8 @@ def test_single_wire_reversal_keeps_jitter_cooldown() -> None:
     assert counter.tracks[1].last_reason == "entry_cooldown_active"
 
 
-@pytest.mark.parametrize("mode", ["entrance_exit", "open_space"])
 def test_local_api_never_serializes_sex_evidence_on_a_track(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     registry = CameraPipelineRegistry(str(tmp_path))
     application = create_app(
@@ -497,21 +413,16 @@ def test_local_api_never_serializes_sex_evidence_on_a_track(
     with TestClient(application) as client:
         manager = CameraProcessingManager(str(tmp_path), camera_id=1)
         registry._pipelines[1] = manager
-        mode_config = open_space_configuration().open_space if mode == "open_space" else None
-        session = processing_session(1, camera_id=1, analysis_mode=mode, open_space=mode_config)
+        session = processing_session(1, camera_id=1)
         manager._config = session.config
         manager._active_session = session
         manager._effective_reid_mode = "off"
         monkeypatch.setattr(manager, "_sex_evidence", lambda _: SexEvidence(3.6, 0.9, "synthetic"))
         monkeypatch.setattr(manager._tracker, "track_people", lambda *_, **__: [PERSON])
-        if mode == "open_space":
-            manager._area_tracker = area_tracker()
-            monkeypatch.setattr(manager, "_tick_area", lambda *_, **__: None)
-            monkeypatch.setattr(manager, "_save_area", lambda *_, **__: None)
 
         dimensions_only = cast(np.ndarray, SimpleNamespace(shape=(200, 200)))
         with patch("app.camera.camera_manager.time.monotonic", return_value=1.0):
-            manager._latest_tracks = manager._detect_and_count_for_mode(
+            manager._latest_tracks = manager._detect_and_count_locked(
                 session, dimensions_only, 0.15, 0.35, observed_at=1.0
             )
         detections = manager.detections()
@@ -524,7 +435,8 @@ def test_local_api_never_serializes_sex_evidence_on_a_track(
         assert envelope["type"] == "camera.states"
         [ws_camera] = envelope["data"]["cameras"]
 
-        assert http_camera["analysis_mode"] == ws_camera["analysis_mode"] == mode
+        for camera in (http_camera, ws_camera):
+            assert "analysis_mode" not in camera and "area" not in camera
         for payload in (detections, serialized, http_camera["detections"], ws_camera["detections"]):
             [track] = payload["tracks"]
             assert track["source_track_id"] == PERSON.track_id

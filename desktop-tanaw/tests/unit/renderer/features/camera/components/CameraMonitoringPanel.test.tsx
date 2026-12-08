@@ -1,14 +1,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Camera } from "../../../../../../src/types/enterprise";
-import { EMPTY_ML_COUNTS, type MlAreaState, type MlHealth, type MlServiceStatus } from "../../../../../../src/features/camera/services/ml-service";
+import { EMPTY_ML_COUNTS, type MlHealth, type MlServiceStatus } from "../../../../../../src/features/camera/services/ml-service";
 import { CameraMonitoringPanel } from "../../../../../../src/features/camera/components/CameraMonitoringPanel";
 import { CameraLiveMetrics } from "../../../../../../src/features/camera/components/CameraLiveMetrics";
 import type { CameraPreviewState } from "../../../../../../src/features/camera/components/CameraVideoPreview";
 
 describe("CameraLiveMetrics", () => {
   it("does not fabricate a zero visitor estimate when health has not supplied one", () => {
-    const counts = { ...EMPTY_ML_COUNTS, entry: null, exit: null, occupancy: null };
+    const counts = { ...EMPTY_ML_COUNTS, entry: null, exit: null, occupancy: 1 };
     const markup = renderToStaticMarkup(<CameraLiveMetrics activeCam={camera} runtimeReady counts={counts} health={null} />);
     expect(markup).not.toContain(">0</div>");
     expect(markup).toContain("Unavailable");
@@ -16,7 +16,6 @@ describe("CameraLiveMetrics", () => {
   it("shows this camera's doorway entries, exits and visitors", () => {
     const counts = { ...EMPTY_ML_COUNTS, entry: 4, exit: 2, occupancy: 2 };
     const markup = renderToStaticMarkup(<CameraLiveMetrics activeCam={camera} runtimeReady counts={counts} health={{ estimated_unique_count: 3 } as MlHealth} />);
-    expect(markup).toContain('data-mode="entrance-exit"');
     for (const label of ["Entry", "Exit", "Live Occupancy", "Visitors"]) expect(markup).toContain(`>${label}<`);
     expect(markup).toContain(">4</div>");
     expect(markup).toContain(">2</div>");
@@ -34,30 +33,6 @@ describe("CameraLiveMetrics", () => {
     const notReady = renderToStaticMarkup(<CameraLiveMetrics activeCam={camera} runtimeReady={false} counts={counts} health={{ low_processing_rate: true, analytics_fps: 0.4 } as MlHealth} />);
     expect(notReady).not.toContain("low-processing-rate");
   });
-  it("uses the zone visitor estimate and keeps tracking gaps internal", () => {
-    const area: MlAreaState = {
-      available: true,
-      presence: 3,
-      temporarily_missing: 1,
-      active_visits: [],
-      last_observed_at: null,
-      zone_name: "Plaza",
-      revision_id: "r1",
-      unique_visitors: 7,
-      unique_visitors_available: true,
-    };
-    const activeCam: Camera = { ...camera, analysisMode: "open_space", openSpace: null };
-    const markup = renderToStaticMarkup(<CameraLiveMetrics activeCam={activeCam} area={area} runtimeReady counts={EMPTY_ML_COUNTS} health={{ estimated_unique_count: 99 } as MlHealth} />);
-    expect(markup).toContain(">Visitors</h5>");
-    expect(markup).not.toContain("Unique Visitors");
-    expect(markup).toContain(">7</div>");
-    expect(markup).not.toContain(">99</div>");
-    expect(markup).not.toContain("Tracking gaps");
-    expect(markup).toContain("today in this zone");
-    const unavailable = renderToStaticMarkup(<CameraLiveMetrics activeCam={activeCam} area={{ ...area, unique_visitors: null, unique_visitors_available: false }} runtimeReady counts={EMPTY_ML_COUNTS} health={null} />);
-    expect(unavailable).toContain("Identification unavailable");
-    expect(unavailable).not.toContain(">0</div>");
-  });
   it("puts a footer such as the performance line at the foot of the panel, after the counts", () => {
     const markup = renderToStaticMarkup(
       <CameraLiveMetrics activeCam={camera} runtimeReady counts={EMPTY_ML_COUNTS} health={null} footer={<span>Performance: Auto</span>} />,
@@ -73,7 +48,7 @@ describe("CameraLiveMetrics", () => {
     { occupancy: 3, entry: 20, exit: 0, visitors: 30, tone: "calm" },
     { occupancy: 3, entry: 20, exit: 20, visitors: 0, tone: "calm" },
     { occupancy: 14, entry: 20, exit: 20, visitors: 0, tone: "high" },
-    { occupancy: null, entry: 20, exit: 20, visitors: 30, tone: "muted" },
+    { occupancy: -1, entry: 20, exit: 20, visitors: 30, tone: "muted" },
   ])("combines occupancy $occupancy, crossings $entry/$exit, and visitors $visitors into $tone", ({ occupancy, entry, exit, visitors, tone }) => {
     const counts = { ...EMPTY_ML_COUNTS, occupancy, entry, exit, running: true, status: "running" };
     const health = { estimated_unique_count: visitors } as MlHealth;
@@ -94,7 +69,7 @@ describe("CameraLiveMetrics", () => {
     expect(reconnecting).toContain('data-ambience-tone="attention"');
   });
   it("shows value placeholders while the first readings load, and real values once they arrive", () => {
-    const counts = { ...EMPTY_ML_COUNTS, occupancy: null, entry: null, exit: null };
+    const counts = { ...EMPTY_ML_COUNTS, occupancy: 0, entry: null, exit: null };
     const loading = renderToStaticMarkup(<CameraLiveMetrics activeCam={camera} runtimeReady={false} loading counts={counts} health={null} />);
     expect(loading).toContain('aria-busy="true"');
     expect(loading).toContain("tanaw-skeleton");

@@ -140,32 +140,17 @@ def _merge_sources(
         target = sources.get(camera_id)
         if target is None:
             sources[camera_id] = dict(source)
-            if "open_space" in source.get("analysis_modes", []):
-                sources[camera_id]["open_space_unique_count"] = open_space_unique_count(source)
             continue
-        target["analysis_modes"] = sorted(
-            set(target.get("analysis_modes", [])) | set(source.get("analysis_modes", []))
-        )
         for key in ("entries", "exits"):
             target[key] = _optional_sum(target.get(key), source.get(key))
         for key in ("unique_count", "qualified_observations"):
             target[key] = _int(target.get(key)) + _int(source.get(key))
-        if "open_space" in target["analysis_modes"]:
-            target["open_space_unique_count"] = _int(
-                target.get("open_space_unique_count")
-            ) + open_space_unique_count(source)
-        for key in ("configuration_revisions", "embedding_spaces"):
-            target[key] = sorted(set(target.get(key, [])) | set(source.get(key, [])))
+        target["embedding_spaces"] = sorted(
+            set(target.get("embedding_spaces", [])) | set(source.get("embedding_spaces", []))
+        )
         for key in ("identity_confidence", "matching_decisions"):
             target[key] = dict(Counter(target.get(key, {})) + Counter(source.get(key, {})))
     return [sources[key] for key in sorted(sources)]
-
-
-def open_space_unique_count(source: dict[str, Any]) -> int:
-    if "open_space_unique_count" in source:
-        return _int(source["open_space_unique_count"])
-    # Older copies only recorded a combined count. It is area-specific for an area-only source.
-    return _int(source.get("unique_count")) if source.get("analysis_modes") == ["open_space"] else 0
 
 
 def _combined_state(first: Any, second: Any) -> Any:

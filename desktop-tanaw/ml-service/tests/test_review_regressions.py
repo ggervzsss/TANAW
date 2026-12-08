@@ -18,7 +18,6 @@ from support.cameras import (
     FakeTracker,
     flush_pending,
     manager_with_store,
-    open_space_configuration,
     pipeline_config,
     processing_session,
     track_result,
@@ -470,11 +469,10 @@ def test_live_snapshot_never_uses_full_history_summaries(tmp_path: Path) -> None
         registry.close()
 
 
-def test_area_status_read_does_not_wait_for_counting_lock(tmp_path: Path) -> None:
+def test_status_read_does_not_wait_for_counting_lock(tmp_path: Path) -> None:
     manager = CameraProcessingManager(str(tmp_path), camera_id=1)
     manager.bind_enterprise("review", restore_session=False)
-    manager._config = open_space_configuration()
-    manager._begin_area(manager._config)
+    manager._config = pipeline_config(1)
     acquired, release = threading.Event(), threading.Event()
 
     def hold_counting_lock() -> None:
@@ -487,9 +485,9 @@ def test_area_status_read_does_not_wait_for_counting_lock(tmp_path: Path) -> Non
             holding = pool.submit(hold_counting_lock)
             try:
                 assert acquired.wait(3)
-                snapshot = pool.submit(manager.area_state).result(timeout=1)
-                assert snapshot is not None
-                assert snapshot["presence"] is None
+                counts = pool.submit(manager.counts).result(timeout=1)
+                assert counts["occupancy"] == 0
+                assert pool.submit(manager.detections).result(timeout=1)["tracks"] == []
             finally:
                 release.set()
             holding.result(timeout=3)

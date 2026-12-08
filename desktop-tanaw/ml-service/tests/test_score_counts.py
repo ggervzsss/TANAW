@@ -128,7 +128,6 @@ def test_event_matching_is_one_to_one_maximum_cardinality_and_respects_review_sp
                     "sampled_frame_indexes": [0, 10, 20],
                     "sampled_t_seconds": [0, 1, 2],
                     "doorway": {"entries": 5, "exits": 2, "crossings": events},
-                    "open_space": {"presence_samples": [0, 0, 0], "zone_id": "main"},
                 },
             ],
         },
@@ -176,47 +175,6 @@ def test_clip_boundaries_and_direction_block_event_matches(tmp_path: Path) -> No
     )
     assert aggregate["exit"]["percent_error"] == 100
     assert count_error(0, 0)["percent_error"] == 0
-
-
-def test_presence_uses_preceding_fresh_same_zone_snapshot_and_never_bridges_ignored_time(
-    tmp_path: Path,
-) -> None:
-    samples = [
-        {"kind": "presence", "zone_id": zone, "t_seconds": t, "count": n}
-        for zone, t, n in [
-            ("main", 0.5, 2),
-            ("main", 1, 0),
-            ("main", 1.4, 3),
-            ("main", 2.5, 1),
-            ("main", 3.5, 2),
-            ("main", 4, 0),
-            ("main", 5, 1),
-            ("main", 7, 1),
-            ("other", 1, 0),
-        ]
-    ]
-    path = write_json(tmp_path, "labels.json", document([*samples, ignore("presence", 2, 3)]))
-    write_json(
-        tmp_path,
-        "area.json",
-        {
-            "video_sha256": VIDEO,
-            "visits": [],
-            "presence_samples": [
-                {"zone_id": "main", "t_seconds": t, "count": n}
-                for t, n in [(1, 4), (2.7, 6), (4, 0), (4.6, None)]
-            ],
-        },
-    )
-    result = score_counts.score(
-        [path], manifest(tmp_path, presence=source("area.json", "open_space")), presence_max_age=2
-    )
-    checked = result["clips"]["test"]["presence"]
-    assert checked["aligned_samples"] == 3 and checked["ignored_samples"] == 1
-    assert checked["mae"] == pytest.approx(5 / 3)
-    assert checked["mean_percent_error"] == pytest.approx((100 + 100 / 3) / 3)
-    assert {r["t_seconds"] for r in checked["unaligned_samples"]} == {0.5, 1, 3.5, 5, 7}
-    assert result["aggregate"]["presence"]["unaligned_samples"] == 5
 
 
 def test_sparse_tracking_distinguishes_fragmentation_switches_and_real_disappearance(
@@ -295,65 +253,23 @@ def test_small_or_non_independent_samples_have_no_bootstrap_and_wilson_is_binomi
     assert wilson(10, 10) == pytest.approx([0.722467, 1.0])
 
 
-def test_optional_anchor_comparison_uses_identical_predictions_and_verified_labels(
-    tmp_path: Path,
-) -> None:
-    labels = document([{"kind": "presence", "zone_id": "main", "t_seconds": 1, "count": 1}])
-    path = write_json(tmp_path, "labels.json", labels)
-    write_json(
-        tmp_path,
-        "tracks.jsonl",
-        {
-            "frame_index": 10,
-            "timestamp": 1,
-            "frame_width": 100,
-            "frame_height": 100,
-            "events": [],
-            "tracks": [{"track_id": 5, "bbox": [40, 10, 60, 80]}],
-        },
-    )
-    write_json(
-        tmp_path,
-        "area.json",
-        {
-            "video_sha256": VIDEO,
-            "presence_samples": [{"zone_id": "main", "t_seconds": 1, "count": 0}],
-        },
-    )
-    sources = manifest(
-        tmp_path,
-        frames=source("tracks.jsonl", "tracking"),
-        presence=source("area.json", "open_space"),
-        anchor_zone={"zone_id": "main", "polygon": [[0, 0.7], [1, 0.7], [1, 1], [0, 1]]},
-    )
-    result = score_counts.score([path], sources, compare_presence_anchors=True)
-    metrics = result["clips"]["test"]["offline_anchor_comparison"]
-    assert metrics["centroid"]["mae"] == 1
-    assert metrics["floor_contact"]["mae"] == 0
-
-
-def test_cadence_presence_uses_selected_run_and_preserves_unavailable_snapshots(
-    tmp_path: Path,
-) -> None:
-    labels = [
-        {"kind": "presence", "t_seconds": t, "zone_id": "main", "count": 0} for t in (0, 1, 2)
-    ]
-    path = write_json(tmp_path, "labels.json", document(labels))
+def test_cadence_crossings_use_the_selected_run(tmp_path: Path) -> None:
+    path = write_json(tmp_path, "labels.json", document([review_window(3), crossing(1, "p1")]))
     runs = [
         {
             "sampled_frame_indexes": [0, 10, 20],
             "sampled_t_seconds": [0, 1, 2],
-            "doorway": {"entries": 0, "exits": 0},
-            "open_space": {"zone_id": "main", "presence_samples": counts},
+            "doorway": {"entries": len(events), "exits": 0, "crossings": events},
         }
-        for counts in ([5, 5, 5], [0, None, 1])
+        for events in ([], [{"t_seconds": 1.2, "direction": "entry", "track_id": 4}])
     ]
     write_json(
         tmp_path, "cadence.json", {"input_fingerprints": {"video_sha256": VIDEO}, "results": runs}
     )
-    source_manifest = manifest(tmp_path, presence=source("cadence.json", "cadence", run=1))
-    result = score_counts.score([path], source_manifest)
-    assert result["aggregate"]["presence"]["mae"] == 0.5
-    assert result["clips"]["test"]["presence"]["unaligned_samples"] == [
-        {"t_seconds": 1, "zone_id": "main"}
-    ]
+    for run, hits in ((0, (0, 0, 1)), (1, (1, 0, 0))):
+        sources = manifest(tmp_path, crossings=source("cadence.json", "cadence", run=run))
+        entry = score_counts.score([path], sources)["clips"]["test"]["crossings"]["entry"]
+        assert (entry["tp"], entry["fp"], entry["fn"]) == hits
+    sources = manifest(tmp_path, crossings=source("cadence.json", "cadence", run=2))
+    with pytest.raises(ValueError, match="run index is out of range"):
+        score_counts.score([path], sources)

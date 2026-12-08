@@ -8,7 +8,7 @@ import { listEnterpriseRequests, requestsQueryKey } from "@/shared/services/requ
 import { Alert, Button, EmptyState, Input, Skeleton, Textarea, cn } from "@/shared/ui-kit";
 import { getApiErrorMessage } from "@/shared/utils/apiErrors";
 import { notifyError, notifySuccess } from "../hooks/useEnterpriseActions";
-import { STRIP_LEGEND, appVersion, cameraKind, cameraState, lastDataText, requestStatus, requestWhen, stripIntro, stripSummary, stripTicks } from "../model/connection";
+import { STRIP_LEGEND, appVersion, cameraState, lastDataText, requestStatus, requestWhen, stripIntro, stripSummary, stripTicks } from "../model/connection";
 import { appCell, type DisplayFormats, type EnterpriseRow } from "../model/enterprises";
 import { requestPath } from "../model/paths";
 import { FieldError, FieldLabel, SectionHeading, StateText } from "./StateText";
@@ -116,7 +116,7 @@ function CamerasToday({ row, formats }: { row: EnterpriseRow; formats: DisplayFo
 }
 
 /**
- * Camera rows in their own shape while today's record loads: name, kind and state beside the hour
+ * Camera rows in their own shape while today's record loads: name, brand and state beside the hour
  * strip, its time marks and the note, each bar in its text line's own height.
  */
 export function CameraRowsSkeleton() {
@@ -153,7 +153,7 @@ export function CameraRowsSkeleton() {
 }
 
 function CameraRow({ camera, live, hours, formats }: { camera: CameraDayStrip; live: CameraHealth | undefined; hours: number[]; formats: DisplayFormats }) {
-  const kind = cameraKind(camera);
+  const brand = camera.brand?.trim();
   const state = cameraState(live, formats.now, formats.dateFormat, formats.timeFormat);
   const slots = new Map(camera.slots.map((slot) => [slot.hour, slot.state]));
   const ticks = stripTicks(hours, formats.timeFormat);
@@ -161,7 +161,7 @@ function CameraRow({ camera, live, hours, formats }: { camera: CameraDayStrip; l
     <div className="grid grid-cols-[minmax(12rem,1fr)_minmax(0,2.2fr)] items-center gap-x-7 gap-y-2.5 border-b border-(--tanaw-border-soft) py-4 max-lg:grid-cols-1">
       <div className="min-w-0">
         <p className="font-semibold text-(--tanaw-text)">{camera.name}</p>
-        {kind && <p className="mt-0.5 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{kind}</p>}
+        {brand && <p className="mt-0.5 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{brand}</p>}
         <StateText tone={state.tone} dot className="mt-1.5">
           {state.text}
         </StateText>

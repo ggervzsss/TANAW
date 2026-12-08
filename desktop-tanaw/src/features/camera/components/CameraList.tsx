@@ -1,7 +1,6 @@
 import { Plus, Trash2, Video } from "lucide-react";
 import { Badge, Button, cn } from "../../../ui-kit";
 import type { Camera } from "../../../types/enterprise";
-import { cameraModeName } from "../utils/camera-mode";
 import { CameraListPlaceholders } from "./CameraSetupSkeleton";
 
 type CameraListProps = {
@@ -29,8 +28,7 @@ export function CameraList({ cameras, activeCamId, cameraLimit, loading = false,
       </header>
       <nav className="camera-list-items" aria-label="Configured cameras">
         {cameras.map((camera) => {
-          const mode = cameraModeName(camera.analysisMode);
-          const label = [camera.name, camera.zone, mode, camera.status].filter(Boolean).join(", ");
+          const label = [camera.name, camera.zone, camera.status].filter(Boolean).join(", ");
           const selected = activeCamId === camera.id;
           const deleteLabel = `Delete ${camera.name}`;
           return (
@@ -42,9 +40,8 @@ export function CameraList({ cameras, activeCamId, cameraLimit, loading = false,
                 </span>
                 <span className="camera-list-item-copy" aria-hidden="true">
                   <strong>{camera.name}</strong>
-                  <span className="camera-list-zone">{camera.zone || mode}</span>
+                  <span className="camera-list-zone">{camera.zone || "No location assigned"}</span>
                   <span className="camera-list-item-footer">
-                    {camera.zone && <span>{mode}</span>}
                     <CameraStatusBadge status={camera.status} />
                   </span>
                 </span>

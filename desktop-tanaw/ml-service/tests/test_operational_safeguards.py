@@ -256,7 +256,6 @@ def _door(service: EstablishmentRegistry, key: str, at: datetime, **changes: Any
         observation_id=key,
         camera_id=1,
         track_key=key,
-        analysis_mode="entrance_exit",
         kind="entry",
         qualified=True,
         first_at=at,
@@ -361,31 +360,6 @@ def test_an_uncertain_identity_from_just_before_midnight_is_settled(tmp_path: Pa
             (uncertain.visitor_id,),
         ).fetchone()[0]
     assert status in {"confirmed", "merged"}
-
-
-def test_an_unchanged_zone_visit_is_not_re_identified_every_checkpoint(tmp_path: Path) -> None:
-    manager, registry, _session = _attached_manager(tmp_path)
-    manager._area_run_id = "run"
-    record = {
-        "visit_id": "visit",
-        "track_generation": 7,
-        "qualified": True,
-        "ended_at": None,
-        "departure_observed": False,
-        "arrival_observed": True,
-        "first_inside_at": WHEN.isoformat(),
-        "last_observed_at": WHEN.isoformat(),
-        "inside_days": {WHEN.astimezone(MANILA).date().isoformat(): (WHEN, WHEN)},
-    }
-    try:
-        with patch.object(registry, "observe") as observe:
-            manager._area_observed = manager._save_establishment_visits([record])
-            manager._save_establishment_visits([record])
-            assert observe.call_count == 1
-            manager._save_establishment_visits([{**record, "ended_at": WHEN.isoformat()}])
-            assert observe.call_count == 2
-    finally:
-        manager.close()
 
 
 def test_service_health_reports_the_camera_in_trouble_not_the_first_one() -> None:

@@ -32,7 +32,6 @@ monitoring, report review, notifications, and support.
 PostgreSQL stores shared accounts, monitoring records, submissions, final reports,
 support records, notifications, and activity history. Raw camera video, camera
 passwords, and detailed camera-processing records stay on the enterprise device.
-Open-space analytics are currently excluded from the central entrance/exit workflow.
 
 ### Account safeguards
 

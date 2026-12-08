@@ -95,7 +95,7 @@ export function CameraMonitorSkeleton() {
             <Skeleton className="h-4 w-28" />
           </div>
           {/* Tile titles are fixed, so they show as they will; only the counts wait. */}
-          <div className="camera-metrics-grid" data-mode="entrance-exit">
+          <div className="camera-metrics-grid">
             {METRIC_TILES.map(({ tone, label, icon: Icon, detail }) => (
               <div key={tone} className="camera-metric camera-metric--placeholder" data-tone={tone}>
                 <div className="camera-metric-label">

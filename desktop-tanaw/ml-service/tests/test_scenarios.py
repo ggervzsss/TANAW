@@ -38,21 +38,6 @@ def expected(sim: Simulation, figures: Figures) -> None:
     assert sim.figures(wall=sim.clock.wall_now()) == figures
 
 
-@pytest.mark.parametrize("gap", [1, 5, 30])
-@pytest.mark.parametrize("new_id", [False, True], ids=["same-id", "new-id"])
-def test_open_space_occlusion_and_reacquisition(
-    stack: ExitStack, tmp_path: Path, gap: int, new_id: bool
-) -> None:
-    sim = Simulation(tmp_path, stack)
-    sim.start(camera_request(area=True, reid_mode="fast"))
-    for index in range(9):
-        sim.frame(0.5 * index, Person(1, 100))
-    sim.frame(4.25)
-    for index in range(29):
-        sim.frame(4 + gap + 0.5 * index, Person(2 if new_id else 1, 102))
-    expected(sim, Figures(0, 0, 1, 1))
-
-
 @pytest.mark.parametrize("gap", [600, 10800], ids=["10-minutes", "3-hours"])
 def test_same_day_reentry(stack: ExitStack, tmp_path: Path, gap: int) -> None:
     sim = Simulation(tmp_path, stack)
@@ -453,19 +438,11 @@ def test_staff_member_returns_thirty_times(stack: ExitStack, tmp_path: Path) -> 
     expected(sim, Figures(30, 30, 0, 1))
 
 
-def _group(count: int, *, appearance: int | None = None) -> list[Person]:
+def _group(count: int) -> list[Person]:
     return [
-        Person(i + 1, 55 + (i % 6) * 90, y=75 + (i // 6) * 120, appearance=appearance or i + 1)
+        Person(i + 1, 55 + (i % 6) * 90, y=75 + (i // 6) * 120, appearance=i + 1)
         for i in range(count)
     ]
-
-
-def test_group_of_ten_similar_people_are_co_visible(stack: ExitStack, tmp_path: Path) -> None:
-    sim = Simulation(tmp_path, stack, width=560, height=280)
-    sim.start(camera_request(area=True, reid_mode="fast"))
-    for n in range(9):
-        sim.frame(n * 0.5, *_group(10, appearance=1))
-    expected(sim, Figures(0, 0, 10, 10))
 
 
 @pytest.mark.xfail(
@@ -487,15 +464,14 @@ def test_sequential_lookalike_chain(stack: ExitStack, tmp_path: Path) -> None:
     expected(sim, Figures(3, 0, 3, 3))
 
 
-def test_same_person_two_distinct_camera_locations(stack: ExitStack, tmp_path: Path) -> None:
+def test_same_person_at_two_doorways_is_one_visitor(stack: ExitStack, tmp_path: Path) -> None:
     sim = Simulation(tmp_path, stack)
     sim.start(camera_request(reid_mode="fast"))
-    sim.start(camera_request(2, area=True, reid_mode="fast"))
+    sim.start(camera_request(2, reid_mode="fast"))
     sim.enter(0, 1)
     sim.leave(5, 1)
-    for i in range(20):
-        sim.frame(25 + i * 0.5, Person(2, 120), camera_id=2)
-    expected(sim, Figures(1, 1, 1, 1))
+    sim.enter(25, 2, camera_id=2)
+    expected(sim, Figures(2, 1, 1, 1))
 
 
 def test_reconnect_invalidates_partial_crossing(stack: ExitStack, tmp_path: Path) -> None:
@@ -613,14 +589,14 @@ def test_same_day_backup_restore_carries_balance(stack: ExitStack, tmp_path: Pat
     expected(restored, Figures(2, 0, 2, 2))
 
 
-def test_fast_budget_and_full_quality_queue_keep_movement_and_presence(
+def test_fast_budget_and_full_quality_queue_keep_doorway_movement(
     stack: ExitStack, tmp_path: Path
 ) -> None:
     sim = Simulation(tmp_path, stack, width=560, height=280)
-    driver = sim.start(camera_request(area=True, reid_mode="quality"), queue="live", fps=12)
+    driver = sim.start(camera_request(reid_mode="quality"), queue="live", fps=12)
     for n in range(66):
         sim.frame(n / 12, *_group(12))
-    expected(sim, Figures(0, 0, 12, 12))
+    expected(sim, Figures(0, 0, 0, 0))
     outcomes_by_head = driver.manager.reid_outcomes()
     assert outcomes_by_head["fast"]["budget_deferred"] > 0
     assert outcomes_by_head["fast"]["full_queue_drop"] == 0

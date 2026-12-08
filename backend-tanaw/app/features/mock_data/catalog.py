@@ -28,7 +28,6 @@ RANGE_START = date(2024, 1, 1)
 DEFAULT_ACCOUNT_PASSWORD = "tanawsanpedro0)"
 CITY_ADDRESS = "San Pedro, Laguna 4023"
 
-CameraMode = Literal["entrance_exit", "open_space"]
 CameraBrand = Literal["tapo", "tenda", "dahua", "custom"]
 Origin = Literal["otherCity", "otherProvince", "foreign"]
 ORIGINS: tuple[Origin, ...] = ("otherCity", "otherProvince", "foreign")
@@ -38,11 +37,9 @@ ORIGINS: tuple[Origin, ...] = ("otherCity", "otherProvince", "foreign")
 class CameraSpec:
     id: int
     name: str
-    mode: CameraMode
     brand: CameraBrand
     host: str
-    # Entrance / exit cameras: share of the doorway movements through this camera.
-    # Open-space cameras: share of the day's unique visitors seen in the area.
+    # Share of the doorway movements through this camera.
     share: float
     stream: str = "stream1"
 
@@ -107,14 +104,6 @@ class EnterpriseSpec:
     @property
     def is_desktop(self) -> bool:
         return self.key == DESKTOP_KEY
-
-    @property
-    def doorway_cameras(self) -> tuple[CameraSpec, ...]:
-        return tuple(camera for camera in self.cameras if camera.mode == "entrance_exit")
-
-    @property
-    def area_cameras(self) -> tuple[CameraSpec, ...]:
-        return tuple(camera for camera in self.cameras if camera.mode == "open_space")
 
     def camera(self, camera_id: int) -> CameraSpec:
         return next(camera for camera in self.cameras if camera.id == camera_id)
@@ -277,8 +266,8 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         capacity=250,
         hours=_hours(default="07:00-20:00"),
         cameras=(
-            CameraSpec(1, "Main Gate", "entrance_exit", "tapo", "192.168.1.64", 0.65),
-            CameraSpec(2, "Side Gate", "entrance_exit", "tapo", "192.168.1.65", 0.35),
+            CameraSpec(1, "Main Gate", "tapo", "192.168.1.64", 0.65),
+            CameraSpec(2, "Side Gate", "tapo", "192.168.1.65", 0.35),
         ),
         base_unique=_week(180, saturday=320, sunday=320),
         dwell_minutes=(20, 60),
@@ -302,8 +291,8 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         capacity=900,
         hours=_hours(default="05:30-20:00", sunday="05:00-21:00"),
         cameras=(
-            CameraSpec(1, "Church Main Door", "entrance_exit", "dahua", "192.168.10.21", 0.7),
-            CameraSpec(2, "Side Door", "entrance_exit", "dahua", "192.168.10.22", 0.3),
+            CameraSpec(1, "Church Main Door", "dahua", "192.168.10.21", 0.7),
+            CameraSpec(2, "Side Door", "dahua", "192.168.10.22", 0.3),
         ),
         base_unique=_week(450, saturday=700, sunday=2200),
         dwell_minutes=(45, 90),
@@ -325,10 +314,7 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         phone="+639171110003",
         capacity=600,
         hours=_hours(default="05:00-20:00"),
-        cameras=(
-            CameraSpec(1, "Front Entrance", "entrance_exit", "tapo", "192.168.0.31", 1.0),
-            CameraSpec(2, "Garden Shrine", "open_space", "tapo", "192.168.0.32", 0.4),
-        ),
+        cameras=(CameraSpec(1, "Front Entrance", "tapo", "192.168.0.31", 1.0),),
         base_unique=_week(300, saturday=450, sunday=1500),
         dwell_minutes=(30, 75),
         hourly_profile=CHURCH_PROFILE,
@@ -349,7 +335,7 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         phone="+639171110004",
         capacity=150,
         hours=_hours(default="16:00-24:00", monday="closed"),
-        cameras=(CameraSpec(1, "Entrance", "entrance_exit", "tapo", "192.168.1.80", 1.0),),
+        cameras=(CameraSpec(1, "Entrance", "tapo", "192.168.1.80", 1.0),),
         base_unique=_week(80, friday=210, saturday=210, closed=("monday",)),
         dwell_minutes=(60, 180),
         hourly_profile=BAR_PROFILE,
@@ -372,10 +358,7 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         phone="+639171110005",
         capacity=300,
         hours=_hours(default="06:00-18:00", monday="closed"),
-        cameras=(
-            CameraSpec(1, "Clubhouse Entrance", "entrance_exit", "dahua", "10.0.5.11", 1.0),
-            CameraSpec(2, "Driving Range", "open_space", "dahua", "10.0.5.12", 0.45),
-        ),
+        cameras=(CameraSpec(1, "Clubhouse Entrance", "dahua", "10.0.5.11", 1.0),),
         base_unique=_week(110, saturday=260, sunday=260, closed=("monday",)),
         dwell_minutes=(150, 300),
         hourly_profile=GOLF_PROFILE,
@@ -405,9 +388,9 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         capacity=4000,
         hours=_hours(default="10:00-21:00"),
         cameras=(
-            CameraSpec(1, "Main Entrance", "entrance_exit", "dahua", "10.10.1.21", 0.5),
-            CameraSpec(2, "North Wing Entrance", "entrance_exit", "dahua", "10.10.1.22", 0.3),
-            CameraSpec(3, "Parking Entrance", "entrance_exit", "dahua", "10.10.1.23", 0.2),
+            CameraSpec(1, "Main Entrance", "dahua", "10.10.1.21", 0.5),
+            CameraSpec(2, "North Wing Entrance", "dahua", "10.10.1.22", 0.3),
+            CameraSpec(3, "Parking Entrance", "dahua", "10.10.1.23", 0.2),
         ),
         base_unique=_week(3200, saturday=5600, sunday=5600),
         dwell_minutes=(60, 180),
@@ -430,9 +413,8 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         capacity=1500,
         hours=_hours(default="open24h"),
         cameras=(
-            CameraSpec(1, "Main Entrance", "entrance_exit", "tenda", "192.168.2.10", 0.55),
-            CameraSpec(2, "Wet Section Entrance", "entrance_exit", "tenda", "192.168.2.11", 0.45),
-            CameraSpec(3, "Dry Goods Hall", "open_space", "tenda", "192.168.2.12", 0.5),
+            CameraSpec(1, "Main Entrance", "tenda", "192.168.2.10", 0.55),
+            CameraSpec(2, "Wet Section Entrance", "tenda", "192.168.2.11", 0.45),
         ),
         base_unique=_week(2300, saturday=3000, sunday=3000),
         dwell_minutes=(20, 60),
@@ -454,10 +436,7 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         phone="+639171110008",
         capacity=800,
         hours=_hours(default="06:00-19:00"),
-        cameras=(
-            CameraSpec(1, "Park Gate", "entrance_exit", "tapo", "192.168.3.20", 1.0),
-            CameraSpec(2, "Picnic Grove", "open_space", "tapo", "192.168.3.21", 0.35),
-        ),
+        cameras=(CameraSpec(1, "Park Gate", "tapo", "192.168.3.20", 1.0),),
         base_unique=_week(220, saturday=650, sunday=650),
         dwell_minutes=(45, 120),
         hourly_profile=GARDENS_PROFILE,
@@ -479,10 +458,7 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         phone="+639171110009",
         capacity=500,
         hours=_hours(default="06:00-22:00"),
-        cameras=(
-            CameraSpec(1, "Lobby Entrance", "entrance_exit", "dahua", "10.0.8.31", 1.0),
-            CameraSpec(2, "Court Area", "open_space", "dahua", "10.0.8.32", 0.5),
-        ),
+        cameras=(CameraSpec(1, "Lobby Entrance", "dahua", "10.0.8.31", 1.0),),
         base_unique=_week(280, saturday=480, sunday=480),
         dwell_minutes=(60, 150),
         hourly_profile=SPORTS_PROFILE,
@@ -517,8 +493,8 @@ def validate_catalog() -> None:
         OpeningHours.model_validate_json(spec.hours.model_dump_json())
         if len(spec.hourly_profile) != 24:
             raise ValueError(f"{spec.name} needs an arrival weight for every hour.")
-        if not spec.doorway_cameras:
-            raise ValueError(f"{spec.name} needs an entrance / exit camera.")
+        if not spec.cameras:
+            raise ValueError(f"{spec.name} needs a camera.")
         camera_ids = [camera.id for camera in spec.cameras]
         if camera_ids != list(range(1, len(camera_ids) + 1)):
             raise ValueError(f"{spec.name} camera ids must run 1..n.")

@@ -86,8 +86,8 @@ function fixtures(more = false) {
         total: 4,
         counting: 3,
         list: [
-          { id: "cam-a", name: "Gate A", mode: "entrance_exit", brand: "Hikvision", status: "not_counting", since: "2026-11-26T07:24:00Z", note: "Gate A keeps losing its picture" },
-          { id: "cam-b", name: "Gate B", mode: "entrance_exit", brand: "Dahua", status: "counting", since: null, note: null },
+          { id: "cam-a", name: "Gate A", brand: "Hikvision", status: "not_counting", since: "2026-11-26T07:24:00Z", note: "Gate A keeps losing its picture" },
+          { id: "cam-b", name: "Gate B", brand: "Dahua", status: "counting", since: null, note: null },
         ],
       },
     ),
@@ -114,7 +114,6 @@ const today = {
     {
       id: "cam-a",
       name: "Gate A",
-      mode: "entrance_exit",
       brand: "Hikvision",
       dropCount: 9,
       note: "Dropped out 9 times since 12 PM.",
@@ -123,7 +122,6 @@ const today = {
     {
       id: "cam-b",
       name: "Gate B",
-      mode: "entrance_exit",
       brand: "Dahua",
       dropCount: 0,
       note: "No problems today.",
@@ -545,7 +543,7 @@ test.describe("Manage an enterprise", () => {
     await expect(panel.getByRole("img", { name: /^Gate A: counting 6 AM to 12 PM, dropping out at times 12 PM to 3 PM, not counting 3 PM to 4 PM/ })).toBeVisible();
     await expect(panel.getByRole("img", { name: "Gate B: counting 6 AM to 4 PM, not yet 4 PM to 6 PM." })).toBeVisible();
     await expect(panel).toContainText("Not counting since 3:24 PM");
-    await expect(panel).toContainText("Entry and exit · Hikvision");
+    await expect(panel).toContainText("Hikvision");
     await expect(panel).toContainText("Dropped out 9 times since 12 PM.");
 
     await expect(panel.getByRole("link", { name: "Gate A camera keeps losing its picture" })).toHaveAttribute("href", "/it/requests?request=request-1");

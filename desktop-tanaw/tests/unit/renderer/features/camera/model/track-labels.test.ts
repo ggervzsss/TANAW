@@ -29,24 +29,24 @@ function track(changes: Partial<MlDetectionTrack> = {}): MlDetectionTrack {
 
 describe("person box labels", () => {
   it("shows a plain box unless developer settings are on", () => {
-    expect(trackLabelLines(track(), { analysisMode: "open_space", inMonitoredArea: true, developer: off })).toEqual([]);
+    expect(trackLabelLines(track(), { developer: off })).toEqual([]);
   });
 
   it("labels the exact person with tracker number, state and confidence", () => {
     const developer = { ...off, detectionLabels: true };
-    expect(trackLabelLines(track(), { analysisMode: "open_space", inMonitoredArea: true, developer })).toEqual(["#4 · In monitored area · 87%"]);
-    expect(trackLabelLines(track({ source_track_id: 9 }), { analysisMode: "open_space", inMonitoredArea: false, developer })).toEqual(["#4 (src 9) · Observing · 87%"]);
-    expect(trackLabelLines(track({ direction: "entry" }), { analysisMode: "entrance_exit", inMonitoredArea: false, developer })).toEqual(["#4 · Entry · 87%"]);
-    expect(trackLabelLines(track({ track_id: -2 }), { analysisMode: "entrance_exit", inMonitoredArea: false, developer })[0]).toMatch(/^Unconfirmed · Tracking/);
+    expect(trackLabelLines(track(), { developer })).toEqual(["#4 · Tracking · 87%"]);
+    expect(trackLabelLines(track({ source_track_id: 9, direction: "exit" }), { developer })).toEqual(["#4 (src 9) · Exit · 87%"]);
+    expect(trackLabelLines(track({ direction: "entry" }), { developer })).toEqual(["#4 · Entry · 87%"]);
+    expect(trackLabelLines(track({ track_id: -2 }), { developer })[0]).toMatch(/^Unconfirmed · Tracking/);
   });
 
-  it.each(["entrance_exit", "open_space"] as const)("shows no sex text on %s tracks even with obsolete input", (analysisMode) => {
+  it("shows no sex text even with obsolete input", () => {
     const developer = { detectionLabels: true, demographics: true };
     const obsoleteTrack = {
       ...track(),
       sex_estimate: { female_probability: 0.28, evidence_weight: 2.34, model: "synthetic" },
     };
-    const lines = trackLabelLines(obsoleteTrack, { analysisMode, inMonitoredArea: true, developer });
+    const lines = trackLabelLines(obsoleteTrack, { developer });
     expect(lines).toHaveLength(1);
     expect(lines.join(" ")).not.toMatch(/male|female|sex|evidence/i);
   });

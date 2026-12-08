@@ -9,7 +9,6 @@ import { useBoundedLoading } from "../hooks/useBoundedLoading";
 import { CAMERA_MORPH_TRANSITION, useCameraMorph } from "../hooks/useCameraMorph";
 import { CameraSettingsPanel } from "./CameraSettingsPanel";
 import { cameraDisplayKey, readCameraDisplay } from "../model/camera-display";
-import { cameraModeName } from "../utils/camera-mode";
 import { CameraLiveMetrics } from "./CameraLiveMetrics";
 import { CameraMonitorSkeleton } from "./CameraSetupSkeleton";
 import { CameraStatusBadge } from "./CameraList";
@@ -17,7 +16,7 @@ import { CameraValidationWarnings } from "./CameraValidationWarnings";
 import { CameraVideoPreview, type CameraPreviewState } from "./CameraVideoPreview";
 import { NoCameraSelected } from "./NoCameraSelected";
 import { PerformanceStatus } from "./PerformanceStatus";
-import type { MlAreaState, MlCounts, MlDetections, MlHealth, MlServiceStatus } from "../services/ml-service";
+import type { MlCounts, MlDetections, MlHealth, MlServiceStatus } from "../services/ml-service";
 
 export type CameraPreviewPanelProps = {
   storageKey?: string;
@@ -26,7 +25,6 @@ export type CameraPreviewPanelProps = {
   runtimeReady?: boolean;
   cameras?: Camera[];
   activeCam?: Camera;
-  area?: MlAreaState | null;
   cameraIpError?: string;
   counts: MlCounts;
   detections: MlDetections;
@@ -115,7 +113,7 @@ type CameraMonitorProps = CameraPreviewPanelProps & {
 };
 
 function CameraMonitor({
-  activeCam, area, reveal, counts, detections, error, health, isRestartingService, isSaving, isStarting, isStopping, isTesting,
+  activeCam, reveal, counts, detections, error, health, isRestartingService, isSaving, isStarting, isStopping, isTesting,
   onEdit, onEditFormChange, onPreviewStateChange, onRestartService, onStartProcessing, onStopProcessing,
   runtimeReady = true, serviceError, serviceStatus, storageKey, streamUrl, warnings,
 }: CameraMonitorProps) {
@@ -202,7 +200,7 @@ function CameraMonitor({
             <h3 ref={titleRef} title={activeCam.name}>{activeCam.name}</h3>
             <CameraStatusBadge status={isStopping ? "stopping" : starting ? "starting" : activeCam.status} />
           </div>
-          <p><MapPin size={14} aria-hidden="true" /><span>{activeCam.zone} · {cameraModeName(activeCam.analysisMode)}</span></p>
+          <p><MapPin size={14} aria-hidden="true" /><span>{activeCam.zone || "No location assigned"}</span></p>
         </div>
         <div className="camera-header-actions">
           <Button variant="secondary" aria-label="Edit configuration" leadingIcon={<Settings size={16} aria-hidden="true" />} onClick={onEdit}>Settings</Button>
@@ -226,7 +224,7 @@ function CameraMonitor({
             onPointerEnter={wakeOverlay}
             onPointerLeave={() => restOverlay(OVERLAY_LEAVE_MS)}
           >
-            <CameraVideoPreview displayPreferences={displayPreferences} area={area} activeCam={activeCam} counts={counts}
+            <CameraVideoPreview displayPreferences={displayPreferences} activeCam={activeCam} counts={counts}
               detections={detections} editForm={null} health={health} isProcessing={counts.running} isEditMode={false}
               onEditFormChange={onEditFormChange} streamUrl={previewUrl} onPreviewStateChange={handlePreviewStateChange} />
             <div className="camera-preview-toolbar camera-preview-overlay">
@@ -279,7 +277,7 @@ function CameraMonitor({
             )}
           </div>
         </section>
-        <CameraLiveMetrics activeCam={activeCam} area={area} counts={counts} health={health} runtimeReady={runtimeReady && !serviceIssue} loading={metricsLoading}
+        <CameraLiveMetrics activeCam={activeCam} counts={counts} health={health} runtimeReady={runtimeReady && !serviceIssue} loading={metricsLoading}
           footer={<PerformanceStatus effectiveProfile={health?.effective_processing_profile ?? null} analyticsFps={health?.analytics_fps ?? null} />} />
       </motion.div>
     </div>

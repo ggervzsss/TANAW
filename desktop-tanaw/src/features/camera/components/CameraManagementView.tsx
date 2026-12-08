@@ -30,7 +30,6 @@ export function CameraManagementView({ cameras, setCameras, storageKey }: Camera
     confirmDeleteCamera,
     counts,
     runtimeReady,
-    area,
     credentialMetadata,
     detections,
     editedCameraIpConflict,
@@ -176,7 +175,6 @@ export function CameraManagementView({ cameras, setCameras, storageKey }: Camera
               runtimeReady={runtimeReady}
               storageKey={storageKey}
               cameras={cameras}
-              area={area}
               activeCam={activeCam}
               cameraIpError={editedCameraIpConflict ? CAMERA_IP_CONFLICT_MESSAGE : undefined}
               counts={counts}

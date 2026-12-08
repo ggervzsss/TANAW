@@ -24,7 +24,6 @@ REID_DEGRADED_CONSECUTIVE_ATTEMPTS = 3
 @dataclass(frozen=True)
 class ReIdGeneration:
     stream: int
-    run: str | None
 
 
 class ReIdTaskArguments(TypedDict):

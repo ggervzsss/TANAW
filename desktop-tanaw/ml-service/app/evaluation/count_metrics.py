@@ -1,6 +1,5 @@
-"""Per-clip scoring for reviewed crossing, presence, tracking and visitor truth."""
+"""Per-clip scoring for reviewed crossing, tracking and visitor truth."""
 
-from bisect import bisect_right
 from collections import defaultdict
 from collections.abc import Sequence
 from math import sqrt
@@ -8,7 +7,6 @@ from random import Random
 from statistics import mean
 from typing import Any
 
-from app.analytics.polygon import location
 from app.evaluation.count_labels import (
     ClipLabels,
     Crossing,
@@ -16,7 +14,6 @@ from app.evaluation.count_labels import (
     Direction,
     Frame,
     IgnoredInterval,
-    Presence,
     Scope,
     Verification,
     Visibility,
@@ -24,10 +21,8 @@ from app.evaluation.count_labels import (
     VisitorInventory,
 )
 from app.evaluation.count_predictions import (
-    AnchorZone,
     PredEvent,
     PredFrame,
-    PredPresence,
     ReplayInputs,
     VisitorReport,
 )
@@ -166,55 +161,6 @@ def score_crossings(
     return result
 
 
-def score_presence(
-    labels: ClipLabels, truth: list[Presence], predictions: list[PredPresence], max_age: float
-) -> Report:
-    ignored = _ignored(labels, "presence")
-    by_zone: dict[str, list[PredPresence]] = defaultdict(list)
-    for snapshot in predictions:
-        by_zone[snapshot.zone_id].append(snapshot)
-    zone_times: dict[str, list[float]] = {}
-    for zone, series in by_zone.items():
-        series.sort(key=lambda row: row.t_seconds)
-        times = [row.t_seconds for row in series]
-        if len(set(times)) != len(times):
-            raise ValueError(f"Duplicate presence snapshot for zone {zone}.")
-        if times[-1] >= labels.source_frame_count / labels.source_fps:
-            raise ValueError("Presence snapshots extend beyond the source clip.")
-        zone_times[zone] = times
-    if len({(row.zone_id, row.t_seconds) for row in truth}) != len(truth):
-        raise ValueError("Duplicate presence label for a zone and sample time.")
-    errors: list[int] = []
-    percent_errors: list[float] = []
-    excluded = 0
-    unaligned = []
-    for sample in truth:
-        zone, t = sample.zone_id, sample.t_seconds
-        if _in_window(t, ignored):
-            excluded += 1
-            continue
-        index = bisect_right(zone_times.get(zone, []), t + TIME_EPSILON) - 1
-        pred = by_zone[zone][index] if index >= 0 else None
-        if (
-            pred is None
-            or pred.count is None
-            or t - pred.t_seconds > max_age + TIME_EPSILON
-            or any(pred.t_seconds < right and left <= t for left, right in ignored)
-        ):
-            unaligned.append({"zone_id": zone, "t_seconds": t})
-            continue
-        errors.append(abs(sample.count - pred.count))
-        percent_errors.append(count_error(sample.count, pred.count)["percent_error"])
-    return {
-        "mae": mean(errors) if errors else None,
-        "mean_percent_error": mean(percent_errors) if percent_errors else None,
-        "labelled_samples": len(truth),
-        "ignored_samples": excluded,
-        "aligned_samples": len(errors),
-        "unaligned_samples": unaligned,
-    }
-
-
 def score_frames(
     labels: ClipLabels, truth: list[Frame], predictions: list[PredFrame], iou: float
 ) -> Report:
@@ -339,40 +285,11 @@ def rate(numerator: int, denominator: int) -> Report:
     }
 
 
-def _anchor_comparison(
-    labels: ClipLabels,
-    truth: list[Presence],
-    frames: list[PredFrame],
-    zone: AnchorZone,
-    max_age: float,
-) -> Report:
-    if not (samples := [row for row in truth if row.zone_id == zone.zone_id]):
-        raise ValueError("The offline anchor zone needs verified presence samples.")
-    output = {}
-    for anchor in ("centroid", "floor_contact"):
-        predictions = []
-        for frame in frames:
-            count = sum(
-                location(
-                    ((x1 + x2) / 2, (y1 + y2) / 2 if anchor == "centroid" else y2), zone.polygon
-                )
-                >= 0
-                for x1, y1, x2, y2 in (track.bbox for track in frame.tracks)
-            )
-            predictions.append(
-                PredPresence(t_seconds=frame.timestamp, zone_id=zone.zone_id, count=count)
-            )
-        output[anchor] = score_presence(labels, samples, predictions, max_age)
-    return output
-
-
 def score_clip(
     labels: ClipLabels,
     replay: ReplayInputs,
     event_tolerance: float,
-    presence_max_age: float,
     iou: float,
-    anchor_zone: AnchorZone | None,
 ) -> Report:
     result: Report = {}
     crossings, windows = rows(labels, Crossing), rows(labels, CrossingWindow)
@@ -384,8 +301,6 @@ def score_clip(
         result["crossings"] = score_crossings(
             labels, crossings, windows, replay.crossings(), event_tolerance
         )
-    if presence := rows(labels, Presence):
-        result["presence"] = score_presence(labels, presence, replay.presence(), presence_max_age)
     if frames := rows(labels, Frame):
         result["tracking"] = score_frames(labels, frames, replay.frames(), iou)
     visitors, inventory = rows(labels, Visitor), rows(labels, VisitorInventory)
@@ -395,10 +310,6 @@ def score_clip(
                 "Unique visitors need one verified inventory, including zero-visitor clips."
             )
         result["visitors"] = score_visitors(labels, visitors, replay.visitors())
-    if anchor_zone is not None:
-        result["offline_anchor_comparison"] = _anchor_comparison(
-            labels, presence, replay.frames(), anchor_zone, presence_max_age
-        )
     return result
 
 

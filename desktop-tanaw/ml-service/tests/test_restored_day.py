@@ -41,12 +41,10 @@ def source(camera_id: int, **values: Any) -> dict[str, Any]:
     return {
         "camera_id": camera_id,
         "camera_name": f"Camera {camera_id}",
-        "analysis_modes": ["entrance_exit"],
         "entries": 0,
         "exits": 0,
         "unique_count": 0,
         "qualified_observations": 0,
-        "configuration_revisions": [],
         "embedding_spaces": [],
         "identity_confidence": {},
         "matching_decisions": {},

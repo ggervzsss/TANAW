@@ -15,7 +15,6 @@ A central backend connects the two applications and stores shared records.
 
 - **Camera monitoring:** connect compatible cameras and monitor visitor activity.
 - **Visitor counts:** estimate entry, exit, occupancy, and unique-visitor figures.
-- **Open-space monitoring:** observe people within a selected area of the camera image.
 - **Enterprise reports:** prepare submissions locally and send them for LGU review.
 - **LGU workspaces:** manage accounts, investigate issues, and review activity by role.
 - **Final reports:** consolidate eligible submissions and inspect their sources.
@@ -57,10 +56,10 @@ Appearance matching estimates unique visitors without facial recognition.
 
 Visitor figures depend on lighting, camera placement, visibility, and configuration.
 They need validation against representative footage before operational use.
-Both camera modes contribute live occupancy and estimated unique visitors to the
-LGU monitoring views, visitor history, and establishment reports. Open Space
-cameras measure people present in their configured areas. Entrance / Exit
-cameras at an establishment boundary also measure arrivals and departures.
+Entry / Exit cameras at an establishment's doorways measure arrivals and
+departures. Their shared balance gives live occupancy, and the visitors they
+count give estimated unique visitors, for the LGU monitoring views, visitor
+history, and establishment reports.
 
 ## Tech Stack
 

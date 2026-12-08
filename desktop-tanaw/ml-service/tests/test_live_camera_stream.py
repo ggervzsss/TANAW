@@ -37,8 +37,6 @@ class LiveCameraStreamTest(unittest.IsolatedAsyncioTestCase):
             config = CameraStartRequest(
                 camera_id=1,
                 stream_url="rtsp://192.0.2.1/stream2",
-                analysis_mode="open_space",
-                preview_only=True,
             )
             validation_started = threading.Event()
             finish_validation = threading.Event()
@@ -55,6 +53,7 @@ class LiveCameraStreamTest(unittest.IsolatedAsyncioTestCase):
                 patch.object(manager, "_validate_config_stream", side_effect=validate),
                 patch.object(manager, "_capture_loop", side_effect=hold_capture),
                 patch.object(manager, "_detect_and_count", return_value=[]),
+                patch.object(manager._tracker, "warmup"),
             ):
                 start = asyncio.create_task(asyncio.to_thread(manager.start, config))
                 try:

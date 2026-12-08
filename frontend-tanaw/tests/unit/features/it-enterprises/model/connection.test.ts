@@ -3,7 +3,6 @@ import { hoursPayload, detailsPayload } from "@/features/it-enterprises/model/ac
 import {
   STRIP_LEGEND,
   appVersion,
-  cameraKind,
   cameraState,
   clockLabel,
   compareVersions,
@@ -78,12 +77,6 @@ describe("camera strip", () => {
 });
 
 describe("cameras and the app", () => {
-  it("describes the camera kind", () => {
-    expect(cameraKind({ mode: "entrance_exit", brand: "Hikvision" })).toBe("Entry and exit · Hikvision");
-    expect(cameraKind({ mode: "open_space", brand: null })).toBe("Open space");
-    expect(cameraKind({ mode: null, brand: " " })).toBe("");
-  });
-
   it("says each camera's live state", () => {
     const base = { id: "c", name: "Gate A" };
     expect(cameraState({ ...base, status: "counting" }, NOW, "MMM d, yyyy", "12-hour")).toEqual({ text: "Counting", tone: "ok" });

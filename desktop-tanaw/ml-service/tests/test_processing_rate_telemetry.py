@@ -119,15 +119,14 @@ def test_a_reconnect_starts_a_new_window(tmp_path: Path) -> None:
         assert not manager._low_processing_rate_locked(last + 1)
 
 
-def test_a_stopped_or_preview_only_camera_is_never_flagged(tmp_path: Path) -> None:
+def test_a_stopped_camera_is_never_flagged(tmp_path: Path) -> None:
     manager = _running_manager(tmp_path)
     last = _complete_frames(manager, time.monotonic(), 40, 0.4)
     with manager._lock:
         manager._state = RuntimeState(running=False, status="stopped", error=None)
         assert not manager._low_processing_rate_locked(last)
         manager._state = RuntimeState(running=True, status="running", error=None)
-        manager._config = pipeline_config(1).model_copy(update={"preview_only": True})
-        assert not manager._low_processing_rate_locked(last)
+        assert manager._low_processing_rate_locked(last)
 
 
 def test_frame_age_percentiles_come_from_completed_frames(tmp_path: Path) -> None:

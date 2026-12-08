@@ -128,7 +128,6 @@ def camera_health(
             CameraHealth(
                 id=key,
                 name=camera.cameraName,
-                mode=camera.mode,
                 brand=camera.brand,
                 status=status,
                 since=last_data_at if silent else since_by_camera.get(key),
@@ -402,7 +401,6 @@ async def load_today(
             CameraDayStrip(
                 id=camera_id,
                 name=camera.cameraName,
-                mode=camera.mode,
                 brand=camera.brand,
                 slots=[CameraHourSlot(hour=hour, state=state) for hour, state in day.slots],
                 dropCount=day.drop_count,

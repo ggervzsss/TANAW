@@ -7,21 +7,17 @@ import { isUndoShortcut } from "../utils/editor-shortcuts";
 import { useCameraMorph } from "../hooks/useCameraMorph";
 import { SelectDropdown } from "../../../components/SelectDropdown";
 import { CAMERA_BRANDS, updateCameraConnection, validateCameraConnection } from "../utils/camera-connection";
-import { CAMERA_MODE_LABEL, CAMERA_MODE_OPTIONS, CAMERA_PLACEMENT_NOTE, cameraModeDescription, cameraModeName } from "../utils/camera-mode";
+import { CAMERA_PLACEMENT_NOTE } from "../utils/camera-placement";
 import { DEFAULT_ROI, FIXED_DETECTION_SETTINGS, getDefaultTripwires } from "../model/camera-management";
 import { cameraDisplayKey, readCameraDisplay } from "../model/camera-display";
-import { validateOpenSpace } from "../utils/open-space";
-import { centeredZone, deleteZonePoint, insertZonePointAfter, withZonePolygon } from "../utils/open-space-editor";
 import { CameraConnectionFields } from "./CameraConnectionFields";
 import { CameraMonitoringPanel } from "./CameraMonitoringPanel";
 import { CameraVideoPreview, type CameraPreviewState } from "./CameraVideoPreview";
-import { OpenSpaceZoneControls } from "./OpenSpaceZoneControls";
-import type { ZonePointFocusRequest } from "./OpenSpaceOverlay";
 import { PasswordVisibilityInput } from "./PasswordVisibilityInput";
 import { CameraDialog } from "./CameraDialog";
 import { getMlCameraStates, getMlHealth, getMlServiceStatus, testCameraConnection } from "../services/ml-service";
 import type { CameraPreviewPanelProps } from "./CameraPreviewPanel";
-import type { Camera, OpenSpaceSettings } from "../../../types/enterprise";
+import type { Camera } from "../../../types/enterprise";
 import { notifyError, notifyWarning } from "../../toasts/services/toast-service";
 import type { CameraFormErrors } from "../utils/camera-form-validation";
 import { cameraConnectionFailureErrors, cameraErrorFocusTarget, clearEditedFieldErrors } from "../utils/camera-connection-errors";
@@ -37,7 +33,7 @@ type Tab = (typeof tabs)[number]["id"];
 type Props = CameraPreviewPanelProps & { activeCam: Camera; editForm: Camera; initialPreviewState?: CameraPreviewState };
 
 export function CameraSettingsPanel(props: Props) {
-  const { activeCam, editForm, onEditFormChange, onCancelEdit, onSave, counts, area, health, detections, streamUrl, hasStoredPassword, storageKey = "tanaw-camera" } = props;
+  const { activeCam, editForm, onEditFormChange, onCancelEdit, onSave, counts, health, detections, streamUrl, hasStoredPassword, storageKey = "tanaw-camera" } = props;
   const [tab, setTab] = useState<Tab>("information");
   const reduceMotion = useReducedMotion() ?? false;
   const identityIconRef = useRef<HTMLSpanElement>(null);
@@ -45,14 +41,11 @@ export function CameraSettingsPanel(props: Props) {
   useCameraMorph(identityIconRef, `camera-icon-${activeCam.id}`);
   useCameraMorph(identityTitleRef, `camera-title-${activeCam.id}`);
   const [editorForm, setEditorForm] = useState<Camera | null>(null);
-  const [selectedZonePoint, setSelectedZonePoint] = useState<number | null>(null);
-  const [zonePointFocus, setZonePointFocus] = useState<ZonePointFocusRequest | null>(null);
   const [previewState, setPreviewState] = useState<CameraPreviewState>(props.initialPreviewState ?? "connecting");
   const editorHistory = useRef<Camera[]>([]);
   // The footer row the Entry and Exit line tools render into, under the video.
   const [lineToolsSlot, setLineToolsSlot] = useState<HTMLDivElement | null>(null);
   const editorInitial = useRef<Camera | null>(null);
-  const rememberedArea = useRef(editForm.openSpace);
   const displayKey = cameraDisplayKey(storageKey, activeCam.id);
   const initial = useRef(JSON.stringify(editForm));
   const initialDisplay = useRef(readCameraDisplay(displayKey));
@@ -103,10 +96,6 @@ export function CameraSettingsPanel(props: Props) {
                   ? "Connected"
                   : activeCam.status;
   const isLive = videoStatus === "Live";
-  const ready = previewState === "live";
-  const zoneError = editorForm?.analysisMode === "open_space" ? (editorForm.openSpace ? validateOpenSpace(editorForm.openSpace) : "Draw a monitored area first.") : null;
-  const zoneAfterInsertion = editorForm?.openSpace && selectedZonePoint !== null ? insertZonePointAfter(editorForm.openSpace, selectedZonePoint) : null;
-  const zoneAfterDeletion = editorForm?.openSpace && selectedZonePoint !== null ? deleteZonePoint(editorForm.openSpace, selectedZonePoint) : null;
   const cancelSettings = () => {
     if (!busy) {
       if (dirty) setDiscard("settings");
@@ -166,47 +155,20 @@ export function CameraSettingsPanel(props: Props) {
       window.removeEventListener("beforeunload", unload);
     };
   }, []);
-  const changeMode = (mode: "open_space" | "entrance_exit") => {
-    if (editForm.analysisMode === "open_space") rememberedArea.current = editForm.openSpace;
-    onEditFormChange(mode === "open_space" ? { ...editForm, analysisMode: "open_space", openSpace: rememberedArea.current ?? null } : { ...editForm, analysisMode: "entrance_exit", openSpace: null });
-  };
   const openEditor = () => {
     const draft = structuredClone(editForm);
-    if (draft.analysisMode === "open_space" && !draft.openSpace?.polygon.length) draft.openSpace = centeredZone(draft.openSpace);
     editorInitial.current = structuredClone(draft);
     editorHistory.current = [];
-    setSelectedZonePoint(null);
-    setZonePointFocus(null);
     setEditorForm(draft);
   };
   const checkpoint = () => {
     if (editorForm) editorHistory.current.push(structuredClone(editorForm));
   };
   const updateEditor: Dispatch<SetStateAction<Camera | null>> = (next) => setEditorForm((current) => (typeof next === "function" ? next(current) : next));
-  const changeZone = (openSpace: OpenSpaceSettings, pointToFocus: number | null = null) => {
-    if (editorForm?.analysisMode !== "open_space") return;
-    if (JSON.stringify(openSpace) === JSON.stringify(editorForm.openSpace)) return;
-    checkpoint();
-    setEditorForm({ ...editorForm, openSpace });
-    setSelectedZonePoint(pointToFocus);
-    setZonePointFocus(pointToFocus === null ? null : { index: pointToFocus, onFocused: () => setZonePointFocus(null) });
-  };
-  const removeZonePoint = () => {
-    if (zoneAfterDeletion && selectedZonePoint !== null) {
-      changeZone(zoneAfterDeletion, Math.min(selectedZonePoint, zoneAfterDeletion.polygon.length - 1));
-    }
-  };
-  const addZonePoint = () => {
-    if (ready && zoneAfterInsertion && selectedZonePoint !== null) changeZone(zoneAfterInsertion, selectedZonePoint + 1);
-  };
   const undoEditor = () => {
     let previous = editorHistory.current.pop();
     while (previous && JSON.stringify(previous) === JSON.stringify(editorForm)) previous = editorHistory.current.pop();
-    if (previous) {
-      setSelectedZonePoint(null);
-      setZonePointFocus(null);
-      setEditorForm(previous);
-    }
+    if (previous) setEditorForm(previous);
   };
   const cancelEditor = () => {
     if (JSON.stringify(editorForm) !== JSON.stringify(editorInitial.current)) setDiscard("editor");
@@ -441,16 +403,6 @@ export function CameraSettingsPanel(props: Props) {
                 />
                 <small>Example: Main Gate, Lobby, or Park</small>
               </Field>
-              <Field label={CAMERA_MODE_LABEL} required>
-                <SelectDropdown
-                  reportsDismissal
-                  ariaLabel={CAMERA_MODE_LABEL}
-                  value={editForm.analysisMode ?? "entrance_exit"}
-                  options={CAMERA_MODE_OPTIONS}
-                  onChange={(mode) => changeMode(mode as "open_space" | "entrance_exit")}
-                />
-                <small>{cameraModeDescription(editForm.analysisMode)}</small>
-              </Field>
             </>
           )}
           {tab === "connection" && (
@@ -496,7 +448,7 @@ export function CameraSettingsPanel(props: Props) {
           )}
           {tab === "counting" && (
             <>
-              <SectionHeading title="Visitor Counting" description="Choose how this camera counts people in its view." />
+              <SectionHeading title="Visitor Counting" description="This camera counts people as they cross its Entry and Exit lines." />
               <DesignSwitch
                 label="Enable Visitor Counting"
                 description="Detect and count people using this camera."
@@ -504,31 +456,19 @@ export function CameraSettingsPanel(props: Props) {
                 disabled={props.runtimeReady === false}
                 onChange={setCountingEnabled}
               />
-              <h3 className="settings-subheading">{CAMERA_MODE_LABEL}</h3>
-              <div className="counting-methods" role="radiogroup" aria-label={CAMERA_MODE_LABEL}>
-                {CAMERA_MODE_OPTIONS.map(([mode]) => (
-                  <label key={mode} className={`counting-method ${(editForm.analysisMode ?? "entrance_exit") === mode ? "selected" : ""}`}>
-                    <input type="radio" name="counting-method" value={mode} checked={(editForm.analysisMode ?? "entrance_exit") === mode} onChange={() => changeMode(mode)} />
-                    <span>
-                      <strong>{cameraModeName(mode)}</strong>
-                      <p>{cameraModeDescription(mode)}</p>
-                    </span>
-                  </label>
-                ))}
-              </div>
-              <p className="design-note">{CAMERA_PLACEMENT_NOTE}</p>
-              <SectionHeading title="Monitored Area" description="Choose where this camera should count people." />
+              <SectionHeading title="Entry and Exit Lines" description="Place the lines across the doorway where visitors come in and go out." />
               <button className="design-button full-width" type="button" onClick={openEditor}>
                 <Pencil size={17} aria-hidden="true" /> Edit Counting Area
               </button>
-              <p className="design-note">Test your area after changing it. Changes apply to this camera when you save.</p>
+              <p className="design-note">Watch a few people cross after moving the lines. Changes apply to this camera when you save.</p>
+              <p className="design-note">{CAMERA_PLACEMENT_NOTE}</p>
             </>
           )}
           {tab === "display" && (
             <>
               <SectionHeading title="Camera Display" description="Choose what appears on this camera's preview. These controls do not change the AI counting rules." />
               <DesignSwitch label="Show Detected People" description="Display boxes around detected people." checked={display.people} onChange={(people) => setDisplay({ ...display, people })} />
-              <DesignSwitch label="Show Counting Area" description="Display the boundary of the monitored area." checked={display.area} onChange={(area) => setDisplay({ ...display, area })} />
+              <DesignSwitch label="Show Counting Area" description="Display the Entry and Exit lines." checked={display.area} onChange={(area) => setDisplay({ ...display, area })} />
               <p className="settings-display-note">
                 <Info size={18} aria-hidden="true" />
                 These display preferences apply to {activeCam.name} only.
@@ -609,18 +549,14 @@ export function CameraSettingsPanel(props: Props) {
       {editorForm && (
         <CameraDialog
           title="Edit Counting Area"
-          description={editorForm.analysisMode === "open_space" ? "Adjust the area of the live video you want to monitor." : "Drag the Entry and Exit lines to set where visitors are counted."}
+          description="Drag the Entry and Exit lines to set where visitors are counted."
           className="camera-area-dialog"
           onClose={cancelEditor}
           onKeyDown={(event) => {
             if (isUndoShortcut(event)) {
               event.preventDefault();
               undoEditor();
-              return;
             }
-            if (editorForm.analysisMode !== "open_space" || selectedZonePoint === null || (event.key !== "Delete" && event.key !== "Backspace")) return;
-            event.preventDefault();
-            if (!event.repeat) removeZonePoint();
           }}
           footer={
             <>
@@ -635,14 +571,11 @@ export function CameraSettingsPanel(props: Props) {
                     </button>
                   </Tooltip>
                 </div>
-                {editorForm.analysisMode !== "open_space" && (
-                  <p className="counting-tools__hint">Drag a point or a whole line to move it. Double-click the video to add a point to the selected line, or select a point and press Delete to remove it.</p>
-                )}
+                <p className="counting-tools__hint">Drag a point or a whole line to move it. Double-click the video to add a point to the selected line, or select a point and press Delete to remove it.</p>
               </div>
               <button
                 className="design-button primary"
                 type="button"
-                disabled={Boolean(zoneError)}
                 onClick={() => {
                   onEditFormChange(editorForm);
                   setEditorForm(null);
@@ -653,9 +586,8 @@ export function CameraSettingsPanel(props: Props) {
             </>
           }
         >
-          <div className={`counting-editor-preview ${editorForm.analysisMode === "open_space" ? "counting-editor-preview--zone" : ""}`}>
+          <div className="counting-editor-preview">
             <CameraVideoPreview
-              area={area}
               activeCam={activeCam}
               counts={counts}
               detections={detections}
@@ -666,30 +598,12 @@ export function CameraSettingsPanel(props: Props) {
               onEditFormChange={updateEditor}
               onEditCheckpoint={checkpoint}
               toolsSlot={lineToolsSlot}
-              selectedZonePoint={selectedZonePoint}
-              onSelectZonePoint={setSelectedZonePoint}
-              onAddZonePoint={addZonePoint}
-              zonePointFocus={zonePointFocus}
               onPreviewStateChange={setPreviewState}
               streamUrl={streamUrl}
               displayPreferences={display}
               onRetry={props.onStartProcessing}
             />
           </div>
-          {editorForm.analysisMode === "open_space" && (
-            <OpenSpaceZoneControls
-              pointCount={editorForm.openSpace?.polygon.length ?? 0}
-              previewReady={ready}
-              selectedPoint={selectedZonePoint}
-              canAdd={Boolean(zoneAfterInsertion)}
-              canDelete={Boolean(zoneAfterDeletion)}
-              error={zoneError}
-              onAdd={addZonePoint}
-              onDelete={removeZonePoint}
-              onClear={() => changeZone(withZonePolygon(editorForm.openSpace, []))}
-              onReset={(focusFirstPoint) => changeZone(centeredZone(editorForm.openSpace), focusFirstPoint ? 0 : null)}
-            />
-          )}
           {!counts.running && (
             <button className="design-button" type="button" disabled={props.isStarting} onClick={props.onStartProcessing}>
               {props.isStarting ? "Starting…" : "Start camera preview"}
@@ -716,9 +630,7 @@ export function CameraSettingsPanel(props: Props) {
                     ...editForm,
                     ...FIXED_DETECTION_SETTINGS,
                     config: { tripwire: 50, reverse: false, roi: { ...DEFAULT_ROI }, tripwires: getDefaultTripwires(50) },
-                    openSpace: null,
                   });
-                  rememberedArea.current = null;
                   setResetPrompt(false);
                 }}
               >
@@ -727,7 +639,7 @@ export function CameraSettingsPanel(props: Props) {
             </>
           }
         >
-          <p>This resets this camera's monitored area and processing settings when you save changes. Its connection and other cameras are unaffected.</p>
+          <p>This resets this camera's Entry and Exit lines and processing settings when you save changes. Its connection and other cameras are unaffected.</p>
         </CameraDialog>
       )}
       {discard && (

@@ -34,8 +34,6 @@ account status.
 The portal presents supported updates received from enterprise desktops.
 It does not process camera video. Delayed or unavailable monitoring data
 should not be interpreted as an establishment having no visitors.
-Open-space analytics currently remain on the enterprise device and are
-excluded from the central entrance/exit monitoring and reporting flow.
 
 ## Tech Stack
 

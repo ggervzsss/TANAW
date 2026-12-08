@@ -441,7 +441,7 @@ function normalizeTripwire(wire: BackupTripwires["entry"]) {
 }
 
 function normalizeBackupCamera(camera: BackupCamera) {
-  const { config, openSpace } = camera;
+  const { config } = camera;
   return {
     ...camera,
     zone: camera.zone ?? "",
@@ -451,15 +451,6 @@ function normalizeBackupCamera(camera: BackupCamera) {
     trackingConfidence: camera.trackingConfidence ?? null,
     reidMode: camera.reidMode ?? null,
     uniqueCountingMode: camera.uniqueCountingMode ?? null,
-    analysisMode: camera.analysisMode ?? null,
-    openSpace: openSpace ? {
-      ...openSpace,
-      entry_confirmation_seconds: openSpace.entry_confirmation_seconds ?? null,
-      exit_confirmation_seconds: openSpace.exit_confirmation_seconds ?? null,
-      minimum_visit_seconds: openSpace.minimum_visit_seconds ?? null,
-      gap_grace_seconds: openSpace.gap_grace_seconds ?? null,
-      boundary_tolerance: openSpace.boundary_tolerance ?? null,
-    } : null,
     config: {
       tripwire: config.tripwire ?? null,
       tripwires: config.tripwires ? {

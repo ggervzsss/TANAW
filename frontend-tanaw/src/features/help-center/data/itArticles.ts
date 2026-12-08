@@ -582,7 +582,7 @@ export const itArticles: HelpArticle[] = [
       },
       {
         heading: "Cameras today",
-        paragraphs: ["Each camera has a strip of today's hours, one block per hour, with its kind (Entry and exit or Open space) and its state now, such as Counting or Not counting since a time."],
+        paragraphs: ["Each camera has a strip of today's hours, one block per hour, with its brand and its state now, such as Counting or Not counting since a time."],
         terms: [
           { term: "Counting", definition: "The camera counted through that hour." },
           { term: "Dropped out at times", definition: "It stopped for part of the hour." },

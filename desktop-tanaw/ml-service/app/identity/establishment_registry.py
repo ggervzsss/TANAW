@@ -1,4 +1,4 @@
-"""One serialized daily identity gallery for both camera modes in an enterprise."""
+"""One serialized daily identity gallery for every doorway camera in an enterprise."""
 
 import functools
 import hashlib
@@ -99,7 +99,7 @@ class EstablishmentRegistry:
             with self.database.connection() as db:
                 source = db.execute(
                     "select * from establishment_observations where track_key=? "
-                    "and analysis_mode='entrance_exit' order by first_at desc,business_date desc limit 1",
+                    "order by first_at desc,business_date desc limit 1",
                     (f"{camera_id}:{track_key}",),
                 ).fetchone()
             if source is not None and source["kind"] != "exit" and source["ended_at"] is None:
@@ -118,7 +118,6 @@ class EstablishmentRegistry:
                     observation_id=source["observation_id"],
                     camera_id=camera_id,
                     track_key=track_key,
-                    analysis_mode="entrance_exit",
                     kind="entry",
                     qualified=True,
                     first_at=first,
@@ -180,8 +179,7 @@ class EstablishmentRegistry:
         observation_id: str,
         camera_id: int,
         track_key: str,
-        analysis_mode: Literal["entrance_exit", "open_space"],
-        kind: Literal["entry", "exit", "area_visit"],
+        kind: Literal["entry", "exit"],
         qualified: bool,
         first_at: datetime,
         observed_at: datetime,
@@ -189,16 +187,12 @@ class EstablishmentRegistry:
         model_name: str = "person_reid_onnx",
         quality_embedding: np.ndarray | None = None,
         quality_model_name: str | None = None,
-        revision_id: str | None = None,
         ended_at: datetime | None = None,
-        arrival_observed: bool = False,
-        departure_observed: bool = False,
         detection_confidence: float | None = None,
         bbox: tuple[int, int, int, int] | None = None,
         payload: dict[str, Any] | None = None,
         sex_evidence: SexEvidence | None = None,
         view_embedding: np.ndarray | None = None,
-        area_as_of: datetime | None = None,
     ) -> VisitorDecision:
         """Save one physical observation and resolve which visitor it shows.
 
@@ -212,14 +206,12 @@ class EstablishmentRegistry:
                 "A valid camera, observation, physical track, and time range are required."
             )
         if ended_at is not None and not first <= timestamp(ended_at) <= at:
-            raise ValueError("A visit endpoint must fall within its observation range.")
+            raise ValueError("An observation end must fall within its observation range.")
         normalized = normalize_embedding(embedding) if embedding is not None else None
         quality = normalize_embedding(quality_embedding) if quality_embedding is not None else None
         crossing = (
             self._unidentified_crossing_day(observation_id, observed_at)
-            if analysis_mode == "entrance_exit"
-            and kind == "entry"
-            and (normalized is not None or quality is not None)
+            if kind == "entry" and (normalized is not None or quality is not None)
             else None
         )
         if crossing is not None:
@@ -229,7 +221,6 @@ class EstablishmentRegistry:
                 observation_id=observation_id,
                 camera_id=camera_id,
                 track_key=track_key,
-                analysis_mode=analysis_mode,
                 kind=kind,
                 qualified=qualified,
                 first_at=crossing[0],
@@ -238,8 +229,6 @@ class EstablishmentRegistry:
                 model_name=model_name,
                 quality_embedding=quality_embedding,
                 quality_model_name=quality_model_name,
-                revision_id=revision_id,
-                arrival_observed=arrival_observed,
                 detection_confidence=detection_confidence,
                 bbox=bbox,
                 payload=payload,
@@ -250,17 +239,6 @@ class EstablishmentRegistry:
         track_key = f"{camera_id}:{track_key}"
         business_date = observed_at.astimezone(TIMEZONE).date().isoformat()
         with self._lock, self.database.transaction() as db:
-            if area_as_of is not None and not self.repository.area_day_writable(
-                business_date, area_as_of
-            ):
-                return VisitorDecision(
-                    visitor_id=None,
-                    is_unique_entry=False,
-                    reid_score=None,
-                    reid_decision="closed_business_day",
-                    identity_confidence="pending",
-                    business_date=business_date,
-                )
             source = db.execute(
                 "select first_at,camera_id,track_key,kind from establishment_observations "
                 "where observation_id=? order by business_date limit 1",
@@ -273,8 +251,7 @@ class EstablishmentRegistry:
                     kind,
                 ):
                     raise ValueError("An observation ID cannot be reassigned to another source.")
-                if kind != "area_visit":
-                    first = source["first_at"]
+                first = source["first_at"]
             previous = db.execute(
                 "select * from establishment_observations where track_key=? and business_date=? "
                 "order by last_at desc limit 1",
@@ -354,10 +331,8 @@ class EstablishmentRegistry:
                 "observation_id": observation_id,
                 "business_date": business_date,
                 "camera_id": camera_id,
-                "analysis_mode": analysis_mode,
                 "kind": kind,
                 "track_key": track_key,
-                "revision_id": revision_id,
                 "model_name": observation_model,
                 "visitor_id": decision.visitor_id,
                 "identity_confidence": decision.identity_confidence,
@@ -367,8 +342,6 @@ class EstablishmentRegistry:
                 "first_at": first,
                 "last_at": at,
                 "ended_at": timestamp(ended_at) if ended_at is not None else None,
-                "arrival_observed": int(arrival_observed),
-                "departure_observed": int(departure_observed),
                 "payload_json": json.dumps(observation_payload, sort_keys=True),
                 # The track's latest male/female evidence replaces earlier, weaker evidence.
                 "sex_logit_sum": sex_evidence.logit_sum if sex_evidence else None,
@@ -902,7 +875,7 @@ class EstablishmentRegistry:
     ) -> set[str]:
         rows = db.execute(
             "select visitor_id,kind,first_at,last_at from establishment_observations "
-            "where business_date=? and analysis_mode='entrance_exit' and visitor_id is not null "
+            "where business_date=? and visitor_id is not null "
             "and track_key!=? and last_at>=?",
             (
                 business_date,

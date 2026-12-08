@@ -28,7 +28,6 @@ from app.identity.establishment_registry import EstablishmentRegistry
 from app.runtime.hardware import cached_runtime_capabilities
 from app.storage.local_data_schema import local_database_needs_reset, set_aside_local_data
 from app.storage.local_database import LocalDatabase
-from app.storage.repositories.area_repository import AreaRepository
 from app.storage.repositories.establishment_report_repository import EstablishmentReportRepository
 from app.storage.repositories.establishment_repository import EstablishmentRepository
 from app.storage.repositories.local_backup_repository import (
@@ -159,7 +158,6 @@ class CameraPipelineRegistry:
                 with self._lock:
                     self._enterprise_id = normalized_id
                     self._enterprise_name = normalized_name
-                self.area_repository().recover()
                 recovered = self._reporting.recover_pending_entries()
                 if recovered:
                     logger.warning(
@@ -192,11 +190,6 @@ class CameraPipelineRegistry:
                     "session_restored": False,
                 },
             )
-
-    def area_repository(self) -> AreaRepository:
-        if self._enterprise_id is None:
-            raise ValueError("Select an enterprise before querying local analytics.")
-        return AreaRepository(LocalDatabase(self._app_data_dir, self._enterprise_id))
 
     def establishment_repository(self) -> EstablishmentRepository:
         if self._establishment_registry is None:
@@ -618,7 +611,7 @@ class CameraPipelineRegistry:
             try:
                 if self._establishment_registry is not None:
                     now = datetime.now(UTC)
-                    snapshot = self._establishment_live_locked(now, observed_only=True)
+                    snapshot = self._establishment_live_locked(now)
                     self.establishment_repository().checkpoint_occupancy(snapshot, now)
                     self.establishment_repository().rebuild_changed_days(fresh=False)
                     elapsed_at = monotonic()
@@ -649,17 +642,15 @@ class CameraPipelineRegistry:
             with repository.database.transaction():
                 now = datetime.now(UTC)
                 summary = repository.summary(start, end, fresh=False)
-                live = self._live_occupancy(profiles, states, now, repository.today_balance(now))
+                live = self._live_occupancy(profiles, states, repository.today_balance(now))
                 return {
                     **telemetry_event_counts(repository.database),
                     "summary": summary,
                     "current_occupancy": live["occupancy"],
                 }
 
-    def _establishment_live_locked(
-        self, now: datetime | None = None, *, observed_only: bool = False
-    ) -> dict[str, Any]:
-        """Live occupancy: the shared Entry / Exit balance plus every Open Space zone.
+    def _establishment_live_locked(self, now: datetime | None = None) -> dict[str, Any]:
+        """Live occupancy: the shared Entry / Exit balance of every running doorway camera.
 
         A camera that is stopped or not delivering fresh frames is left out and listed
         in ``missing_camera_ids``; the running cameras still count.
@@ -669,19 +660,15 @@ class CameraPipelineRegistry:
         states = {state["camera_id"]: state for state in self.camera_states()["cameras"]}
         now = now or datetime.now(UTC)
         balance = repository.today_balance(now)
-        return self._live_occupancy(profiles, states, now, balance, observed_only=observed_only)
+        return self._live_occupancy(profiles, states, balance)
 
     def _live_occupancy(
         self,
         profiles: list[dict[str, Any]],
         states: dict[int, dict[str, Any]],
-        now: datetime,
         balance: int,
-        *,
-        observed_only: bool = False,
     ) -> dict[str, Any]:
         doors: list[int] = []
-        contributions: list[dict[str, Any]] = []
         missing: list[int] = []
         sources: list[dict[str, Any]] = []
         ready_identities: set[int] = set()
@@ -689,47 +676,18 @@ class CameraPipelineRegistry:
             camera_id = int(profile["id"])
             state = states.get(camera_id, {})
             counts, health = state.get("counts") or {}, state.get("health") or {}
-            area = state.get("area") or {}
-            is_area = profile.get("analysisMode") == "open_space"
-            observed_at = None
-            if is_area:
-                available = bool(area.get("available") and counts.get("running"))
-                if area.get("observed_at") is not None:
-                    try:
-                        observed_at = datetime.fromisoformat(area["observed_at"])
-                        available &= (
-                            observed_at.tzinfo is not None
-                            and 0 <= (now - observed_at).total_seconds() <= 5
-                        )
-                    except (ValueError, TypeError):
-                        available = False
-                presence = area.get("presence") if available else None
-                if available and observed_only:
-                    presence = len(area["observed_track_ids"])
-                available &= isinstance(presence, int) and presence >= 0
-            else:
-                # Analysed frames, not raw video, show that this doorway is still counting.
-                age = health.get("processed_frame_stale_ms")
-                available = bool(
-                    counts.get("running")
-                    and counts.get("status") in {"running", "degraded"}
-                    and isinstance(age, (int, float))
-                    and age <= 5000
-                )
-                presence = None
-            if not available:
-                missing.append(camera_id)
-            elif is_area:
-                contributions.append(
-                    {
-                        "camera_ids": [camera_id],
-                        "occupancy": presence,
-                        "state": "estimated",
-                        "basis": "observed_presence",
-                    }
-                )
-            else:
+            # Analysed frames, not raw video, show that this doorway is still counting.
+            age = health.get("processed_frame_stale_ms")
+            available = bool(
+                counts.get("running")
+                and counts.get("status") in {"running", "degraded"}
+                and isinstance(age, (int, float))
+                and age <= 5000
+            )
+            if available:
                 doors.append(camera_id)
+            else:
+                missing.append(camera_id)
             if (
                 available
                 and profile.get("uniqueCountingMode", "estimated_reid") == "estimated_reid"
@@ -740,28 +698,26 @@ class CameraPipelineRegistry:
                 {
                     "camera_id": camera_id,
                     "camera_name": profile.get("name") or f"Camera {camera_id}",
-                    "analysis_mode": "open_space" if is_area else "entrance_exit",
                     "available": available,
-                    "occupancy": presence,
-                    "observed_at": observed_at.isoformat() if observed_at is not None else None,
                 }
             )
-        if doors:
-            contributions.insert(
-                0,
+        contributions: list[dict[str, Any]] = (
+            [
                 {
                     "camera_ids": doors,
                     "occupancy": balance,
                     "state": "estimated",
                     "basis": "entry_exit_balance",
-                },
-            )
-        total = sum(item["occupancy"] for item in contributions)
+                }
+            ]
+            if doors
+            else []
+        )
         return {
             "enterprise_id": self._enterprise_id,
-            "occupancy": total if contributions else None,
-            "partial_occupancy": total,
-            "state": "unavailable" if not contributions else "partial" if missing else "estimated",
+            "occupancy": balance if doors else None,
+            "partial_occupancy": balance if doors else 0,
+            "state": "unavailable" if not doors else "partial" if missing else "estimated",
             "contributions": contributions,
             "missing_camera_ids": missing,
             "movement_available": bool(doors),
@@ -849,16 +805,11 @@ class CameraPipelineRegistry:
         pipeline = self.require_pipeline(camera_id)
         enterprise_id = self._enterprise_id or ""
         session = pipeline.session()
-        mode = (session.get("camera_config") or {}).get("analysis_mode", "entrance_exit")
-        counts: CameraCounts = {**pipeline.counts()}
-        if mode == "entrance_exit":
-            counts["occupancy"] = enterprise_occupancy
+        counts: CameraCounts = {**pipeline.counts(), "occupancy": enterprise_occupancy}
         session = {**session, "counts": counts}
         return {
             "enterprise_id": enterprise_id,
             "camera_id": camera_id,
-            "analysis_mode": mode,
-            "area": pipeline.area_state() if mode == "open_space" else None,
             "counts": counts,
             "detections": pipeline.detections(),
             "health": self._health_for_pipeline(pipeline),
@@ -925,24 +876,9 @@ class CameraPipelineRegistry:
                     "This Enterprise account can register up to "
                     f"{self._max_configured_cameras} cameras."
                 )
-            previous_profiles = {
-                int(camera["id"]): camera for camera in self._reporting.list_camera_profiles()
-            }
-            previous_ids = set(previous_profiles)
+            previous_ids = {int(camera["id"]) for camera in self._reporting.list_camera_profiles()}
             profiles = self._reporting.replace_camera_profiles(cameras)
             retained_ids = {int(camera["id"]) for camera in profiles}
-            for profile in profiles:
-                camera_id = int(profile["id"])
-                previous = previous_profiles.get(camera_id)
-                if previous is None:
-                    continue
-                changed = previous.get("analysisMode", "entrance_exit") != profile.get(
-                    "analysisMode", "entrance_exit"
-                ) or previous.get("openSpace") != profile.get("openSpace")
-                if changed:
-                    self.stop(camera_id)
-                    with self._lock:
-                        self._config_fingerprints.pop(camera_id, None)
             with self._lock:
                 # A removed camera may still be starting without a pipeline yet: cancel it too.
                 removed_ids = sorted(

@@ -75,8 +75,8 @@ export function useDevicePerformanceProfile(): DevicePerformanceProfile {
 
 /** The ML service settings a profile sends when a camera starts. */
 export function devicePerformanceRuntime(profile: DevicePerformanceProfile): DevicePerformanceRuntime {
-  // Open Space cameras otherwise resolve "auto" to the fast appearance model, so High Accuracy
-  // asks for the quality model explicitly.
+  // High Accuracy asks for the quality appearance model explicitly instead of leaving "auto"
+  // to the service.
   return { processing_profile: profile, reid_mode: profile === "high_accuracy" ? "quality" : "auto" };
 }
 

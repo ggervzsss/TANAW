@@ -17,20 +17,16 @@ def observed(
     service: EstablishmentRegistry,
     key: str = "first",
     *,
-    internal: bool = False,
-    area_role: str = "internal_observation",
     vector: np.ndarray | None = None,
 ) -> None:
     service.observe(
         observation_id=key,
         camera_id=1,
         track_key=key,
-        analysis_mode="open_space" if internal else "entrance_exit",
-        kind="area_visit" if internal else "entry",
+        kind="entry",
         qualified=True,
         first_at=OBSERVED,
         observed_at=OBSERVED,
-        arrival_observed=internal,
         embedding=vector if vector is not None else np.array([1, 0, 0], dtype=np.float32),
     )
 

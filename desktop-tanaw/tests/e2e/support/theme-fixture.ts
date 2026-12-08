@@ -2,25 +2,14 @@ import { readFileSync } from "node:fs";
 import type { Camera } from "../../../src/types/enterprise";
 
 export const themeUser = { id: "theme-operator", email: "theme@example.test", role: "enterprise", name: "Theme Operator", enterpriseId: "enterprise-1", enterpriseName: "TANAW Theme Review" };
-const source = JSON.parse(readFileSync(new URL("../../../ml-service/tests/fixtures/reports/mixed-establishment-report.json", import.meta.url), "utf8"));
+const source = JSON.parse(readFileSync(new URL("../../../ml-service/tests/fixtures/reports/entrance-exit-establishment-report.json", import.meta.url), "utf8"));
 const camera: Camera = {
   id: 1,
-  name: "Park Camera",
-  zone: "Park",
+  name: "Gate Camera",
+  zone: "Main Gate",
   cameraBrand: "tapo",
   cameraHost: "192.168.1.11",
   rtsp: "rtsp://192.168.1.11/stream2",
-  analysisMode: "open_space",
-  openSpace: {
-    zone_id: "main",
-    zone_name: "Park",
-    polygon: [
-      { x: 0.1, y: 0.1 },
-      { x: 0.9, y: 0.1 },
-      { x: 0.9, y: 0.9 },
-      { x: 0.1, y: 0.9 },
-    ],
-  },
   status: "stopped",
   processingProfile: "auto",
   confidence: 0.35,
@@ -47,7 +36,7 @@ export function themeServiceFixture() {
     quality_reid_tasks_empty: 0,
     quality_reid_evidence_degraded: false,
     service_version: "theme-test",
-    api_contract_version: 7,
+    api_contract_version: 8,
     live_stream_frames_only: true,
     tripwire_hot_update: true,
     active_camera_count: 0,
@@ -91,10 +80,9 @@ export function themeServiceFixture() {
         cameras: [
           {
             camera_id: 1,
-            counts: { running: false, status: "stopped", entry: null, exit: null, occupancy: null, error: null },
+            counts: { running: false, status: "stopped", entry: 0, exit: 0, occupancy: 0, error: null },
             detections: { frame_width: 0, frame_height: 0, tracks: [] },
             health,
-            area: { available: false, presence: null, active_visits: [] },
             session: {},
           },
         ],
@@ -113,7 +101,6 @@ export function themeServiceFixture() {
         hours: Array.from({ length: 24 }, (_, hour) => ({
           hour,
           entries: hour === 10 ? counting.entries : 0,
-          area_visits: 0,
           peak_occupancy: hour === 10 ? counting.peak_occupancy : null,
           covered_ms: hour === 10 ? counting.covered_ms : 0,
         })),

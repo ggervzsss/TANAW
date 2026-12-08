@@ -107,7 +107,7 @@ async def test_health_lists_every_enterprise_account_with_its_app_and_cameras(
         today = await get_enterprise_health_today(db, active, now)
         assert today.hours == list(range(24))
         assert [camera.id for camera in today.cameras] == ["1", "2"]
-        assert today.cameras[1].mode == "open_space"
+        assert today.cameras[1].brand == "dahua"
         # Just after midnight the counting stretch may have ended yesterday.
         assert today.cameras[1].note.startswith(("Not counting since", "No counts today"))
         await db.rollback()
@@ -174,7 +174,6 @@ def _snapshot(
                             "cameraName": "Deck",
                             "status": "running" if camera_counting else "error",
                             "error": None if camera_counting else "Lost the picture.",
-                            "mode": "open_space",
                             "brand": "dahua",
                         },
                     ],

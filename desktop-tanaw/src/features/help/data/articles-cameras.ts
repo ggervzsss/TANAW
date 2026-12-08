@@ -6,7 +6,7 @@ export const cameraArticles: HelpArticle[] = [
   {
     id: "add-camera",
     title: "Add a camera",
-    summary: "Name the camera, choose its brand and mode, and enter its connection details. TANAW checks the video first.",
+    summary: "Name the camera, choose its brand, and enter its connection details. TANAW checks the video first.",
     category: "Camera Setup",
     kind: "guide",
     keywords: ["add camera", "new camera", "connect camera", "camera brand", "tapo", "tp-link", "tenda", "dahua", "rtsp", "ip address", "username", "password", "setup"],
@@ -29,7 +29,7 @@ export const cameraArticles: HelpArticle[] = [
           { text: "Enter a Camera Name, such as Main Gate." },
           { text: "Choose the Camera Brand: TP-Link Tapo, Tenda, Dahua, or Custom RTSP for any other camera." },
           { text: "Add a Camera Location if you like, such as Main Gate, Lobby or Park." },
-          { text: "Choose the Camera Mode, Entry / Exit or Open Space, then select Add Camera.", result: "Camera Connection opens." },
+          { text: "Select Add Camera.", result: "Camera Connection opens." },
         ],
       },
       {
@@ -58,57 +58,32 @@ export const cameraArticles: HelpArticle[] = [
       },
       {
         heading: "Next",
-        paragraphs: ["Start the camera, then set where it counts. See Start, stop and watch a camera, and Set the counting lines or area."],
+        paragraphs: ["Start the camera, then set where it counts. See Start, stop and watch a camera, and Set the counting lines."],
       },
     ],
-    relatedArticleIds: ["camera-modes", "camera-not-connecting", "start-stop-camera", "counting-area"],
+    relatedArticleIds: ["how-counting-works", "camera-not-connecting", "start-stop-camera", "counting-area"],
   },
   {
-    id: "camera-modes",
-    title: "Choose a camera mode: Entry / Exit or Open Space",
-    summary: "Entry / Exit counts people crossing a doorway; Open Space counts people in an area.",
+    id: "how-counting-works",
+    title: "How a camera counts visitors",
+    summary: "Each camera counts people crossing its ENTRY and EXIT lines at a doorway or gate.",
     category: "Camera Setup",
     kind: "explainer",
-    keywords: ["camera mode", "entry exit", "open space", "tripwire", "zone", "doorway", "gate", "placement", "angle", "how counting works"],
+    keywords: ["how counting works", "entry exit", "tripwire", "doorway", "gate", "placement", "angle", "live occupancy"],
     sections: [
       {
-        heading: "The two modes",
-        terms: [
-          {
-            term: "Entry / Exit",
-            definition: "Counts people crossing the line into or out of the establishment. Use it for a gate, door or entrance. Its counts make up Total Entries and Live Occupancy.",
-          },
-          {
-            term: "Open Space",
-            definition: "Counts people currently inside the marked area. Use it for a garden, hall or park where people move around. The Dashboard adds people in Open Space areas to Live Occupancy.",
-          },
-        ],
-      },
-      {
-        heading: "How Entry / Exit counts",
+        heading: "Entry and exit lines",
         paragraphs: [
-          "An Entry / Exit camera has two lines, ENTRY and EXIT. A person who crosses EXIT and then ENTRY is one entry; ENTRY and then EXIT is one exit. Crossing only one line counts nothing, and both lines must be crossed within about 18 seconds.",
-          "Live Occupancy is today's entries minus today's exits, across all Entry / Exit cameras.",
+          "Every camera has two lines, ENTRY and EXIT, placed across a gate, door or entrance. A person who crosses EXIT and then ENTRY is one entry; ENTRY and then EXIT is one exit. Crossing only one line counts nothing, and both lines must be crossed within about 18 seconds.",
+          "Live Occupancy is today's entries minus today's exits, across all cameras. The entries make up Total Entries.",
         ],
         callouts: [{ tone: "tip", text: "Place the EXIT line on the outside of the doorway and the ENTRY line on the inside." }],
-      },
-      {
-        heading: "How Open Space counts",
-        paragraphs: [
-          "Live Occupancy is how many people are inside the area now. Someone must stay in, or out, for about a second before TANAW counts the change. Visitors are the distinct people seen in the area today.",
-        ],
       },
       {
         heading: "Placing the camera",
         bullets: [
           "For male and female estimates, angle the camera toward people rather than straight down.",
-          "Keep the whole doorway or area in view, with room around it, so people are not cut off at the edge of the picture.",
-        ],
-      },
-      {
-        heading: "Change the mode later",
-        paragraphs: [
-          "Open the camera's Settings and change the Camera Mode under Information or Counting Area. A running camera restarts with the new mode. Check its counting lines or area afterwards.",
+          "Keep the whole doorway in view, with room around it, so people are not cut off at the edge of the picture.",
         ],
       },
     ],
@@ -116,11 +91,11 @@ export const cameraArticles: HelpArticle[] = [
   },
   {
     id: "counting-area",
-    title: "Set the counting lines or area",
-    summary: "Place the ENTRY and EXIT lines, or the Open Space area, on the live video so TANAW counts the right people.",
+    title: "Set the counting lines",
+    summary: "Place the ENTRY and EXIT lines on the live video so TANAW counts the right people.",
     category: "Camera Setup",
     kind: "guide",
-    keywords: ["counting area", "edit counting area", "entry line", "exit line", "tripwire", "zone", "area", "draw", "monitored area", "use this area", "region"],
+    keywords: ["counting area", "edit counting area", "entry line", "exit line", "tripwire", "lines", "draw", "use this area", "doorway"],
     page: { label: "Open Camera Setup", destination: "cameras" },
     sections: [
       {
@@ -146,27 +121,16 @@ export const cameraArticles: HelpArticle[] = [
         callouts: [{ tone: "tip", text: "Put EXIT on the outside and ENTRY on the inside, and make both lines span the whole path, so everyone who passes crosses both." }],
       },
       {
-        heading: "Open Space area",
-        steps: [
-          { text: "Drag inside the area to move it; drag a corner or an edge to resize it." },
-          { text: "Click an edge to add a point. Select a point and press Delete or Backspace to remove it. An area has 3 to 12 points." },
-          { text: "Select Reset box for a centred box, or Clear zone to start again by clicking three points on the video." },
-          { text: "Select Use this Area, then Save Changes.", result: "TANAW counts the people inside the new area." },
-        ],
-      },
-      {
         heading: "Warnings while you draw",
         terms: [
           { term: "Tripwire path is short", definition: "Make the line longer. Longer lines catch crossings more reliably." },
           { term: "Entry and exit tripwire paths overlap", definition: "Move the lines apart so TANAW can tell which way people walk." },
           { term: "Tripwire placed too close to the frame edge", definition: "Move it in from the edge, where people's heads can be cut off." },
-          { term: "Zone edges must not cross", definition: "Move the points so the area's edges do not cross each other." },
-          { term: "Draw a larger monitored area", definition: "Make the area bigger." },
         ],
         callouts: [{ tone: "note", text: "Undo (or Ctrl+Z) reverses your last change. If you close the editor or Camera Settings without saving, TANAW asks Discard unsaved changes? first." }],
       },
     ],
-    relatedArticleIds: ["camera-modes", "counts-look-wrong", "camera-settings"],
+    relatedArticleIds: ["how-counting-works", "counts-look-wrong", "camera-settings"],
   },
   {
     id: "start-stop-camera",
@@ -225,21 +189,13 @@ export const cameraArticles: HelpArticle[] = [
     keywords: ["live metrics", "entry", "exit", "visitors", "live occupancy", "performance", "fps", "ai fps", "unique visitors", "provisional"],
     sections: [
       {
-        heading: "Entry / Exit cameras",
+        heading: "Camera figures",
         terms: [
           { term: "Entry", definition: "Visitors counted after crossing this camera's entry line." },
           { term: "Exit", definition: "Visitors counted after crossing this camera's exit line." },
-          { term: "Live Occupancy", definition: "People inside, counted across all Entry / Exit cameras. The Dashboard also adds people in Open Space areas." },
+          { term: "Live Occupancy", definition: "People inside, counted across all cameras." },
           { term: "Visitors", definition: "Distinct people this camera saw. People TANAW is not yet sure about are left out until a stronger match." },
         ],
-      },
-      {
-        heading: "Open Space cameras",
-        terms: [
-          { term: "Live Occupancy", definition: "People inside this camera's area now." },
-          { term: "Visitors", definition: "Distinct visitors seen in the area today. Someone seen again counts once." },
-        ],
-        callouts: [{ tone: "note", text: "If no area is drawn yet, Zone setup required asks you to draw one in Settings." }],
       },
       {
         heading: "Performance",
@@ -258,7 +214,7 @@ export const cameraArticles: HelpArticle[] = [
   {
     id: "camera-settings",
     title: "Change a camera's settings",
-    summary: "Rename a camera, update its connection, change how it counts and what its preview shows, from Camera Settings.",
+    summary: "Rename a camera, update its connection, move its counting lines and choose what its preview shows, from Camera Settings.",
     category: "Camera Setup",
     kind: "guide",
     keywords: ["camera settings", "edit camera", "rename camera", "change ip", "change password", "test connection", "display", "enable visitor counting", "save changes"],
@@ -274,9 +230,9 @@ export const cameraArticles: HelpArticle[] = [
       {
         heading: "What each tab holds",
         terms: [
-          { term: "Information", definition: "Camera Name, Camera Brand, Camera Location and Camera Mode." },
+          { term: "Information", definition: "Camera Name, Camera Brand and Camera Location." },
           { term: "Connection", definition: "The IP or RTSP address, Camera Username and Camera Password. Leave the password blank to keep the saved one." },
-          { term: "Counting Area", definition: "Enable Visitor Counting, the camera mode, and Edit Counting Area." },
+          { term: "Counting Area", definition: "Enable Visitor Counting and Edit Counting Area, where you move the Entry and Exit lines." },
           { term: "Display", definition: "Show Detected People and Show Counting Area on the preview. They apply to this camera on this computer only, and do not change how it counts." },
           { term: "Maintenance", definition: "Reconnect, diagnostics, restoring defaults and removing the camera." },
         ],
@@ -292,7 +248,7 @@ export const cameraArticles: HelpArticle[] = [
         heading: "Save",
         steps: [{ text: "Select Save Changes.", result: "Camera configuration saved. appears. The settings apply to this camera only." }],
         callouts: [
-          { tone: "note", text: "Changing the connection, mode or counting area of a running camera restarts it, so counting pauses for a moment." },
+          { tone: "note", text: "Changing the connection of a running camera restarts it, so counting pauses for a moment. New counting lines apply without a restart." },
           { tone: "tip", text: "Cancel or Escape closes Camera Settings. If you changed something, TANAW asks Discard unsaved changes? first." },
         ],
       },

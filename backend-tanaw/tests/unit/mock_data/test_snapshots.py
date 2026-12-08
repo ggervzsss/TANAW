@@ -67,10 +67,9 @@ def test_snapshot_passes_backend_counting_validation(key: str, month: Month) -> 
         assert record["finalized"] is True
         assert record["sources"] == [item["camera_id"] for item in record["source_breakdown"]]
     merged = {item["camera_id"]: item for item in snapshot["source_breakdown"]}
-    for camera in spec.doorway_cameras:
+    for camera in spec.cameras:
         assert merged[camera.id]["entries"] == sum(
-            next((c.entries or 0 for c in day.cameras if c.camera_id == camera.id), 0)
-            for day in days
+            next((c.entries for c in day.cameras if c.camera_id == camera.id), 0) for day in days
         )
 
 

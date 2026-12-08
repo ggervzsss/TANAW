@@ -23,7 +23,6 @@ from app.evaluation.count_labels import (
     Frame,
     Name,
     Reviewer,
-    ZoneId,
     atomic_save,
     load_labels,
 )
@@ -44,7 +43,6 @@ type Candidates = dict[int, tuple[Candidate, ...]]
 
 class Geometry(AnnotationModel):
     lines: dict[Name, list[tuple[float, float]]] = Field(default_factory=dict)
-    zones: dict[ZoneId, list[tuple[float, float]]] = Field(default_factory=dict)
 
 
 def _local_display() -> bool:
@@ -203,12 +201,11 @@ def _show(
     height, width = frame.shape[:2]
     canvas = np.zeros((height + 113, max(760, width), 3), dtype=np.uint8)
     canvas[:height, :width] = frame
-    for shapes, closed in ((geometry.lines, False), (geometry.zones, True)):
-        for name, points in shapes.items():
-            pixels = [_pixel(point, width, height) for point in points]
-            if len(pixels) >= 2:
-                cv2.polylines(canvas, [np.array(pixels, np.int32)], closed, (220, 170, 105), 2)
-                _text(canvas, name, *pixels[0])
+    for name, points in geometry.lines.items():
+        pixels = [_pixel(point, width, height) for point in points]
+        if len(pixels) >= 2:
+            cv2.polylines(canvas, [np.array(pixels, np.int32)], False, (220, 170, 105), 2)
+            _text(canvas, name, *pixels[0])
     boxes = []
     for i, candidate in enumerate(candidates):
         selected = i == state.selected_box and state.manual_box is None
@@ -245,8 +242,8 @@ def _show(
     messages = [
         f"Frame {state.frame}  |  {state.time:.3f}s  |  {state.person_ref}  |  {label}",
         "A/D step  J/L jump  G seek  R review  N person  B box  drag manual box",
-        "E entry  Q exit  C presence  P assign  Y remove person  Z frame  F draft suggestions",
-        "S source visit  U untracked visit  T inventory  M start  W/I/O/K/H finish  V verify  X delete",
+        "E entry  Q exit  P assign  Y remove person  Z frame  F draft suggestions",
+        "S source visit  U untracked visit  T inventory  M start  W/I/O/H finish  V verify  X delete",
         status or "Esc closes. Changes are saved locally.",
     ]
     for i, message in enumerate(messages, start=1):
@@ -350,18 +347,14 @@ def main() -> None:
     cache = parser.add_mutually_exclusive_group()
     cache.add_argument("--raw-cache", type=Path)
     cache.add_argument("--legacy-cache", type=Path)
-    parser.add_argument("--zone-id", default="main")
     parser.add_argument("--pass-id", help="Separate anonymous pass for independent review.")
     parser.add_argument("--line")
-    parser.add_argument(
-        "--geometry", type=Path, help="Local normalized line and zone overlay JSON."
-    )
+    parser.add_argument("--geometry", type=Path, help="Local normalized line overlay JSON.")
     args = parser.parse_args()
 
     try:
         clip: str = TypeAdapter(Name).validate_python(args.clip)
         reviewer: str = TypeAdapter(Reviewer).validate_python(args.reviewer)
-        zone: str = TypeAdapter(ZoneId).validate_python(args.zone_id)
         pass_id: str | None = (
             TypeAdapter(Name).validate_python(args.pass_id) if args.pass_id else None
         )
@@ -411,7 +404,7 @@ def main() -> None:
                     try:
                         _annotate(
                             capture,
-                            LabelState(labels, zone, line),
+                            LabelState(labels, line),
                             options,
                             geometry,
                             reviewer,

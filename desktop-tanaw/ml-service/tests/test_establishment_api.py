@@ -73,11 +73,10 @@ def test_summary_api_uses_only_the_bound_enterprises_shared_ledger(tmp_path: Pat
     assert service is not None
     now = datetime(2026, 11, 10, 2, tzinfo=UTC)
     service.observe(
-        observation_id="area",
+        observation_id="entry",
         camera_id=2,
         track_key="person",
-        analysis_mode="open_space",
-        kind="area_visit",
+        kind="entry",
         qualified=True,
         first_at=now,
         observed_at=now,
@@ -135,7 +134,7 @@ def test_summaries_are_checkpointed_without_dashboard_requests_and_worker_closes
     assert not pipelines._summary_thread.is_alive()
 
 
-def test_normal_report_api_freezes_open_space_counts_and_replays_one_submission(
+def test_normal_report_api_freezes_counts_and_replays_one_submission(
     tmp_path: Path,
 ) -> None:
     import numpy as np
@@ -146,11 +145,10 @@ def test_normal_report_api_freezes_open_space_counts_and_replays_one_submission(
     assert service is not None
     now = datetime(2026, 10, 10, 2, tzinfo=UTC)
     service.observe(
-        observation_id="area-one",
+        observation_id="entry-one",
         camera_id=1,
         track_key="person",
-        analysis_mode="open_space",
-        kind="area_visit",
+        kind="entry",
         qualified=True,
         first_at=now,
         observed_at=now,
@@ -191,12 +189,8 @@ def test_normal_report_api_freezes_open_space_counts_and_replays_one_submission(
         assert first.status_code == 200, first.text
         assert first.json()["submitted_by_name"] == "Ana Reyes"
         assert first.json()["submitted_by_position"] is None
-        assert (
-            first.json()["entries"]
-            is first.json()["exits"]
-            is first.json()["peak_occupancy"]
-            is None
-        )
+        assert (first.json()["entries"], first.json()["exits"]) == (1, 0)
+        assert first.json()["peak_occupancy"] is None
         assert first.json()["unique_count"] == 1
         assert (
             first.json()["payload"]["counting"]["snapshot_version"]

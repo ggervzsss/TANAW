@@ -65,7 +65,6 @@ export type EstablishmentSummary = Pick<
   source_breakdown: Array<{
     camera_id: number;
     camera_name: string;
-    analysis_modes: Array<"entrance_exit" | "open_space">;
     entries: number | null;
     exits: number | null;
     unique_count: number;
@@ -90,8 +89,8 @@ export type EstablishmentLive = {
     camera_ids: number[];
     occupancy: number;
     state: "estimated";
-    /** All Entry / Exit doors share one balance; each Open Space area adds its people. */
-    basis: "entry_exit_balance" | "observed_presence";
+    /** All Entry / Exit cameras share one balance. */
+    basis: "entry_exit_balance";
   }>;
   missing_camera_ids: number[];
   movement_available: boolean;
@@ -102,7 +101,6 @@ export type EstablishmentLive = {
 export type HourlyEstablishmentActivity = {
   hour: number;
   entries: number;
-  area_visits: number;
   peak_occupancy: number | null;
   covered_ms: number;
 };

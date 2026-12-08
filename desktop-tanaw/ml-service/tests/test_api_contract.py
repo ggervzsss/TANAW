@@ -56,6 +56,7 @@ class ApiContractTest(unittest.TestCase):
         self.assertNotIn(("GET", "/counts"), http_routes)
         self.assertNotIn(("GET", "/detections"), http_routes)
         self.assertNotIn(("POST", "/session/restore"), http_routes)
+        self.assertFalse(any(path.startswith("/metrics/open-space") for _, path in http_routes))
         start_route = next(
             route for route in app.routes if getattr(route, "path", None) == "/camera/start"
         )
@@ -67,12 +68,13 @@ class ApiContractTest(unittest.TestCase):
 
         self.assertEqual(health["service_version"], SERVICE_VERSION)
         self.assertEqual(health["api_contract_version"], API_CONTRACT_VERSION)
-        self.assertEqual(API_CONTRACT_VERSION, 7)
+        self.assertEqual(API_CONTRACT_VERSION, 8)
         self.assertEqual(
             HealthResponse.model_fields["api_contract_version"].default, API_CONTRACT_VERSION
         )
         self.assertTrue(health["tripwire_hot_update"])
         self.assertTrue(health["live_stream_frames_only"])
+        self.assertNotIn("analysis_modes", health)
         self.assertEqual(health["max_configured_cameras"], 6)
         self.assertEqual(health["max_concurrent_cameras"], 6)
 

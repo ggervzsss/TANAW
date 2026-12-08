@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Activity, AlertTriangle, LogIn, LogOut, Users, type LucideIcon } from "lucide-react";
 import { Skeleton, Tooltip, cn, useSkeletonReveal } from "../../../ui-kit";
 import type { Camera } from "../../../types/enterprise";
-import type { MlAreaState, MlCounts, MlHealth } from "../services/ml-service";
+import type { MlCounts, MlHealth } from "../services/ml-service";
 import { CameraMetricsLineField } from "./CameraMetricsLineField";
 
 type CameraLiveMetricsProps = {
@@ -10,24 +10,17 @@ type CameraLiveMetricsProps = {
   runtimeReady: boolean;
   /** The first readings for this camera are on their way; values show placeholders. */
   loading?: boolean;
-  area?: MlAreaState | null;
   counts: MlCounts;
   health: MlHealth | null;
   /** A quiet line under the counts, such as this computer's performance profile. */
   footer?: ReactNode;
 };
 
-export function CameraLiveMetrics({ activeCam, runtimeReady, loading = false, area, counts, health, footer }: CameraLiveMetricsProps) {
-  const openSpace = activeCam.analysisMode === "open_space";
-  const occupancy = openSpace
-    ? (runtimeReady && area?.available ? area.presence : null)
-    : (runtimeReady ? counts.occupancy : null);
-  const entry = runtimeReady && !openSpace ? counts.entry : null;
-  const exit = runtimeReady && !openSpace ? counts.exit : null;
-  const identificationAvailable = runtimeReady && openSpace && area?.unique_visitors_available;
-  const visitors = openSpace
-    ? (identificationAvailable ? area.unique_visitors : null)
-    : (runtimeReady ? (health?.estimated_unique_count ?? health?.confirmed_unique_count) : null);
+export function CameraLiveMetrics({ activeCam, runtimeReady, loading = false, counts, health, footer }: CameraLiveMetricsProps) {
+  const occupancy = runtimeReady ? counts.occupancy : null;
+  const entry = runtimeReady ? counts.entry : null;
+  const exit = runtimeReady ? counts.exit : null;
+  const visitors = runtimeReady ? (health?.estimated_unique_count ?? health?.confirmed_unique_count) : null;
   const pendingUniqueEntries = runtimeReady ? (health?.pending_unique_entries ?? 0) : 0;
   const lowProcessingRate = runtimeReady && health?.low_processing_rate === true;
   const analysedPerSecond = health?.analytics_fps;
@@ -39,36 +32,21 @@ export function CameraLiveMetrics({ activeCam, runtimeReady, loading = false, ar
         <Activity size={18} aria-hidden="true" />
         <h4 id="camera-metrics-heading">Live Metrics</h4>
       </header>
-      {openSpace ? (
-        <>
-          <div className="camera-metrics-grid" data-mode="open-space">
-            <Metric loading={loading} icon={Users} label="Live Occupancy" value={occupancy} detail="People in this zone"
-              unavailable="Live observations unavailable" tone="occupancy" tooltip="People currently observed inside this camera’s monitored zone." />
-            <Metric loading={loading} icon={Users} label="Visitors" value={visitors} detail="Estimated today in this zone"
-              unavailable="Identification unavailable" tone="visitors"
-              tooltip="Estimated distinct visitors observed in this zone today, counted as Reports count them. Repeat matches count once, a person who could not be identified counts once, and uncertain identities are excluded." />
-          </div>
-          {!activeCam.openSpace && <p className="camera-metrics-note">Zone setup required. Draw a monitored area in Settings to count visitors in this zone.</p>}
-        </>
-      ) : (
-        <>
-          <div className="camera-metrics-grid" data-mode="entrance-exit">
-            <Metric loading={loading} icon={LogIn} label="Entry" value={entry} tone="entry"
-              tooltip="Visitors counted today after crossing this camera’s configured entry line." />
-            <Metric loading={loading} icon={LogOut} label="Exit" value={exit} tone="exit"
-              tooltip="Visitors counted today after crossing this camera’s configured exit line." />
-            <Metric loading={loading} icon={Users} label="Live Occupancy" value={occupancy} detail="People inside"
-              tone="occupancy" tooltip="People inside, counted across all Entry / Exit cameras. The Dashboard also adds people in Open Space areas." />
-            <Metric loading={loading} icon={Users} label="Visitors" value={visitors}
-              tone="visitors" tooltip="Confirmed and degraded unique estimates attributed to this camera today. Provisional identities are excluded." />
-          </div>
-          {pendingUniqueEntries > 0 && (
-            <p className="camera-metrics-note">
-              <AlertTriangle size={15} aria-hidden="true" />
-              <span>{pendingUniqueEntries} provisional {pendingUniqueEntries === 1 ? "identity is" : "identities are"} excluded from the visitor estimate pending a stronger match.</span>
-            </p>
-          )}
-        </>
+      <div className="camera-metrics-grid">
+        <Metric loading={loading} icon={LogIn} label="Entry" value={entry} tone="entry"
+          tooltip="Visitors counted today after crossing this camera’s configured entry line." />
+        <Metric loading={loading} icon={LogOut} label="Exit" value={exit} tone="exit"
+          tooltip="Visitors counted today after crossing this camera’s configured exit line." />
+        <Metric loading={loading} icon={Users} label="Live Occupancy" value={occupancy} detail="People inside"
+          tone="occupancy" tooltip="People inside, counted across all Entry / Exit cameras." />
+        <Metric loading={loading} icon={Users} label="Visitors" value={visitors}
+          tone="visitors" tooltip="Confirmed and degraded unique estimates attributed to this camera today. Provisional identities are excluded." />
+      </div>
+      {pendingUniqueEntries > 0 && (
+        <p className="camera-metrics-note">
+          <AlertTriangle size={15} aria-hidden="true" />
+          <span>{pendingUniqueEntries} provisional {pendingUniqueEntries === 1 ? "identity is" : "identities are"} excluded from the visitor estimate pending a stronger match.</span>
+        </p>
       )}
       {lowProcessingRate && (
         <p className="camera-metrics-note" role="status" data-testid="low-processing-rate">

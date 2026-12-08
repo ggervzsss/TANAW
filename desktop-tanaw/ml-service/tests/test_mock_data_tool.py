@@ -40,7 +40,6 @@ CAMERAS = [
         "id": 1,
         "name": "Main Gate",
         "zone": "Main Gate",
-        "mode": "entrance_exit",
         "brand": "tapo",
         "host": "192.168.1.64",
         "stream": "stream1",
@@ -49,7 +48,6 @@ CAMERAS = [
         "id": 2,
         "name": "Side Gate",
         "zone": "Side Gate",
-        "mode": "entrance_exit",
         "brand": "tapo",
         "host": "192.168.1.65",
         "stream": "stream1",
@@ -538,79 +536,6 @@ def test_rejects_origins_beyond_the_counted_visitors(tmp_path: Path) -> None:
     origins["foreign"]["male"] = 10_000
 
     with pytest.raises(MockDataError, match="from elsewhere"):
-        seed_desktop_bundle(bundle, tmp_path, skip_running_check=True)
-
-
-GARDEN = {
-    "id": 3,
-    "name": "Garden Shrine",
-    "zone": "Garden Shrine",
-    "mode": "open_space",
-    "brand": "tapo",
-    "host": "192.168.1.66",
-    "stream": "stream1",
-}
-
-
-def _with_sightings(bundle: dict[str, Any], date_text: str, share: int = 3) -> list[str]:
-    """Adds the open-space camera and sights every ``share``-th visitor of that day once."""
-    bundle["cameras"] = [*CAMERAS, GARDEN]
-    day = next(item for item in bundle["days"] if item["date"] == date_text)
-    firsts = [visit for visit in day["visits"] if not visit["repeat"]]
-    seen = firsts[::share]
-    day["sightings"] = [
-        {
-            "visitor": visit["visitor"],
-            "camera": 3,
-            "at": _iso(datetime.fromisoformat(visit["in"]) + timedelta(minutes=5)),
-        }
-        for visit in seen
-    ]
-    return [visit["visitor"] for visit in seen]
-
-
-def test_open_space_sightings_fill_their_camera_and_leave_the_day_unchanged(
-    tmp_path: Path,
-) -> None:
-    bundle = build_bundle()
-    sighted = _with_sightings(bundle, "2026-11-20")
-    expected = next(item for item in bundle["days"] if item["date"] == "2026-11-20")["expected"]
-
-    result = seed_desktop_bundle(bundle, tmp_path, skip_running_check=True)
-
-    repository = EstablishmentRepository(LocalDatabase(str(tmp_path), ENTERPRISE_ID))
-    [day] = [
-        item
-        for item in repository.summary(*_month(2026, 11))["days"]
-        if item["business_date"] == "2026-11-20"
-    ]
-    assert (day["entries"], day["exits"], day["unique_count"], day["peak_occupancy"]) == (
-        expected["entries"],
-        expected["exits"],
-        expected["unique"],
-        expected["peak"],
-    )
-    [garden] = [source for source in day["source_breakdown"] if source["camera_id"] == 3]
-    assert garden["analysis_modes"] == ["open_space"]
-    assert garden["entries"] is None and garden["exits"] is None
-    assert garden["unique_count"] == len(set(sighted))
-    # Reports reads the camera's visitors through the same per-camera figures.
-    assert repository.camera_unique_count(3, "2026-11-20") == len(set(sighted))
-    with closing(sqlite3.connect(result["databasePath"])) as db:
-        rows = db.execute(
-            "select analysis_mode, reid_decision, arrival_observed, departure_observed "
-            "from establishment_observations where kind='area_visit'"
-        ).fetchall()
-    assert rows == [("open_space", "matched_existing", 0, 0)] * len(sighted)
-
-
-def test_rejects_a_sighting_of_someone_who_never_entered(tmp_path: Path) -> None:
-    bundle = build_bundle()
-    _with_sightings(bundle, "2026-11-20")
-    day = next(item for item in bundle["days"] if item["date"] == "2026-11-20")
-    day["sightings"].append({**day["sightings"][0], "visitor": "v-nobody"})
-
-    with pytest.raises(MockDataError, match="no visit that day"):
         seed_desktop_bundle(bundle, tmp_path, skip_running_check=True)
 
 

@@ -116,13 +116,13 @@ export const gettingStartedArticles: HelpArticle[] = [
             result: "Details that IT must approve show a waiting note until IT acts.",
           },
           {
-            text: "Open Camera Setup and select Add Camera. Enter the camera's name, brand, location and mode, then its connection details, and select Test & Add Camera.",
+            text: "Open Camera Setup and select Add Camera. Enter the camera's name, brand and location, then its connection details, and select Test & Add Camera.",
             result: "The camera appears under My Cameras as Online.",
           },
           { text: "Select the camera, then Start Camera.", result: "Its status goes from Starting to Running and the video appears." },
           {
-            text: "Select Settings, open Counting Area and choose Edit Counting Area. Place the Entry and Exit lines or the area, select Use this Area, then Save Changes.",
-            result: "TANAW counts with the new lines or area.",
+            text: "Select Settings, open Counting Area and choose Edit Counting Area. Place the Entry and Exit lines across the doorway, select Use this Area, then Save Changes.",
+            result: "TANAW counts with the new lines.",
           },
           { text: "Go back to the Dashboard and watch Cameras, Total Entries and Live Occupancy for a few minutes.", result: "The figures change as people come and go." },
         ],

@@ -6,12 +6,7 @@ import { openReportMonth } from "../support/reports";
 const parkClassification = { code: "411", typeCode: "4", type: "Sports and Recreational Facilities", category: "Parks", portfolioCategory: "Leisure and Entertainment Tourism", ntdpCode: "TD409" };
 
 test.describe.configure({ timeout: 60_000 });
-const fixtures = Object.fromEntries(
-  ["open-space", "entrance-exit", "mixed"].map((mode) => [
-    mode,
-    JSON.parse(readFileSync(new URL(`../../../ml-service/tests/fixtures/reports/${mode}-establishment-report.json`, import.meta.url), "utf8")),
-  ]),
-);
+const fixture = JSON.parse(readFileSync(new URL("../../../ml-service/tests/fixtures/reports/entrance-exit-establishment-report.json", import.meta.url), "utf8"));
 const user = { id: "report-operator", email: "reports@example.test", role: "enterprise", name: "Park Operator", enterpriseId: "park-fixture", enterpriseName: "Park", attraction: parkClassification };
 
 const ONE_REPORT_PER_MONTH = "A report for October 2026 has already been submitted. An enterprise sends one report per reporting month, and a submitted report cannot be replaced.";
@@ -21,9 +16,8 @@ const ONE_REPORT_PER_MONTH = "A report for October 2026 has already been submitt
  * `recoverBackup` starts from an empty device with a format-2 backup of today on the server.
  * `notifications` are the ones TANAW sends this enterprise, such as a staff reminder.
  */
-async function setup(page: Page, mode: "open_space" | "entrance_exit" | "mixed", submitted = false, recoverBackup = false, notifications: Record<string, unknown>[] = []) {
+async function setup(page: Page, submitted = false, recoverBackup = false, notifications: Record<string, unknown>[] = []) {
   let signedIn = false;
-  const fixture = fixtures[mode.replaceAll("_", "-")];
   const counting = structuredClone(fixture.counting);
   const checkpoint = { version: 1, businessDate: "2026-11-02", balance: 2, throughAt: "2026-11-02T01:45:00Z" };
   const affectedDay = counting.days[0];
@@ -32,18 +26,16 @@ async function setup(page: Page, mode: "open_space" | "entrance_exit" | "mixed",
   let restoreRequests = 0;
   const metrics = { entries: fixture.entries, exits: fixture.exits, peak_occupancy: fixture.peak_occupancy, unique_count: fixture.unique_count };
   const payloadMetrics = { entries: metrics.entries, exits: metrics.exits, peak: metrics.peak_occupancy, unique: metrics.unique_count };
-  const profile = (id: number, analysisMode: string) => ({
+  const profile = (id: number) => ({
     id,
     name: `Camera ${id}`,
     zone: "Park",
-    analysisMode,
     status: "stopped",
     rtsp: "rtsp://192.168.1.10/stream2",
     cameraHost: "192.168.1.10",
     confidence: 0.35,
     processingProfile: "auto",
     config: { tripwire: 50, reverse: false, roi: { top: 0, left: 0, width: 100, height: 100 } },
-    openSpace: null,
   });
   let saved: Record<string, unknown> | null = submitted ? { ...fixture, sync_status: "synced" } : null;
   // TANAW's copy of the already-reported month, waiting for Staff review.
@@ -109,14 +101,14 @@ async function setup(page: Page, mode: "open_space" | "entrance_exit" | "mixed",
     const path = new URL(request.url).pathname;
     const reply = (body: unknown, status = 200) => mlResponse({ status, body: JSON.stringify(body) });
     if (path === "/context/enterprise") return reply({ enterprise_id: user.enterpriseId, enterprise_name: user.enterpriseName });
-    if (path === "/cameras") return reply(mode === "mixed" ? [profile(1, "entrance_exit"), profile(2, "open_space")] : [profile(1, mode)]);
+    if (path === "/cameras") return reply([profile(1)]);
     if (path === "/cameras/runtime")
       return reply({ enterprise_id: user.enterpriseId, cameras: [], pending_camera_ids: [], active_camera_count: 0, max_configured_cameras: 6, max_concurrent_cameras: 6, enterprise_occupancy: 0 });
     if (path === "/health")
       return reply({
         status: "ok",
         service_version: "fixture",
-        api_contract_version: 7,
+        api_contract_version: 8,
         reid_tasks_completed: 0,
         reid_tasks_failed: 0,
         reid_tasks_empty: 0,
@@ -234,7 +226,7 @@ async function setup(page: Page, mode: "open_space" | "entrance_exit" | "mixed",
 }
 
 test("shows the restore disclosure on the affected Reports day in both themes", async ({ page }, testInfo) => {
-  const state = await setup(page, "mixed", false, true);
+  const state = await setup(page, false, true);
   await expect.poll(state.getRestoreRequests).toBe(1);
   await page.getByRole("tab", { name: "Create Reports", exact: true }).click();
   const note = page.getByText(/TANAW restarted same-day visitor matching/);
@@ -248,123 +240,120 @@ test("shows the restore disclosure on the affected Reports day in both themes", 
   await expect(note).toHaveCount(0);
 });
 
-for (const mode of ["open_space", "entrance_exit", "mixed"] as const) {
-  test(`${mode} uses one form, frozen preview and offline report upload`, async ({ page }, testInfo) => {
-    const state = await setup(page, mode);
-    const row = page.locator("tbody tr").filter({ hasText: "October 2026" });
-    await row.click();
-    await expect(page.getByRole("dialog", { name: "Review Report Form", exact: true })).toBeVisible();
-    await page.keyboard.press("Escape");
-    // Previewing a report in Reports History leaves Create Reports on its own month.
-    await page.getByRole("tab", { name: "Create Reports", exact: true }).click();
-    await expect(page.getByRole("button", { name: /Selected day: November/ })).toBeVisible();
-    await openReportMonth(page, "October 2026");
-    // Notes and the audit trail sit open under Visitor Details; there is nothing to expand.
-    await expect(page.getByRole("region", { name: "Report notes and audit trail" })).toBeVisible();
-    await expect(page.getByRole("textbox", { name: "Report notes, Optional", exact: true })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Establishment counting basis" })).toHaveCount(0);
-    await expect(page.getByRole("status", { name: "System visitor count" })).toHaveText("2");
-    // TANAW fills This City; visitors entered for other origins are deducted from it.
-    await expect(page.getByRole("button", { name: /Selected day: October 10, 2026/ })).toBeVisible();
-    await expect(page.getByLabel("This City Total", { exact: true })).toHaveText("2");
-    // TANAW's male/female estimate of the day's unique visitors fills This City.
-    await expect(page.getByLabel("This City Male", { exact: true })).toHaveText("1");
-    await expect(page.getByLabel("This City Female", { exact: true })).toHaveText("1");
-    // A day with visitors needs its visitor details before the report can be submitted.
-    await expect(page.getByText("Enter visitors from other origins, or confirm that all came from This City.", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "All from This City", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Submit Report", exact: true })).toHaveAttribute("aria-disabled", "true");
-    await expect(page.locator(".report-submit-note")).toContainText("Enter the visitor details for 1 day, or choose All from This City.");
-    await page.getByRole("textbox", { name: "Other City Male", exact: true }).fill("1");
-    await expect(page.getByRole("button", { name: "All from This City", exact: true })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Submit Report", exact: true })).not.toHaveAttribute("aria-disabled");
-    await expect(page.getByLabel("This City Total", { exact: true })).toHaveText("1");
-    await expect(page.getByLabel("This City Male", { exact: true })).toHaveText("0");
-    await expect(page.getByLabel("This City Female", { exact: true })).toHaveText("1");
-    await expect(page.locator(".report-origin-table tfoot td").last()).toHaveText("2");
-    await page.getByRole("button", { name: "Submit Report", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Send your October 2026 report to the LGU?" });
-    await expect(dialog.getByText("Visitors counted", { exact: true })).toBeVisible();
-    // Cancel is the safe first choice.
-    await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
-    // The report cannot go until someone names themselves as responsible for it.
-    const send = dialog.getByRole("button", { name: "Send report", exact: true });
-    await expect(send).toBeDisabled();
-    await expect(dialog.getByText("Enter the full name of the person responsible for this report.", { exact: true })).toBeVisible();
-    await dialog.getByLabel("Full name").fill("A");
-    await expect(send).toBeDisabled();
-    await dialog.getByLabel("Full name").fill("  Ana   Reyes ");
-    await dialog.getByLabel("Position (optional)").fill("Front desk officer");
-    await expect(send).toBeEnabled();
-    await dialog.screenshot({ path: testInfo.outputPath(`${mode}-submit-dialog-light.png`) });
-    await send.click();
-    await expect.poll(() => state.submissions.length).toBe(1);
-    await expect.poll(() => state.getSaved()?.sync_status).toBe("pending_cloud_sync");
-    await expect(dialog).toHaveCount(0);
-    await expect(page.locator(".tanaw-toast--warning")).toContainText("Report saved on this computer");
-    await expect(page.locator(".tanaw-toast--success").filter({ hasText: "Report sent" })).toHaveCount(0);
-    // The panel keeps the outcome in view after the toast is gone.
-    await expect(page.locator(".report-status-line")).toContainText(`Reference ${state.getSaved()!.report_id}`);
-    await expect(page.locator(".report-status-line")).toContainText("Waiting to send");
-    expect(state.uploads.length).toBeGreaterThan(0);
-    expect(state.uploads[0].payload).toMatchObject({
-      counting: { snapshot_version: state.counting.snapshot_version },
-      metrics: { unique: 2 },
-      demo: { thisProvMale: "1", thisProvFemale: "1", thisProvUnspecified: "0" },
-      var1: { thisCityMale: "0", thisCityFemale: "1", thisCityUnspecified: "0" },
-      origins: { "2026-10-10": { otherCity: { male: 1, female: 0 } } },
-    });
-    expect(state.uploads[0].submittedBy).toEqual({ name: "Ana Reyes", position: "Front desk officer" });
-    await expect(page.locator(".report-status-line")).toContainText("Submitted by Ana Reyes · Front desk officer");
-    expect(state.uploads[0].entries).toBe(mode === "open_space" ? null : 3);
-    expect(state.uploads[0].exits).toBe(mode === "open_space" ? null : 4);
-    await expect(page.getByText("Open Space reporting is not available")).toHaveCount(0);
-    const savedRow = page.locator("tbody tr").filter({ hasText: String(state.getSaved()!.report_id) });
-    await page.getByRole("tab", { name: "Reports History", exact: true }).click();
-    await expect(savedRow.locator(".report-history-submitter")).toHaveText("Ana ReyesFront desk officer");
-    await savedRow.click();
-    const preview = page.getByRole("dialog", { name: "Review Report Form", exact: true });
-    await expect(preview.getByText("411 - Parks", { exact: true })).toBeVisible();
-    await expect(preview.locator(".var1-viewer-submitter")).toHaveText("Submitted by Ana Reyes · Front desk officer");
-    // The form shows the report alone, without the counting basis or camera evidence.
-    await expect(preview.getByText("Report details and camera evidence", { exact: true })).toHaveCount(0);
-    await expect(preview.getByRole("region", { name: "Establishment counting basis" })).toHaveCount(0);
-    // TANAW does not hold the report until it uploads: no Print or Download PDF yet, and Submit Form
-    // says why the month cannot be sent again.
-    await expect(preview.getByRole("button", { name: /Download PDF|Print/ })).toHaveCount(0);
-    const waitingSubmit = preview.getByRole("button", { name: "Submit Form", exact: true });
-    await expect(waitingSubmit).toHaveAttribute("aria-disabled", "true");
-    await expect(waitingSubmit).toHaveAccessibleDescription(/waits to upload/);
-    await preview.getByRole("button", { name: "Close preview", exact: true }).click();
-    await expect(preview).toHaveCount(0);
-    const firstUpload = state.uploads[0];
-    state.enableUpload();
-    await page.evaluate(() => window.dispatchEvent(new Event("tanaw:desktop-report-submitted")));
-    await expect.poll(() => state.getSaved()?.sync_status, { timeout: 20_000 }).toBe("synced");
-    // Opening Reports again reads the uploaded report (otherwise its 15-second refresh would).
-    await page.getByRole("button", { name: "Dashboard", exact: true }).click();
-    await page.getByRole("button", { name: "Reports", exact: true }).click();
-    await page.getByRole("tab", { name: "Reports History", exact: true }).click();
-    await expect(savedRow).not.toContainText("Waiting to send");
-    // Once uploaded, the same preview offers Print and Download PDF.
-    await savedRow.click();
-    await expect(preview.getByRole("button", { name: "Submit Form", exact: true })).toHaveCount(0);
-    await expect(preview.getByRole("button", { name: "Print", exact: true })).toBeEnabled();
-    const downloadEvent = page.waitForEvent("download");
-    await preview.getByRole("button", { name: "Download PDF", exact: true }).click();
-    const download = await downloadEvent;
-    expect(download.suggestedFilename()).toMatch(/DOT-Visitor-Attraction\.pdf$/);
-    await download.saveAs(testInfo.outputPath(`${mode}-unified-report.pdf`));
-    await page.screenshot({ path: testInfo.outputPath(`${mode}-unified-preview.png`) });
-    await preview.getByRole("button", { name: "Close preview", exact: true }).click();
-    expect(state.uploads.at(-1)?.submissionId).toBe(firstUpload.submissionId);
-    expect(state.uploads.at(-1)?.uniqueCount).toBe(2);
-    expect(state.submissions).toHaveLength(1);
+test("uses one form, frozen preview and offline report upload", async ({ page }, testInfo) => {
+  const state = await setup(page);
+  const row = page.locator("tbody tr").filter({ hasText: "October 2026" });
+  await row.click();
+  await expect(page.getByRole("dialog", { name: "Review Report Form", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  // Previewing a report in Reports History leaves Create Reports on its own month.
+  await page.getByRole("tab", { name: "Create Reports", exact: true }).click();
+  await expect(page.getByRole("button", { name: /Selected day: November/ })).toBeVisible();
+  await openReportMonth(page, "October 2026");
+  // Notes and the audit trail sit open under Visitor Details; there is nothing to expand.
+  await expect(page.getByRole("region", { name: "Report notes and audit trail" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Report notes, Optional", exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Establishment counting basis" })).toHaveCount(0);
+  await expect(page.getByRole("status", { name: "System visitor count" })).toHaveText("2");
+  // TANAW fills This City; visitors entered for other origins are deducted from it.
+  await expect(page.getByRole("button", { name: /Selected day: October 10, 2026/ })).toBeVisible();
+  await expect(page.getByLabel("This City Total", { exact: true })).toHaveText("2");
+  // TANAW's male/female estimate of the day's unique visitors fills This City.
+  await expect(page.getByLabel("This City Male", { exact: true })).toHaveText("1");
+  await expect(page.getByLabel("This City Female", { exact: true })).toHaveText("1");
+  // A day with visitors needs its visitor details before the report can be submitted.
+  await expect(page.getByText("Enter visitors from other origins, or confirm that all came from This City.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "All from This City", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Submit Report", exact: true })).toHaveAttribute("aria-disabled", "true");
+  await expect(page.locator(".report-submit-note")).toContainText("Enter the visitor details for 1 day, or choose All from This City.");
+  await page.getByRole("textbox", { name: "Other City Male", exact: true }).fill("1");
+  await expect(page.getByRole("button", { name: "All from This City", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Submit Report", exact: true })).not.toHaveAttribute("aria-disabled");
+  await expect(page.getByLabel("This City Total", { exact: true })).toHaveText("1");
+  await expect(page.getByLabel("This City Male", { exact: true })).toHaveText("0");
+  await expect(page.getByLabel("This City Female", { exact: true })).toHaveText("1");
+  await expect(page.locator(".report-origin-table tfoot td").last()).toHaveText("2");
+  await page.getByRole("button", { name: "Submit Report", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Send your October 2026 report to the LGU?" });
+  await expect(dialog.getByText("Visitors counted", { exact: true })).toBeVisible();
+  // Cancel is the safe first choice.
+  await expect(dialog.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
+  // The report cannot go until someone names themselves as responsible for it.
+  const send = dialog.getByRole("button", { name: "Send report", exact: true });
+  await expect(send).toBeDisabled();
+  await expect(dialog.getByText("Enter the full name of the person responsible for this report.", { exact: true })).toBeVisible();
+  await dialog.getByLabel("Full name").fill("A");
+  await expect(send).toBeDisabled();
+  await dialog.getByLabel("Full name").fill("  Ana   Reyes ");
+  await dialog.getByLabel("Position (optional)").fill("Front desk officer");
+  await expect(send).toBeEnabled();
+  await dialog.screenshot({ path: testInfo.outputPath("submit-dialog-light.png") });
+  await send.click();
+  await expect.poll(() => state.submissions.length).toBe(1);
+  await expect.poll(() => state.getSaved()?.sync_status).toBe("pending_cloud_sync");
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".tanaw-toast--warning")).toContainText("Report saved on this computer");
+  await expect(page.locator(".tanaw-toast--success").filter({ hasText: "Report sent" })).toHaveCount(0);
+  // The panel keeps the outcome in view after the toast is gone.
+  await expect(page.locator(".report-status-line")).toContainText(`Reference ${state.getSaved()!.report_id}`);
+  await expect(page.locator(".report-status-line")).toContainText("Waiting to send");
+  expect(state.uploads.length).toBeGreaterThan(0);
+  expect(state.uploads[0].payload).toMatchObject({
+    counting: { snapshot_version: state.counting.snapshot_version },
+    metrics: { unique: 2 },
+    demo: { thisProvMale: "1", thisProvFemale: "1", thisProvUnspecified: "0" },
+    var1: { thisCityMale: "0", thisCityFemale: "1", thisCityUnspecified: "0" },
+    origins: { "2026-10-10": { otherCity: { male: 1, female: 0 } } },
   });
-}
+  expect(state.uploads[0].submittedBy).toEqual({ name: "Ana Reyes", position: "Front desk officer" });
+  await expect(page.locator(".report-status-line")).toContainText("Submitted by Ana Reyes · Front desk officer");
+  expect(state.uploads[0].entries).toBe(3);
+  expect(state.uploads[0].exits).toBe(4);
+  const savedRow = page.locator("tbody tr").filter({ hasText: String(state.getSaved()!.report_id) });
+  await page.getByRole("tab", { name: "Reports History", exact: true }).click();
+  await expect(savedRow.locator(".report-history-submitter")).toHaveText("Ana ReyesFront desk officer");
+  await savedRow.click();
+  const preview = page.getByRole("dialog", { name: "Review Report Form", exact: true });
+  await expect(preview.getByText("411 - Parks", { exact: true })).toBeVisible();
+  await expect(preview.locator(".var1-viewer-submitter")).toHaveText("Submitted by Ana Reyes · Front desk officer");
+  // The form shows the report alone, without the counting basis or camera evidence.
+  await expect(preview.getByText("Report details and camera evidence", { exact: true })).toHaveCount(0);
+  await expect(preview.getByRole("region", { name: "Establishment counting basis" })).toHaveCount(0);
+  // TANAW does not hold the report until it uploads: no Print or Download PDF yet, and Submit Form
+  // says why the month cannot be sent again.
+  await expect(preview.getByRole("button", { name: /Download PDF|Print/ })).toHaveCount(0);
+  const waitingSubmit = preview.getByRole("button", { name: "Submit Form", exact: true });
+  await expect(waitingSubmit).toHaveAttribute("aria-disabled", "true");
+  await expect(waitingSubmit).toHaveAccessibleDescription(/waits to upload/);
+  await preview.getByRole("button", { name: "Close preview", exact: true }).click();
+  await expect(preview).toHaveCount(0);
+  const firstUpload = state.uploads[0];
+  state.enableUpload();
+  await page.evaluate(() => window.dispatchEvent(new Event("tanaw:desktop-report-submitted")));
+  await expect.poll(() => state.getSaved()?.sync_status, { timeout: 20_000 }).toBe("synced");
+  // Opening Reports again reads the uploaded report (otherwise its 15-second refresh would).
+  await page.getByRole("button", { name: "Dashboard", exact: true }).click();
+  await page.getByRole("button", { name: "Reports", exact: true }).click();
+  await page.getByRole("tab", { name: "Reports History", exact: true }).click();
+  await expect(savedRow).not.toContainText("Waiting to send");
+  // Once uploaded, the same preview offers Print and Download PDF.
+  await savedRow.click();
+  await expect(preview.getByRole("button", { name: "Submit Form", exact: true })).toHaveCount(0);
+  await expect(preview.getByRole("button", { name: "Print", exact: true })).toBeEnabled();
+  const downloadEvent = page.waitForEvent("download");
+  await preview.getByRole("button", { name: "Download PDF", exact: true }).click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toMatch(/DOT-Visitor-Attraction\.pdf$/);
+  await download.saveAs(testInfo.outputPath("unified-report.pdf"));
+  await page.screenshot({ path: testInfo.outputPath("unified-preview.png") });
+  await preview.getByRole("button", { name: "Close preview", exact: true }).click();
+  expect(state.uploads.at(-1)?.submissionId).toBe(firstUpload.submissionId);
+  expect(state.uploads.at(-1)?.uniqueCount).toBe(2);
+  expect(state.submissions).toHaveLength(1);
+});
 
 test("a submitted month is complete and offers no way to submit it again", async ({ page }) => {
-  const state = await setup(page, "open_space", true);
+  const state = await setup(page, true);
   await page.locator("tbody tr").filter({ hasText: "REP-FIXTURE" }).click();
   await expect(page.getByRole("dialog", { name: "Review Report Form", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -388,7 +377,7 @@ test("a submitted month is complete and offers no way to submit it again", async
 });
 
 test("a report TANAW refuses shows the backend's reason, a fix and a way to ask IT", async ({ page }) => {
-  const state = await setup(page, "open_space");
+  const state = await setup(page);
   state.enableUpload();
   state.refuseUpload(ONE_REPORT_PER_MONTH);
   await page.locator("tbody tr").filter({ hasText: "October 2026" }).click();
@@ -416,7 +405,7 @@ test("a report TANAW refuses shows the backend's reason, a fix and a way to ask 
 });
 
 test("reports validation, failed saving and confirmed upload without duplicate feedback", async ({ page }, testInfo) => {
-  const state = await setup(page, "open_space");
+  const state = await setup(page);
   await page.setViewportSize({ width: 1050, height: 760 });
   await switchTheme(page, "dark");
   await page.locator("tbody tr").filter({ hasText: "October 2026" }).click();
@@ -486,7 +475,7 @@ test("reports validation, failed saving and confirmed upload without duplicate f
 });
 
 test("report filters, preview and responsive workspace retain the existing layout", async ({ page }, testInfo) => {
-  await setup(page, "mixed", true);
+  await setup(page, true);
   await switchTheme(page, "light");
   const search = page.getByRole("searchbox", { name: "Search reports" });
   await page.locator(".report-history-search > button").click();
@@ -518,7 +507,7 @@ test("captures Reports for design review", { tag: "@design-capture" }, async ({ 
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await setup(page, "mixed", true);
+  await setup(page, true);
   for (const theme of ["light", "dark"] as const) {
     await switchTheme(page, theme);
     await expect(page.getByRole("heading", { name: "Reports", exact: true })).toBeVisible({ timeout: 20_000 });
@@ -551,7 +540,7 @@ function staffReminder(period: string, due: string) {
 }
 
 test("a staff reminder opens the month's report form, ready to send", async ({ page }, testInfo) => {
-  await setup(page, "mixed", false, false, [staffReminder("October 2026", "Nov 10, 2026")]);
+  await setup(page, false, false, [staffReminder("October 2026", "Nov 10, 2026")]);
   await page.getByRole("button", { name: "Dashboard", exact: true }).click();
   await expect(page).toHaveURL(/#\/enterprise\/dashboard$/);
 
@@ -602,7 +591,7 @@ test("a staff reminder opens the month's report form, ready to send", async ({ p
 });
 
 test("a reminder for a month this computer has no counts for says so", async ({ page }) => {
-  await setup(page, "mixed", false, false, [staffReminder("August 2026", "Sep 10, 2026")]);
+  await setup(page, false, false, [staffReminder("August 2026", "Sep 10, 2026")]);
   await page.getByRole("button", { name: "Notifications", exact: true }).click();
   await page.getByRole("list", { name: "Recent notifications" }).getByRole("button", { name: /Please send your August 2026 monthly report/ }).click();
   await expect(page).toHaveURL(/#\/enterprise\/reports$/);

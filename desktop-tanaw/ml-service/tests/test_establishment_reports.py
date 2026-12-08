@@ -14,27 +14,6 @@ from app.storage.repositories.establishment_repository import snapshot_digest
 from app.storage.repositories.occupancy_event_repository import OccupancyEventRepository
 
 
-@pytest.mark.parametrize("area_role", ["internal_observation", "external_boundary"])
-def test_open_space_only_report_preserves_unmeasured_movement_and_frozen_counts(
-    tmp_path: Path, area_role: str
-) -> None:
-    service = EstablishmentRegistry(str(tmp_path), "park")
-    observed(service, internal=True, area_role=area_role)
-    repo = EstablishmentReportRepository(service.database)
-    result = repo.submit(**request(repo))
-    assert result["unique_count"] == 1
-    assert result["entries"] is result["exits"] is result["peak_occupancy"] is None
-    saved = LocalDataStore(str(tmp_path), "park").list_report_submissions()[0]
-    assert saved["entries"] is saved["exits"] is saved["peak_occupancy"] is None
-    assert (
-        saved["payload"]["counting"]["snapshot_version"] == result["counting"]["snapshot_version"]
-    )
-    source = result["counting"]["source_breakdown"][0]
-    assert source["additive"] is False
-    assert source["entries"] is source["exits"] is None
-    assert "population_flows" not in result["counting"]["days"][0]
-
-
 def test_report_keeps_who_submitted_it_through_storage(tmp_path: Path) -> None:
     service = EstablishmentRegistry(str(tmp_path), "park")
     observed(service)
@@ -178,7 +157,7 @@ def test_snapshot_version_survives_browser_whole_number_serialization(tmp_path: 
 
 def test_blank_zero_demographic_cells_use_the_same_visitor_baseline(tmp_path: Path) -> None:
     service = EstablishmentRegistry(str(tmp_path), "park")
-    observed(service, internal=True)
+    observed(service)
     repo = EstablishmentReportRepository(service.database)
     body = request(repo)
     body["payload"]["demo"] = {
@@ -189,7 +168,7 @@ def test_blank_zero_demographic_cells_use_the_same_visitor_baseline(tmp_path: Pa
 
 def test_visitors_without_a_recorded_sex_count_toward_the_baseline(tmp_path: Path) -> None:
     service = EstablishmentRegistry(str(tmp_path), "park")
-    observed(service, internal=True)
+    observed(service)
     repo = EstablishmentReportRepository(service.database)
     over = request(repo, 1)
     over["payload"]["demo"]["thisProvUnspecified"] = "1"
@@ -212,8 +191,7 @@ def test_unidentified_visitors_are_reported_as_a_degraded_estimate_not_zero(
         observation_id="unidentified",
         camera_id=1,
         track_key="person",
-        analysis_mode="open_space",
-        kind="area_visit",
+        kind="entry",
         qualified=True,
         first_at=OBSERVED,
         observed_at=OBSERVED,
@@ -274,7 +252,7 @@ def test_non_identifying_source_provenance_survives_detail_retention(tmp_path: P
         "counting"
     ]
     evidence = snapshot["source_breakdown"][0]
-    assert evidence["analysis_modes"] == ["entrance_exit"]
+    assert "analysis_modes" not in evidence
     assert evidence["embedding_spaces"] == ["person_reid_onnx:3"]
     assert evidence["identity_confidence"] == {"high": 1}
     assert sum(evidence["matching_decisions"].values()) == 1

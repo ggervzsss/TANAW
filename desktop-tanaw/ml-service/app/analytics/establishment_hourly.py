@@ -1,7 +1,7 @@
 """Establishment activity by local hour of day, for the dashboard's insights assistant.
 
-Only anonymous aggregate counts leave this module: entries, Open Space visits,
-the highest recorded occupancy and how long occupancy was observed in each hour.
+Only anonymous aggregate counts leave this module: entries, the highest recorded
+occupancy and how long occupancy was observed in each hour.
 """
 
 from datetime import datetime, timedelta
@@ -14,8 +14,7 @@ HOUR = timedelta(hours=1)
 
 def empty_hours() -> list[dict[str, Any]]:
     return [
-        {"hour": hour, "entries": 0, "area_visits": 0, "peak_occupancy": None, "covered_ms": 0}
-        for hour in range(24)
+        {"hour": hour, "entries": 0, "peak_occupancy": None, "covered_ms": 0} for hour in range(24)
     ]
 
 
@@ -29,20 +28,16 @@ def hourly_activity(
 
     ``rows`` are qualified establishment observations and ``intervals`` are
     establishment occupancy intervals. Only activity inside ``[start, end)`` counts.
-    An entry follows the same rule as ``daily_movements``: an Entry / Exit
-    observation whose kind is ``entry`` or whose arrival was observed.
+    An entry follows the same rule as ``daily_movements``: an observation whose kind
+    is ``entry``.
     """
     hours = empty_hours()
     for row in rows:
         at = datetime.fromisoformat(row["first_at"])
         if not start <= at < end:
             continue
-        bucket = hours[at.astimezone(TIMEZONE).hour]
-        if row["analysis_mode"] == "entrance_exit":
-            if row["kind"] == "entry" or row["arrival_observed"]:
-                bucket["entries"] += 1
-        elif row["kind"] == "area_visit":
-            bucket["area_visits"] += 1
+        if row["kind"] == "entry":
+            hours[at.astimezone(TIMEZONE).hour]["entries"] += 1
     for interval in intervals:
         occupancy = interval["occupancy"]
         if occupancy is None:

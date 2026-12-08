@@ -445,9 +445,6 @@ def _remap_source(source: Any, camera_ids: dict[int, int]) -> Any:
     if not isinstance(source, dict) or not isinstance(camera_id := source.get("camera_id"), int):
         return source
     local_id = camera_ids.get(camera_id)
-    if local_id is None and "open_space" in (source.get("analysis_modes") or []):
-        # Keep the report source, but never attribute its area baseline to an unrelated tile.
-        return {**source, "open_space_unique_count": 0}
     return source if local_id is None else {**source, "camera_id": local_id}
 
 

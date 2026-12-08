@@ -13,13 +13,12 @@ from app.evaluation.count_labels import (
     FramePerson,
     IgnoredInterval,
     Label,
-    Presence,
     Visibility,
     Visitor,
     VisitorInventory,
 )
 
-type NumberAction = Literal["seek", "person", "count"]
+type NumberAction = Literal["seek", "person"]
 
 
 @dataclass(frozen=True)
@@ -31,7 +30,6 @@ class Candidate:
 @dataclass
 class LabelState:
     labels: ClipLabels
-    zone_id: str = "main"
     line: str | None = None
     frame: int = 0
     person: int = 1
@@ -119,31 +117,10 @@ class LabelState:
             self.digits = ""
             if action == "seek":
                 self.seek(value)
-            elif action == "person":
+            else:
                 if value == 0:
                     raise ValueError("Person numbers start at 1.")
                 self.person = value
-            else:
-                index = next(
-                    (
-                        i
-                        for i, record in enumerate(self.labels.records)
-                        if isinstance(record, Presence)
-                        and record.t_seconds == self.time
-                        and record.zone_id == self.zone_id
-                    ),
-                    None,
-                )
-                self._write(
-                    Presence(
-                        clip=self.labels.clip,
-                        t_seconds=self.time,
-                        zone_id=self.zone_id,
-                        count=value,
-                    ),
-                    index,
-                )
-                return True
         return False
 
     def _range(self, key: str) -> None:
@@ -163,9 +140,7 @@ class LabelState:
                 person_ref=self.person_ref,
             )
         else:
-            scope: Literal["crossings", "presence", "tracking"] = (
-                "crossings" if key == "o" else "presence" if key == "k" else "tracking"
-            )
+            scope: Literal["crossings", "tracking"] = "crossings" if key == "o" else "tracking"
             record = IgnoredInterval(
                 clip=self.labels.clip, start_seconds=start, end_seconds=end, scope=scope
             )
@@ -178,7 +153,7 @@ class LabelState:
             record = self.labels.records[index]
             if isinstance(record, Frame):
                 self.seek(record.frame_index)
-            elif isinstance(record, Crossing | Presence | Visitor) and record.t_seconds is not None:
+            elif isinstance(record, Crossing | Visitor) and record.t_seconds is not None:
                 self.seek(round(record.t_seconds * self.labels.source_fps))
             elif isinstance(record, CrossingWindow | IgnoredInterval | Visibility):
                 self.seek(round(record.start_seconds * self.labels.source_fps))
@@ -199,8 +174,6 @@ class LabelState:
                 self.number_action = "seek"
             case "n":
                 self.number_action = "person"
-            case "c":
-                self.number_action = "count"
             case "b":
                 if candidates:
                     self.selected_box = (self.selected_box + 1) % len(candidates)
@@ -220,7 +193,7 @@ class LabelState:
                     )
                 )
                 return True
-            case "w" | "i" | "o" | "k" | "h":
+            case "w" | "i" | "o" | "h":
                 self._range(key)
                 return True
             case "t":

@@ -1249,11 +1249,11 @@ async def test_final_report_listing_query_count_is_bounded(
 
 
 @pytest.mark.asyncio
-async def test_unified_open_space_report_round_trip_and_single_staff_consolidation(
+async def test_unified_desktop_report_round_trip_and_single_staff_consolidation(
     postgres_runtime: PostgresRuntime,
 ) -> None:
-    enterprise = await _create_enterprise(postgres_runtime, label="open-space")
-    fixture_path = REPORT_FIXTURES / "open-space-establishment-report.json"
+    enterprise = await _create_enterprise(postgres_runtime, label="desktop-report")
+    fixture_path = REPORT_FIXTURES / "entrance-exit-establishment-report.json"
     saved = json.loads(fixture_path.read_text())
     async with postgres_runtime.sessions() as db:
         account = await db.get(Account, enterprise.id)
@@ -1268,15 +1268,15 @@ async def test_unified_open_space_report_round_trip_and_single_staff_consolidati
         reportId=saved["report_id"],
         period=saved["period"],
         submittedAt=saved["submitted_at"],
-        entries=None,
-        exits=None,
+        entries=3,
+        exits=4,
         peakOccupancy=2,
         uniqueCount=2,
         submittedBy=ReportSubmitterIngest(name="Ana Reyes", position="Front desk officer"),
         payload=saved["payload"],
     )
     report = await _ready_report(postgres_runtime, enterprise, payload)
-    assert report.metrics == {"entry": None, "exit": None, "peak": "2", "unique": 2}
+    assert report.metrics == {"entry": 3, "exit": 4, "peak": "2", "unique": 2}
     assert report.attraction.code == "411"
     assert report.payload is not None
     assert report.payload["attractionCode"] == "411"
@@ -1289,7 +1289,7 @@ async def test_unified_open_space_report_round_trip_and_single_staff_consolidati
     )
     assert final.enterpriseCount == 1
     assert final.totalUnique == 2
-    assert final.totalEntry is final.totalExit is None
+    assert (final.totalEntry, final.totalExit) == (3, 4)
     assert len(final.sources) == 1
     assert final.sources[0].counting == counting
     assert final.sources[0].unique == 2

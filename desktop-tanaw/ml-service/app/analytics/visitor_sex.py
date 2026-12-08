@@ -1,7 +1,7 @@
 """Daily male and female counts for the estimated unique visitors.
 
 Each unique visitor counts once, as male or female, so ``male + female`` always equals the
-day's unique visitors. Entries, exits, occupancy and Open Space presence are never split.
+day's unique visitors. Entries, exits and occupancy are never split.
 
 ``visitors`` are the day's counting units: confirmed visitors and the degraded units counted
 for people without a settled identity, so the split always covers the reported unique count.

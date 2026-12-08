@@ -308,7 +308,7 @@ def _monitoring() -> DesktopCameraMonitoringSummary:
         configuredCameraCount=3,
         cameras=[
             DesktopCameraMonitoringItem(
-                cameraId=1, cameraName="Gate", status="running", mode="entrance_exit", brand="tapo"
+                cameraId=1, cameraName="Gate", status="running", brand="tapo"
             ),
             DesktopCameraMonitoringItem(
                 cameraId=2, cameraName="Deck", status="error", error="Lost the picture."
@@ -334,7 +334,7 @@ def test_cameras_report_their_own_state_while_the_app_sends_data() -> None:
         ("2", "not_counting", since, "Lost the picture."),
         ("3", "starting", None, None),
     ]
-    assert (cameras[0].mode, cameras[0].brand) == ("entrance_exit", "tapo")
+    assert cameras[0].brand == "tapo"
 
 
 def test_cameras_stop_with_a_silent_desktop_app() -> None:

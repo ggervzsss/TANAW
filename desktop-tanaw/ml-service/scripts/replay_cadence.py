@@ -1,4 +1,4 @@
-"""Replay pre-association detections through TANAW tracking and both live counting modes."""
+"""Replay pre-association detections through TANAW tracking and live Entry/Exit counting."""
 
 import argparse
 import json
@@ -18,8 +18,6 @@ import ultralytics
 
 from app.camera.camera_manager import CameraProcessingManager
 from app.camera.runtime_math import processing_fps
-from app.config.camera_config import CameraStartRequest
-from app.config.open_space_config import OpenSpaceConfig, ZonePoint
 from app.detection.yolo_detector import TRACKER_LOW_CONFIDENCE, TrackResult
 from app.evaluation.detection_association import DetectionAssociation
 from app.evaluation.detection_cache import CachedDetectionFrame, load_detection_cache, sha256_file
@@ -30,13 +28,13 @@ from app.evaluation.live_replay import (
     memory_databases,
     replay_camera_config,
 )
+from app.evaluation.local_video import video_frames
 from app.evaluation.raw_detection_cache import (
     RawDetectionFrame,
     RawDetectionMetadata,
     load_raw_detection_cache,
 )
 from app.evaluation.replay_queue import ReIdQueueMode, queue_schedule
-from scripts.evaluate_unique_visitors import video_frames
 
 RATES = (5.0, 3.0, 1.0, 0.5)
 PHASES = (0.0, 0.5)
@@ -177,94 +175,50 @@ def run(
     desktop_paired_lines: bool = False,
 ) -> dict[str, Any]:
     association = DetectionAssociation(tracker, processing_profile=metadata.processing_profile)
-    doorway_settings = {
-        **request,
-        "camera_id": 1,
-        "stream_url": "rtsp://192.0.2.1/stream2",
-        "analysis_mode": "entrance_exit",
-        "reid_mode": reid_mode,
-        "roi": request.get("roi", {"left": 0, "top": 0, "width": 1, "height": 1}),
-    }
-    zone = doorway_settings.pop("open_space", None)
-    base_config = replay_camera_config(doorway_settings, desktop_paired_lines=desktop_paired_lines)
-    roi = base_config.roi
-    # A default zone sits two percent inside the configured ROI.
-    default_zone = OpenSpaceConfig(
-        polygon=[
-            ZonePoint(x=roi.left + x * roi.width, y=roi.top + y * roi.height)
-            for x, y in ((0.02, 0.02), (0.98, 0.02), (0.98, 0.98), (0.02, 0.98))
-        ]
-    )
-    area_config = CameraStartRequest.model_validate(
+    config = replay_camera_config(
         {
-            **doorway_settings,
-            "analysis_mode": "open_space",
-            "open_space": zone if zone is not None else default_zone,
-        }
+            **request,
+            "camera_id": 1,
+            "stream_url": "rtsp://192.0.2.1/stream2",
+            "reid_mode": reid_mode,
+            "roi": request.get("roi", {"left": 0, "top": 0, "width": 1, "height": 1}),
+        },
+        desktop_paired_lines=desktop_paired_lines,
     )
-    assert area_config.open_space is not None
     if TRACKER_LOW_CONFIDENCE < metadata.confidence_floor:
         raise ValueError("Raw cache detector floor is above the requested replay floor.")
-    target_fps = processing_fps(
-        base_config.processing_fps, association.detector.target_processing_fps
-    )
+    target_fps = processing_fps(config.processing_fps, association.detector.target_processing_fps)
     with TemporaryDirectory() as directory, ExitStack() as stack:
         stack.enter_context(memory_databases(Path(directory)))
         clock = ReplayClock()
         stack.enter_context(clock.activate())
-        drivers: list[LiveReplay] = []
-        for config in (base_config, area_config):
-            mode = config.analysis_mode
-            manager = CameraProcessingManager(directory, camera_id=1)
-            stack.callback(manager.close)
-            manager.bind_enterprise(f"cadence-{mode}", restore_session=False)
-            drivers.append(
-                LiveReplay(
-                    manager,
-                    config,
-                    clock,
-                    processing_fps=target_fps,
-                    queue_mode=queue_mode,
-                    stack=stack,
-                    scope=mode,
-                )
-            )
-        doorway, area = drivers
+        manager = CameraProcessingManager(directory, camera_id=1)
+        stack.callback(manager.close)
+        manager.bind_enterprise("cadence-doorway", restore_session=False)
+        doorway = LiveReplay(
+            manager,
+            config,
+            clock,
+            processing_fps=target_fps,
+            queue_mode=queue_mode,
+            stack=stack,
+            scope="doorway",
+        )
         confident_boxes = tracked_confident = 0
-        proxy = ProxyDisagreement(legacy_frames, base_config.counting_confidence)
-        presence: list[int | None] = []
+        proxy = ProxyDisagreement(legacy_frames, config.counting_confidence)
         crossings: list[dict[str, int | str | float]] = []
         for frame, image in frame_inputs(frames, video if reid_mode != "off" else None):
-            tracks, associated = association.update(frame, base_config.tracking_confidence)
+            tracks, associated = association.update(frame, config.tracking_confidence)
             confident = {
-                i for i, box in enumerate(frame.boxes) if box[4] >= base_config.counting_confidence
+                i for i, box in enumerate(frame.boxes) if box[4] >= config.counting_confidence
             }
             confident_boxes += len(confident)
             tracked_confident += len(confident & associated)
             proxy.add(frame, tracks)
             doorway.push(frame.timestamp, image, tracks)
             crossings.extend({**event, "t_seconds": frame.timestamp} for event in doorway.events)
-            area.push(frame.timestamp, image, tracks)
-            snapshot = area.manager.area_state()
-            presence.append(snapshot["presence"] if snapshot is not None else None)
-        last_at = clock.now
         doorway.finish()
-        clock.now = last_at
-        area.finish()
-        counts = doorway.manager._counter.counts
-        registry = area.manager._establishment_registry
-        assert registry is not None
-        with registry.database.connection() as db:
-            visits: dict[str, int] = {
-                row["status"]: row["count"]
-                for row in db.execute(
-                    "select status, count(*) as count from area_visits group by status"
-                )
-            }
-            qualified = db.execute(
-                "select count(*) from area_visits where qualified = 1"
-            ).fetchone()[0]
-        observed_presence = [count for count in presence if count is not None]
+        counts = manager._counter.counts
         return {
             "sampled_frame_indexes": [frame.frame_index for frame in frames],
             "sampled_t_seconds": [frame.timestamp for frame in frames],
@@ -273,8 +227,8 @@ def run(
             "tracker_config_sha256": sha256_file(Path(association.detector.tracker_config_path)),
             "tracker_ultralytics_version": ultralytics.__version__,
             "target_processing_fps_for_reid": target_fps,
-            "tracking_confidence": base_config.tracking_confidence,
-            "counting_confidence": base_config.counting_confidence,
+            "tracking_confidence": config.tracking_confidence,
+            "counting_confidence": config.counting_confidence,
             "reid_mode": reid_mode,
             "reid_queue": queue_schedule(queue_mode),
             "doorway": {
@@ -284,19 +238,8 @@ def run(
                 "occupancy": doorway.doorway_balance(),
                 "session_counter_occupancy": counts.occupancy,
                 "unique_visitors": doorway.unique(),
-                "reid_outcomes": doorway.manager.reid_outcomes(),
+                "reid_outcomes": manager.reid_outcomes(),
                 "resolver_fragmentation": doorway.resolver_fragmentation(),
-            },
-            "open_space": {
-                "visits": sum(visits.values()),
-                "status_counts": visits,
-                "qualified": qualified,
-                "final_presence": presence[-1],
-                "peak_presence": max(observed_presence, default=None),
-                "presence_samples": presence,
-                "zone_id": area_config.open_space.zone_id,
-                "unique_visitors": area.unique(),
-                "reid_outcomes": area.manager.reid_outcomes(),
             },
             "confident_boxes": confident_boxes,
             "confident_boxes_tracked": tracked_confident,

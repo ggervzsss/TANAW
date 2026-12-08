@@ -10,4 +10,6 @@ must accept the same number.
 # 4: detection tracks in HTTP and WebSocket runtime state omit person-level sex estimates.
 # 5: scoped telemetry snapshots and acknowledgements, plus a scoped pending report outbox.
 # 6: versioned doorway checkpoint, backup format 2, and restored-day disclosure.
-API_CONTRACT_VERSION = 7
+# 8: Entry/Exit is the only counting method. The Open Space routes, camera modes,
+#    zone payloads, area visits and observed-presence occupancy are gone.
+API_CONTRACT_VERSION = 8

@@ -5,11 +5,12 @@ import path from "node:path";
 import { FakeMlSidecar } from "./support/fake-ml-sidecar";
 import { chooseReportingPeriod, openReportMonth } from "../support/reports";
 import { rootFontSize } from "../support/type-scale";
+import { FIXED_DISPLAY_SWITCHES } from "./support/display";
 
 test("renders the Figma Create Reports arrangement in the actual desktop renderer", async ({ playwright }, testInfo) => {
   test.setTimeout(90_000);
   const directory = await mkdtemp(path.join(tmpdir(), "tanaw-reports-ui-"));
-  const fixture = JSON.parse(await readFile(new URL("../../../ml-service/tests/fixtures/reports/mixed-establishment-report.json", import.meta.url), "utf8"));
+  const fixture = JSON.parse(await readFile(new URL("../../../ml-service/tests/fixtures/reports/entrance-exit-establishment-report.json", import.meta.url), "utf8"));
   const makeCounting = (period: string, unique = 617) => {
     const date = new Date(`${period} 1 00:00:00 GMT+0800`);
     const year = date.getUTCFullYear();
@@ -114,7 +115,7 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
   try {
     const env: Record<string, string> = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined && entry[0] !== "ELECTRON_RUN_AS_NODE"));
     Object.assign(env, { APPDATA: directory, LOCALAPPDATA: directory, TANAW_ML_SERVICE_PORT: String(sidecar.port) });
-    application = await playwright._electron.launch({ args: [".", `--user-data-dir=${path.join(directory, "profile")}`], env });
+    application = await playwright._electron.launch({ args: [".", `--user-data-dir=${path.join(directory, "profile")}`, ...FIXED_DISPLAY_SWITCHES], env });
     const user = {
       id: "reports-ui-operator",
       name: "Reports UI Operator",

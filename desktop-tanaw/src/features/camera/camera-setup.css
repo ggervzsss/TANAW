@@ -903,10 +903,6 @@ html.dark .camera-live-metrics {
   gap: 0.625rem;
   container-type: inline-size;
 }
-.camera-metrics-grid[data-mode="open-space"] {
-  --metric-figure: clamp(1.5rem, 26cqi - 7px, 2.375rem);
-  grid-template-columns: 1fr;
-}
 /* Each tile spans three rows of the grid (title, subtitle, figure) so figures in a row line up. */
 .camera-metric {
   --metric-bg: var(--metric-occupancy-bg);
@@ -1087,9 +1083,6 @@ html.dark .camera-live-metrics {
   .camera-metric-skeleton {
     margin-top: 0.125rem;
   }
-  .camera-metrics-grid[data-mode="open-space"] {
-    --metric-figure: clamp(1.375rem, 20cqi - 7px, 2rem);
-  }
   .camera-metrics-footer {
     margin-top: 0.5rem;
     padding-top: 0.5rem;
@@ -1098,9 +1091,6 @@ html.dark .camera-live-metrics {
 @media (max-width: 940px) {
   .camera-preview-layout {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .camera-metrics-grid[data-mode="open-space"] {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.375rem), 1fr));
   }
   .camera-metrics-ambience {
     display: none;
@@ -1557,51 +1547,6 @@ html.dark .camera-settings .connection-status + div input {
 .camera-settings .camera-settings-content > .settings-subheading + p:not([class]) {
   margin: -8px 0 12px;
 }
-.camera-settings .counting-methods {
-  gap: 10px;
-  margin-bottom: 8px;
-}
-.camera-settings .counting-method {
-  align-items: flex-start;
-  gap: 14px;
-  min-height: 0;
-  padding: 14px 16px;
-  border-color: var(--camera-hairline);
-  border-radius: 14px;
-  background: transparent;
-  transition:
-    background-color var(--tanaw-duration-fast) var(--ease-tanaw-out),
-    border-color var(--tanaw-duration-fast) var(--ease-tanaw-out);
-}
-.camera-settings .counting-method:hover {
-  border-color: var(--tanaw-control-border-hover);
-  background: var(--tanaw-control-hover);
-}
-.camera-settings .counting-method.selected {
-  border-color: color-mix(in srgb, var(--tanaw-accent-ink) 45%, transparent);
-  background: var(--tanaw-selected-bg);
-}
-.camera-settings .counting-method:has(input:focus-visible) {
-  outline: 2px solid var(--tanaw-focus-ring);
-  outline-offset: 2px;
-}
-.camera-settings .counting-method input {
-  width: 18px;
-  height: 18px;
-  margin-top: 1px;
-}
-.camera-settings .counting-method strong {
-  color: var(--tanaw-text);
-  font-size: 0.9375rem;
-  font-weight: 600;
-}
-.camera-settings .counting-method p {
-  margin-top: 2px;
-  color: var(--tanaw-text-secondary);
-  font-size: 0.8125rem;
-  font-weight: 450;
-  line-height: 1.5;
-}
 .camera-settings .design-note,
 .camera-dialog .design-note {
   margin-top: 14px;
@@ -1819,14 +1764,6 @@ html.dark .camera-management .camera-settings .connection-status,
 html.dark .camera-management .camera-settings .settings-display-note {
   background: var(--theme-inset, var(--tanaw-surface-inset));
 }
-html.dark .enterprise-shell .camera-management .camera-settings .counting-method {
-  border-color: var(--theme-divider, var(--camera-hairline));
-  background: transparent;
-}
-html.dark .enterprise-shell .camera-management .camera-settings .counting-method.selected {
-  border-color: transparent;
-  background: var(--theme-accent-tint, var(--tanaw-selected-bg));
-}
 html.dark .camera-management .camera-system-status-action {
   border-color: var(--theme-divider, var(--tanaw-border));
   background: var(--theme-raised, var(--tanaw-surface-raised));
@@ -2018,53 +1955,6 @@ body:has(.camera-dialog) [aria-label="Current system issues"] {
 }
 .camera-area-dialog .counting-editor-preview > div:focus-within {
   outline: none;
-}
-.camera-area-dialog .counting-editor-preview--zone {
-  max-height: 52dvh;
-  padding: 13px;
-  margin-bottom: 0;
-}
-.open-space-edge {
-  cursor: grab;
-}
-.open-space-edge-mark {
-  pointer-events: none;
-  stroke: #67e8f9;
-  stroke-width: 3;
-  opacity: 0;
-}
-.open-space-edge:hover .open-space-edge-mark,
-.open-space-edge[data-active="true"] .open-space-edge-mark {
-  opacity: 1;
-}
-.open-space-point > [role="button"] {
-  cursor: grab;
-  outline: none;
-}
-.open-space-point-mark {
-  pointer-events: none;
-  fill: #fff;
-  stroke: #0e7490;
-  stroke-width: 2;
-}
-.open-space-point:hover .open-space-point-mark,
-.open-space-point:focus-within .open-space-point-mark {
-  fill: #a5f3fc;
-  stroke-width: 3;
-}
-.open-space-point[data-selected="true"] .open-space-point-mark {
-  fill: var(--tanaw-action);
-  stroke: var(--tanaw-on-action);
-}
-.open-space-point-focus {
-  pointer-events: none;
-  fill: none;
-  stroke: var(--tanaw-focus-ring);
-  stroke-width: 2;
-  opacity: 0;
-}
-.open-space-point > [role="button"]:focus-visible ~ .open-space-point-focus {
-  opacity: 1;
 }
 .camera-dialog > header .design-icon-button {
   flex: none;
@@ -2883,35 +2773,6 @@ body:has(.camera-dialog) [aria-label="Current system issues"] {
   font-weight: 650;
 }
 
-/* Counting methods: rows with a dot, not tiles. */
-.camera-management .camera-settings .counting-methods {
-  gap: 0;
-  margin-bottom: 4px;
-  border-top: 1px solid var(--cs-line);
-}
-.camera-management .camera-settings .counting-method {
-  gap: 12px;
-  padding: 12px 10px;
-  border: 0;
-  border-bottom: 1px solid var(--cs-line);
-  border-radius: 0;
-  background: transparent;
-}
-.camera-management .camera-settings .counting-method:hover {
-  border-color: var(--cs-line);
-  background: var(--cs-field);
-}
-.camera-management .camera-settings .counting-method.selected {
-  border-color: var(--cs-line);
-  background: transparent;
-}
-.camera-management .camera-settings .counting-method.selected strong {
-  color: var(--tanaw-accent-ink);
-}
-.camera-management .camera-settings .counting-method input {
-  accent-color: var(--tanaw-action);
-}
-
 .camera-management .camera-settings .design-note {
   margin-top: 10px;
   font-size: 0.8125rem;
@@ -3065,14 +2926,6 @@ html.dark .camera-management .camera-settings .settings-field input:focus,
 html.dark .camera-management .camera-settings .connection-status + div input:focus {
   border-color: var(--theme-accent, var(--tanaw-accent-ink));
   background: var(--cs-field-focus);
-}
-html.dark .enterprise-shell .camera-management .camera-settings .counting-method,
-html.dark .enterprise-shell .camera-management .camera-settings .counting-method.selected {
-  border-color: var(--theme-divider);
-  background: transparent;
-}
-html.dark .enterprise-shell .camera-management .camera-settings .counting-method:hover {
-  background: var(--cs-field);
 }
 html.dark .enterprise-shell .camera-management .camera-settings :is(.design-switch-row, .maintenance-status, .maintenance-status > div, details, .camera-danger-zone) {
   border-color: var(--theme-divider);

@@ -15,8 +15,8 @@ It runs on Linux only: CPU and memory come from ``resource`` and ``/proc``. On W
 module stops at import, and type checkers skip the rest of it there.
 
 Nothing is written to the operator's data: every run uses a temporary app-data directory.
-Use ``--workloads doorway open-space queue-pressure`` with a crowded clip to also measure
-Open Space with normal and deliberately slowed ReID workers.
+Use ``--workloads doorway queue-pressure`` with a crowded clip to also measure the Entry/Exit
+cameras with deliberately slowed ReID workers.
 """
 
 import argparse
@@ -37,8 +37,7 @@ import cv2
 
 from app.camera.camera_manager import CameraProcessingManager
 from app.camera.pipeline_manager import CameraPipelineRegistry
-from app.config.camera_config import CameraStartRequest, RegionOfInterest
-from app.config.open_space_config import OpenSpaceConfig, ZonePoint
+from app.config.camera_config import CameraStartRequest
 from app.detection.yolo_detector import YoloPersonTracker
 from app.evaluation.live_replay import interval_summary
 from app.reid.async_worker import AsyncReIdWorker, ReIdTask
@@ -46,8 +45,7 @@ from app.reid.async_worker import AsyncReIdWorker, ReIdTask
 # At module level, so mypy and pyright skip the Unix-only calls below when checking on Windows.
 assert sys.platform != "win32", "benchmark_live_pipeline reads Linux CPU counters"
 
-Workload = Literal["doorway", "open-space", "queue-pressure"]
-AREA_POLL_SECONDS = 0.1
+Workload = Literal["doorway", "queue-pressure"]
 
 
 def _stream_url(camera_id: int) -> str:
@@ -105,7 +103,6 @@ class PacedClipCapture:
 
 def _profile(camera_id: int, request: CameraStartRequest) -> dict[str, Any]:
     return {
-        "analysisMode": request.analysis_mode,
         "cameraHost": f"192.0.2.{camera_id}",
         "confidence": request.counting_confidence,
         "config": {
@@ -119,7 +116,6 @@ def _profile(camera_id: int, request: CameraStartRequest) -> dict[str, Any]:
         },
         "id": camera_id,
         "name": f"Benchmark {camera_id}",
-        "openSpace": request.open_space.model_dump(mode="json") if request.open_space else None,
         "processingProfile": request.processing_profile,
         "reidMode": request.reid_mode,
         "rtsp": _stream_url(camera_id),
@@ -131,22 +127,8 @@ def _profile(camera_id: int, request: CameraStartRequest) -> dict[str, Any]:
     }
 
 
-def _start_request(camera_id: int, profile: str, workload: Workload) -> CameraStartRequest:
-    if workload != "doorway":
-        return CameraStartRequest(
-            camera_id=camera_id,
-            camera_name=f"Benchmark {camera_id}",
-            stream_url=_stream_url(camera_id),
-            processing_profile=profile,  # type: ignore[arg-type]
-            analysis_mode="open_space",
-            roi=RegionOfInterest(left=0, top=0, width=1, height=1),
-            open_space=OpenSpaceConfig(
-                polygon=[
-                    ZonePoint(x=x, y=y)
-                    for x, y in ((0.02, 0.02), (0.98, 0.02), (0.98, 0.98), (0.02, 0.98))
-                ],
-            ),
-        )
+def _start_request(camera_id: int, profile: str) -> CameraStartRequest:
+    # Every workload runs the same Entry/Exit camera; queue-pressure only slows ReID.
     return CameraStartRequest(
         camera_id=camera_id,
         camera_name=f"Benchmark {camera_id}",
@@ -321,7 +303,7 @@ def run_scenario(
     ):
         registry = CameraPipelineRegistry(data_dir)
         registry.bind_enterprise("benchmark", "Benchmark")
-        requests = [_start_request(index + 1, profile, workload) for index in range(cameras)]
+        requests = [_start_request(index + 1, profile) for index in range(cameras)]
         registry.replace_camera_profiles(
             [_profile(index + 1, request) for index, request in enumerate(requests)]
         )
@@ -348,26 +330,12 @@ def run_scenario(
             samples: dict[int, dict[str, list[float]]] = {
                 camera_id: {"frame_age_ms": [], "processed_stale_ms": []} for camera_id in first
             }
-            area_polls: dict[int, Counter[str]] = {
-                camera_id: Counter() for camera_id in range(1, cameras + 1)
-            }
             rss: list[float] = []
             stop_at = start_wall + duration
             next_health_poll = start_wall + 1.0
-            next_area_poll = (
-                start_wall + AREA_POLL_SECONDS if workload == "open-space" else float("inf")
-            )
             while (now := time.monotonic()) < stop_at:
-                time.sleep(max(0.0, min(next_health_poll, next_area_poll, stop_at) - now))
+                time.sleep(max(0.0, min(next_health_poll, stop_at) - now))
                 now = time.monotonic()
-                if now >= next_area_poll:
-                    for camera_id, counts in area_polls.items():
-                        pipeline = registry.pipeline(camera_id)
-                        area = pipeline.area_state() if pipeline is not None else None
-                        counts["total"] += 1
-                        counts["available"] += bool(area and area["available"])
-                        counts["presence_none"] += area is None or area["presence"] is None
-                    next_area_poll = now + AREA_POLL_SECONDS
                 if now < next_health_poll:
                     continue
                 next_health_poll = now + 1.0
@@ -402,9 +370,7 @@ def run_scenario(
     per_camera = []
     for camera_id, state in sorted(last.items()):
         health = state["health"]
-        area = state.get("area") or {}
         record = samples.get(camera_id, {"frame_age_ms": [], "processed_stale_ms": []})
-        polls = area_polls[camera_id]
         completed = completion_times.get(camera_id, [])
         per_camera.append(
             {
@@ -443,14 +409,6 @@ def run_scenario(
                 "quality_reid_tasks_dropped": health.get("quality_reid_tasks_dropped"),
                 "entries": state["counts"].get("entry"),
                 "exits": state["counts"].get("exit"),
-                "zone_presence": area.get("presence"),
-                "zone_availability": {
-                    "polls": polls["total"],
-                    "available_share": polls["available"] / polls["total"],
-                    "presence_none_share": polls["presence_none"] / polls["total"],
-                }
-                if polls["total"]
-                else None,
             }
         )
     fps = [camera["analysed_fps"] or 0.0 for camera in per_camera]
@@ -466,8 +424,6 @@ def run_scenario(
         invalid_reasons.append("not every camera was running when the window closed")
     if any((camera["analysed_fps"] or 0) <= 0 for camera in per_camera):
         invalid_reasons.append("a camera analysed no frames in the window")
-    if workload != "doorway" and any(not state.get("area") for state in last.values()):
-        invalid_reasons.append("a camera did not start in Open Space mode")
     if len(start_readers) != cameras or start_readers != end_readers:
         invalid_reasons.append("capture threads changed in the window")
     # A reconnect inside the same capture thread starts a new stream generation.
@@ -507,7 +463,7 @@ def main() -> None:
     parser.add_argument(
         "--workloads",
         nargs="+",
-        choices=["doorway", "open-space", "queue-pressure"],
+        choices=["doorway", "queue-pressure"],
         default=["doorway"],
     )
     parser.add_argument("--warmup", type=float, default=30.0)

@@ -5,7 +5,6 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.analytics.polygon import Point, validate_polygon
 from app.evaluation.count_labels import (
     AnnotationModel,
     BBox,
@@ -15,12 +14,11 @@ from app.evaluation.count_labels import (
     Direction,
     Name,
     Seconds,
-    ZoneId,
 )
 
 
 class Source(AnnotationModel):
-    format: Literal["cadence", "tracking", "open_space", "unique_visitors"]
+    format: Literal["cadence", "tracking", "unique_visitors"]
     path: Annotated[str, Field(min_length=1)]
     run: Count | None = None
     frame_size: tuple[Annotated[int, Field(gt=0)], Annotated[int, Field(gt=0)]] | None = None
@@ -35,23 +33,11 @@ class Source(AnnotationModel):
         return self
 
 
-class AnchorZone(AnnotationModel):
-    zone_id: ZoneId
-    polygon: list[Point]
-
-    @model_validator(mode="after")
-    def valid_polygon(self) -> Self:
-        validate_polygon(self.polygon)
-        return self
-
-
 class ClipSources(AnnotationModel):
     video_sha256: Digest
     crossings: Source | None = None
     frames: Source | None = None
-    presence: Source | None = None
     visitors: Source | None = None
-    anchor_zone: AnchorZone | None = None
 
 
 class Manifest(AnnotationModel):
@@ -67,12 +53,6 @@ class PredEvent(ReplayModel):
     t_seconds: Seconds
     direction: Direction
     track_id: int | None = None
-
-
-class PredPresence(ReplayModel):
-    t_seconds: Seconds
-    zone_id: ZoneId
-    count: Count | None
 
 
 class PredTrack(ReplayModel):
@@ -103,16 +83,10 @@ class CadenceDoorway(ReplayModel):
     exits: Count
 
 
-class CadenceArea(ReplayModel):
-    zone_id: str | None = None
-    presence_samples: list[Count | None]
-
-
 class CadenceRun(ReplayModel):
     sampled_frame_indexes: list[Count]
     sampled_t_seconds: list[Seconds] | None = None
     doorway: CadenceDoorway
-    open_space: CadenceArea
 
 
 class Fingerprints(ReplayModel):
@@ -123,11 +97,6 @@ class Fingerprints(ReplayModel):
 class CadenceReport(ReplayModel):
     input_fingerprints: Fingerprints
     results: list[CadenceRun]
-
-
-class AreaReport(ReplayModel):
-    video_sha256: Digest
-    presence_samples: list[PredPresence] | None = None
 
 
 class VisitorReport(ReplayModel):
@@ -226,7 +195,7 @@ class ReplayInputs:
     def frames(self) -> list[PredFrame]:
         source = self._sources.frames
         if source is None or source.format != "tracking":
-            raise ValueError("Frame labels or anchor comparisons need a tracking JSONL source.")
+            raise ValueError("Frame labels need a tracking JSONL source.")
         result = []
         for frame in self._tracking(source):
             width = frame.frame_width
@@ -250,31 +219,10 @@ class ReplayInputs:
             result.append(frame.model_copy(update={"tracks": tracks}))
         return result
 
-    def presence(self) -> list[PredPresence]:
-        source = self._sources.presence
-        if source is not None and source.format == "cadence":
-            run = self._cadence(source)
-            if not run.open_space.zone_id:
-                raise ValueError("Cadence report lacks the zone ID. Regenerate the replay.")
-            times = self._cadence_times(run)
-            return [
-                PredPresence(t_seconds=t, zone_id=run.open_space.zone_id, count=count)
-                for t, count in zip(times, run.open_space.presence_samples, strict=True)
-            ]
-        if source is not None and source.format == "open_space":
-            report = AreaReport.model_validate_json((self._root / source.path).read_bytes())
-            self._check_video(report.video_sha256)
-            if report.presence_samples is None:
-                raise ValueError(
-                    "Open Space report lacks presence snapshots. Regenerate the replay."
-                )
-            return report.presence_samples
-        raise ValueError("Presence labels need an Open Space or cadence replay source.")
-
     def visitors(self) -> VisitorReport:
         source = self._sources.visitors
         if source is None or source.format != "unique_visitors":
-            raise ValueError("A visitor inventory needs an evaluate_unique_visitors replay source.")
+            raise ValueError("A visitor inventory needs a unique_visitors replay source.")
         report = VisitorReport.model_validate_json((self._root / source.path).read_bytes())
         self._check_video(report.input_fingerprints.video_sha256)
         return report

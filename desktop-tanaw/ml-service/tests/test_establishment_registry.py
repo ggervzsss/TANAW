@@ -7,9 +7,12 @@ from typing import Any
 import numpy as np
 import pytest
 
-from app.identity.establishment_registry import EstablishmentRegistry
+from app.identity.establishment_registry import IDENTITY_NAMESPACE, EstablishmentRegistry
 from app.identity.models import VisitorDecision
+from app.identity.unique_visitor_registry import UniqueVisitorRegistry
+from app.storage.local_database import LocalDatabase
 from app.storage.repositories.establishment_repository import day_bounds
+from app.storage.session_store import SessionStore
 
 NOW = datetime(2026, 11, 10, 2, tzinfo=UTC)
 VECTOR = np.array([1, 0, 0], dtype=np.float32)
@@ -24,8 +27,7 @@ def observe(
         observation_id=key,
         camera_id=camera,
         track_key=key,
-        analysis_mode="entrance_exit" if camera == 1 else "open_space",
-        kind="entry" if camera == 1 else "area_visit",
+        kind="entry",
         qualified=True,
         first_at=at,
         observed_at=at,
@@ -40,7 +42,7 @@ def summary(service: EstablishmentRegistry, date: str = "2026-11-10") -> dict[st
 
 
 @pytest.mark.parametrize("additional,expected", [(0, 100), (15, 115)])
-def test_one_hundred_door_visitors_and_forty_zone_observations(
+def test_one_hundred_door_visitors_and_forty_entries_at_a_second_door(
     tmp_path: Path,
     additional: int,
     expected: int,
@@ -50,22 +52,22 @@ def test_one_hundred_door_visitors_and_forty_zone_observations(
     for index in range(100):
         observe(service, f"door:{index}", embedding=vectors[index])
     for index in range(40 - additional):
-        observe(service, f"area:{index}", 2, embedding=vectors[index], observed_at=LATER)
+        observe(service, f"back:{index}", 2, embedding=vectors[index], observed_at=LATER)
     for index in range(additional):
         observe(
             service, f"additional:{index}", 2, embedding=vectors[100 + index], observed_at=LATER
         )
     result = summary(service)
     assert result["unique_count"] == expected
-    assert result["entries"] == 100
+    assert result["entries"] == 140
     assert result["exits"] == 0
 
 
-def test_shared_identity_survives_restart_and_zone_revision(tmp_path: Path) -> None:
+def test_shared_identity_survives_restart(tmp_path: Path) -> None:
     service = EstablishmentRegistry(str(tmp_path), "park")
     visitor = observe(service, "door")
     restored = EstablishmentRegistry(str(tmp_path), "park")
-    inside = observe(restored, "area", 2, revision_id="revision-2", observed_at=LATER)
+    inside = observe(restored, "back-door", 2, observed_at=LATER)
     assert visitor.visitor_id == inside.visitor_id
     assert summary(restored)["unique_count"] == 1
     with restored.database.connection() as db:
@@ -116,7 +118,7 @@ def test_replaced_physical_track_can_match_when_previous_track_is_no_longer_pres
     assert summary(service)["unique_count"] == 1
 
 
-def test_short_zone_observation_does_not_create_unique_visitor(tmp_path: Path) -> None:
+def test_unqualified_observation_does_not_create_unique_visitor(tmp_path: Path) -> None:
     service = EstablishmentRegistry(str(tmp_path), "park")
     decision = observe(service, "short", 2, qualified=False)
     assert decision.visitor_id is None
@@ -132,7 +134,7 @@ def test_unidentified_visit_is_explicitly_unresolved(tmp_path: Path) -> None:
     assert result["confirmed_unique_count"] == 0
     assert result["unresolved_observations"] == 1
     assert result["reconciliation_state"] == "partial"
-    assert result["movement_state"] == "unavailable"
+    assert result["movement_state"] == "available"
 
 
 def test_late_appearance_enriches_original_crossing_without_creating_another_arrival(
@@ -310,7 +312,6 @@ def door(
         service,
         key,
         camera,
-        analysis_mode="entrance_exit",
         kind=kind,
         embedding=None,
         observed_at=at,
@@ -333,10 +334,10 @@ def test_doors_share_one_establishment_balance(tmp_path: Path) -> None:
     assert (breakdown[2]["entries"], breakdown[2]["exits"]) == (0, 45)
 
 
-def test_counting_needs_no_camera_setup_beyond_the_mode(tmp_path: Path) -> None:
+def test_counting_needs_no_camera_setup_beyond_the_tripwire(tmp_path: Path) -> None:
     service = EstablishmentRegistry(str(tmp_path), "park")
     observe(service, "door")
-    observe(service, "zone", 2, embedding=np.array([0, 1, 0]), observed_at=LATER)
+    observe(service, "back-door", 2, embedding=np.array([0, 1, 0]), observed_at=LATER)
     result = summary(service)
     assert result["reconciliation_state"] == "estimated"
     assert result["unique_count"] == 2
@@ -360,9 +361,7 @@ def test_balance_starts_from_zero_each_business_day(tmp_path: Path) -> None:
 def test_visitor_entering_at_one_door_and_leaving_by_another_is_one_visitor(tmp_path: Path) -> None:
     service = EstablishmentRegistry(str(tmp_path), "park")
     entered = observe(service, "front-entry", 1)
-    left = observe(
-        service, "back-exit", 2, analysis_mode="entrance_exit", kind="exit", observed_at=LATER
-    )
+    left = observe(service, "back-exit", 2, kind="exit", observed_at=LATER)
     assert entered.visitor_id == left.visitor_id
     result = summary(service)
     assert result["unique_count"] == 1
@@ -373,7 +372,7 @@ def test_person_in_view_on_another_camera_is_someone_else(tmp_path: Path) -> Non
     service = EstablishmentRegistry(str(tmp_path), "park")
     service.update_present_tracks(1, {"front"}, NOW)
     first = observe(service, "front", 1)
-    second = observe(service, "back", 2, analysis_mode="entrance_exit", kind="entry")
+    second = observe(service, "back", 2)
     assert first.visitor_id != second.visitor_id
 
 
@@ -393,3 +392,76 @@ def test_correction_sets_the_shared_balance(tmp_path: Path) -> None:
     assert result["confirmed_unique_count"] == 0
     assert result["unique_count"] == result["degraded_unique_count"] == 1
     assert result["occupancy_corrections"][0]["reason"] == "Ten people physically verified"
+
+
+def gallery(store: SessionStore, dimension: int = 3) -> UniqueVisitorRegistry:
+    """The establishment-wide gallery, scoped as ``EstablishmentRegistry`` scopes it."""
+    return UniqueVisitorRegistry(
+        store, identity_namespace=f"{IDENTITY_NAMESPACE}{dimension}", record_sightings=False
+    )
+
+
+def resolve_entry(
+    registry: UniqueVisitorRegistry, track: int, at: datetime, embedding: np.ndarray = VECTOR
+) -> VisitorDecision:
+    return registry.resolve_entry(
+        track_id=track,
+        camera_id=1,
+        embedding=embedding,
+        detection_confidence=0.9,
+        bbox=(10, 10, 80, 180),
+        now=at,
+    )
+
+
+def test_establishment_gallery_is_persistent_and_separate_from_the_camera_gallery(
+    tmp_path: Path,
+) -> None:
+    store = SessionStore(str(tmp_path))
+    camera = UniqueVisitorRegistry(store)
+    establishment = gallery(store)
+    camera_visitor = resolve_entry(camera, 1, NOW)
+    first = resolve_entry(establishment, 1, NOW)
+    repeat = resolve_entry(establishment, 2, LATER)
+    assert first.visitor_id != camera_visitor.visitor_id
+    assert first.visitor_id == repeat.visitor_id
+    assert establishment.confirmed_visitor_count(1, NOW) == 1
+    assert camera.confirmed_visitor_count(1, NOW) == 1
+    restored = gallery(store)
+    assert restored.confirmed_visitor_count(1, NOW) == 1
+    # Another descriptor space is another gallery, and each day starts empty.
+    assert gallery(store, 4).confirmed_visitor_count(1, NOW) == 0
+    assert restored.confirmed_visitor_count(2, NOW) == 0
+    assert restored.confirmed_visitor_count(1, NOW + timedelta(days=1)) == 0
+    assert store.metrics_summary()["unique_count"] == 0
+
+
+def test_uncertain_identity_is_excluded_from_the_establishment_estimate(tmp_path: Path) -> None:
+    registry = gallery(SessionStore(str(tmp_path)))
+    resolve_entry(registry, 1, NOW)
+    ambiguous = resolve_entry(
+        registry, 2, NOW, np.array([0.65, np.sqrt(1 - 0.65**2), 0], dtype=np.float32)
+    )
+    assert ambiguous.identity_confidence == "low"
+    assert registry.confirmed_visitor_count(1, NOW) == 1
+    assert registry.status()["reid_provisional_gallery_size"] == 1
+    with LocalDatabase(str(tmp_path), None).connection() as db:
+        assert db.execute("select count(*) from visitor_sightings").fetchone()[0] == 0
+
+
+def test_people_observed_together_cannot_share_one_visitor_identity(tmp_path: Path) -> None:
+    registry = gallery(SessionStore(str(tmp_path)))
+    first = resolve_entry(registry, 1, NOW)
+    assert first.visitor_id is not None
+    # Even identical appearance descriptors cannot merge two co-present physical tracks.
+    second = registry.resolve_entry(
+        track_id=2,
+        camera_id=1,
+        embedding=VECTOR,
+        detection_confidence=0.9,
+        bbox=(90, 10, 160, 180),
+        now=NOW,
+        excluded_visitor_ids=frozenset({first.visitor_id}),
+    )
+    assert second.visitor_id != first.visitor_id
+    assert registry.confirmed_visitor_count(1, NOW) == 2

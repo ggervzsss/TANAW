@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FakeMlSidecar } from "./support/fake-ml-sidecar";
+import { FIXED_DISPLAY_SWITCHES } from "./support/display";
 
 test("Camera Setup works in Electron and draft connection tests never overwrite saved credentials", async ({ playwright }, info) => {
   test.setTimeout(120_000);
@@ -18,17 +19,6 @@ test("Camera Setup works in Electron and draft connection tests never overwrite 
       cameraBrand: "tapo",
       cameraHost: "192.168.1.11",
       rtsp: "rtsp://192.168.1.11/stream2",
-      analysisMode: "open_space",
-      openSpace: {
-        zone_id: "main",
-        zone_name: "Park area",
-        polygon: [
-          { x: 0.1, y: 0.1 },
-          { x: 0.9, y: 0.1 },
-          { x: 0.9, y: 0.9 },
-          { x: 0.1, y: 0.9 },
-        ],
-      },
       confidence: 0.35,
       trackingConfidence: 0.15,
       processingProfile: "auto",
@@ -68,11 +58,10 @@ test("Camera Setup works in Electron and draft connection tests never overwrite 
           cameras: [
             {
               camera_id: 1,
-              counts: { running: false, status: "stopped", entry: null, exit: null, occupancy: null, error: null },
+              counts: { running: false, status: "stopped", entry: 0, exit: 0, occupancy: 0, error: null },
               detections: { frame_width: 0, frame_height: 0, tracks: [] },
               health: { status: "ok", running: false, model_ready: true },
               session: {},
-              area: { available: false, presence: null, active_visits: [] },
             },
           ],
         },
@@ -86,7 +75,7 @@ test("Camera Setup works in Electron and draft connection tests never overwrite 
     Object.assign(env, { APPDATA: directory, LOCALAPPDATA: directory, TANAW_ML_SERVICE_PORT: String(sidecar.port) });
     // Camera passwords need the operating-system keyring, which Playwright disables by default.
     const passwordStore = fileURLToPath(new URL("./support/system-password-store.cjs", import.meta.url));
-    application = await playwright._electron.launch({ args: ["-r", passwordStore, ".", `--user-data-dir=${path.join(directory, "profile")}`], env });
+    application = await playwright._electron.launch({ args: ["-r", passwordStore, ".", `--user-data-dir=${path.join(directory, "profile")}`, ...FIXED_DISPLAY_SWITCHES], env });
     const context = application.context();
     const user = { id: "camera-ui-electron", email: "camera@example.test", role: "enterprise", name: "Camera Operator", enterpriseId: "enterprise-1", enterpriseName: "Camera Workspace" };
     await context.route("http://localhost:8000/**", (route) => {

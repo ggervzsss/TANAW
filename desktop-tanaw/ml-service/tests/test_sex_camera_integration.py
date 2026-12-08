@@ -1,4 +1,4 @@
-"""Doorway crossings and Open Space visits contribute evidence to the daily totals."""
+"""Doorway crossings contribute male and female evidence to the daily totals."""
 
 import json
 from dataclasses import replace
@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import numpy as np
 import pytest
-from support.cameras import doorway_crossing, open_space_configuration
+from support.cameras import doorway_crossing
 
 from app.attributes import SexEstimator, write_sex_head
 from app.attributes.sex_estimator import SexEvidence
@@ -116,45 +116,6 @@ def test_doorway_entry_is_counted_as_female_from_its_evidence(tmp_path: Path) ->
         door.close()
 
 
-def test_open_space_visit_contributes_evidence_to_the_daily_counts(tmp_path: Path) -> None:
-    service = EstablishmentRegistry(str(tmp_path), "park")
-    manager = CameraProcessingManager(str(tmp_path), camera_id=1)
-    try:
-        manager.bind_enterprise("park", restore_session=False)
-        manager.use_establishment_registry(service)
-        manager._config = open_space_configuration()
-        manager._area_run_id = "area-run"
-        manager._sex_estimator = estimator(tmp_path, manager, fast=-1, quality=-1)
-        manager._appearance_buffer.record_sample(1, VECTOR, 0.9, 1)
-        first = (datetime.now(UTC) - timedelta(days=1)).replace(hour=1, minute=0, second=0)
-        last = first + timedelta(seconds=5)
-        date = business_date_for(first)
-        manager._save_establishment_visits(
-            [
-                {
-                    "visit_id": "area-visit",
-                    "track_generation": 1,
-                    "qualified": True,
-                    "first_inside_at": first.isoformat(),
-                    "last_observed_at": last.isoformat(),
-                    "ended_at": last.isoformat(),
-                    "arrival_observed": True,
-                    "departure_observed": True,
-                    "inside_days": {date: (first, last)},
-                }
-            ]
-        )
-        begin, end = (datetime.fromisoformat(value) for value in day_bounds(date))
-        result = service.repository.summary(begin, end)
-        assert (result["unique_count"], result["female_count"], result["male_count"]) == (1, 0, 1)
-        assert result["entries"] == 0
-        [day] = result["days"]
-        assert day["sex_estimation_state"] == "estimated"
-        assert day["sex_evidence_share"] == 1.0
-    finally:
-        manager.close()
-
-
 def _day(service: EstablishmentRegistry, at: datetime) -> dict[str, Any]:
     begin, end = (datetime.fromisoformat(value) for value in day_bounds(business_date_for(at)))
     days: list[dict[str, Any]] = service.repository.summary(begin, end)["days"]
@@ -183,9 +144,8 @@ def test_observation_refresh_preserves_evidence_until_a_usable_replacement(
         service.observe(
             observation_id="visit",
             camera_id=1,
-            track_key="area:1",
-            analysis_mode="open_space",
-            kind="area_visit",
+            track_key="door:1",
+            kind="entry",
             qualified=True,
             first_at=at,
             observed_at=observed,
@@ -320,7 +280,6 @@ def test_manila_midnight_and_expiry_keep_only_daily_totals(tmp_path: Path) -> No
             observation_id="entry",
             camera_id=1,
             track_key="door-run:physical:1",
-            analysis_mode="entrance_exit",
             kind="entry",
             qualified=True,
             first_at=before,

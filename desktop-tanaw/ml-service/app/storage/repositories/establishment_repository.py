@@ -1,8 +1,8 @@
 """Anonymous camera observations and retained establishment daily summaries.
 
 Counting is deliberately simple. Every Entry / Exit camera feeds one shared
-establishment balance, Open Space cameras add the people inside their zones, and
-a recognized visitor counts once per business day across all cameras.
+establishment balance, and a recognized visitor counts once per business day across
+all cameras.
 """
 
 import hashlib
@@ -25,7 +25,6 @@ from app.analytics.restored_day import (
     DOORWAY_CORRECTION_ROWID_KEY,
     RESTORED_BASELINE_KEY,
     merge_restored_day,
-    open_space_unique_count,
 )
 from app.analytics.visitor_sex import daily_sex_counts
 from app.attributes.sex_estimator import SEX_VIEWS_KEY
@@ -96,9 +95,7 @@ class EstablishmentRepository:
             tuple[tuple[str, int], datetime | None, datetime | None, int] | None
         ) = None
         self._checkpoint_clock: tuple[datetime, float] | None = None
-        self._camera_figures: (
-            tuple[str, int, int, float, dict[tuple[int, str], dict[str, int]]] | None
-        ) = None
+        self._camera_figures: tuple[str, int, int, float, dict[int, dict[str, int]]] | None = None
 
     def mark_day_changed(
         self, business_date: str, now: datetime, *, observations: bool = True
@@ -189,7 +186,7 @@ class EstablishmentRepository:
 
     def camera_visitor_estimate(self, camera_id: int, business_date: str) -> dict[str, int]:
         """A doorway camera's visitors that day, counted as the establishment report counts them."""
-        figures = self.camera_day_figures(camera_id, business_date, "entrance_exit")
+        figures = self.camera_day_figures(camera_id, business_date)
         return {
             key: int(figures[key])
             for key in (
@@ -200,28 +197,24 @@ class EstablishmentRepository:
             )
         }
 
-    def camera_day_figures(
-        self, camera_id: int, business_date: str, analysis_mode: str = "entrance_exit"
-    ) -> dict[str, int]:
+    def camera_day_figures(self, camera_id: int, business_date: str) -> dict[str, int]:
         """One camera's figures for a business day, on the same rules as the daily report.
 
-        Only the camera's observations in ``analysis_mode`` count, so a camera switched from
-        doorway to zone today keeps the two measurements apart. Entries and exits are its
-        doorway movements on that Asia/Manila day, plus the camera's share of a day restored
-        from a backup. Visitors use the report's visitor units: a confirmed visitor (confirmed
+        Entries and exits are its doorway movements on that Asia/Manila day, plus the camera's
+        share of a day restored from a backup. Visitors use the report's visitor units: a confirmed visitor (confirmed
         anywhere that day) or, for an observation never identified, its physical track counted
         once. Uncertain identities waiting for a decision are left out, and exits never add
         visitors. Camera figures are not additive: one visitor seen by two cameras is on both.
         """
-        figures = self._camera_day_figures(business_date).get((camera_id, analysis_mode))
+        figures = self._camera_day_figures(business_date).get(camera_id)
         return dict(figures) if figures is not None else dict(_EMPTY_CAMERA_FIGURES)
 
     def camera_day_movements(self, camera_id: int, business_date: str) -> tuple[int, int] | None:
         """A doorway camera's entries and exits that day, or None without any evidence yet."""
-        figures = self._camera_day_figures(business_date).get((camera_id, "entrance_exit"))
+        figures = self._camera_day_figures(business_date).get(camera_id)
         return None if figures is None else (figures["entries"], figures["exits"])
 
-    def _camera_day_figures(self, business_date: str) -> dict[tuple[int, str], dict[str, int]]:
+    def _camera_day_figures(self, business_date: str) -> dict[int, dict[str, int]]:
         """Every camera's figures for a day, from one scan, reused while nothing changed.
 
         Live views poll several times a second, and the 1 Hz occupancy checkpoint changes the
@@ -248,9 +241,8 @@ class EstablishmentRepository:
             # A doorway entry is saved the moment it is crossed, before its visitor is known;
             # the ledger marks it pending until identification settles it (within seconds).
             rows = db.execute(
-                "select o.camera_id,o.analysis_mode,o.kind,o.arrival_observed,"
-                "o.departure_observed,o.first_at,coalesce(o.ended_at,o.last_at),o.visitor_id,"
-                "o.track_key,o.identity_confidence,"
+                "select o.camera_id,o.kind,o.first_at,coalesce(o.ended_at,o.last_at),"
+                "o.visitor_id,o.track_key,o.identity_confidence,"
                 "coalesce(e.reid_decision='pending' and e.submitted_report_id is null,0) "
                 "from establishment_observations o "
                 "left join count_events e on e.event_id=o.observation_id "
@@ -262,23 +254,11 @@ class EstablishmentRepository:
                 "where business_date=? and finalized=0",
                 (business_date,),
             ).fetchone()
-        day_confirmed = {row[7] for row in rows if row[7] is not None and row[9] == "high"}
-        tallies: dict[tuple[int, str], dict[str, Any]] = {}
-        for (
-            camera,
-            mode,
-            kind,
-            arrived,
-            departed,
-            first_at,
-            left_at,
-            visitor,
-            track,
-            _,
-            waiting,
-        ) in rows:
+        day_confirmed = {row[4] for row in rows if row[4] is not None and row[6] == "high"}
+        tallies: dict[int, dict[str, Any]] = {}
+        for camera, kind, first_at, left_at, visitor, track, _, waiting in rows:
             tally = tallies.setdefault(
-                (int(camera), str(mode)),
+                int(camera),
                 {
                     "entries": 0,
                     "exits": 0,
@@ -288,14 +268,13 @@ class EstablishmentRepository:
                     "identifiable": 0,
                 },
             )
-            if mode == "entrance_exit":
-                # Timestamps are stored as UTC ISO strings, so day bounds compare as text.
-                if (kind == "entry" or arrived) and begin <= first_at < end:
-                    tally["entries"] += 1
-                if (kind == "exit" or departed) and begin <= left_at < end:
-                    tally["exits"] += 1
+            # Timestamps are stored as UTC ISO strings, so day bounds compare as text.
             if kind == "exit":
+                if begin <= left_at < end:
+                    tally["exits"] += 1
                 continue
+            if begin <= first_at < end:
+                tally["entries"] += 1
             tally["identifiable"] += 1
             if visitor is None and waiting:
                 # Not yet identified, rather than never: counting its track now would show one
@@ -307,7 +286,7 @@ class EstablishmentRepository:
                 tally["confirmed"].add(visitor)
             else:
                 tally["pending"] += 1
-        figures: dict[tuple[int, str], dict[str, int]] = {}
+        figures: dict[int, dict[str, int]] = {}
         for key, tally in tallies.items():
             confirmed, degraded = len(tally["confirmed"]), len(tally["degraded"])
             figures[key] = {
@@ -324,14 +303,9 @@ class EstablishmentRepository:
             camera = source.get("camera_id")
             if not isinstance(camera, int):
                 continue
-            modes = source.get("analysis_modes", ["entrance_exit"])
-            if "entrance_exit" in modes:
-                target = figures.setdefault((camera, "entrance_exit"), dict(_EMPTY_CAMERA_FIGURES))
-                target["entries"] += int(source.get("entries") or 0)
-                target["exits"] += int(source.get("exits") or 0)
-            if "open_space" in modes:
-                target = figures.setdefault((camera, "open_space"), dict(_EMPTY_CAMERA_FIGURES))
-                target["estimated_unique_count"] += open_space_unique_count(source)
+            target = figures.setdefault(camera, dict(_EMPTY_CAMERA_FIGURES))
+            target["entries"] += int(source.get("entries") or 0)
+            target["exits"] += int(source.get("exits") or 0)
         # Published with the observation version read before the scan: a change committed
         # meanwhile makes this result stale at once.
         self._camera_figures = (business_date, observations, version, monotonic(), figures)
@@ -339,21 +313,6 @@ class EstablishmentRepository:
 
     def invalidate_camera_figures(self) -> None:
         self.database.mark_observations_changed()
-
-    def area_day_writable(self, business_date: str, now: datetime) -> bool:
-        if (
-            business_date
-            < (now.astimezone(TIMEZONE).date() - timedelta(days=RETENTION_DAYS)).isoformat()
-        ):
-            return False
-        with self.database.connection() as db:
-            return (
-                db.execute(
-                    "select 1 from establishment_daily_summaries where business_date=? and finalized=1",
-                    (business_date,),
-                ).fetchone()
-                is None
-            )
 
     def save_observation(self, record: dict[str, Any]) -> bool:
         with self.database.connection() as db:
@@ -383,10 +342,10 @@ class EstablishmentRepository:
                 }
             db.execute(
                 """insert into establishment_observations values (
-                    :observation_id,:business_date,:camera_id,:analysis_mode,:kind,:track_key,
-                    :revision_id,:model_name,:visitor_id,:identity_confidence,:reid_decision,
-                    :reid_score,:qualified,:first_at,:last_at,:ended_at,:arrival_observed,
-                    :departure_observed,:payload_json,:sex_logit_sum,:sex_weight,:sex_model)
+                    :observation_id,:business_date,:camera_id,:kind,:track_key,
+                    :model_name,:visitor_id,:identity_confidence,:reid_decision,
+                    :reid_score,:qualified,:first_at,:last_at,:ended_at,
+                    :payload_json,:sex_logit_sum,:sex_weight,:sex_model)
                 on conflict(observation_id,business_date) do update set
                     visitor_id=coalesce(excluded.visitor_id,establishment_observations.visitor_id),
                     identity_confidence=case when excluded.visitor_id is null
@@ -398,8 +357,6 @@ class EstablishmentRepository:
                     qualified=max(establishment_observations.qualified,excluded.qualified),
                     last_at=max(establishment_observations.last_at,excluded.last_at),
                     ended_at=coalesce(excluded.ended_at,establishment_observations.ended_at),
-                    departure_observed=max(establishment_observations.departure_observed,
-                        excluded.departure_observed),
                     payload_json=case when excluded.sex_model is null
                         and json_type(establishment_observations.payload_json,:sex_views_path)='array'
                         then json_set(excluded.payload_json,:sex_views_path,
@@ -424,14 +381,7 @@ class EstablishmentRepository:
                 existing is None
                 or any(
                     existing[key] != record[key]
-                    for key in (
-                        "visitor_id",
-                        "identity_confidence",
-                        "qualified",
-                        "ended_at",
-                        "arrival_observed",
-                        "departure_observed",
-                    )
+                    for key in ("visitor_id", "identity_confidence", "qualified", "ended_at")
                     if record[key] is not None
                 )
                 or (
@@ -517,12 +467,6 @@ class EstablishmentRepository:
             )
         ]
         return rows, corrections
-
-    def camera_unique_count(self, camera_id: int, business_date: str) -> int:
-        """Estimated visitors on one camera that day, as Reports counts them."""
-        return self.camera_day_figures(camera_id, business_date, "open_space")[
-            "estimated_unique_count"
-        ]
 
     def today_balance(self, now: datetime | None = None) -> int:
         """The shared Entry / Exit balance since the start of today's business day."""
@@ -670,26 +614,22 @@ class EstablishmentRepository:
                 int(row["camera_id"]): row["name"]
                 for row in db.execute("select camera_id,name from camera_profiles")
             }
-            source_modes: dict[int, set[str]] = {}
-            for row in rows:
-                source_modes.setdefault(row["camera_id"], set()).add(row["analysis_mode"])
+            source_cameras = {row["camera_id"] for row in rows}
             for item in live_evidence:
                 for source in item.get("measurement_sources", []):
-                    source_modes.setdefault(source["camera_id"], set()).add(source["analysis_mode"])
+                    source_cameras.add(source["camera_id"])
                     names.setdefault(source["camera_id"], source.get("camera_name"))
             source_breakdown = []
-            for camera_id in sorted(source_modes):
+            for camera_id in sorted(source_cameras):
                 source_rows = [row for row in rows if row["camera_id"] == camera_id]
-                doorway = "entrance_exit" in source_modes[camera_id]
                 source_movement = daily_movements(source_rows, business_date)
                 source_breakdown.append(
                     {
                         "camera_id": camera_id,
                         "camera_name": names.get(camera_id) or f"Camera {camera_id}",
-                        "analysis_modes": sorted(source_modes[camera_id]),
                         "observation_state": "observed",
-                        "entries": source_movement["entries"] if doorway else None,
-                        "exits": source_movement["exits"] if doorway else None,
+                        "entries": source_movement["entries"],
+                        "exits": source_movement["exits"],
                         "unique_count": len(
                             {
                                 row["visitor_id"]
@@ -699,28 +639,6 @@ class EstablishmentRepository:
                             }
                         ),
                         "qualified_observations": len(source_rows),
-                        **(
-                            {
-                                "open_space_unique_count": len(
-                                    {
-                                        units[row["observation_id"]]
-                                        for row in source_rows
-                                        if row["analysis_mode"] == "open_space"
-                                        and row["kind"] != "exit"
-                                        and units[row["observation_id"]] is not None
-                                    }
-                                )
-                            }
-                            if "open_space" in source_modes[camera_id]
-                            else {}
-                        ),
-                        "configuration_revisions": sorted(
-                            {
-                                row["revision_id"]
-                                for row in source_rows
-                                if row["revision_id"] is not None
-                            }
-                        ),
                         "embedding_spaces": sorted(
                             {
                                 row["model_name"]
@@ -778,7 +696,7 @@ class EstablishmentRepository:
                 "policy_version": POLICY_VERSION,
                 "first_event_at": min((row["first_at"] for row in rows), default=None),
                 "last_event_at": max((row["last_at"] for row in rows), default=None),
-                "sources": sorted(source_modes),
+                "sources": sorted(source_cameras),
                 "source_breakdown": source_breakdown,
             }
             restored = db.execute(
@@ -838,8 +756,6 @@ class EstablishmentRepository:
                 day.pop(DOORWAY_CHECKPOINT_KEY, None)
                 day.pop(DOORWAY_CORRECTION_ROWID_KEY, None)
                 day.pop(RESTORED_BASELINE_KEY, None)
-                for source in day.get("source_breakdown", []):
-                    source.pop("open_space_unique_count", None)
                 days.append({**day, "finalized": bool(row["finalized"])})
         result: dict[str, Any] = {
             key: sum(day[key] for day in days)
@@ -917,9 +833,6 @@ class EstablishmentRepository:
                     sources[camera_id] = json.loads(json.dumps(source))
                     continue
                 target = sources[camera_id]
-                target["analysis_modes"] = sorted(
-                    set(target["analysis_modes"]) | set(source["analysis_modes"])
-                )
                 for key in ("entries", "exits"):
                     target[key] = (
                         None
@@ -928,8 +841,10 @@ class EstablishmentRepository:
                     )
                 target["unique_count"] += source["unique_count"]
                 target["qualified_observations"] += source["qualified_observations"]
-                for key in ("configuration_revisions", "embedding_spaces"):
-                    target[key] = sorted(set(target.get(key, [])) | set(source.get(key, [])))
+                target["embedding_spaces"] = sorted(
+                    set(target.get("embedding_spaces", []))
+                    | set(source.get("embedding_spaces", []))
+                )
                 for key in ("identity_confidence", "matching_decisions"):
                     target[key] = dict(Counter(target.get(key, {})) + Counter(source.get(key, {})))
         result["source_breakdown"] = [sources[key] for key in sorted(sources)]
@@ -958,7 +873,7 @@ class EstablishmentRepository:
             rows = [
                 dict(row)
                 for row in db.execute(
-                    "select analysis_mode,kind,arrival_observed,first_at "
+                    "select kind,first_at "
                     "from establishment_observations "
                     "where business_date>=? and business_date<? and qualified=1",
                     (start_day.isoformat(), end_day.isoformat()),
@@ -978,10 +893,7 @@ class EstablishmentRepository:
         days_retained = sum(
             start_day + timedelta(days=offset) >= retained_from for offset in range(days_requested)
         )
-        observed = any(
-            hour["entries"] or hour["area_visits"] or hour["peak_occupancy"] is not None
-            for hour in hours
-        )
+        observed = any(hour["entries"] or hour["peak_occupancy"] is not None for hour in hours)
         return {
             "enterprise_id": self.database.enterprise_id,
             "from_at": begin,
@@ -1078,16 +990,7 @@ class EstablishmentRepository:
                     self.database.after_commit(lambda: setattr(self, "_checkpoint_clock", None))
                 return
             sources = json.dumps(snapshot, sort_keys=True)
-
-            def signature(value: str) -> dict[str, Any]:
-                parsed: dict[str, Any] = json.loads(value)
-                for item in parsed.get("measurement_sources", []):
-                    item.pop("observed_at", None)
-                return parsed
-
-            same = previous is not None and signature(previous["sources_json"]) == signature(
-                sources
-            )
+            same = previous is not None and previous["sources_json"] == sources
             continuous = (
                 previous is not None
                 and self._checkpoint_clock is not None

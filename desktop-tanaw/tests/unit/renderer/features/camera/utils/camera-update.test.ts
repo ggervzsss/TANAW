@@ -12,11 +12,6 @@ import {
 } from "../../../../../../src/features/camera/utils/camera-update";
 
 describe("camera update classification", () => {
-  it("restarts counting when the camera mode changes without invalidating camera credentials", () => {
-    const next: Camera = { ...camera, analysisMode: "open_space", openSpace: null };
-    expect(hasCameraConnectionChange(camera, next)).toBe(false);
-    expect(getCameraSaveRuntimeAction(camera, next, { isRunning: true })).toBe("restart");
-  });
   it("restarts a running camera when its brand or chosen stream changes", () => {
     expect(getCameraSaveRuntimeAction(camera, { ...camera, cameraBrand: "tenda" }, { isRunning: true })).toBe("restart");
     expect(getCameraSaveRuntimeAction(camera, { ...camera, rtsp: "rtsp://192.168.1.20/stream1" }, { isRunning: true })).toBe("restart");

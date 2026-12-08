@@ -23,7 +23,7 @@ const HOUR_MS = 3_600_000;
 function hourly(entries: Record<number, number>, state: EstablishmentHourly["state"] = "available") {
   return {
     state,
-    hours: Array.from({ length: 24 }, (_, hour) => ({ hour, entries: entries[hour] ?? 0, area_visits: 0, peak_occupancy: null, covered_ms: hour in entries ? HOUR_MS : 0 })),
+    hours: Array.from({ length: 24 }, (_, hour) => ({ hour, entries: entries[hour] ?? 0, peak_occupancy: null, covered_ms: hour in entries ? HOUR_MS : 0 })),
   } as EstablishmentHourly;
 }
 

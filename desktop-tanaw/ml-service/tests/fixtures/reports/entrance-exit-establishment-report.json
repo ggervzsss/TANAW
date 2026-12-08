@@ -60,12 +60,8 @@
           "source_breakdown": [
             {
               "additive": false,
-              "analysis_modes": [
-                "entrance_exit"
-              ],
               "camera_id": 1,
               "camera_name": "Camera 1",
-              "configuration_revisions": [],
               "embedding_spaces": [
                 "person_reid_onnx:3"
               ],
@@ -109,12 +105,8 @@
       "source_breakdown": [
         {
           "additive": false,
-          "analysis_modes": [
-            "entrance_exit"
-          ],
           "camera_id": 1,
           "camera_name": "Camera 1",
-          "configuration_revisions": [],
           "embedding_spaces": [
             "person_reid_onnx:3"
           ],
@@ -132,7 +124,7 @@
         }
       ],
       "occupancy_corrections": [],
-      "snapshot_version": "088c8fd8b022abee22b36e54876dd24973ba803cbc2cf8977e76e825f51a43b7",
+      "snapshot_version": "8425169d1cdf90562604073b942c0dfcb56736ad17e42c41764dc6310e140c79",
       "male_count": 1,
       "female_count": 1,
       "sex_estimation_state": "estimated"
@@ -185,12 +177,8 @@
         "source_breakdown": [
           {
             "additive": false,
-            "analysis_modes": [
-              "entrance_exit"
-            ],
             "camera_id": 1,
             "camera_name": "Camera 1",
-            "configuration_revisions": [],
             "embedding_spaces": [
               "person_reid_onnx:3"
             ],
@@ -234,12 +222,8 @@
     "source_breakdown": [
       {
         "additive": false,
-        "analysis_modes": [
-          "entrance_exit"
-        ],
         "camera_id": 1,
         "camera_name": "Camera 1",
-        "configuration_revisions": [],
         "embedding_spaces": [
           "person_reid_onnx:3"
         ],
@@ -257,7 +241,7 @@
       }
     ],
     "occupancy_corrections": [],
-    "snapshot_version": "088c8fd8b022abee22b36e54876dd24973ba803cbc2cf8977e76e825f51a43b7",
+    "snapshot_version": "8425169d1cdf90562604073b942c0dfcb56736ad17e42c41764dc6310e140c79",
     "male_count": 1,
     "female_count": 1,
     "sex_estimation_state": "estimated"

@@ -3,11 +3,10 @@
 ``python -m app.tools.mock_data seed --bundle <path> [--app-data-dir <dir>]``
 
 The bundle is written by the backend's ``mock-data on`` command (format
-``tanaw-desktop-ledger/1``). It describes the enterprise's cameras, every counted visit of the
+``tanaw-desktop-ledger/2``). It describes the enterprise's cameras, every counted visit of the
 retained days, the expected daily figures, the report drafts, and the months already delivered
 to the LGU. This tool builds a fresh database in a staging folder, stores the visits as the
-camera pipeline stores them (doorway observations, open-space area visits and occupancy
-intervals), rebuilds every day
+camera pipeline stores them (doorway observations and occupancy intervals), rebuilds every day
 with the desktop's own rules, and checks each rebuilt day against the bundle's expected figures.
 Only then does it swap the staging folder in for the enterprise's local folder. It replaces
 only a folder it created itself (marked by ``GENERATED_MARKER``), so an enterprise folder with
@@ -47,7 +46,7 @@ from app.storage.repositories.establishment_repository import (
 from app.storage.repositories.report_draft_repository import ReportDraftRepository
 from app.tools.local_data_cli import default_app_data_dir, safe_scope
 
-BUNDLE_FORMAT = "tanaw-desktop-ledger/1"
+BUNDLE_FORMAT = "tanaw-desktop-ledger/2"
 # Written into every folder this tool creates; a folder without it is never replaced.
 GENERATED_MARKER = "generated-ledger.json"
 STAGING_DIRECTORY = ".generated-ledger-staging"
@@ -68,12 +67,6 @@ COUNTING_CONFIDENCE = 0.35
 TRACKING_CONFIDENCE = 0.15
 DEFAULT_TRIPWIRE = 50
 CAMERA_BRANDS = {"tapo", "tenda", "dahua", "custom"}
-OPEN_SPACE_POLYGON = (
-    {"x": 0.08, "y": 0.18},
-    {"x": 0.92, "y": 0.18},
-    {"x": 0.92, "y": 0.94},
-    {"x": 0.08, "y": 0.94},
-)
 
 EXPECTED_KEYS = {
     "entries": "entries",
@@ -89,10 +82,8 @@ _OBSERVATION_COLUMNS = (
     "observation_id",
     "business_date",
     "camera_id",
-    "analysis_mode",
     "kind",
     "track_key",
-    "revision_id",
     "model_name",
     "visitor_id",
     "identity_confidence",
@@ -102,8 +93,6 @@ _OBSERVATION_COLUMNS = (
     "first_at",
     "last_at",
     "ended_at",
-    "arrival_observed",
-    "departure_observed",
     "payload_json",
     "sex_logit_sum",
     "sex_weight",
@@ -129,7 +118,6 @@ class BundleCamera:
     id: int
     name: str
     zone: str
-    mode: str
     brand: str
     host: str
     stream: str
@@ -146,15 +134,6 @@ class BundleVisit:
 
 
 @dataclass(frozen=True)
-class BundleSighting:
-    """An open-space camera seeing a visitor the doors already counted."""
-
-    visitor: str
-    camera: int
-    seen_at: datetime
-
-
-@dataclass(frozen=True)
 class BundleDay:
     business_date: str
     finalized: bool
@@ -162,7 +141,6 @@ class BundleDay:
     cover_to: datetime
     visits: tuple[BundleVisit, ...]
     expected: dict[str, int]
-    sightings: tuple[BundleSighting, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -288,9 +266,8 @@ def parse_bundle(raw: Mapping[str, Any]) -> DesktopBundle:
     camera_ids = [camera.id for camera in cameras]
     if not cameras or len(camera_ids) != len(set(camera_ids)):
         raise MockDataError("bundle cameras must be present with unique ids")
-    doorways = {camera.id for camera in cameras if camera.mode == "entrance_exit"}
-    areas = {camera.id for camera in cameras if camera.mode == "open_space"}
-    days = tuple(_day(item, doorways, areas, now) for item in _list(raw, "days", "bundle"))
+    doorways = set(camera_ids)
+    days = tuple(_day(item, doorways, now) for item in _list(raw, "days", "bundle"))
     dates = [day.business_date for day in days]
     if len(dates) != len(set(dates)):
         raise MockDataError("bundle days must not repeat a date")
@@ -317,7 +294,6 @@ def parse_bundle(raw: Mapping[str, Any]) -> DesktopBundle:
 
 def camera_profile(camera: BundleCamera) -> dict[str, Any]:
     """The renderer's Camera object for a stopped, credential-free camera."""
-    open_space = camera.mode == "open_space"
     profile: dict[str, Any] = {
         "id": camera.id,
         "name": camera.name,
@@ -337,16 +313,6 @@ def camera_profile(camera: BundleCamera) -> dict[str, Any]:
             "roi": {"top": 0, "left": 0, "width": 100, "height": 100},
             "reverse": False,
         },
-        "analysisMode": camera.mode,
-        "openSpace": (
-            {
-                "zone_id": "main",
-                "zone_name": camera.zone or camera.name,
-                "polygon": [dict(point) for point in OPEN_SPACE_POLYGON],
-            }
-            if open_space
-            else None
-        ),
     }
     return profile
 
@@ -357,12 +323,11 @@ def _write_ledger(database: LocalDatabase, bundle: DesktopBundle) -> dict[str, A
         [camera_profile(camera) for camera in bundle.cameras]
     )
     repository = EstablishmentRepository(database)
-    doorway_cameras = [camera for camera in bundle.cameras if camera.mode == "entrance_exit"]
     today = business_date_for(bundle.now)
     observations = intervals = 0
     for day in bundle.days:
         rows, visitors = _observation_rows(bundle.enterprise_id, day)
-        interval_rows = _interval_rows(bundle.enterprise_id, day, doorway_cameras)
+        interval_rows = _interval_rows(bundle.enterprise_id, day, list(bundle.cameras))
         rebuilt_at = bundle.now if day.business_date == today else min(day.cover_to, bundle.now)
         with database.transaction() as db:
             db.executemany(_INSERT_OBSERVATION, rows)
@@ -424,9 +389,7 @@ def _write_ledger(database: LocalDatabase, bundle: DesktopBundle) -> dict[str, A
 def _observation_rows(
     enterprise_id: str, day: BundleDay
 ) -> tuple[list[tuple[Any, ...]], dict[str, bool]]:
-    """Observations as the pipeline stores them: one physical track per doorway crossing, and
-    one area visit per open-space sighting. Area visits carry no arrival or departure, so they
-    add to their camera's figures and leave the day's movements and visitors unchanged."""
+    """Observations as the pipeline stores them: one physical track per doorway crossing."""
     rng = _rng(enterprise_id, day.business_date, "observations")
     visitor_ids: dict[str, str] = {}
     sexes: dict[str, bool] = {}
@@ -448,7 +411,6 @@ def _observation_rows(
         visitor_id: str,
         decision: str,
         female: bool,
-        mode: str = "entrance_exit",
     ) -> tuple[Any, ...]:
         moment = timestamp(at)
         score = (
@@ -460,10 +422,8 @@ def _observation_rows(
             _hex(rng),
             day.business_date,
             camera_id,
-            mode,
             kind,
             track_key(camera_id),
-            None,
             REID_MODEL_NAME,
             visitor_id,
             "high",
@@ -473,8 +433,6 @@ def _observation_rows(
             moment,
             moment,
             None if kind == "entry" else moment,
-            0,
-            0,
             "{}",
             SEX_LOGIT if female else -SEX_LOGIT,
             SEX_WEIGHT,
@@ -511,23 +469,11 @@ def _observation_rows(
                     visit.female,
                 )
             )
-    for sighting in day.sightings:
-        rows.append(
-            row(
-                "area_visit",
-                sighting.camera,
-                sighting.seen_at,
-                visitor_ids[sighting.visitor],
-                "matched_existing",
-                sexes[sighting.visitor],
-                "open_space",
-            )
-        )
     return rows, sexes
 
 
 def _interval_rows(
-    enterprise_id: str, day: BundleDay, doorway_cameras: list[BundleCamera]
+    enterprise_id: str, day: BundleDay, cameras: list[BundleCamera]
 ) -> list[tuple[Any, ...]]:
     """Occupancy intervals over the covered hours, following the shared doorway balance.
 
@@ -564,7 +510,7 @@ def _interval_rows(
                 add(at + hold, balance)
     last_at = points[-1][0]
     cover_to = day.cover_to if day.cover_to > last_at else last_at + timedelta(seconds=1)
-    door_ids = [camera.id for camera in doorway_cameras]
+    door_ids = [camera.id for camera in cameras]
     snapshots: dict[int, str] = {}
 
     def snapshot(occupancy: int) -> str:
@@ -593,12 +539,9 @@ def _interval_rows(
                     {
                         "camera_id": camera.id,
                         "camera_name": camera.name,
-                        "analysis_mode": "entrance_exit",
                         "available": True,
-                        "occupancy": None,
-                        "observed_at": None,
                     }
-                    for camera in doorway_cameras
+                    for camera in cameras
                 ],
             },
             sort_keys=True,
@@ -749,9 +692,6 @@ def _camera(raw: Any) -> BundleCamera:
     camera_id = raw.get("id")
     if isinstance(camera_id, bool) or not isinstance(camera_id, int) or camera_id <= 0:
         raise MockDataError(f"camera id must be a positive integer, got {camera_id!r}")
-    mode = raw.get("mode", "entrance_exit")
-    if mode not in {"entrance_exit", "open_space"}:
-        raise MockDataError(f"camera {camera_id}: unknown mode {mode!r}")
     brand = raw.get("brand", "tapo")
     if brand not in CAMERA_BRANDS:
         raise MockDataError(f"camera {camera_id}: unknown brand {brand!r}")
@@ -763,14 +703,13 @@ def _camera(raw: Any) -> BundleCamera:
         id=camera_id,
         name=name,
         zone=str(raw.get("zone") or name).strip(),
-        mode=mode,
         brand=brand,
         host=_text(raw, "host", f"camera {camera_id}"),
         stream=stream,
     )
 
 
-def _day(raw: Any, doorways: set[int], areas: set[int], now: datetime) -> BundleDay:
+def _day(raw: Any, doorways: set[int], now: datetime) -> BundleDay:
     if not isinstance(raw, dict):
         raise MockDataError("each bundle day must be an object")
     business_date = _text(raw, "date", "bundle day")
@@ -799,15 +738,6 @@ def _day(raw: Any, doorways: set[int], areas: set[int], now: datetime) -> Bundle
         _visit(item, label, business_date, doorways, cover_from, cover_to, now)
         for item in _list(raw, "visits", label)
     )
-    first_entries: dict[str, datetime] = {}
-    for visit in visits:
-        known = first_entries.get(visit.visitor)
-        if known is None or visit.entered_at < known:
-            first_entries[visit.visitor] = visit.entered_at
-    sightings = tuple(
-        _sighting(item, label, business_date, areas, first_entries, cover_from, cover_to, now)
-        for item in _list(raw, "sightings", label, required=False)
-    )
     finalized = raw.get("finalized")
     if not isinstance(finalized, bool):
         raise MockDataError(f"{label}: finalized must be true or false")
@@ -818,39 +748,7 @@ def _day(raw: Any, doorways: set[int], areas: set[int], now: datetime) -> Bundle
         cover_to=cover_to,
         visits=visits,
         expected=expected,
-        sightings=sightings,
     )
-
-
-def _sighting(
-    raw: Any,
-    label: str,
-    business_date: str,
-    areas: set[int],
-    first_entries: Mapping[str, datetime],
-    cover_from: datetime,
-    cover_to: datetime,
-    now: datetime,
-) -> BundleSighting:
-    """An open-space sighting of a visitor who already entered through a door that day."""
-    if not isinstance(raw, dict):
-        raise MockDataError(f"{label}: each sighting must be an object")
-    visitor = _text(raw, "visitor", f"{label} sighting")
-    where = f"{label} sighting of {visitor}"
-    camera = raw.get("camera")
-    if isinstance(camera, bool) or not isinstance(camera, int) or camera not in areas:
-        raise MockDataError(
-            f"{where}: camera must be one of the open-space cameras {sorted(areas)}"
-        )
-    seen_at = _instant(raw.get("at"), f"{where} at")
-    entered = first_entries.get(visitor)
-    if entered is None:
-        raise MockDataError(f"{where}: the visitor has no visit that day")
-    if business_date_for(seen_at) != business_date or not cover_from <= seen_at <= cover_to:
-        raise MockDataError(f"{where}: {seen_at.isoformat()} is outside the covered hours")
-    if seen_at < entered or seen_at > now:
-        raise MockDataError(f"{where}: {seen_at.isoformat()} is before entering or after now")
-    return BundleSighting(visitor=visitor, camera=camera, seen_at=seen_at)
 
 
 def _visit(

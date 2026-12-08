@@ -11,7 +11,7 @@ class EnterpriseBinding(TypedDict):
 class CameraCounts(TypedDict):
     entry: int | None
     exit: int | None
-    occupancy: int | None
+    occupancy: int
     running: bool
     status: str
     started_at: str | None

@@ -23,7 +23,7 @@ export function useEstablishmentAnalytics(cameras: Camera[], range: DashboardRan
   const enterpriseId = useAuthStore((state) => state.user?.enterpriseId);
   const bounds = rangeBounds(range);
   const single = isSingleDay(range);
-  const key = JSON.stringify([enterpriseId, bounds, single, cameras.map((camera) => [camera.id, camera.analysisMode])]);
+  const key = JSON.stringify([enterpriseId, bounds, single, cameras.map((camera) => camera.id)]);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState<string | null>(null);
   usePersistentIssue({ id: "dashboard-visitor-counts", message: error, title: "Establishment counts unavailable", tone: "error" });

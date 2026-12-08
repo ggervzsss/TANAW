@@ -196,9 +196,9 @@ Electron starts the local ML service at 127.0.0.1:8765; the development renderer
 uses port 5174. You do not need to start the ML service separately.
 
 For live counting, open **Camera Setup** and add a camera with its brand, IP
-address, username, password, and camera mode. TANAW tests the connection and
+address, username, and password. TANAW tests the connection and
 chooses the video stream itself. Use **Edit Configuration** to place the Entry /
-Exit lines (red outside, green inside) or draw an Open Space area. The computer
+Exit lines (red outside, green inside). The computer
 must be able to reach the camera.
 
 ## Everyday commands
@@ -231,7 +231,6 @@ their options through --help, for example:
 ```shell
 uv run --directory ml-service python -m scripts.replay_tracking --help
 uv run --directory ml-service python -m scripts.evaluate_tracking --help
-uv run --directory ml-service python -m scripts.replay_open_space --help
 ```
 
 To carry one report through the real ML service, desktop sync, PostgreSQL and
@@ -297,9 +296,8 @@ into one of the generated months; reset the database instead (`docker compose do
   come from the Finalized months.
 - **Desktop enterprise:** its last 181 days of per-visitor counting history, its sent
   reports, and report drafts with visitor origins filled in except for today and the three
-  days before it. Its two cameras, the Front Entrance door and the Garden Shrine open space,
-  are configured but cannot connect, so they show as stopped until you point them at real
-  cameras. Garden Shrine sees about four in ten visitors, whom the door already counted.
+  days before it. Its one camera, the Front Entrance door, is configured but cannot
+  connect, so it shows as stopped until you point it at a real camera.
 - **Monitoring:** check-ins for the last 42 days. Every place shows as connected, including
   closed ones (their desktop app stays on). One problem is set up: San Pedro Public
   Market's Wet Section Entrance camera stopped returning frames 50 minutes before the run,

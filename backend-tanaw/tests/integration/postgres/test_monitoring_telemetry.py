@@ -138,12 +138,12 @@ async def test_ingestion_latest_lookup_and_enterprise_scope(
 
 
 @pytest.mark.asyncio
-async def test_open_space_telemetry_reaches_the_map_and_visitor_history(
+async def test_telemetry_without_measured_movements_reaches_the_map_and_visitor_history(
     postgres_runtime: PostgresRuntime,
 ) -> None:
     now = datetime.now(UTC)
     captured_at = now.replace(minute=0, second=0, microsecond=0) - timedelta(minutes=10)
-    enterprise = _enterprise("open-space")
+    enterprise = _enterprise("no-movement")
     async with postgres_runtime.sessions() as db:
         db.add(enterprise)
         await db.flush()

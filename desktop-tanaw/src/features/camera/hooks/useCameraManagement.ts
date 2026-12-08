@@ -52,7 +52,6 @@ import {
 } from "../model/camera-management";
 
 const emptyCameraForm: CameraFormValues = {
-  analysisMode: "entrance_exit",
   cameraHost: "",
   cameraBrand: "tapo",
   name: "",
@@ -115,14 +114,7 @@ export function useCameraManagement({ cameras, setCameras, storageKey }: CameraM
   const isActiveCameraSaving = activeAction === "saving";
   const isActiveCameraStarting = Boolean(activeCam && (isStartAction(activeAction) || pendingCameraIds.has(activeCam.id)));
   const monitoringError = activeCam ? (activeState?.counts.error ?? cameraErrors[activeCam.id] ?? configurationError) : configurationError;
-  const warnings =
-    isEditMode && editForm
-      ? editForm.analysisMode === "open_space"
-        ? []
-        : getValidationWarnings(editForm.config)
-      : activeCam?.analysisMode === "open_space"
-        ? []
-        : getValidationWarnings(activeCam?.config);
+  const warnings = getValidationWarnings(isEditMode && editForm ? editForm.config : activeCam?.config);
   const streamVersion = activeCam ? (streamVersions[activeCam.id] ?? 0) : 0;
   const configuredCameraLimit = serviceHealth?.max_configured_cameras ?? DEFAULT_ENTERPRISE_CAMERA_LIMIT;
   const cameraStorageFingerprint = getCameraStorageFingerprint(cameras);
@@ -339,8 +331,6 @@ export function useCameraManagement({ cameras, setCameras, storageKey }: CameraM
     }
     setIsValidating(true);
     const newCameraNode: Camera = canonicalizeCameraIp({
-      analysisMode: newCam.analysisMode ?? "entrance_exit",
-      openSpace: null,
       cameraHost: newCam.cameraHost || undefined,
       ...FIXED_DETECTION_SETTINGS,
       config: { reverse: false, roi: DEFAULT_ROI, tripwire: 50, tripwires: getDefaultTripwires(50) },
@@ -461,7 +451,6 @@ export function useCameraManagement({ cameras, setCameras, storageKey }: CameraM
     /** The saved cameras are still being read from the local service for the first time. */
     camerasLoading: !hydratedFromStorage && !serviceError,
     runtimeReady: Boolean(activeState),
-    area: activeState?.area ?? null,
     credentialMetadata,
     detections,
     editedCameraIpConflict,

@@ -262,17 +262,17 @@ describe("establishment telemetry", () => {
     vi.mocked(getMlServiceStatus).mockResolvedValue({ baseUrl: "http://127.0.0.1:8765", running: true, desktopBuild: "test", desktopVersion: "test", error: null, packaged: false, pid: null });
     vi.mocked(listLocalCameras).mockResolvedValue([]);
     vi.mocked(getLocalTelemetrySnapshot).mockResolvedValue(telemetrySnapshot());
-    const areaSession = {
-      running: true, status: "running", error: null, camera_id: 2, camera_name: "Plaza", camera_config: null, updated_at: null,
-      counts: { entry: null, exit: null, occupancy: 8, running: true, status: "running", started_at: null, error: null },
+    const doorSession = {
+      running: true, status: "running", error: null, camera_id: 2, camera_name: "Side Door", camera_config: null, updated_at: null,
+      counts: { entry: 10, exit: 2, occupancy: 8, running: true, status: "running", started_at: null, error: null },
     };
-    const areaHealth = { running: true, model_ready: true, processed_frame_stale_ms: 100 } as Awaited<ReturnType<typeof getMlHealth>>;
-    vi.mocked(getMlSession).mockResolvedValue(areaSession);
-    vi.mocked(getMlHealth).mockResolvedValue(areaHealth);
+    const doorHealth = { running: true, model_ready: true, processed_frame_stale_ms: 100 } as Awaited<ReturnType<typeof getMlHealth>>;
+    vi.mocked(getMlSession).mockResolvedValue(doorSession);
+    vi.mocked(getMlHealth).mockResolvedValue(doorHealth);
     vi.mocked(getMlCameraStates).mockResolvedValue({
       enterprise_id: "test", enterprise_occupancy: 8, active_camera_count: 1, max_configured_cameras: 16,
       cameras: [{
-        enterprise_id: "test", camera_id: 2, analysis_mode: "open_space", session: areaSession, counts: areaSession.counts, health: areaHealth,
+        enterprise_id: "test", camera_id: 2, session: doorSession, counts: doorSession.counts, health: doorHealth,
         detections: { running: true, status: "running", error: null, frame_width: null, frame_height: null, tracks: [] },
       }],
       pending_camera_ids: [],
@@ -282,10 +282,10 @@ describe("establishment telemetry", () => {
     vi.mocked(markLocalEventsSynced).mockResolvedValue({ updated: 2 });
   });
 
-  it.each([false, true])("publishes reconciled figures and includes Open Space cameras (mixed: %s)", async (mixed) => {
+  it.each([false, true])("publishes reconciled figures and keeps unmeasured movement null (movement measured: %s)", async (mixed) => {
     vi.mocked(listLocalCameras).mockResolvedValue([
-      ...(mixed ? [{ id: 1, name: "Entrance", status: "stopped", analysisMode: "entrance_exit" }] : []),
-      { id: 2, name: "Plaza", status: "running", analysisMode: "open_space" },
+      ...(mixed ? [{ id: 1, name: "Entrance", status: "stopped" }] : []),
+      { id: 2, name: "Side Door", status: "running" },
     ] as Awaited<ReturnType<typeof listLocalCameras>>);
     const snapshot = telemetrySnapshot(mixed);
     vi.mocked(getLocalTelemetrySnapshot).mockResolvedValue(snapshot);
@@ -298,30 +298,30 @@ describe("establishment telemetry", () => {
     expect(payload.metrics).toMatchObject({ entries: mixed ? 6 : null, exits: mixed ? 2 : null, currentOccupancy: 8, peakOccupancy: 10, uniqueCount: 11, unsubmittedEvents: 5, unsyncedEvents: 2 });
     expect(payload.monitoring).toMatchObject({
       configuredCameraCount: mixed ? 2 : 1, healthyCameraCount: 1, status: mixed ? "partial" : "running",
-      cameras: expect.arrayContaining([expect.objectContaining({ cameraId: 2, cameraName: "Plaza", status: "running", mode: "open_space" })]),
+      cameras: expect.arrayContaining([expect.objectContaining({ cameraId: 2, cameraName: "Side Door", status: "running" })]),
     });
     expect(markLocalEventsSynced).toHaveBeenCalledExactlyOnceWith(baseUrl, snapshot.watermark);
   });
 
-  it("names the app build, the computer, and each camera's mode and brand", async () => {
+  it("names the app build, the computer, and each camera's brand", async () => {
     vi.stubGlobal("window", {
       dispatchEvent: vi.fn(),
       localStorage: { getItem: () => "test-device", setItem: vi.fn() },
       tanawAppInfo: { get: vi.fn().mockResolvedValue({ version: "0.1.3", computerName: "FRONT-DESK-PC" }) },
     });
     vi.mocked(listLocalCameras).mockResolvedValue([
-      { id: 1, name: "Entrance", status: "stopped", analysisMode: "entrance_exit", cameraBrand: "tapo" },
-      { id: 2, name: "Plaza", status: "running", analysisMode: "open_space", cameraBrand: "tenda" },
+      { id: 1, name: "Entrance", status: "stopped", cameraBrand: "tapo" },
+      { id: 2, name: "Side Door", status: "running", cameraBrand: "tenda" },
       { id: 3, name: "Side gate", status: "stopped" },
     ] as Awaited<ReturnType<typeof listLocalCameras>>);
 
     const payload = await syncDesktopTelemetry();
 
     expect(payload.app).toEqual({ version: "0.1.3", computerName: "FRONT-DESK-PC" });
-    expect(payload.monitoring?.cameras?.map(({ cameraId, mode, brand }) => ({ cameraId, mode, brand }))).toEqual([
-      { cameraId: 1, mode: "entrance_exit", brand: "tapo" },
-      { cameraId: 2, mode: "open_space", brand: "tenda" },
-      { cameraId: 3, mode: "entrance_exit", brand: null },
+    expect(payload.monitoring?.cameras?.map(({ cameraId, brand }) => ({ cameraId, brand }))).toEqual([
+      { cameraId: 1, brand: "tapo" },
+      { cameraId: 2, brand: "tenda" },
+      { cameraId: 3, brand: null },
     ]);
     expect(staffApi.post).toHaveBeenCalledWith("/operational/desktop/telemetry", expect.objectContaining({ app: { version: "0.1.3", computerName: "FRONT-DESK-PC" } }), auth);
   });
@@ -332,7 +332,7 @@ describe("establishment telemetry", () => {
       localStorage: { getItem: () => "test-device", setItem: vi.fn() },
       tanawAppInfo: { get: vi.fn().mockRejectedValue(new Error("IPC request rejected")) },
     });
-    vi.mocked(listLocalCameras).mockResolvedValue([{ id: 2, name: "Plaza", status: "running", analysisMode: "open_space" }] as Awaited<ReturnType<typeof listLocalCameras>>);
+    vi.mocked(listLocalCameras).mockResolvedValue([{ id: 2, name: "Side Door", status: "running" }] as Awaited<ReturnType<typeof listLocalCameras>>);
 
     const payload = await syncDesktopTelemetry();
 

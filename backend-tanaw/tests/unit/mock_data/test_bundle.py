@@ -43,34 +43,19 @@ def test_bundle_for_a_run_on_the_thirtieth() -> None:
     assert bundle["now"] == "2026-11-30T18:00:00+08:00"
     assert bundle["generatedAt"] == "2026-11-30T10:00:00+00:00"
     assert bundle["enterpriseId"] == ENTERPRISE_ID
-    assert [camera["name"] for camera in bundle["cameras"]] == ["Front Entrance", "Garden Shrine"]
-    assert bundle["cameras"][0] == {
-        "id": 1,
-        "name": "Front Entrance",
-        "zone": "Front Entrance",
-        "mode": "entrance_exit",
-        "brand": "tapo",
-        "host": "192.168.0.31",
-        "stream": "stream1",
-    }
-    assert bundle["cameras"][1]["mode"] == "open_space"
+    assert bundle["cameras"] == [
+        {
+            "id": 1,
+            "name": "Front Entrance",
+            "zone": "Front Entrance",
+            "brand": "tapo",
+            "host": "192.168.0.31",
+            "stream": "stream1",
+        }
+    ]
 
     days = bundle["days"]
-    # Garden Shrine sees a share of each day's visitors once, inside their first visit.
-    for day in days:
-        visits = {visit["visitor"]: visit for visit in day["visits"] if not visit["repeat"]}
-        seen = [sighting["visitor"] for sighting in day["sightings"]]
-        assert len(seen) == len(set(seen)) and set(seen) <= set(visits)
-        assert all(sighting["camera"] == 2 for sighting in day["sightings"])
-        for sighting in day["sightings"]:
-            visit = visits[sighting["visitor"]]
-            assert visit["in"] < sighting["at"] and (
-                visit["out"] is None or sighting["at"] < visit["out"]
-            )
-    share = sum(len(day["sightings"]) for day in days) / sum(
-        len({visit["visitor"] for visit in day["visits"]}) for day in days
-    )
-    assert 0.35 < share < 0.45
+    assert all("sightings" not in day for day in days)
     assert days[0]["date"] == (date(2026, 11, 30) - timedelta(days=180)).isoformat()
     assert days[-1]["date"] == "2026-11-30"
     assert len(days) == 181

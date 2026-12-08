@@ -8,9 +8,6 @@ export function buildCameraStartPayload(camera: Camera, performance: CameraPerfo
   const tripwires = config?.tripwires;
   return {
     auto_reconnect: true,
-    analysis_mode: camera.analysisMode ?? "entrance_exit",
-    open_space: camera.analysisMode === "open_space" ? (camera.openSpace ?? null) : null,
-    preview_only: camera.analysisMode === "open_space" && !camera.openSpace,
     camera_name: camera.name,
     camera_zone: camera.zone,
     camera_id: camera.id,

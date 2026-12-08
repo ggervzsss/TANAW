@@ -13,6 +13,7 @@ import pytest
 from support.cameras import processing_session, track_result
 
 from app.camera.camera_manager import CameraProcessingManager
+from app.camera.models import DoorwayEvidenceBank
 from app.evaluation.live_replay import LiveReplay, ReplayClock
 from app.evaluation.replay_queue import ReIdQueueMode, ReplayQueue
 from app.evaluation.scenarios import Person, Simulation, camera_request
@@ -71,32 +72,13 @@ def test_crossing_priority_survives_an_ineligible_crop_and_a_rejected_request() 
     assert buffer.admission_priority(2) < buffer.admission_priority(1)
 
 
-def test_fast_consensus_uses_three_quality_ranked_views_within_its_window() -> None:
-    buffer = TrackAppearanceBuffer(
-        max_samples_per_track=3, keep_first_samples=True, consensus_selection_seconds=5
-    )
-    small = replace(PERSON, bbox=(25, 50, 65, 130), confidence=0.6)
-    larger = replace(small, bbox=(25, 40, 65, 150))
-    confident = replace(larger, confidence=0.7)
-    better = replace(PERSON, confidence=0.9)
-    clipped = replace(better, bbox=(0, 0, 40, 170))
-    for at, crop in enumerate((small, larger, confident)):
-        buffer.record_sample(1, FAST, buffer.quality_score(crop, 240, 240), at)
-    assert buffer.quality_score(small, 240, 240) < buffer.quality_score(larger, 240, 240)
-    assert buffer.quality_score(larger, 240, 240) < buffer.quality_score(confident, 240, 240)
-    assert buffer.quality_score(clipped, 240, 240) == 0
-    buffer.record_sample(1, ORTHOGONAL, buffer.quality_score(better, 240, 240), 5, 5.3)
-    assert [score for _, score in buffer.samples_for_track(1)] == [
-        buffer.quality_score(crop, 240, 240) for crop in (better, confident, larger)
-    ]
-
-    best = replace(better, confidence=0.99)
-    buffer.record_sample(1, ORTHOGONAL, buffer.quality_score(best, 240, 240), 5.1)
-    kept = buffer.samples_for_track(1)
-    assert len(kept) == 3
-    np.testing.assert_array_equal(kept[0][0], ORTHOGONAL)
-    np.testing.assert_array_equal(kept[1][0], FAST)
-    assert kept[0][1] == buffer.quality_score(better, 240, 240)
+def bank(manager: CameraProcessingManager, *physical_ids: int) -> None:
+    """Open a doorway evidence bank for each physical track that has none yet."""
+    for physical_id in physical_ids:
+        manager._doorway_banks.setdefault(
+            physical_id,
+            DoorwayEvidenceBank(manager._counter.frame_index, None, manager._stream_generation),
+        )
 
 
 @pytest.mark.parametrize("mode", ["sync", "live"])
@@ -154,15 +136,9 @@ def test_saturation_serves_crossing_then_oldest_unserved(
 
         for worker in workers:
             record_submit(worker)
-        manager._admit_track_embeddings(
-            driver.session,
-            frame,
-            tracks,
-            {3},
-            clock.now,
-            {},
-            prequalification={1, 2},
-        )
+        # People approaching the doorway bank their first views before any crossing.
+        bank(manager, 1, 2)
+        manager._admit_track_embeddings(driver.session, frame, tracks, {3}, clock.now, {})
         initial = [(3, True), (2, True), (1, mode == "sync")]
         assert order == initial * 2
         assert all(worker.outcomes()["full_queue_drop"] == (mode == "live") for worker in workers)
@@ -174,11 +150,10 @@ def test_saturation_serves_crossing_then_oldest_unserved(
             manager._doorway_physical_ids = {track.source_track_id for track in tracks}
             manager._apply_reid_results(driver.session, clock.now)
             order.clear()
-            manager._admit_track_embeddings(
-                driver.session, frame, tracks, {3}, clock.now, {}, prequalification={1, 2}
-            )
+            manager._admit_track_embeddings(driver.session, frame, tracks, {3}, clock.now, {})
             assert order == [(1, True), (1, True)]
-            assert manager.reid_outcomes()["fast"]["budget_deferred"] == 1
+            # Track 2's bank still wants more views, and the reserved credit defers it too.
+            assert manager.reid_outcomes()["fast"]["budget_deferred"] == 2
 
 
 @pytest.mark.parametrize("mode", ["sync", "live"])
@@ -254,41 +229,11 @@ def test_fast_camera_budget_limits_saturated_work_with_priority(
                 worker.advance(at)
                 manager._doorway_physical_ids = {track.source_track_id for track in tracks}
                 manager._apply_reid_results(driver.session, at)
-                manager._admit_track_embeddings(
-                    driver.session,
-                    image,
-                    tracks,
-                    {12},
-                    at,
-                    {},
-                    prequalification=set(range(1, 12)),
-                )
+                bank(manager, *range(1, 12))
+                manager._admit_track_embeddings(driver.session, image, tracks, {12}, at, {})
         assert order == [12, 1, 2, 3, 4]
         assert manager.reid_outcomes()["fast"]["budget_deferred"] > 0
         assert worker.outcomes()["full_queue_drop"] == 0
-
-
-def test_bounded_area_banks_first_view_before_qualification(tmp_path: Path) -> None:
-    with ExitStack() as stack:
-        sim = Simulation(tmp_path, stack, width=420)
-        driver = sim.start(camera_request(area=True, reid_mode="fast"), queue="live", fps=5)
-        others = [Person(1, 100), Person(2, 200, appearance=2)]
-        target = Person(3, 300, appearance=3)
-        for frame in range(17):
-            at = frame / 5
-            if at < 0.4 or at > 2.6:
-                sim.frame(at, *others)
-            else:
-                # The visit qualifies, but the last clean crop is before qualification.
-                sim.frame(at, *others, replace(target, confidence=0.9 if 1.4 <= at <= 1.8 else 0.4))
-        driver.finish()
-        with sim.registry.database.connection() as db:
-            row = db.execute(
-                "select qualified, identity_confidence from establishment_observations "
-                "where track_key like '%:3'"
-            ).fetchone()
-        assert row is not None
-        assert tuple(row) == (1, "high")
 
 
 @pytest.mark.parametrize("mode", ["sync", "live"])
@@ -398,7 +343,7 @@ def test_single_wire_entry_consumes_evidence_retained_during_reversal(tmp_path: 
         assert manager._appearance_buffer.sample_count_for_track(entering.track_id) == 2
 
 
-@pytest.mark.parametrize("mismatch", ["session", "stream", "run", "source", "none"])
+@pytest.mark.parametrize("mismatch", ["session", "stream", "source", "none"])
 def test_reid_requires_the_original_generation(tmp_path: Path, mismatch: str) -> None:
     clock = ReplayClock()
     with ExitStack() as stack:
@@ -419,7 +364,7 @@ def test_reid_requires_the_original_generation(tmp_path: Path, mismatch: str) ->
             1,
             clock.now - 0.5,
             clock.now - 0.25,
-            ReIdGeneration(2 - (mismatch == "stream"), "other" if mismatch == "run" else None),
+            ReIdGeneration(2 - (mismatch == "stream")),
         )
         with patch.object(manager._reid_worker, "poll", return_value=[result]):
             manager._apply_reid_results(session, clock.now)
@@ -428,7 +373,7 @@ def test_reid_requires_the_original_generation(tmp_path: Path, mismatch: str) ->
         )
         counters = manager.reid_outcomes()["fast"]
         assert counters["stale"] == (mismatch != "none")
-        assert counters["stale_generation"] == (mismatch in {"stream", "run"})
+        assert counters["stale_generation"] == (mismatch == "stream")
         assert counters["stale_source_changed"] == (mismatch == "source")
 
 
@@ -445,7 +390,6 @@ def observe(
         observation_id=key,
         camera_id=1,
         track_key=key,
-        analysis_mode="entrance_exit",
         kind="entry",
         qualified=True,
         first_at=at,
@@ -566,7 +510,6 @@ def test_quality_only_doorway_refresh_attaches_a_deferred_entry(tmp_path: Path) 
             observation_id="seed",
             camera_id=1,
             track_key="seed",
-            analysis_mode="entrance_exit",
             kind="entry",
             qualified=True,
             first_at=wall,

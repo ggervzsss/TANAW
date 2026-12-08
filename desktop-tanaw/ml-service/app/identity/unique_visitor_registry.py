@@ -44,8 +44,8 @@ class UniqueVisitorRegistry:
         view_learning_threshold: float = 0.72,
         provisional_decision_seconds: float = 0.0,
     ) -> None:
-        # A gallery signature includes its analysis scope as well as its model.
-        # Open-space identities must never match the entrance/exit gallery.
+        # A gallery signature includes its identity scope as well as its model, so the
+        # establishment gallery never matches a camera's own session gallery.
         if identity_namespace is not None:
             model_name = f"{model_name}@{identity_namespace}"
             if quality_model_name is not None:

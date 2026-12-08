@@ -481,7 +481,6 @@ describe("desktop local backup", () => {
       entry: { start: { x: 0, y: 0 }, end: { x: 1, y: 0 } },
       exit: { start: { x: 0, y: 1 }, end: { x: 1, y: 1 }, curve: "linear" },
     } };
-    local.cameras[0].openSpace = { zone_id: "zone-1", zone_name: "Outdoor", polygon: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 1 }] };
     const ledger = mockLedger(local);
     vi.mocked(staffApi.put).mockImplementationOnce(async (_url, value) => {
       const backup = savedBackup(value as ApiDesktopBackupUpload, 4);
@@ -493,11 +492,7 @@ describe("desktop local backup", () => {
       const camera = backup.cameras![0];
       Object.assign(camera, {
         zone: "", cameraBrand: "tapo", connectionProfile: null, rtspStream: null, trackingConfidence: null,
-        reidMode: null, uniqueCountingMode: null, analysisMode: null,
-      });
-      Object.assign(camera.openSpace!, {
-        entry_confirmation_seconds: null, exit_confirmation_seconds: null, minimum_visit_seconds: null,
-        gap_grace_seconds: null, boundary_tolerance: null,
+        reidMode: null, uniqueCountingMode: null,
       });
       Object.assign(camera.config, { tripwire: null, roi: null, reverse: null });
       Object.assign(camera.config.tripwires!.entry, { points: null, curve: null, sampledPoints: null });

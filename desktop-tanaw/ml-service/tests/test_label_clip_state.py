@@ -10,7 +10,7 @@ from app.evaluation.count_labels import (
     Crossing,
     Detection,
     Frame,
-    Presence,
+    IgnoredInterval,
     Visibility,
     Visitor,
     VisitorInventory,
@@ -75,22 +75,29 @@ def test_numeric_suggestions_are_drafts_and_review_only_verifies_active_record(
     assert not updated.people and not updated.verified and updated.verified_by is None
 
 
-def test_keyboard_navigation_zero_presence_and_half_open_ranges(state: LabelState) -> None:
+def test_keyboard_navigation_person_numbers_and_half_open_ranges(state: LabelState) -> None:
     for key in ("g", "2", "0", "enter", "m", "d", "d"):
         assert not state.apply(key, (), "R1")
     assert state.apply("i", (), "R1")
     visibility = state.active_record
     assert isinstance(visibility, Visibility)
     assert (visibility.start_seconds, visibility.end_seconds) == (2.0, 2.3)
-    for key in ("c", "0"):
+    for key in ("m", "d", "o"):
+        state.apply(key, (), "R1")
+    ignored = state.active_record
+    assert isinstance(ignored, IgnoredInterval)
+    assert ignored.scope == "crossings"
+    assert (ignored.start_seconds, ignored.end_seconds) == (2.2, 2.4)
+    for key in ("n", "7", "enter"):
         assert not state.apply(key, (), "R1")
-    assert state.apply("enter", (), "R1")
-    sample = state.active_record
-    assert isinstance(sample, Presence)
-    assert sample.t_seconds == 2.2 and sample.count == 0
-    for key in ("c", "7", "escape"):
+    assert state.person_ref == "p7"
+    for key in ("n", "0"):
         assert not state.apply(key, (), "R1")
-    assert state.active_record == sample
+    with pytest.raises(ValueError, match="start at 1"):
+        state.apply("enter", (), "R1")
+    for key in ("n", "3", "escape"):
+        assert not state.apply(key, (), "R1")
+    assert state.person_ref == "p7" and state.number_action is None
     state.seek(500)
     assert state.frame == 99
 

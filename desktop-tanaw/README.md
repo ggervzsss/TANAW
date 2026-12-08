@@ -14,7 +14,6 @@ place on the enterprise computer.
 
 - **Camera setup:** save compatible camera connections, test access, and control processing.
 - **Entrance / Exit monitoring:** count crossings over configured entry and exit lines.
-- **Open-space monitoring:** observe people inside a selected area of the camera image.
 - **Dashboard:** view occupancy, estimated visitor figures, and activity history.
 - **Reports:** prepare submissions, follow their status, and retry pending synchronization.
 - **Support:** create tickets and follow replies.
@@ -32,24 +31,19 @@ camera records visitors.
 
 To add a camera, operators enter its name, an optional location, the brand
 (Tapo, Tenda, Dahua, or Custom RTSP), its IP address, its own username and
-password, and the camera mode. TANAW finds a working video stream for the brand
+password. TANAW finds a working video stream for the brand
 when the connection is tested, preferring a stream that is light enough for
 steady counting and large enough for reliable detection. Only Custom RTSP asks
 for a stream address. The computer must be able to reach the camera on the
 local network.
 
-Each camera uses one of two modes:
-
-- **Entry / Exit:** operators place the counting lines across a doorway. The
-  red side is outside and the green side is inside. Crossing from red to green
-  is an entry; crossing from green to red is an exit.
-- **Open Space:** operators draw the monitored area on the preview. Everyone
-  inside the area counts as present.
+Every camera counts Entry / Exit: operators place the counting lines across a
+doorway. The red side is outside and the green side is inside. Crossing from red
+to green is an entry; crossing from green to red is an exit.
 
 All Entry / Exit cameras share one balance for the establishment, so a visitor
 may enter through one door and leave through another. The balance starts from
-zero each day. Live occupancy is that balance plus the people inside every Open
-Space area. A camera that is offline is left out, and the other cameras still
+zero each day, and live occupancy is that balance. A camera that is offline is left out, and the other cameras still
 count.
 
 Counts depend on camera placement, lighting, and visibility. Unique visitors are
@@ -111,17 +105,16 @@ the app is open, signed in, and connected to the central API. Temporary internet
 interruptions do not discard saved local records. Sign-in and cloud features
 require access to the central service.
 
-Both camera modes contribute to the same establishment occupancy and estimated
+Every camera contributes to the same establishment occupancy and estimated
 visitor totals. These totals appear on the desktop and in LGU monitoring,
-visitor history, and submitted reports. Open Space cameras measure presence;
-Entry / Exit cameras measure arrivals and departures.
+visitor history, and submitted reports.
 
 ### Male and female estimates
 
 TANAW estimates whether each **unique visitor** is male or female from their
 whole appearance (build, hair, clothing), so faces are not needed. Every unique
 visitor counts once, as male or female, and the two always add up to the unique
-visitors. Entries, exits, occupancy and Open Space presence are not split, and no
+visitors. Entries, exits and occupancy are not split, and no
 screen shows a live male/female count; the split appears in Reports and the DOT
 form.
 
@@ -185,18 +178,6 @@ matter.
 replayed recording (`scripts.replay_tracking --summary-output`) with the known
 number of men and women in it, so estimates can be tested without mounted
 cameras.
-
-`scripts.evaluate_unique_visitors` replays a detection cache and its clip
-through the live Open Space pipeline and reports the estimated unique visitors.
-Run it with `--label-sheet <folder>` to get one crop per detector track and a
-`labels.template.json` to fill in with the real person behind each track. Run
-it again with `--labels <file>` to score duplicates (one person counted twice)
-and false merges (two people counted once). `--legacy` approximates counting
-before the occlusion fixes, for comparison.
-
-```bash
-uv run python -m scripts.evaluate_unique_visitors --cache evaluation/cache/cctv-controlled-occlusion-balanced-5fps.jsonl --video evaluation/clips/cctv-controlled-occlusion-40s.mp4 --label-sheet evaluation/ground-truth/cctv-controlled-occlusion
-```
 
 ### Privacy and local storage
 

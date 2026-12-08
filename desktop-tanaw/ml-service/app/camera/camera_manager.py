@@ -6,7 +6,6 @@ import time
 from collections import Counter, deque
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from copy import deepcopy
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
@@ -19,8 +18,6 @@ os.environ.setdefault("OPENCV_LOG_LEVEL", "ERROR")
 
 import numpy as np
 
-from app.analytics.clock import clock_discontinuous
-from app.analytics.open_space import AreaVisitTracker
 from app.attributes import SexEstimator, SexEvidence
 from app.camera.auth import build_authenticated_stream_url, redact_stream_credentials
 from app.camera.capture_worker import CaptureWorker
@@ -76,16 +73,12 @@ from app.reid.async_worker import (
 from app.reid.work_budget import FAST_REID_SAMPLES_PER_SECOND, FastReIdBudget
 from app.runtime.hardware import cached_runtime_capabilities
 from app.runtime.status_cache import TimedValue
-from app.storage.local_database import LocalDatabase
-from app.storage.repositories.area_repository import AreaRepository
-from app.storage.repositories.area_repository import parse as parse_area_timestamp
 from app.storage.repositories.establishment_repository import (
     business_date_for as establishment_business_date,
 )
 from app.storage.session_store import SessionStore
 from app.tracking import (
     EmbeddingResolution,
-    LostTrackLinker,
     ResolvedTrack,
     TrackIdentityResolver,
 )
@@ -106,8 +99,6 @@ QUALITY_REID_TRACK_TTL_SECONDS = 15.0
 # Clean fast-model samples a track needs before its appearance is trusted for identity.
 FAST_REID_CONSENSUS_SAMPLES = 3
 FAST_REID_REFRESH_SECONDS = 10.0
-FAST_REID_PREQUALIFICATION_SECONDS = 1.0
-FAST_REID_CONSENSUS_SELECTION_SECONDS = 5.0
 DOORWAY_SINGLE_WIRE_BAND_FRACTION = 0.18
 DOORWAY_PAIRED_WIRE_BAND_FRACTION = 0.24
 QUALITY_REID_CONSENSUS_SAMPLES = 2
@@ -116,8 +107,6 @@ PENDING_IDENTITY_SWEEP_SECONDS = 2.0
 # Entry / Exit physical track keys remembered so a ReID re-link can join their observations.
 MAX_REMEMBERED_TRACK_KEYS = 512
 DOORWAY_STITCH_MARGIN = 0.01
-# An open zone visit whose identity evidence is unchanged is saved again at most this often.
-AREA_VISIT_REFRESH_SECONDS = 10.0
 # A camera analysing fewer frames per second than this, for LOW_PROCESSING_SECONDS, shows a
 # low processing rate notice. 3 fps is the lowest rate the recorded evaluations cover; slower
 # analysis is unverified for counting. The notice clears at LOW_PROCESSING_CLEAR_FPS.
@@ -192,8 +181,8 @@ class CameraProcessingManager:
         self._viewer_grant_at: float | None = None
         # One JPEG per raw frame, shared by every raw preview viewer.
         self._raw_jpeg: tuple[tuple[int, int], bytes] | None = None
-        # Business day of the latest frame this camera analysed as a doorway; evidence that a
-        # zero Entry / Exit is measured. Open Space frames are no evidence for doorway figures.
+        # Business day of the latest frame this camera analysed; evidence that a zero
+        # Entry / Exit is measured.
         self._last_analysed_business_date: str | None = None
         self._latest_processed_at: float | None = None
         self._latest_stream_encoded_at: float | None = None
@@ -250,7 +239,6 @@ class CameraProcessingManager:
         self._doorway_banks: dict[int, DoorwayEvidenceBank] = {}
         # Stable appearance track -> the establishment key of its latest physical track.
         self._stable_track_keys: dict[int, tuple[str, datetime]] = {}
-        self._area_linker = LostTrackLinker()
         self._session_store = SessionStore(app_data_dir, camera_id=camera_id)
         self._visitor_registry = UniqueVisitorRegistry(
             self._session_store,
@@ -281,23 +269,6 @@ class CameraProcessingManager:
         self._enterprise_name: str | None = None
         self._closed = False
         self._close_complete = False
-        self._area_tracker: AreaVisitTracker | None = None
-        self._area_snapshot: dict[str, Any] | None = None
-        self._area_snapshot_deadline: float | None = None
-        self._area_hold_deadlines: tuple[float, ...] = ()
-        self._area_stream_generation: int | None = None
-        self._area_repo: AreaRepository | None = None
-        self._area_run_id: str | None = None
-        self._area_revision_id: str | None = None
-        self._area_last_cleanup = 0.0
-        self._area_last_save = 0.0
-        self._area_pending: list[dict[str, Any]] = []
-        self._area_interrupt_requested = False
-        self._area_last_signature: tuple[object, ...] | None = None
-        # The zone's unique visitors as Reports counts them: (business date, count).
-        self._area_unique_visitors: tuple[str, int] | None = None
-        # Open visit -> (what was last saved for it, when), to skip unchanged re-saves.
-        self._area_observed: dict[tuple[str, str], tuple[tuple[object, ...], float]] = {}
         self._establishment_registry: EstablishmentRegistry | None = None
         # Stream generation whose frames the trackers last saw; a new one follows a reconnect.
         self._motion_generation: int | None = None
@@ -413,10 +384,6 @@ class CameraProcessingManager:
             self._state = RuntimeState()
             self._config = None
             self._last_analysed_business_date = None
-            self._area_tracker = None
-            self._area_snapshot = None
-            self._area_snapshot_deadline = None
-            self._area_unique_visitors = None
             self._session_updated_at = None
         restored = self.restore_last_session() if restore_session else False
         return {
@@ -452,11 +419,8 @@ class CameraProcessingManager:
         with self._raw_frame_condition:
             if self._start_revoked_locked(should_continue):
                 return
-            if config.analysis_mode == "entrance_exit":
-                self._restore_saved_snapshot(saved_snapshot)
+            self._restore_saved_snapshot(saved_snapshot)
             self._recover_pending_entries(config.camera_id)
-            self._area_tracker = None
-            self._area_snapshot = None
             self._config = config
             self._state = RuntimeState(running=True, status="starting", error=None)
             self._persist_session_locked()
@@ -487,19 +451,11 @@ class CameraProcessingManager:
             self._config = config
             self._counter = self._configured_counter(config, processing_fps)
             self._counter.reset()
-            if config.analysis_mode == "entrance_exit":
-                self._restore_saved_snapshot(saved_snapshot)
+            self._restore_saved_snapshot(saved_snapshot)
             self._configure_tracking_locked(config)
             self._pending_entry_events.clear()
             self._stable_track_keys.clear()
-            if config.analysis_mode == "entrance_exit":
-                self._visitor_registry.prepare(config.camera_id)
-            else:
-                self._visitor_registry = UniqueVisitorRegistry(
-                    self._session_store,
-                    model_name=self._reidentifier.model_name,
-                    quality_model_name=self._quality_reidentifier.model_name,
-                )
+            self._visitor_registry.prepare(config.camera_id)
             self._visitor_registry.reset_session_tracks()
             self._processing_frame_age_ms = None
             self._processing_latency_ms = None
@@ -514,11 +470,10 @@ class CameraProcessingManager:
             self._persist_session_locked()
 
         try:
-            if not config.preview_only:
-                self._tracker.warmup()
-                # Warmup may have fallen back to another profile or runtime; everything that
-                # depends on the profile follows the detector that will actually run.
-                self._adopt_detector_selection(config)
+            self._tracker.warmup()
+            # Warmup may have fallen back to another profile or runtime; everything that
+            # depends on the profile follows the detector that will actually run.
+            self._adopt_detector_selection(config)
             if _fast_reid_enabled(self._effective_reid_mode):
                 self._reidentifier.warmup()
             if _quality_reid_enabled(self._effective_reid_mode):
@@ -544,14 +499,6 @@ class CameraProcessingManager:
                 stop_event=threading.Event(),
                 event_scope=uuid4().hex,
             )
-            self._area_tracker = None
-            self._area_repo = None
-            self._area_run_id = None
-            self._area_pending.clear()
-            self._area_last_signature = None
-            self._area_interrupt_requested = False
-            if config.analysis_mode == "open_space" and config.open_space is not None:
-                self._begin_area(config, session.event_scope)
             self._reid_worker.begin_session(session.session_id)
             self._quality_reid_worker.begin_session(session.session_id)
             self._motion_generation = None
@@ -656,11 +603,6 @@ class CameraProcessingManager:
         self._appearance_buffer = TrackAppearanceBuffer(
             max_samples_per_track=FAST_REID_CONSENSUS_SAMPLES,
             keep_first_samples=True,
-            consensus_selection_seconds=(
-                FAST_REID_CONSENSUS_SELECTION_SECONDS
-                if config.analysis_mode == "open_space"
-                else 0.0
-            ),
         )
         self._doorway_banks.clear()
         self._fast_reid_budget = FastReIdBudget()
@@ -676,16 +618,13 @@ class CameraProcessingManager:
         self._identity_resolver = TrackIdentityResolver(
             lost_track_ttl_seconds=min(config.track_ttl_seconds, 3.0),
             appearance_track_ttl_seconds=max(config.track_ttl_seconds, 15.0),
-            source_only=config.analysis_mode == "entrance_exit",
+            source_only=True,
         )
         counting_track_ttl_seconds = min(config.track_ttl_seconds, 3.0)
         self._counting_track_resolver = TrackIdentityResolver(
-            motion_match_margin=0.15 if config.analysis_mode == "open_space" else 0.0,
             lost_track_ttl_seconds=counting_track_ttl_seconds,
             appearance_track_ttl_seconds=counting_track_ttl_seconds,
-            mutual_stitch_margin=(
-                DOORWAY_STITCH_MARGIN if config.analysis_mode == "entrance_exit" else None
-            ),
+            mutual_stitch_margin=DOORWAY_STITCH_MARGIN,
         )
 
     def update_counting_config(self, update: CameraCountingConfigUpdate) -> dict[str, object]:
@@ -702,8 +641,6 @@ class CameraProcessingManager:
                 if entry_line is None or exit_line is None:
                     raise ValueError("Both entry and exit Tripwire paths are required.")
 
-                if session.config.analysis_mode != "entrance_exit":
-                    raise ValueError("Open Space changes require a camera restart.")
                 updated_config = session.config.model_copy(
                     update={
                         "tripwire_position": update.tripwire_position,
@@ -775,7 +712,6 @@ class CameraProcessingManager:
                 logger.warning("Camera thread %s did not stop cleanly.", thread.name)
 
         with self._counting_lock:
-            self._finish_area_safely("camera_stopped")
             registry, config = self._establishment_registry, self._config
             if registry is not None and config is not None and config.camera_id is not None:
                 registry.retain_track_bindings(config.camera_id, set())
@@ -827,9 +763,7 @@ class CameraProcessingManager:
             error = redact_stream_credentials(self._state.error) if self._state.error else None
             has_enterprise_context = self._enterprise_id is not None
             analysed_on = self._last_analysed_business_date
-        if has_enterprise_context and (
-            self._config is None or self._config.analysis_mode == "entrance_exit"
-        ):
+        if has_enterprise_context:
             snapshot["occupancy"] = self._session_store.enterprise_occupancy()
             registry = self._establishment_registry
             camera_id = self._config.camera_id if self._config else self._camera_id_scope
@@ -848,11 +782,6 @@ class CameraProcessingManager:
             CameraCounts,
             {
                 **snapshot,
-                **(
-                    {"entry": None, "exit": None, "occupancy": None}
-                    if self._config is not None and self._config.analysis_mode == "open_space"
-                    else {}
-                ),
                 "running": running,
                 "status": status,
                 "error": error,
@@ -1240,7 +1169,6 @@ class CameraProcessingManager:
                     self._state = RuntimeState(
                         running=True, status="reconnecting", error=safe_message
                     )
-                self._area_interrupt_requested = True
                 self._invalidate_stream_frames_locked()
                 snapshot = self._session_payload_locked()
                 self._raw_frame_condition.notify_all()
@@ -1292,17 +1220,13 @@ class CameraProcessingManager:
         last_identity_sweep_at = time.monotonic()
 
         try:
-            if not config.preview_only:
-                self._tracker.warmup()
+            self._tracker.warmup()
             while not session.stop_event.is_set() and self._is_current_session(session):
                 cycle_started_at = time.monotonic()
                 if time.monotonic() - last_identity_sweep_at >= PENDING_IDENTITY_SWEEP_SECONDS:
                     self._finalize_pending_identities()
                     last_identity_sweep_at = time.monotonic()
-                if (
-                    config.analysis_mode == "entrance_exit"
-                    and time.monotonic() - last_cleanup_at >= 3600
-                ):
+                if time.monotonic() - last_cleanup_at >= 3600:
                     self._visitor_registry.cleanup_expired()
                     last_cleanup_at = time.monotonic()
 
@@ -1311,11 +1235,7 @@ class CameraProcessingManager:
                 )
                 if frame is None:
                     with self._counting_lock:
-                        now = time.monotonic()
-                        if config.analysis_mode == "open_space":
-                            self._tick_area(now)
-                        else:
-                            self._retire_doorway_track_state(session, now)
+                        self._retire_doorway_track_state(session, time.monotonic())
                     continue
 
                 started_at = time.monotonic()
@@ -1347,10 +1267,7 @@ class CameraProcessingManager:
                     self._latest_processed_frame = frame
                     self._latest_processed_frame_id = frame_id
                     self._latest_processed_at = time.monotonic()
-                    if config.analysis_mode == "entrance_exit":
-                        self._last_analysed_business_date = establishment_business_date(
-                            observed_wall
-                        )
+                    self._last_analysed_business_date = establishment_business_date(observed_wall)
                     self._latest_tracks = tracks
                     self._state.status = "running"
                     self._state.error = None
@@ -1363,7 +1280,7 @@ class CameraProcessingManager:
                             0.0, (time.monotonic() - captured_at) * 1000.0
                         )
                     if self._frame_analysed:
-                        # Only frames the detector analysed (not calibration preview frames).
+                        # Only frames the detector analysed.
                         self._record_completed_frame_locked(time.monotonic(), frame_age_ms)
                     self._raw_frame_condition.notify_all()
 
@@ -1380,11 +1297,6 @@ class CameraProcessingManager:
         except Exception as exc:
             self._set_session_error(session, str(exc))
         finally:
-            with self._counting_lock:
-                if self._is_current_session(session) or (
-                    self._active_session is None and self._config is config
-                ):
-                    self._finish_area_safely("processing_stopped")
             with self._lock:
                 if self._is_current_session_locked(session):
                     self._state.running = False
@@ -1430,20 +1342,15 @@ class CameraProcessingManager:
                 ) = frame_snapshot
 
                 started_at = time.monotonic()
-                if session.config.analysis_mode == "open_space" and session.config.open_space:
-                    display_frame = self._frame_renderer.render_area_frame(
-                        frame, tracks, session.config.open_space, self.area_state()
-                    )
-                else:
-                    display_frame = self._frame_renderer.render_display_frame(
-                        frame,
-                        tracks,
-                        tripwire_position,
-                        entry_line,
-                        exit_line,
-                        roi,
-                        reverse_direction,
-                    )
+                display_frame = self._frame_renderer.render_display_frame(
+                    frame,
+                    tracks,
+                    tripwire_position,
+                    entry_line,
+                    exit_line,
+                    roi,
+                    reverse_direction,
+                )
                 encoded = self._frame_renderer.encode_frame(display_frame)
 
                 with self._raw_frame_condition:
@@ -1507,7 +1414,6 @@ class CameraProcessingManager:
             and self._state.running
             and self._state.status == "running"
             and self._config is not None
-            and not self._config.preview_only
             and last is not None
             and now - last <= RATE_SAMPLE_MAX_GAP_SECONDS
         )
@@ -1644,24 +1550,18 @@ class CameraProcessingManager:
             if not self._is_current_session(session):
                 return []
             if generation is not None:
-                is_area = session.config.analysis_mode == "open_space"
-                if is_area and generation != self._stream_generation:
-                    return []
                 if self._motion_generation is not None and generation != self._motion_generation:
-                    if is_area:
-                        self._area_interrupt_requested = True
-                    else:
-                        self._forget_motion_after_gap()
+                    self._forget_motion_after_gap()
                 self._motion_generation = generation
             self._counting_generation = generation
             try:
-                return self._detect_and_count_for_mode(
+                return self._detect_and_count_locked(
                     session,
                     frame,
                     tracking_confidence,
                     counting_confidence,
-                    observed_at,
-                    observed_wall,
+                    observed_at=observed_at,
+                    observed_wall=observed_wall,
                 )
             finally:
                 self._counting_generation = None
@@ -1684,32 +1584,6 @@ class CameraProcessingManager:
         return (
             self._counting_generation is None
             or self._counting_generation == self._stream_generation
-        )
-
-    def _detect_and_count_for_mode(
-        self,
-        session: ProcessingSession,
-        frame: np.ndarray,
-        tracking_confidence: float,
-        counting_confidence: float | None,
-        observed_at: float | None,
-        observed_wall: datetime | None = None,
-    ) -> list[DisplayTrack]:
-        if session.config.analysis_mode == "open_space":
-            return self._detect_area(
-                session,
-                frame,
-                tracking_confidence,
-                counting_confidence or tracking_confidence,
-                observed_at if observed_at is not None else time.monotonic(),
-            )
-        return self._detect_and_count_locked(
-            session,
-            frame,
-            tracking_confidence,
-            counting_confidence,
-            observed_at=observed_at,
-            observed_wall=observed_wall,
         )
 
     def _detect_and_count_locked(
@@ -2003,415 +1877,6 @@ class CameraProcessingManager:
 
         return display_tracks
 
-    def _begin_area(
-        self, config: CameraStartRequest, run_id: str | None = None, *, anchor: float | None = None
-    ) -> None:
-        if config.open_space is None:
-            return
-        now = time.monotonic()
-        anchor = now if anchor is None else anchor
-        self._area_tracker = AreaVisitTracker(
-            config.open_space,
-            anchor=anchor,
-            wall_anchor=datetime.now(UTC) - timedelta(seconds=now - anchor),
-        )
-        registry = self._establishment_registry
-        self._area_repo = AreaRepository(
-            registry.database
-            if registry is not None and registry.database.enterprise_id == self._enterprise_id
-            else LocalDatabase(self._app_data_dir, self._enterprise_id)
-        )
-        self._area_observed.clear()
-        self._area_run_id = run_id or uuid4().hex
-        self._area_revision_id = self._area_repo.start(
-            self._area_run_id,
-            config.camera_id or 0,
-            config.camera_name or "Camera",
-            config.open_space.model_dump(mode="json"),
-            self._area_tracker.timestamp(anchor),
-        )
-        self._area_pending.clear()
-        self._area_last_signature = None
-        # Stable IDs are generations within this session. Never recycle them on a new area run.
-        self._counting_track_resolver.forget_tracks()
-        self._area_stream_generation = None
-        self._area_linker.reset()
-        self._appearance_buffer.reset()
-        self._quality_appearance_buffer.reset()
-        self._refresh_area_unique_visitors(config.camera_id)
-        self._publish_area_snapshot()
-
-    def _refresh_area_unique_visitors(self, camera_id: int | None) -> None:
-        """Re-read the zone's unique visitors from the establishment observations.
-
-        The zone shows the same identities Reports counts (one establishment-wide gallery), so a
-        camera's figure never disagrees with the report; with one camera they are equal.
-        """
-        registry = self._establishment_registry
-        if registry is None or camera_id is None:
-            self._area_unique_visitors = None
-            return
-        business_date = establishment_business_date(datetime.now(UTC))
-        self._area_unique_visitors = (
-            business_date,
-            registry.repository.camera_unique_count(camera_id, business_date),
-        )
-
-    def _publish_area_snapshot(
-        self, state: dict[str, Any] | None = None, *, analysed_frame: bool = False
-    ) -> None:
-        tracker = self._area_tracker
-        if tracker is None:
-            return
-        snapshot = {
-            **(tracker.snapshot() if state is None else state),
-            "revision_id": self._area_revision_id,
-            "run_id": self._area_run_id,
-            "observed_at": tracker.timestamp(tracker.last_frame_at)
-            if tracker.last_frame_at is not None
-            else None,
-        }
-        unique = self._area_unique_visitors
-        unique_available = bool(
-            unique is not None
-            and self._config is not None
-            and not self._config.preview_only
-            and self._config.unique_counting_mode == "estimated_reid"
-            and _fast_reid_enabled(self._effective_reid_mode)
-            and self._reidentifier.status()["reid_model_ready"]
-        )
-        snapshot.update(
-            unique_visitors_available=unique_available,
-            unique_visitors=unique[1] if unique is not None and unique_available else None,
-            unique_visitors_date=unique[0] if unique is not None else None,
-        )
-        with self._lock:
-            if analysed_frame:
-                tracker.mark_frame_published(time.monotonic())
-            self._area_snapshot = snapshot
-            self._area_hold_deadlines = tracker.hold_deadlines()
-            self._area_snapshot_deadline = tracker.freshness_deadline
-
-    def area_state(self) -> dict[str, Any] | None:
-        with self._lock:
-            snapshot = deepcopy(self._area_snapshot)
-            deadline = self._area_snapshot_deadline
-            hold_deadlines = self._area_hold_deadlines
-            interrupted = (
-                self._area_interrupt_requested
-                or self._area_stream_generation != self._stream_generation
-            )
-        if snapshot is None:
-            return None
-        now = time.monotonic()
-        if interrupted or deadline is None or now >= deadline:
-            snapshot.update(available=False, presence=None, observed_track_ids=[])
-        elif snapshot["available"]:
-            snapshot["presence"] = len(snapshot["observed_track_ids"]) + sum(
-                now < at for at in hold_deadlines
-            )
-        if snapshot.get("unique_visitors_date") != establishment_business_date(datetime.now(UTC)):
-            snapshot.update(unique_visitors_available=False, unique_visitors=None)
-        return snapshot
-
-    def _save_area(self, now: float, force: bool = False, *, analysed_frame: bool = False) -> None:
-        tracker, repo, run_id = self._area_tracker, self._area_repo, self._area_run_id
-        if tracker is None or repo is None or run_id is None:
-            return
-        state = tracker.snapshot()
-        self._publish_area_snapshot(state, analysed_frame=analysed_frame)
-        self._area_pending.extend(tracker.drain(include_days=True))
-        records = [
-            dict(record, inside_days=tracker.visits[record["track_generation"]].inside_days)
-            for record in state["active_visits"]
-        ]
-        # History measures observed tracks. The brief missing-track hold is for live presence.
-        history = dict(
-            state, presence=len(state["observed_track_ids"]) if state["available"] else None
-        )
-        signature = (
-            history["presence"],
-            state["temporarily_missing"],
-            state["available"],
-            establishment_business_date(tracker.wall_time(now)),
-            tuple(
-                (
-                    record["visit_id"],
-                    tuple(record["inside_days"]),
-                    len(record["inside_days"]) > 1 and record["qualified"],
-                )
-                for record in records
-            ),
-        )
-        if (
-            not force
-            and not self._area_pending
-            and signature == self._area_last_signature
-            and now - self._area_last_save < 2
-        ):
-            return
-        at = tracker.timestamp(tracker.last_frame_at if tracker.last_frame_at is not None else now)
-        finished = [
-            {key: value for key, value in record.items() if key != "inside_days"}
-            for record in self._area_pending
-        ]
-        # The zone's checkpoint and its report observations commit together, or neither.
-        transaction = (
-            self._atomic() if self._establishment_registry else repo.database.transaction()
-        )
-        with transaction:
-            repo.checkpoint(run_id, state["active_visits"], finished, history, at)
-            observed = self._save_establishment_visits([*records, *self._area_pending])
-
-            def publish_checkpoint() -> None:
-                self._area_observed = observed
-                del self._area_pending[: len(finished)]
-                self._area_last_signature = signature
-                self._area_last_save = now
-
-            repo.database.after_commit(publish_checkpoint)
-        previous_unique = self._area_unique_visitors
-        self._refresh_area_unique_visitors(self._config.camera_id if self._config else None)
-        if self._area_unique_visitors != previous_unique:
-            self._publish_area_snapshot(state)
-        if now - self._area_last_cleanup >= 60:
-            repo.cleanup(datetime.now(UTC))
-            self._area_last_cleanup = now
-
-    def _check_area_continuity(self, now: float, *, has_frame: bool = False) -> None:
-        tracker = self._area_tracker
-        if tracker is None:
-            return
-        if self._config is not None and clock_discontinuous(
-            datetime.now(UTC), time.monotonic(), tracker.wall_anchor, tracker.anchor
-        ):
-            self._finish_area("clock_discontinuity")
-            self._begin_area(self._config)
-            return
-        if now < tracker.anchor:
-            return
-        if self._area_interrupt_requested or tracker.interrupted_at(now):
-            self._finish_area("stream_interrupted")
-            self._tracker.reset_tracking(restart_ids=False)
-            if self._config is not None:
-                self._begin_area(self._config, anchor=now if has_frame else None)
-            self._area_interrupt_requested = False
-
-    def _tick_area(self, now: float) -> None:
-        self._check_area_continuity(now)
-        tracker = self._area_tracker
-        if tracker is None:
-            return
-        deadline = tracker.freshness_deadline
-        if tracker.available and deadline is not None and now >= deadline:
-            tracker.available = False
-            self._update_area_co_visibility(tracker, now)
-        # An idle poll sees no observations. Visit expiry waits for the next frame or
-        # the hard interruption bound, since a frame may already be in flight.
-        self._save_area(now)
-        self._retain_area_bindings()
-
-    def _retain_area_bindings(self) -> None:
-        registry, config, tracker = self._establishment_registry, self._config, self._area_tracker
-        if registry is None or config is None or config.camera_id is None or tracker is None:
-            return
-        track_ids = tracker.visits.keys() | {
-            record["track_generation"] for record in self._area_pending
-        }
-        registry.retain_track_bindings(
-            config.camera_id, {f"{self._area_run_id}:{track_id}" for track_id in track_ids}
-        )
-
-    def _update_area_co_visibility(self, tracker: AreaVisitTracker, at: float) -> None:
-        registry, config = self._establishment_registry, self._config
-        if registry is not None and config is not None and config.camera_id is not None:
-            registry.update_present_tracks(
-                config.camera_id,
-                {f"{self._area_run_id}:{track_id}" for track_id in tracker.observed_track_ids}
-                if tracker.available
-                else set(),
-                tracker.wall_time(at),
-            )
-
-    def _finish_area_safely(self, reason: str) -> None:
-        try:
-            self._finish_area(reason)
-        except Exception:
-            logger.exception("Unable to finalize local area observations.")
-            with self._lock:
-                self._state = RuntimeState(
-                    running=False,
-                    status="failed",
-                    error="Unable to save local area observations. Check disk space and restart the camera.",
-                )
-
-    def _finish_area(self, reason: str) -> None:
-        tracker, repo, run_id = self._area_tracker, self._area_repo, self._area_run_id
-        if tracker is None or repo is None or run_id is None:
-            return
-        now = time.monotonic()
-        tracker.interrupt(now, reason)
-        self._update_area_co_visibility(tracker, now)
-        self._save_area(now, force=True)
-        repo.end(run_id, reason, tracker.timestamp(now))
-
-    def _detect_area(
-        self,
-        session: ProcessingSession,
-        frame: np.ndarray,
-        tracking_confidence: float,
-        counting_confidence: float,
-        observed_at: float,
-    ) -> list[DisplayTrack]:
-        tracker = self._area_tracker
-        if tracker is None:
-            return []
-        with self._lock:
-            if not self._is_current_session_locked(session) or not self._frame_is_current_locked():
-                return []
-            stream_generation = self._stream_generation
-        if time.monotonic() - observed_at > ANALYSED_DISCONTINUITY_SECONDS:
-            self._tick_area(time.monotonic())
-            return []
-        if not tracker.accepts_frame(observed_at):
-            return []
-        self._check_area_continuity(observed_at, has_frame=True)
-        tracker = self._area_tracker
-        if tracker is None or not tracker.accepts_frame(observed_at):
-            return []
-        height, width = frame.shape[:2]
-        source_tracks = self._tracker.track_people(
-            frame, tracking_confidence, captured_at=observed_at
-        )
-        self._frame_analysed = True
-        with self._lock:
-            if not self._is_current_session_locked(session) or not self._frame_is_current_locked():
-                return []
-        if time.monotonic() - observed_at > ANALYSED_DISCONTINUITY_SECONDS:
-            self._tick_area(time.monotonic())
-            return []
-        tracks = self._counting_track_resolver.resolve(source_tracks, observed_at, width, height)
-        observations = {
-            t.track_id: (t.counting_point.x / max(width, 1), t.counting_point.y / max(height, 1))
-            for t in tracks
-            if t.confidence >= counting_confidence and t.track_id > 0
-        }
-        if not tracker.update(observations, observed_at):
-            return []
-        self._area_stream_generation = stream_generation
-        self._area_linker.observe(
-            {
-                t.track_id: (
-                    t.counting_point.x / max(width, 1),
-                    t.counting_point.y / max(height, 1),
-                )
-                for t in tracks
-                if t.track_id > 0
-            },
-            observed_at,
-            edges={t.track_id: _frame_edges(t.bbox, width, height) for t in tracks},
-        )
-        self._update_area_co_visibility(tracker, observed_at)
-        self._appearance_buffer.begin_frame(observed_at)
-        self._quality_appearance_buffer.begin_frame(observed_at)
-        occlusion = occlusion_fractions({track.track_id: track.bbox for track in source_tracks})
-        self._update_area_visitors(session, frame, tracks, tracker, observed_at, occlusion)
-        self._save_area(observed_at, analysed_frame=True)
-        self._retain_area_bindings()
-        return [
-            DisplayTrack(
-                track_id=t.track_id,
-                source_track_id=t.source_track_id,
-                bbox=t.bbox,
-                confidence=t.confidence,
-                centroid=(int(t.centroid.x), int(t.centroid.y)),
-                trigger_point=(int(t.counting_point.x), int(t.counting_point.y)),
-                # Counted means inside the monitored zone, not merely confident enough.
-                inside_roi=t.track_id in tracker.observed_track_ids,
-                counting_eligible=t.track_id in tracker.observed_track_ids,
-            )
-            for t in tracks
-        ]
-
-    def _update_area_visitors(
-        self,
-        session: ProcessingSession,
-        frame: np.ndarray,
-        tracks: list[ResolvedTrack],
-        tracker: AreaVisitTracker,
-        now: float,
-        occlusion: dict[int, float] | None = None,
-    ) -> None:
-        """Collect appearance samples for tracks in the zone.
-
-        Identity is resolved once, by the establishment gallery when visits are saved
-        (``_save_establishment_visits``); the zone keeps no gallery of its own.
-        """
-        if session.config.unique_counting_mode != "estimated_reid":
-            return
-        if not _fast_reid_enabled(self._effective_reid_mode):
-            return
-        observed_ids = tracker.observed_track_ids
-        inside = {t.track_id: t for t in tracks if t.track_id in observed_ids}
-        current = {t.track_id for t in tracks if t.track_id > 0}
-        self._apply_reid_results(session, time.monotonic(), area=tracker, current=current)
-        self._link_resumed_area_tracks(session, inside, now)
-        qualified = {track_id for track_id in inside if tracker.is_qualified(track_id)}
-        if inside:
-            # Bank one clean view on approach to qualification. Short visits can lose
-            # their last usable view before the qualifying frame or its worker poll.
-            prequalification = {
-                track_id
-                for track_id in inside.keys() - qualified
-                if (
-                    tracker.visits[track_id].last_inside - tracker.visits[track_id].first
-                    >= tracker.config.minimum_visit_seconds - FAST_REID_PREQUALIFICATION_SECONDS
-                )
-            }
-            for track_id in qualified:
-                visit = tracker.visits[track_id]
-                if not self._appearance_buffer.has_sample_since(track_id, visit.first):
-                    self._appearance_buffer.request_refresh(track_id, now)
-            self._admit_track_embeddings(
-                session,
-                frame,
-                list(inside.values()),
-                qualified,
-                now,
-                occlusion or {},
-                prequalification=prequalification,
-            )
-
-    def _link_resumed_area_tracks(
-        self, session: ProcessingSession, inside: dict[int, ResolvedTrack], now: float
-    ) -> None:
-        """Join a zone track that resumed a briefly hidden person to that person's track.
-
-        Dwell visits stay with their own physical tracks; only the visitor identity is shared.
-        """
-        registry, tracker = self._establishment_registry, self._area_tracker
-        for track_id in inside:
-            if not self._track_has_reid_consensus(track_id):
-                continue
-            embedding = self._appearance_buffer.embedding_for_track(track_id)
-            self._area_linker.remember_appearance(track_id, embedding)
-            if not self._area_linker.needs_link_decision(track_id, now):
-                continue
-            predecessor = self._area_linker.link(track_id, embedding)
-            if (
-                predecessor is None
-                or registry is None
-                or tracker is None
-                or session.config.camera_id is None
-            ):
-                continue
-            registry.link_track(
-                camera_id=session.config.camera_id,
-                track_key=f"{self._area_run_id}:{track_id}",
-                predecessor_track_key=f"{self._area_run_id}:{predecessor}",
-                observed_at=parse_area_timestamp(tracker.timestamp(now)),
-            )
-
     def _remember_track_key(
         self, stable_track_id: int, track_key: str, observed_wall: datetime
     ) -> None:
@@ -2541,8 +2006,6 @@ class CameraProcessingManager:
         evidence_needed: set[int],
         observed_at: float,
         occlusion: dict[int, float],
-        *,
-        prequalification: set[int] | None = None,
     ) -> None:
         if not tracks or not self._frame_is_current_locked():
             return
@@ -2573,11 +2036,6 @@ class CameraProcessingManager:
                         (urgent and count < FAST_REID_CONSENSUS_SAMPLES)
                         or track_id in banks
                         or (
-                            prequalification is not None
-                            and track_id in prequalification
-                            and not count
-                        )
-                        or (
                             count >= FAST_REID_CONSENSUS_SAMPLES
                             and buffer.refresh_needed(
                                 track_id, observed_at, FAST_REID_REFRESH_SECONDS
@@ -2597,7 +2055,7 @@ class CameraProcessingManager:
             eligible.sort(key=lambda track: buffer.admission_priority(track.track_id))
             for track in eligible:
                 if head == "fast":
-                    # Keep the last credit available for a visit or crossing's first view.
+                    # Keep the last credit available for a crossing's first view.
                     bank = banks.get(track.track_id)
                     count = buffer.sample_count_for_track(track.track_id)
                     reserve = int(count + (len(bank.samples) if bank is not None else 0) > 0)
@@ -2849,35 +2307,22 @@ class CameraProcessingManager:
             ),
         )
 
-    def _apply_reid_results(
-        self,
-        session: ProcessingSession,
-        now: float,
-        *,
-        area: AreaVisitTracker | None = None,
-        current: set[int] | None = None,
-    ) -> None:
-        cadence = area.cadence if area is not None else self._doorway_cadence
-        poll_limit = min(REID_POLL_MAX_AGE_SECONDS, max(2.5, cadence.longest_recent_seconds * 2))
+    def _apply_reid_results(self, session: ProcessingSession, now: float) -> None:
+        poll_limit = min(
+            REID_POLL_MAX_AGE_SECONDS,
+            max(2.5, self._doorway_cadence.longest_recent_seconds * 2),
+        )
         outcomes = self._reid_outcomes
         for head, worker, buffer, work_limit in self._reid_heads():
             for result in worker.poll(session.session_id):
                 if result.embedding is None:
                     continue
-                reason = self._reid_stale_reason(
-                    result,
-                    session,
-                    now,
-                    work_limit,
-                    poll_limit,
-                    area,
-                    current,
-                )
+                reason = self._reid_stale_reason(result, session, now, work_limit, poll_limit)
                 if reason is None and result.doorway_bank_frame is not None:
                     self._record_doorway_bank_result(result)
                     continue
                 resolution = None
-                if reason is None and area is None:
+                if reason is None:
                     resolution = self._identity_resolver.record_embedding(
                         result.source_track_id,
                         result.track_id,
@@ -2893,24 +2338,24 @@ class CameraProcessingManager:
                     elif outcomes is not None:
                         outcomes[head, f"stale_{reason}"] += 1
                     continue
-                if resolution is None or resolution.record_sample:
-                    track_id = resolution.track_id if resolution is not None else result.track_id
+                assert resolution is not None
+                if resolution.record_sample:
+                    track_id = resolution.track_id
                     buffer.record_sample(
                         track_id,
                         result.embedding,
                         result.quality,
                         result.requested_at,
                         result.completed_at,
-                        source_track_id=result.source_track_id if area is None else result.track_id,
+                        source_track_id=result.source_track_id,
                     )
                     if outcomes is not None:
                         outcomes[head, "samples_recorded"] += 1
-                    if area is None and head == "quality":
+                    if head == "quality":
                         self._visitor_registry.record_quality_embedding_for_track(
                             track_id, result.embedding
                         )
-                if resolution is not None:
-                    self._apply_identity_resolution(resolution)
+                self._apply_identity_resolution(resolution)
 
     def _record_doorway_bank_result(self, result: ReIdResult) -> None:
         """Keep speculative work out of the resolver until a physical entry claims it."""
@@ -2948,13 +2393,12 @@ class CameraProcessingManager:
             self._reid_outcomes["fast", outcome] += 1
 
     def _reid_generation(self, session: ProcessingSession) -> ReIdGeneration:
-        run = self._area_run_id if session.config.analysis_mode == "open_space" else None
         stream = (
             self._stream_generation
             if self._counting_generation is None
             else self._counting_generation
         )
-        return ReIdGeneration(stream, run)
+        return ReIdGeneration(stream)
 
     def _reid_stale_reason(
         self,
@@ -2963,8 +2407,6 @@ class CameraProcessingManager:
         now: float,
         work_limit: float,
         poll_limit: float,
-        area: AreaVisitTracker | None,
-        current: set[int] | None,
     ) -> str | None:
         if result.session_id != session.session_id:
             return "session"
@@ -2972,33 +2414,14 @@ class CameraProcessingManager:
             result.generation != self._reid_generation(session)
         ):
             return "generation"
-        if area is None:
-            if (
-                result.source_track_id not in self._doorway_physical_ids
-                and result.source_track_id not in self._doorway_missed_ids
-            ):
-                return "not_visible"
-            resolver = self._identity_resolver
-        else:
-            if (
-                area is not self._area_tracker
-                or self._area_run_id is None
-                or self._area_stream_generation != self._stream_generation
-                or self._area_interrupt_requested
-                or result.requested_at < area.anchor
-            ):
-                return "before_area_run"
-            if current is None or result.track_id not in current:
-                visit = area.visits.get(result.track_id)
-                if (
-                    visit is None
-                    or visit.missed_frames != 1
-                    or visit.exit_since is not None
-                    or result.requested_at < visit.first
-                ):
-                    return "not_visible"
-            resolver = self._counting_track_resolver
-        if not resolver.source_mapping_matches(result.track_id, result.source_track_id):
+        if (
+            result.source_track_id not in self._doorway_physical_ids
+            and result.source_track_id not in self._doorway_missed_ids
+        ):
+            return "not_visible"
+        if not self._identity_resolver.source_mapping_matches(
+            result.track_id, result.source_track_id
+        ):
             return "source_changed"
         if self._reid_result_is_stale(result.requested_at, result.completed_at, work_limit):
             return "completion_age"
@@ -3019,7 +2442,6 @@ class CameraProcessingManager:
                     for key in (
                         "stale_not_visible",
                         "stale_source_changed",
-                        "stale_before_area_run",
                         "stale_generation",
                         "stale_completion_age",
                         "stale_poll_age",
@@ -3281,7 +2703,6 @@ class CameraProcessingManager:
             observation_id=crossing.event_id,
             camera_id=session.config.camera_id,
             track_key=crossing.track_key,
-            analysis_mode="entrance_exit",
             kind="entry" if direction == "entry" else "exit",
             qualified=True,
             first_at=now,
@@ -3321,85 +2742,6 @@ class CameraProcessingManager:
             fallback = fallback or evidence
         # A named empty result can record head availability on a first observation.
         return fallback
-
-    def _save_establishment_visits(
-        self, records: list[dict[str, Any]]
-    ) -> dict[tuple[str, str], tuple[tuple[object, ...], float]]:
-        observed = self._area_observed.copy()
-        registry, config = self._establishment_registry, self._config
-        run_id = self._area_run_id
-        if registry is None or config is None or config.camera_id is None or run_id is None:
-            return observed
-        now, wall_now = time.monotonic(), datetime.now(UTC)
-        for record in records:
-            track_id = record["track_generation"]
-            visit_id = record["visit_id"]
-            days = cast(dict[str, tuple[datetime, datetime]], record["inside_days"])
-            first_day = next(iter(days))
-            last_day = next(reversed(days))
-            last_observed = parse_area_timestamp(record["last_observed_at"])
-            last_observed_day = establishment_business_date(last_observed)
-            finished = record["ended_at"] is not None
-            fast_samples = self._appearance_buffer.sample_count_for_track(track_id)
-            quality_samples = self._quality_appearance_buffer.sample_count_for_track(track_id)
-            # A finished visit can use a clean view even if it never collected consensus.
-            identified = (
-                config.unique_counting_mode == "estimated_reid"
-                and _fast_reid_enabled(self._effective_reid_mode)
-                and (self._track_has_reid_consensus(track_id) or (finished and fast_samples > 0))
-            )
-            fast = self._appearance_buffer.embedding_for_track(track_id) if identified else None
-            payload = {key: value for key, value in record.items() if key != "inside_days"}
-            for day, (first_inside, last_inside) in days.items():
-                ended_at = last_inside if finished or day != last_day else None
-                departure = finished and day == last_day and record["departure_observed"]
-                signature = (
-                    record["qualified"],
-                    ended_at,
-                    departure,
-                    fast_samples,
-                    quality_samples,
-                    identified,
-                )
-                key = visit_id, day
-                previous = observed.get(key)
-                if (
-                    previous is not None
-                    and previous[0] == signature
-                    and (ended_at is not None or now - previous[1] < AREA_VISIT_REFRESH_SECONDS)
-                ):
-                    continue
-                registry.observe(
-                    observation_id=visit_id,
-                    camera_id=config.camera_id,
-                    track_key=f"{run_id}:{track_id}",
-                    analysis_mode="open_space",
-                    kind="area_visit",
-                    qualified=record["qualified"],
-                    first_at=first_inside,
-                    observed_at=last_observed if day == last_observed_day else last_inside,
-                    embedding=fast,
-                    model_name=self._reidentifier.embedding_space,
-                    quality_embedding=self._quality_identity_evidence(track_id, fast)
-                    if identified
-                    else None,
-                    quality_model_name=self._quality_reidentifier.embedding_space,
-                    revision_id=self._area_revision_id,
-                    sex_evidence=self._sex_evidence(track_id, run_id),
-                    view_embedding=self._appearance_buffer.recent_embedding_for_track(track_id)
-                    if identified
-                    else None,
-                    ended_at=ended_at,
-                    arrival_observed=day == first_day and record["arrival_observed"],
-                    departure_observed=departure,
-                    payload=payload,
-                    area_as_of=wall_now,
-                )
-                observed[key] = (signature, now)
-            if finished:
-                for day in days:
-                    observed.pop((visit_id, day), None)
-        return observed
 
     def _persist_session_locked(self) -> None:
         self._persist_session_payload(self._session_payload_locked())
@@ -3517,21 +2859,6 @@ class CameraProcessingManager:
             model_name=self._reidentifier.model_name,
             quality_model_name=self._quality_reidentifier.model_name,
         )
-
-
-def _frame_edges(
-    bbox: tuple[int, int, int, int], width: int, height: int, margin: float = 0.02
-) -> frozenset[str]:
-    """The sides of the frame a box reaches, where people may walk in and out of view."""
-    x1, y1, x2, y2 = bbox
-    mx, my = width * margin, height * margin
-    sides = {
-        "left": x1 <= mx,
-        "right": x2 >= width - mx,
-        "top": y1 <= my,
-        "bottom": y2 >= height - my,
-    }
-    return frozenset(side for side, touched in sides.items() if touched)
 
 
 def _sex_view_key(scope: str, sample: AppearanceSample) -> str:

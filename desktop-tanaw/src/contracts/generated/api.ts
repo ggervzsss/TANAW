@@ -2210,8 +2210,6 @@ export interface components {
             dropCount: number;
             /** Id */
             id: string;
-            /** Mode */
-            mode?: ("entrance_exit" | "open_space") | null;
             /** Name */
             name: string;
             /** Note */
@@ -2225,8 +2223,6 @@ export interface components {
             brand?: string | null;
             /** Id */
             id: string;
-            /** Mode */
-            mode?: ("entrance_exit" | "open_space") | null;
             /** Name */
             name: string;
             /** Note */
@@ -2356,8 +2352,6 @@ export interface components {
          *     not fields here, so a backup carrying them is refused rather than stored.
          */
         DesktopBackupCamera: {
-            /** Analysismode */
-            analysisMode?: ("entrance_exit" | "open_space") | null;
             /**
              * Camerabrand
              * @default tapo
@@ -2378,7 +2372,6 @@ export interface components {
             id: number;
             /** Name */
             name: string;
-            openSpace?: components["schemas"]["DesktopBackupOpenSpace"] | null;
             /**
              * Processingprofile
              * @enum {string}
@@ -2481,25 +2474,6 @@ export interface components {
              * Format: date-time
              */
             updatedAt: string;
-        };
-        /** DesktopBackupOpenSpace */
-        DesktopBackupOpenSpace: {
-            /** Boundary Tolerance */
-            boundary_tolerance?: number | null;
-            /** Entry Confirmation Seconds */
-            entry_confirmation_seconds?: number | null;
-            /** Exit Confirmation Seconds */
-            exit_confirmation_seconds?: number | null;
-            /** Gap Grace Seconds */
-            gap_grace_seconds?: number | null;
-            /** Minimum Visit Seconds */
-            minimum_visit_seconds?: number | null;
-            /** Polygon */
-            polygon: components["schemas"]["DesktopBackupPoint"][];
-            /** Zone Id */
-            zone_id: string;
-            /** Zone Name */
-            zone_name: string;
         };
         /** DesktopBackupPoint */
         DesktopBackupPoint: {
@@ -2638,8 +2612,6 @@ export interface components {
             cameraName: string;
             /** Error */
             error?: string | null;
-            /** Mode */
-            mode?: ("entrance_exit" | "open_space") | null;
             /**
              * Running
              * @default false

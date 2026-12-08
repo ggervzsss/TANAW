@@ -164,8 +164,7 @@ def background_scenarios(now: datetime) -> list[Scenario]:
             ]
             camera_name = None
             if camera == "*":
-                choices = spec.doorway_cameras if "reversed" in title else spec.cameras
-                camera_name = choices[rng.randrange(len(choices))].name
+                camera_name = spec.cameras[rng.randrange(len(spec.cameras))].name
             day = min(month.first_day + timedelta(days=rng.randrange(month.day_count)), last.date())
             intervals = open_intervals(spec, day) or [
                 (datetime.combine(day, time(9), MANILA), datetime.combine(day, time(17), MANILA))

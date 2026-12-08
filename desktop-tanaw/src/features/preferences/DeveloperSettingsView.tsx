@@ -82,7 +82,7 @@ export function DeveloperSettingsView() {
         <div>
           <DesignSwitch
             label="Detection details"
-            description="Show each person's tracker number, tracking state (for example In monitored area) and detection confidence."
+            description="Show each person's tracker number, tracking state (for example Entry or Exit) and detection confidence."
             checked={settings.detectionLabels}
             onChange={(detectionLabels) => updateDeveloperSettings({ detectionLabels })}
           />

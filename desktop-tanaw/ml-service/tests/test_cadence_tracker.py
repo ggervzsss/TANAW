@@ -282,15 +282,17 @@ def test_long_confirmation_rejects_a_reachable_rival_with_different_height(profi
     assert indexes == {0}
 
 
-def test_open_space_passes_capture_time_despite_delayed_dispatch(
+def test_doorway_passes_capture_time_despite_delayed_dispatch(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     detector, model = detector_for("bytetrack", monkeypatch)
     with ExitStack() as stack:
         sim = Simulation(tmp_path, stack)
-        sim.start(camera_request(area=True)).manager._tracker = detector
+        sim.start(camera_request()).manager._tracker = detector
         model.boxes = [person_box(120)]
-        assert sim.frame(0) == []
+        # A new track stays tentative until its second view.
+        [tentative] = sim.frame(0)
+        assert tentative.track_id < 0
         [track] = sim.frame(0.2, processing_delay=2.0)
         assert track.source_track_id == 1
         [adapter] = model.predictor.trackers

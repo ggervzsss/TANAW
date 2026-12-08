@@ -85,7 +85,6 @@ def test_snapshot_rebuilds_materialized_summary_and_acknowledges_only_captured_i
                 observation_id=event_id,
                 camera_id=1,
                 track_key=event_id,
-                analysis_mode="entrance_exit",
                 kind="entry",
                 qualified=True,
                 first_at=at,

@@ -22,9 +22,9 @@ function intakeResponse(url: URL, intake: readonly Record<string, unknown>[]) {
   return period ? intake.filter((report) => report.period === period) : intake;
 }
 
-test("Staff reviews, accepts and consolidates the frozen Open Space establishment report once", async ({ page }, testInfo) => {
+test("Staff reviews, accepts and consolidates the frozen desktop establishment report once", async ({ page }, testInfo) => {
   test.setTimeout(60_000);
-  const saved = JSON.parse(readFileSync(new URL("../../../desktop-tanaw/ml-service/tests/fixtures/reports/open-space-establishment-report.json", import.meta.url), "utf8"));
+  const saved = JSON.parse(readFileSync(new URL("../../../desktop-tanaw/ml-service/tests/fixtures/reports/entrance-exit-establishment-report.json", import.meta.url), "utf8"));
   const user = { id: "staff-review", email: "staff@example.test", displayName: "Staff Reviewer", role: "staff", title: "LGU Staff" };
   let intake = {
     id: "source-one",
@@ -40,7 +40,7 @@ test("Staff reviews, accepts and consolidates the frozen Open Space establishmen
     status: "Pending Review",
     code: saved.report_id,
     notes: "Monthly visitor count submitted for LGU review.",
-    metrics: { entry: null, exit: null, unique: 2, peak: "2" },
+    metrics: { entry: saved.entries, exit: saved.exits, unique: 2, peak: "2" },
     payload: saved.payload,
     demographics: { thisProvMale: 1, thisProvFemale: 1, otherProvMale: 0, otherProvFemale: 0, foreignMale: 0, foreignFemale: 0 },
   };
@@ -57,10 +57,10 @@ test("Staff reviews, accepts and consolidates the frozen Open Space establishmen
     enterpriseTotal: 2,
     generatedAt: "2026-11-24T10:00:00+08:00",
     updatedAt: "2026-11-24T10:00:00+08:00",
-    totalEntry: null,
-    totalExit: null,
+    totalEntry: saved.entries,
+    totalExit: saved.exits,
     totalUnique: 2,
-    sources: [{ id: intake.id, enterpriseProfileId: "park-profile", attractionCode: "411", enterprise: "Park", code: intake.code, unique: 2, entry: null, exit: null, demographics: intake.demographics, counting: saved.counting }],
+    sources: [{ id: intake.id, enterpriseProfileId: "park-profile", attractionCode: "411", enterprise: "Park", code: intake.code, unique: 2, entry: saved.entries, exit: saved.exits, demographics: intake.demographics, counting: saved.counting }],
   };
   // A finalized September, so the annual report has a month to add up.
   const september = {

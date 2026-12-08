@@ -103,7 +103,7 @@ export const troubleshootingArticles: HelpArticle[] = [
   {
     id: "counts-look-wrong",
     title: "Counts look too high or too low",
-    summary: "Check whether the cameras counted the whole time, where their lines or areas are, and how they look at people.",
+    summary: "Check whether the cameras counted the whole time, where their lines are, and how they look at people.",
     category: "Troubleshooting",
     kind: "troubleshooting",
     keywords: ["wrong count", "inaccurate", "accuracy", "too high", "too low", "missing visitors", "double counted", "counts wrong", "entries", "exits swapped"],
@@ -117,17 +117,14 @@ export const troubleshootingArticles: HelpArticle[] = [
         ],
       },
       {
-        heading: "Entry / Exit cameras",
+        heading: "The counting lines",
         bullets: [
           "The EXIT line belongs on the outside of the doorway and the ENTRY line on the inside. If they are swapped, entries are counted as exits.",
           "Both lines should span the whole path, so nobody walks around them.",
           "Keep the lines away from the edge of the picture and apart from each other. The editor warns when they are too short, too close to the edge or overlapping.",
           "Someone who turns back after crossing only one line is not counted.",
+          "People hidden behind objects or other people may be missed.",
         ],
-      },
-      {
-        heading: "Open Space cameras",
-        bullets: ["The area should cover only the space you want to count, not a path beside it.", "People hidden behind objects or other people may be missed."],
       },
       {
         heading: "The camera and the computer",
@@ -145,7 +142,7 @@ export const troubleshootingArticles: HelpArticle[] = [
         callouts: [{ tone: "note", text: "Counts that are already recorded cannot be edited. If a month's counts look wrong, tell IT before you submit its report." }],
       },
     ],
-    relatedArticleIds: ["counting-area", "camera-modes", "live-metrics"],
+    relatedArticleIds: ["counting-area", "how-counting-works", "live-metrics"],
   },
   {
     id: "report-wont-submit",

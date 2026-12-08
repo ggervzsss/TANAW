@@ -63,7 +63,6 @@ class TrackIdentityResolver:
     def __init__(
         self,
         lost_track_ttl_seconds: float = 2.5,
-        motion_match_margin: float = 0.0,
         max_spatial_distance_fraction: float = 0.18,
         max_jump_distance_fraction: float = 0.30,
         appearance_match_threshold: float = 0.76,
@@ -75,7 +74,6 @@ class TrackIdentityResolver:
         source_only: bool = False,
         mutual_stitch_margin: float | None = None,
     ) -> None:
-        self.motion_match_margin = motion_match_margin
         self._source_only = source_only
         self._mutual_stitch_margin = mutual_stitch_margin
         self.lost_track_ttl_seconds = lost_track_ttl_seconds
@@ -372,18 +370,11 @@ class TrackIdentityResolver:
         matched_stable_ids: set[int],
     ) -> tuple[StableTrack | None, float | None]:
         best: StableTrack | None = None
-        second_score = -1.0
         best_score = -1.0
         for state, score in self._spatial_candidates(track, now, diagonal, matched_stable_ids):
             if score > best_score:
-                second_score = best_score
                 best = state
                 best_score = score
-            elif score > second_score:
-                second_score = score
-
-        if best is not None and best_score - second_score < self.motion_match_margin:
-            return None, None
         return best, best_score if best is not None else None
 
     def _spatial_candidates(

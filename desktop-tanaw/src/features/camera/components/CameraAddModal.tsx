@@ -7,7 +7,7 @@ import { validateCameraForm, type CameraFormErrors } from "../utils/camera-form-
 import { cameraErrorFocusTarget, type CameraErrorFocusTarget } from "../utils/camera-connection-errors";
 import { PasswordVisibilityInput } from "./PasswordVisibilityInput";
 import { CameraConnectionFields } from "./CameraConnectionFields";
-import { CAMERA_MODE_LABEL, CAMERA_MODE_OPTIONS, CAMERA_PLACEMENT_NOTE, cameraModeDescription } from "../utils/camera-mode";
+import { CAMERA_PLACEMENT_NOTE } from "../utils/camera-placement";
 
 type CameraAddModalProps = {
   newCam: CameraFormValues;
@@ -106,20 +106,9 @@ export function CameraAddModal({ newCam, isValidating, errors, duplicateIpError,
               <input id="camera-zone" maxLength={120} readOnly={isValidating} value={newCam.zone} placeholder="Enter the location of your camera" onChange={(event) => onChange({ ...newCam, zone: event.target.value })} />
               <small>Example: Main Gate, Lobby, or Park</small>
             </Field>
-            <Field label={CAMERA_MODE_LABEL} required>
-              <SelectDropdown
-                reportsDismissal
-                ariaLabel={CAMERA_MODE_LABEL}
-                menuClassName="camera-add-dropdown"
-                disabled={isValidating}
-                value={newCam.analysisMode ?? "entrance_exit"}
-                options={CAMERA_MODE_OPTIONS}
-                onChange={(mode) => onChange({ ...newCam, analysisMode: mode as CameraFormValues["analysisMode"] })}
-              />
-              <small>
-                {cameraModeDescription(newCam.analysisMode)} {CAMERA_PLACEMENT_NOTE}
-              </small>
-            </Field>
+            <p className="design-note">
+              TANAW counts people who cross this camera's Entry and Exit lines. Adjust the lines in the camera's Settings after adding it. {CAMERA_PLACEMENT_NOTE}
+            </p>
           </div>
           <div hidden={step !== "connection"} className="camera-add-connection">
             <div className="camera-add-address">

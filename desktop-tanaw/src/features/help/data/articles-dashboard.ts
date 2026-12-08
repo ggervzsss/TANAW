@@ -37,7 +37,7 @@ export const dashboardArticles: HelpArticle[] = [
         paragraphs: ["Lists your cameras and what each one is doing. Add a camera in Camera Setup to see it here."],
         terms: [
           { term: "Checking", definition: "TANAW has no live reading from the camera yet." },
-          { term: "Monitoring", definition: "The camera is counting. Its line says its mode and since when, for example Entry and exit, counting since 7:02 AM." },
+          { term: "Monitoring", definition: "The camera is counting. Its line says since when, for example Counting since 7:02 AM." },
           {
             term: "Not counting",
             definition: "The camera stopped counting. It shows as a live alert until the camera counts again. Select Report this to the IT to send IT a request that is already filled in.",

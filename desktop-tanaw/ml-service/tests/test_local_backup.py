@@ -369,7 +369,7 @@ def test_restore_skips_days_after_today(tmp_path: Path) -> None:
 
 def _movement(
     service: EstablishmentRegistry,
-    kind: Literal["entry", "exit", "area_visit"],
+    kind: Literal["entry", "exit"],
     camera: int,
     at: datetime,
     key: str,
@@ -379,7 +379,6 @@ def _movement(
         camera_id=camera,
         track_key=key,
         kind=kind,
-        analysis_mode="open_space" if kind == "area_visit" else "entrance_exit",
         qualified=True,
         first_at=at,
         observed_at=at,
@@ -540,50 +539,30 @@ def test_newer_backup_can_supply_a_missing_same_day_component(
     assert daily_summaries(target)[TODAY][0]["entries"] == 1
 
 
-def test_area_baseline_follows_the_restored_source_after_camera_id_collision(
+def test_doorway_baseline_follows_the_restored_source_after_camera_id_collision(
     tmp_path: Path,
 ) -> None:
     source = EstablishmentRegistry(str(tmp_path / "source"), "park")
     CameraRepository(source.database).replace_profiles([_profile(1), _profile(2)])
-    _movement(source, "area_visit", 1, NOW, "area-1")
-    _movement(source, "area_visit", 2, NOW, "area-2")
-    _movement(source, "area_visit", 2, NOW, "area-3")
-    _movement(source, "entry", 2, NOW, "mixed-mode")
-    _movement(source, "area_visit", 3, NOW, "profile-missing")
+    _movement(source, "entry", 1, NOW, "front-1")
+    _movement(source, "entry", 2, NOW, "back-1")
+    _movement(source, "entry", 2, NOW, "back-2")
+    _movement(source, "exit", 2, NOW, "back-out")
     backup = export_local_backup(source.database, NOW)
 
     target = EstablishmentRegistry(str(tmp_path / "target"), "park")
     CameraRepository(target.database).replace_profiles([{**_profile(7), "id": 1}])
+    assert target.repository.camera_day_figures(1, TODAY)["entries"] == 0  # Prime the cache.
     _restore(target, backup)
-    assert target.repository.camera_unique_count(1, TODAY) == 0
-    assert target.repository.camera_unique_count(2, TODAY) == 1
-    assert target.repository.camera_unique_count(3, TODAY) == 2
-    assert target.repository.today_balance(NOW) == 1
-    _movement(target, "area_visit", 3, NOW + timedelta(seconds=1), "local-area")
-    assert target.repository.camera_unique_count(3, TODAY) == 3
-    assert target.repository.today_balance(NOW + timedelta(seconds=1)) == 1
-
-
-def test_v1_area_baseline_requires_an_area_only_source(tmp_path: Path) -> None:
-    source = EstablishmentRegistry(str(tmp_path / "source"), "park")
-    CameraRepository(source.database).replace_profiles([_profile(1), _profile(2)])
-    _movement(source, "area_visit", 1, NOW, "area")
-    _movement(source, "area_visit", 2, NOW, "mixed-area")
-    _movement(source, "entry", 2, NOW, "mixed-door")
-    backup = export_local_backup(source.database, NOW)
-    for stored_source in backup["days"][0]["metrics"]["source_breakdown"]:
-        stored_source.pop("open_space_unique_count")
-        # Format 1 stored the aggregate confirmed count for each camera.
-        stored_source["unique_count"] = 1
-    backup.pop("doorway_checkpoint")
-
-    target = EstablishmentRegistry(str(tmp_path / "target"), "park")
-    assert target.repository.camera_unique_count(1, TODAY) == 0  # Prime the live figure cache.
-    _restore(target, backup)
-    assert target.repository.today_balance(NOW) == 0
-    assert target.repository.camera_unique_count(1, TODAY) == 1
-    assert target.repository.camera_unique_count(2, TODAY) == 0
-    assert daily_summaries(target)[TODAY][0][DEDUP_RESTARTED_KEY] is True
+    figures = {
+        camera["id"]: target.repository.camera_day_figures(camera["id"], TODAY)
+        for camera in CameraRepository(target.database).list_profiles()
+    }
+    # The local camera 1 is another camera: the backup's camera 1 got an ID of its own.
+    assert (figures[1]["entries"], figures[1]["exits"]) == (0, 0)
+    restored = sorted((item["entries"], item["exits"]) for key, item in figures.items() if key != 1)
+    assert restored == [(1, 0), (2, 1)]
+    assert target.repository.today_balance(NOW) == 2
 
 
 def test_checkpoint_restore_rolls_back_at_commit(tmp_path: Path) -> None:
@@ -800,8 +779,6 @@ def test_camera_backups_keep_only_allowlisted_settings(
         "trackingConfidence",
         "reidMode",
         "uniqueCountingMode",
-        "analysisMode",
-        "openSpace",
         "config",
     }
 

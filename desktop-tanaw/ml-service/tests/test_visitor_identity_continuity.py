@@ -2,23 +2,13 @@
 
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from threading import Event
-from unittest.mock import patch
 
 import numpy as np
-import pytest
 
-from app.camera.camera_manager import CameraProcessingManager
-from app.camera.models import ProcessingSession
-from app.config.camera_config import CameraStartRequest
-from app.config.open_space_config import OpenSpaceConfig, ZonePoint
-from app.counting.geometry import Centroid
 from app.identity.establishment_registry import EstablishmentRegistry
 from app.identity.unique_visitor_registry import UniqueVisitorRegistry
-from app.reid.async_worker import ReIdResult
 from app.storage.repositories.establishment_repository import day_bounds
 from app.storage.session_store import SessionStore
-from app.tracking import ResolvedTrack
 
 NOW = datetime(2026, 11, 10, 2, tzinfo=UTC)
 DAY = "2026-11-10"
@@ -142,8 +132,7 @@ def establishment_observe(service: EstablishmentRegistry, key: str, **changes): 
         observation_id=changes.pop("observation_id", key),
         camera_id=2,
         track_key=key,
-        analysis_mode="open_space",
-        kind="area_visit",
+        kind="entry",
         qualified=True,
         first_at=at,
         observed_at=at,
@@ -159,14 +148,11 @@ def unique_count(service: EstablishmentRegistry) -> int:
 
 def test_an_exit_matches_known_visitors_but_never_adds_one(tmp_path: Path) -> None:
     service = EstablishmentRegistry(str(tmp_path), "park")
-    entered = establishment_observe(
-        service, "in", camera_id=1, analysis_mode="entrance_exit", kind="entry"
-    )
+    entered = establishment_observe(service, "in", camera_id=1, kind="entry")
     matched = establishment_observe(
         service,
         "out",
         camera_id=1,
-        analysis_mode="entrance_exit",
         kind="exit",
         observed_at=NOW + timedelta(minutes=5),
     )
@@ -174,7 +160,6 @@ def test_an_exit_matches_known_visitors_but_never_adds_one(tmp_path: Path) -> No
         service,
         "stranger-out",
         camera_id=1,
-        analysis_mode="entrance_exit",
         kind="exit",
         embedding=STRANGER,
         observed_at=NOW + timedelta(minutes=6),
@@ -200,9 +185,9 @@ def test_a_linked_track_keeps_its_visitor_whatever_its_appearance_score(tmp_path
         )
         == first.visitor_id
     )
-    # Mostly hidden at first, the resumed track looks like nobody in the gallery.
+    # Mostly hidden, the resumed track leaves looking like nobody in the gallery.
     resumed = establishment_observe(
-        service, "run:2", embedding=at_cosine(0.4), observed_at=resumed_at
+        service, "run:2", kind="exit", embedding=at_cosine(0.4), observed_at=resumed_at
     )
     assert resumed.visitor_id == first.visitor_id
     assert unique_count(service) == 1
@@ -235,155 +220,3 @@ def test_an_uncertain_visitor_is_settled_while_nobody_is_in_view(tmp_path: Path)
     assert not service.finalize_pending(NOW + timedelta(minutes=1, seconds=5))
     assert service.finalize_pending(NOW + timedelta(minutes=1, seconds=11))
     assert unique_count(service) == 2
-
-
-@pytest.mark.parametrize(
-    "box_rows",
-    [(20, 180), (40, 200)],
-    ids=["inside the frame", "cut off at the bottom edge"],
-)
-def test_open_space_person_hidden_long_enough_to_get_a_new_track_stays_one_visitor(
-    tmp_path: Path, box_rows: tuple[int, int]
-) -> None:
-    polygon = [ZonePoint(x=x, y=y) for x, y in ((0.2, 0.2), (0.8, 0.2), (0.8, 0.8), (0.2, 0.8))]
-    manager = CameraProcessingManager(str(tmp_path), camera_id=1)
-    manager.bind_enterprise("park", restore_session=False)
-    config = CameraStartRequest(
-        stream_url="rtsp://192.168.1.20/stream2",
-        camera_id=1,
-        analysis_mode="open_space",
-        reid_mode="fast",
-        open_space=OpenSpaceConfig(polygon=polygon),
-    )
-    manager._config = config
-    manager._configure_reid_locked(config)
-    session = ProcessingSession(1, config, Event(), "session")
-    manager._active_session = session
-    # Visible, hidden for three seconds (the visit ends), then back as a new track whose
-    # appearance alone scores only 0.72 against the first.
-    timeline = [
-        (0, 1, PERSON),
-        (1, 1, PERSON),
-        (2, 1, PERSON),
-        (3, 1, PERSON),
-        (4, None, None),
-        (5, None, None),
-        (6, None, None),
-        (7, 2, at_cosine(0.72)),
-        (8, 2, at_cosine(0.72)),
-        (9, 2, at_cosine(0.72)),
-        (10, 2, at_cosine(0.72)),
-    ]
-    try:
-        with (
-            patch.object(manager._reidentifier, "status", return_value={"reid_model_ready": True}),
-            patch.object(manager._tracker, "track_people", return_value=[]),
-            patch.object(manager._counting_track_resolver, "resolve") as motion,
-            patch.object(
-                manager._counting_track_resolver,
-                "source_mapping_matches",
-                side_effect=lambda track_id, source_id: track_id == source_id,
-            ),
-            patch.object(manager._reid_worker, "poll") as fast,
-            patch.object(manager._quality_reid_worker, "poll", return_value=[]),
-            patch.object(manager, "_admit_track_embeddings"),
-        ):
-            manager._begin_area(config)
-            tracker = manager._area_tracker
-            assert tracker is not None
-            for second, track_id, embedding in timeline:
-                observed = tracker.anchor + second
-                x = 100 + (4 if track_id == 2 else 0)
-                motion.return_value = (
-                    [
-                        ResolvedTrack(
-                            track_id,
-                            track_id,
-                            (x - 30, box_rows[0], x + 30, box_rows[1]),
-                            0.9,
-                            Centroid(x, 90),
-                            Centroid(x, 100),
-                            "new",
-                            None,
-                            "motion",
-                        )
-                    ]
-                    if track_id is not None
-                    else []
-                )
-                fast.return_value = (
-                    [
-                        ReIdResult(
-                            1,
-                            track_id,
-                            track_id,
-                            embedding,
-                            0.9,
-                            observed - 0.1,
-                            observed,
-                            manager._reid_generation(session),
-                        )
-                    ]
-                    if track_id is not None and embedding is not None
-                    else []
-                )
-                with (
-                    patch("app.camera.camera_manager.time.monotonic", return_value=observed),
-                    patch("app.camera.camera_manager.datetime") as clock,
-                ):
-                    clock.now.return_value = tracker.wall_anchor + timedelta(seconds=second)
-                    manager._detect_and_count(
-                        session,
-                        np.zeros((200, 200, 3), dtype=np.uint8),
-                        0.15,
-                        0.35,
-                        observed_at=observed,
-                    )
-            registry = manager._establishment_registry
-            assert registry is not None
-            with registry.database.connection() as db:
-                rows = db.execute(
-                    "select track_key,visitor_id from establishment_observations"
-                ).fetchall()
-            assert len({row["track_key"] for row in rows}) == 2
-            assert len({row["visitor_id"] for row in rows}) == 1
-            assert rows[0]["visitor_id"] is not None
-            assert manager.area_state()["unique_visitors"] == 1  # type: ignore[index]
-    finally:
-        manager.close()
-
-
-def test_a_finished_zone_visit_is_identified_from_its_few_clean_views(tmp_path: Path) -> None:
-    polygon = [ZonePoint(x=x, y=y) for x, y in ((0.2, 0.2), (0.8, 0.2), (0.8, 0.8), (0.2, 0.8))]
-    area = CameraProcessingManager(str(tmp_path), camera_id=2)
-    try:
-        area.bind_enterprise("park", restore_session=False)
-        config = CameraStartRequest(
-            camera_id=2,
-            stream_url="rtsp://192.168.1.11/stream2",
-            analysis_mode="open_space",
-            reid_mode="fast",
-            open_space=OpenSpaceConfig(polygon=polygon),
-        )
-        area._config = config
-        area._configure_reid_locked(config)
-        area._begin_area(config)
-        tracker = area._area_tracker
-        registry = area._establishment_registry
-        assert tracker is not None and registry is not None
-        # Crowded: only one clean view before the person leaves the zone.
-        area._appearance_buffer.record_sample(1, PERSON, 0.9, 1)
-        for second in range(4):
-            tracker.update({1: (0.5, 0.5)}, tracker.anchor + second)
-        area._save_area(tracker.anchor + 3, force=True)
-        with registry.database.connection() as db:
-            assert (
-                db.execute("select visitor_id from establishment_observations").fetchone()[0]
-                is None
-            )
-        area._finish_area("camera_stopped")
-        with registry.database.connection() as db:
-            visitor = db.execute("select visitor_id from establishment_observations").fetchone()[0]
-        assert visitor is not None
-    finally:
-        area.close()

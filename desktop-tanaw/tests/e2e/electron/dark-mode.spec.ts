@@ -5,6 +5,7 @@ import path from "node:path";
 import { FakeMlSidecar } from "./support/fake-ml-sidecar";
 import { themeServiceFixture, themeUser } from "../support/theme-fixture";
 import { switchTheme, verifyThemeAndFilters } from "../support/theme-and-filters";
+import { FIXED_DISPLAY_SWITCHES } from "./support/display";
 
 test("desktop dark theme, camera dialogs and automatic report filtering preserve layout", async ({ playwright }, info) => {
   test.setTimeout(150_000);
@@ -21,7 +22,7 @@ test("desktop dark theme, camera dialogs and automatic report filtering preserve
   try {
     const env: Record<string, string> = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined && entry[0] !== "ELECTRON_RUN_AS_NODE"));
     Object.assign(env, { APPDATA: directory, LOCALAPPDATA: directory, TANAW_ML_SERVICE_PORT: String(sidecar.port) });
-    app = await playwright._electron.launch({ args: [".", `--user-data-dir=${path.join(directory, "profile")}`], env });
+    app = await playwright._electron.launch({ args: [".", `--user-data-dir=${path.join(directory, "profile")}`, ...FIXED_DISPLAY_SWITCHES], env });
     const context = app.context();
     await context.route("**/auth/**", (route) => {
       const endpoint = new URL(route.request().url()).pathname;

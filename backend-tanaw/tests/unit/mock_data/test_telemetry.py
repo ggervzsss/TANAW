@@ -98,7 +98,7 @@ def test_the_fault_camera_fails_from_its_start_on() -> None:
     assert next_day.monitoring.status == "partial"
     assert during.monitoring.status == "partial"
     assert during.monitoring.errorCameraCount == 1
-    assert during.monitoring.healthyCameraCount == during.monitoring.activeCameraCount == 2
+    assert during.monitoring.healthyCameraCount == during.monitoring.activeCameraCount == 1
     (problem,) = camera_problems(during)
     assert problem.key == str(FAULT_CAMERA_ID)
     assert problem.name == "Wet Section Entrance"

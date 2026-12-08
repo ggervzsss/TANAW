@@ -108,7 +108,6 @@ def _monitoring(
                 "status": "error" if failing else "running",
                 "running": not failing,
                 "error": fault.error if failing and fault is not None else None,
-                "mode": camera.mode,
                 "brand": camera.brand,
             }
         )

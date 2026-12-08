@@ -20,31 +20,22 @@ MANILA_2PM = datetime(2026, 11, 10, 6, tzinfo=UTC)
 NOW = datetime(2026, 11, 10, 10, tzinfo=UTC)
 
 
-def row(
-    first_at: datetime, mode: str = "entrance_exit", kind: str = "entry", arrival: bool = False
-) -> dict[str, Any]:
-    return {
-        "analysis_mode": mode,
-        "kind": kind,
-        "arrival_observed": int(arrival),
-        "first_at": first_at.isoformat(),
-    }
+def row(first_at: datetime, kind: str = "entry") -> dict[str, Any]:
+    return {"kind": kind, "first_at": first_at.isoformat()}
 
 
 def interval(start: datetime, end: datetime, occupancy: int | None) -> dict[str, Any]:
     return {"start_at": start.isoformat(), "end_at": end.isoformat(), "occupancy": occupancy}
 
 
-def test_entries_and_area_visits_use_the_local_hour_and_the_daily_entry_rule() -> None:
+def test_entries_use_the_local_hour_and_the_daily_entry_rule() -> None:
     hours = hourly_activity(
         [
             row(MANILA_2PM),
             row(MANILA_2PM + timedelta(minutes=59)),
             row(MANILA_2PM + timedelta(minutes=60)),
-            # An exit observation counts as an entry only when its arrival was observed.
+            # An exit is never an entry.
             row(MANILA_2PM, kind="exit"),
-            row(MANILA_2PM, kind="exit", arrival=True),
-            row(MANILA_2PM, mode="open_space", kind="area_visit"),
             # Local midnight belongs to hour 0 of the business day.
             row(DAY_START),
             # Outside the requested range.
@@ -57,11 +48,10 @@ def test_entries_and_area_visits_use_the_local_hour_and_the_daily_entry_rule() -
     )
     assert len(hours) == 24
     assert [hour["hour"] for hour in hours] == list(range(24))
-    assert hours[14]["entries"] == 3
-    assert hours[14]["area_visits"] == 1
+    assert hours[14]["entries"] == 2
     assert hours[15]["entries"] == 1
     assert hours[0]["entries"] == 1
-    assert sum(hour["entries"] for hour in hours) == 5
+    assert sum(hour["entries"] for hour in hours) == 4
     assert all(hour["peak_occupancy"] is None for hour in hours)
 
 
@@ -109,7 +99,6 @@ def test_several_days_add_up_by_hour_of_day(tmp_path: Path) -> None:
             observation_id=f"door:{index}",
             camera_id=1,
             track_key=f"door:{index}",
-            analysis_mode="entrance_exit",
             kind="entry",
             qualified=True,
             first_at=at,
@@ -180,7 +169,6 @@ def test_hourly_api_returns_24_hours_for_the_bound_enterprise_only(tmp_path: Pat
         assert set(data["hours"][0]) == {
             "hour",
             "entries",
-            "area_visits",
             "peak_occupancy",
             "covered_ms",
         }

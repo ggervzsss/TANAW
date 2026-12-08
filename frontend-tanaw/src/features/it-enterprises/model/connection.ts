@@ -98,13 +98,6 @@ export function stripSummary(camera: Pick<CameraDayStrip, "name" | "slots">, tim
   return `${camera.name}: ${parts.join(", ")}.`;
 }
 
-const MODE_TEXT: Record<NonNullable<CameraHealth["mode"]>, string> = { entrance_exit: "Entry and exit", open_space: "Open space" };
-
-/** "Entry and exit · Hikvision". */
-export function cameraKind(camera: Pick<CameraHealth, "mode" | "brand">) {
-  return [camera.mode ? MODE_TEXT[camera.mode] : null, camera.brand?.trim() || null].filter(Boolean).join(" · ");
-}
-
 /** A camera's state right now, from enterprise health. */
 export function cameraState(camera: CameraHealth | undefined, now: Date, dateFormat: SystemDateFormat, timeFormat: SystemTimeFormat): { text: string; tone: Tone } {
   if (!camera) return { text: "No live status", tone: "muted" };

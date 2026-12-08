@@ -171,7 +171,7 @@ def test_day_count_is_the_sum_of_each_visitors_own_probability() -> None:
     assert counts.female_count == round(sum(sigmoid(float(value)) for value in logits))
 
 
-# Female probabilities of the ten visitors on a real Open Space test day.
+# Female probabilities of the ten visitors on a real test day.
 LEANING_DAY = [0.391, 0.468, 0.472, 0.505, 0.532, 0.654, 0.707, 0.793, 0.815, 0.818]
 
 
@@ -192,8 +192,7 @@ def observe(service: EstablishmentRegistry, key: str, vector: np.ndarray, **chan
         observation_id=key,
         camera_id=camera,
         track_key=key,
-        analysis_mode="entrance_exit" if camera == 1 else "open_space",
-        kind="entry" if camera == 1 else "area_visit",
+        kind="entry",
         qualified=True,
         first_at=at,
         observed_at=at,
@@ -215,7 +214,7 @@ def test_registry_counts_a_visitor_seen_by_two_cameras_once(tmp_path: Path) -> N
     observe(service, "door:0", vectors[0], sex_evidence=female)
     observe(
         service,
-        "area:0",
+        "back:0",
         vectors[0],
         camera=2,
         observed_at=NOW + timedelta(minutes=5),
@@ -230,7 +229,7 @@ def test_registry_counts_a_visitor_seen_by_two_cameras_once(tmp_path: Path) -> N
     day = result["days"][0]
     assert day["male_count"] + day["female_count"] == day["unique_count"]
     # Entries and exits are never split by sex.
-    assert "male_entries" not in result and result["entries"] == 3
+    assert "male_entries" not in result and result["entries"] == 4
 
 
 def test_later_evidence_replaces_earlier_and_missing_evidence_keeps_it(tmp_path: Path) -> None:
@@ -254,16 +253,16 @@ def test_provenance_only_updates_rebuild_the_day_and_survive_missing_evidence(
     both = SexEvidence(-2, 2, MODEL, (("shared", 4, 1), ("negative", -6, 1)))
     later = NOW + timedelta(minutes=5)
     observe(service, "door", vector, sex_evidence=both)
-    observe(service, "area", vector, camera=2, observed_at=later, sex_evidence=duplicate)
+    observe(service, "back", vector, camera=2, observed_at=later, sex_evidence=duplicate)
     assert day_summary(service)["female_count"] == 0
 
     # An evidence-free update must preserve the sample keys together with the old weight.
-    observe(service, "area", vector, camera=2, observed_at=later)
+    observe(service, "back", vector, camera=2, observed_at=later)
     service.repository.mark_day_changed("2026-11-10", NOW)
     assert day_summary(service)["female_count"] == 0
 
     # Equal weights, logits and model can represent a new view that changes the daily split.
-    observe(service, "area", vector, camera=2, observed_at=later, sex_evidence=distinct)
+    observe(service, "back", vector, camera=2, observed_at=later, sex_evidence=distinct)
     assert day_summary(service)["female_count"] == 1
 
 

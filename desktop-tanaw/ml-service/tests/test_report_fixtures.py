@@ -20,7 +20,7 @@ from app.storage.repositories.establishment_report_repository import (
 from app.storage.repositories.establishment_repository import snapshot_digest
 
 FIXTURES = Path(__file__).parent / "fixtures" / "reports"
-MODES = ["open-space", "entrance-exit", "mixed"]
+MODES = ["entrance-exit"]
 
 
 def fixture(mode: str) -> dict[str, Any]:
@@ -31,10 +31,7 @@ def fixture(mode: str) -> dict[str, Any]:
 def produced(tmp_path: Path, mode: str) -> dict[str, Any]:
     """Submit a real report for the same counting mode through this service."""
     service = EstablishmentRegistry(str(tmp_path), "park")
-    if mode in {"entrance-exit", "mixed"}:
-        observed(service, "doorway")
-    if mode in {"open-space", "mixed"}:
-        observed(service, "area", internal=True)
+    observed(service, "doorway")
     repo = EstablishmentReportRepository(service.database)
     unique = repo.period_summary("October 2026")["counting"]["unique_count"]
     return repo.submit(**request(repo, unique))

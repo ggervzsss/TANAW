@@ -53,13 +53,16 @@ function isCameraStates(value: unknown) {
 }
 
 function isCameraState(value: unknown) {
-  return isRecord(value) && isInteger(value.camera_id) && isCounts(value.counts, value.analysis_mode === "open_space") && isDetections(value.detections) && isSession(value.session) && isHealth(value.health);
+  return isRecord(value) && isInteger(value.camera_id) && isCounts(value.counts) && isDetections(value.detections) && isSession(value.session) && isHealth(value.health);
 }
 
-function isCounts(value: unknown, openSpace: boolean) {
+function isCounts(value: unknown) {
   return (
     isRecord(value) &&
-    (openSpace ? value.entry === null && value.exit === null && value.occupancy === null : isFiniteNumber(value.entry) && isFiniteNumber(value.exit) && isFiniteNumber(value.occupancy)) &&
+    // A doorway reports no entries or exits until it has evidence for today.
+    isNullableFiniteNumber(value.entry) &&
+    isNullableFiniteNumber(value.exit) &&
+    isFiniteNumber(value.occupancy) &&
     typeof value.running === "boolean" &&
     typeof value.status === "string" &&
     isNullableString(value.error)

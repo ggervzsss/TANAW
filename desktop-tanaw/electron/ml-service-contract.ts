@@ -1,6 +1,6 @@
 // 3: ledger-scoped backup mutations under /backup/local/ledger/ (restore, pending upload
 //    marker, revision ack). The new paths make an older service refuse them (404).
-export const ML_API_CONTRACT_VERSION = 7;
+export const ML_API_CONTRACT_VERSION = 8;
 
 export function hasCompatibleMlHealth(value: unknown) {
   return (

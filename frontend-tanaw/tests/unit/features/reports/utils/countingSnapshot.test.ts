@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { FinalReport, IntakeReport } from "@/shared/types";
 import { createFinalReportPdf, createIntakeReportPdf } from "../../../../../src/features/reports/utils/pdf";
 
-const saved = JSON.parse(readFileSync(new URL("../../../../../../desktop-tanaw/ml-service/tests/fixtures/reports/open-space-establishment-report.json", import.meta.url), "utf8"));
+const saved = JSON.parse(readFileSync(new URL("../../../../../../desktop-tanaw/ml-service/tests/fixtures/reports/entrance-exit-establishment-report.json", import.meta.url), "utf8"));
 const intake: IntakeReport = {
   id: "frozen-source",
   enterpriseId: "park-fixture",
@@ -33,8 +33,8 @@ const final: FinalReport = {
   enterpriseTotal: 1,
   generatedAt: "2026-10-09T08:00:00+08:00",
   updatedAt: "2026-10-09T08:00:00+08:00",
-  totalEntry: null,
-  totalExit: null,
+  totalEntry: saved.entries,
+  totalExit: saved.exits,
   totalUnique: saved.unique_count,
   sources: [
     {
@@ -44,8 +44,8 @@ const final: FinalReport = {
       attractionCode: intake.attraction.code,
       code: intake.code,
       unique: saved.unique_count,
-      entry: null,
-      exit: null,
+      entry: saved.entries,
+      exit: saved.exits,
       counting: saved.counting,
       demographics: { thisProvMale: 1, thisProvFemale: 1, thisProvUnspecified: 0, otherProvMale: 0, otherProvFemale: 0, foreignMale: 0, foreignFemale: 0 },
     },

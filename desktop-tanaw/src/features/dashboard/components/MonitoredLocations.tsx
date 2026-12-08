@@ -19,8 +19,6 @@ type LocationsProps = {
   formatSince: (at: number) => string;
 };
 
-const MODE_TEXT: Record<string, string> = { entrance_exit: "Entry and exit", open_space: "Open space" };
-
 export function MonitoredLocations({ cameras, live, loading, marks, formatSince }: LocationsProps) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -54,7 +52,6 @@ export function MonitoredLocations({ cameras, live, loading, marks, formatSince 
             const down = live !== null && !counting;
             const mark = marks[String(camera.id)];
             const since = mark && mark.counting === counting ? formatSince(mark.since) : null;
-            const mode = (camera.analysisMode && MODE_TEXT[camera.analysisMode]) || "Camera";
             return (
               <li key={camera.id} className={`dash-location${down ? " dash-location-down" : ""}`}>
                 <span className="dash-location-icon" aria-hidden="true">
@@ -71,7 +68,9 @@ export function MonitoredLocations({ cameras, live, loading, marks, formatSince 
                   <p className="dash-location-meta">
                     {down
                       ? `Not counting${since ? ` since ${since}` : ""}. It shows as a live alert until the camera counts again.`
-                      : `${mode}${since ? `, counting since ${since}` : ""}`}
+                      : since
+                        ? `Counting since ${since}`
+                        : camera.zone || "Counting entries and exits"}
                   </p>
                   {down && (
                     <button type="button" className="dash-button dash-button-alert" onClick={() => report(camera, since)}>

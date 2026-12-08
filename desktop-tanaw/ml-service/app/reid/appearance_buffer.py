@@ -39,7 +39,6 @@ class TrackAppearance:
     eligible_since: float | None = None
     first_sample_needed: bool = False
     refresh_requested_at: float | None = None
-    first_sample_at: float | None = None
     samples: list[AppearanceSample] = field(default_factory=list)
     # The newest samples regardless of quality, so a long track keeps showing its current view.
     recent: list[AppearanceSample] = field(default_factory=list)
@@ -58,7 +57,6 @@ class TrackAppearanceBuffer:
         max_occlusion_fraction: float = 0.25,
         recent_samples_per_track: int = 3,
         keep_first_samples: bool = False,
-        consensus_selection_seconds: float = 0.0,
     ) -> None:
         self.max_samples_per_track = max_samples_per_track
         self.sample_interval_seconds = sample_interval_seconds
@@ -70,7 +68,6 @@ class TrackAppearanceBuffer:
         self.max_occlusion_fraction = max_occlusion_fraction
         self.recent_samples_per_track = max(1, recent_samples_per_track)
         self.keep_first_samples = keep_first_samples
-        self.consensus_selection_seconds = consensus_selection_seconds
         self._tracks: dict[int, TrackAppearance] = {}
 
     def reset(self) -> None:
@@ -139,17 +136,6 @@ class TrackAppearanceBuffer:
             )
         )
 
-    def has_sample_since(self, track_id: int, capture_at: float) -> bool:
-        state = self._tracks.get(track_id)
-        return bool(state and state.recent and state.recent[-1].requested_at >= capture_at)
-
-    def _inside_selection_window(self, state: TrackAppearance, requested_at: float) -> bool:
-        return bool(
-            self.consensus_selection_seconds
-            and state.first_sample_at is not None
-            and 0 <= requested_at - state.first_sample_at <= self.consensus_selection_seconds
-        )
-
     def record_sample(
         self,
         track_id: int,
@@ -164,8 +150,6 @@ class TrackAppearanceBuffer:
             return
 
         state = self._tracks.setdefault(track_id, TrackAppearance(requested_at))
-        if state.first_sample_at is None:
-            state.first_sample_at = requested_at
         sample = AppearanceSample(
             embedding=embedding.astype(np.float32),
             quality=quality,
@@ -173,11 +157,7 @@ class TrackAppearanceBuffer:
             completed_at=requested_at if completed_at is None else completed_at,
             source_track_id=track_id if source_track_id is None else source_track_id,
         )
-        if (
-            not self.keep_first_samples
-            or len(state.samples) < self.max_samples_per_track
-            or self._inside_selection_window(state, requested_at)
-        ):
+        if not self.keep_first_samples or len(state.samples) < self.max_samples_per_track:
             state.samples.append(sample)
             state.samples.sort(
                 key=lambda sample: (sample.quality, sample.requested_at), reverse=True

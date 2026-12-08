@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { Camera } from "../../../types/enterprise";
-import type { MlAreaState, MlCounts, MlDetections, MlHealth } from "../services/ml-service";
+import type { MlCounts, MlDetections, MlHealth } from "../services/ml-service";
 import { canRetryPreview, getPreviewRetryDelayMs, hasRenderablePreviewFrame, isCurrentPreviewRequest, withPreviewRetryVersion } from "../utils/camera-preview-recovery";
-import { OpenSpaceOverlay, type ZonePointFocusRequest } from "./OpenSpaceOverlay";
 import { CameraOverlayConfig } from "./CameraOverlayConfig";
 import { Video, Wifi, WifiOff, CircleAlert, RefreshCw } from "lucide-react";
 
@@ -21,12 +20,7 @@ type CameraVideoPreviewProps = {
   onEditCheckpoint?: () => void;
   /** The editor's footer slot for the Entry and Exit line tools. */
   toolsSlot?: HTMLElement | null;
-  selectedZonePoint?: number | null;
-  onSelectZonePoint?: (index: number | null) => void;
-  onAddZonePoint?: () => void;
-  zonePointFocus?: ZonePointFocusRequest | null;
   activeCam: Camera;
-  area?: MlAreaState | null;
   counts: MlCounts;
   detections: MlDetections;
   editForm: Camera | null;
@@ -52,11 +46,6 @@ export function CameraVideoPreview({
   onRetry,
   onEditCheckpoint,
   toolsSlot,
-  selectedZonePoint,
-  onSelectZonePoint,
-  onAddZonePoint,
-  zonePointFocus,
-  area,
   activeCam,
   counts,
   detections,
@@ -111,7 +100,6 @@ export function CameraVideoPreview({
   }[presentation];
   const StatusIcon = loading ? Wifi : presentation === "error" ? CircleAlert : WifiOff;
   const overlayConfig = isEditMode && editForm ? editForm.config : activeCam.config;
-  const isZoneEditor = isEditMode && editForm?.analysisMode === "open_space";
   const shouldShowConfigOverlay = isEditMode || displayPreferences.area;
   const frameWidth = detections.frame_width ?? 0;
   const frameHeight = detections.frame_height ?? 0;
@@ -224,7 +212,7 @@ export function CameraVideoPreview({
   return (
     <div
       ref={containerRef}
-      className={`camera-video-preview relative h-full min-h-72 w-full rounded-tanaw-xl border border-slate-800/90 bg-[#07110d] shadow-[0_22px_48px_rgba(2,8,18,0.32)] ${isZoneEditor ? "" : "overflow-hidden"} ${isEditMode ? "ring-2 ring-[#0b8b68] ring-offset-2 ring-offset-slate-100 dark:ring-offset-[#0d1724]" : ""}`}
+      className={`camera-video-preview relative h-full min-h-72 w-full rounded-tanaw-xl border border-slate-800/90 bg-[#07110d] shadow-[0_22px_48px_rgba(2,8,18,0.32)] overflow-hidden ${isEditMode ? "ring-2 ring-[#0b8b68] ring-offset-2 ring-offset-slate-100 dark:ring-offset-[#0d1724]" : ""}`}
     >
       {streamIsAvailable ? (
         <img
@@ -300,33 +288,20 @@ export function CameraVideoPreview({
       </div>
 
       {shouldShowConfigOverlay && isActuallyLive && contentRect && (
-        <div className={`absolute ${isZoneEditor ? "z-20" : ""}`} style={{ height: contentRect.height, left: contentRect.left, top: contentRect.top, width: contentRect.width }}>
-          {(isEditMode && editForm ? editForm : activeCam).analysisMode === "open_space" ? (
-            <OpenSpaceOverlay
-              value={(isEditMode && editForm ? editForm : activeCam).openSpace}
-              editable={isEditMode && Boolean(contentRect) && isActuallyLive}
-              onEditCheckpoint={onEditCheckpoint}
-              selectedPoint={selectedZonePoint}
-              onSelectPoint={onSelectZonePoint}
-              onAddPoint={onAddZonePoint}
-              pointFocus={zonePointFocus}
-              onChange={(openSpace) => onEditFormChange((current) => (current?.analysisMode === "open_space" ? { ...current, openSpace } : current))}
-            />
-          ) : (
-            <CameraOverlayConfig
-              config={overlayConfig}
-              onEditCheckpoint={onEditCheckpoint}
-              toolsSlot={toolsSlot}
-              isEditMode={isEditMode && Boolean(contentRect) && isActuallyLive}
-              onConfigChange={
-                isEditMode
-                  ? (config) => {
-                      onEditFormChange((current) => (current ? { ...current, config } : current));
-                    }
-                  : undefined
-              }
-            />
-          )}
+        <div className="absolute" style={{ height: contentRect.height, left: contentRect.left, top: contentRect.top, width: contentRect.width }}>
+          <CameraOverlayConfig
+            config={overlayConfig}
+            onEditCheckpoint={onEditCheckpoint}
+            toolsSlot={toolsSlot}
+            isEditMode={isEditMode && Boolean(contentRect) && isActuallyLive}
+            onConfigChange={
+              isEditMode
+                ? (config) => {
+                    onEditFormChange((current) => (current ? { ...current, config } : current));
+                  }
+                : undefined
+            }
+          />
         </div>
       )}
       {(displayPreferences.people || showsTrackLabels) && isActuallyLive && contentRect && frameWidth > 0 && frameHeight > 0 && (
@@ -345,11 +320,7 @@ export function CameraVideoPreview({
             const isCrossing = track.direction === "entry" || track.direction === "exit";
             const isOutsideRoi = track.inside_roi === false;
             const labelLines = showsTrackLabels
-              ? trackLabelLines(track, {
-                  analysisMode: activeCam.analysisMode ?? "entrance_exit",
-                  inMonitoredArea: Boolean(area?.active_visits.some((visit) => visit.track_generation === track.track_id)),
-                  developer,
-                })
+              ? trackLabelLines(track, { developer })
               : [];
             const tone = getTrackTone(isOutsideRoi, isCrossing);
 

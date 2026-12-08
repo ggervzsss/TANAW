@@ -29,7 +29,7 @@ describe("the status of a service the app attached to", () => {
         new Response(
           JSON.stringify(
             String(url).endsWith("/health")
-              ? { api_contract_version: 7, live_stream_frames_only: true, tripwire_hot_update: true, max_configured_cameras: 6, max_concurrent_cameras: 2 }
+              ? { api_contract_version: 8, live_stream_frames_only: true, tripwire_hot_update: true, max_configured_cameras: 6, max_concurrent_cameras: 2 }
               : { cameras: [], pending_camera_ids: [], enterprise_occupancy: 0 },
           ),
         ),

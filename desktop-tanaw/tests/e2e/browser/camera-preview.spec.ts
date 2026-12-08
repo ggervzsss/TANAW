@@ -22,7 +22,7 @@ test("shows only detection details on camera tracks in both themes", async ({ pa
 
     await page.goto("/#/enterprise/cameras");
     await expect(trackLabel).toBeVisible();
-    await expect(trackLabel).toHaveText("#5 · In monitored area · 95%");
+    await expect(trackLabel).toHaveText("#5 · Tracking · 95%");
   }
 });
 
@@ -51,7 +51,7 @@ test("camera startup and reconnect do not attach a stream until the service repo
   await expect(page.locator(".tanaw-toast--success").filter({ hasText: "Camera counting started." })).toHaveCount(1);
   const preview = page.getByRole("region", { name: "Camera Preview", exact: true });
   await expect(preview.getByText(/^● Live$|^People in area:|^Model (ready|loading|standby)$|AI FPS/)).toHaveCount(0);
-  await expect(preview.getByRole("img", { name: "Monitored area polygon" })).toBeVisible();
+  await expect(preview.getByTestId("counting-lines")).toBeVisible();
   await expect(page.getByRole("region", { name: "Live Metrics" }).getByText("1", { exact: true })).toBeVisible();
 
   let releaseFrame!: () => void;
@@ -82,7 +82,7 @@ test("uses the preview toolbar and keeps the selected stream aligned while resiz
   const preview = page.getByRole("region", { name: "Camera Preview" });
   const video = preview.getByRole("img", { name: "Tapo Camera live camera stream" });
   const metrics = page.getByRole("region", { name: "Live Metrics" });
-  const overlay = preview.getByRole("img", { name: "Monitored area polygon" });
+  const overlay = preview.getByTestId("counting-lines");
   const originalProfile = state.profiles()[0];
 
   await expect(selected.getByRole("heading", { name: "Tapo Camera", exact: true })).toBeVisible();
@@ -95,15 +95,15 @@ test("uses the preview toolbar and keeps the selected stream aligned while resiz
     await expect
       .poll(async () => {
         const image = await video.boundingBox();
-        const polygonBox = await overlay.boundingBox();
-        if (!image || !polygonBox) return Number.POSITIVE_INFINITY;
+        const linesBox = await overlay.boundingBox();
+        if (!image || !linesBox) return Number.POSITIVE_INFINITY;
         const fittedWidth = Math.min(image.width, (image.height * 16) / 9);
         const fittedHeight = Math.min(image.height, (image.width * 9) / 16);
         return Math.max(
-          Math.abs(polygonBox.width - fittedWidth),
-          Math.abs(polygonBox.height - fittedHeight),
-          Math.abs(polygonBox.x - (image.x + (image.width - fittedWidth) / 2)),
-          Math.abs(polygonBox.y - (image.y + (image.height - fittedHeight) / 2)),
+          Math.abs(linesBox.width - fittedWidth),
+          Math.abs(linesBox.height - fittedHeight),
+          Math.abs(linesBox.x - (image.x + (image.width - fittedWidth) / 2)),
+          Math.abs(linesBox.y - (image.y + (image.height - fittedHeight) / 2)),
         );
       })
       .toBeLessThan(2);
@@ -180,7 +180,9 @@ test("uses the preview toolbar and keeps the selected stream aligned while resiz
   await toolbar.getByRole("button", { name: "Stop Camera", exact: true }).click();
   await expect(video).toHaveCount(0);
   await expect(toolbar.getByRole("button", { name: "Refresh Preview", exact: true })).toHaveCount(0);
-  await expect(metrics.getByText("Live observations unavailable")).toBeVisible();
+  // A stopped camera keeps today's entries and exits; occupancy stays the shared balance.
+  await expect(metrics.getByText("12", { exact: true })).toBeVisible();
+  await expect(metrics.getByText("1", { exact: true })).toBeVisible();
   await expect(preview.getByRole("heading", { name: "Camera preview is paused" })).toBeVisible();
   await assertToolbarEdge();
   await assertWidePanelLayout();
@@ -203,9 +205,9 @@ test("uses the preview toolbar and keeps the selected stream aligned while resiz
   state.setStatus("failed");
   await expect(preview.getByRole("heading", { name: "Camera needs attention" })).toBeVisible();
   await expect(preview.getByRole("alert")).toContainText("Camera unreachable");
-  await expect(metrics.getByText("Live observations unavailable")).toBeVisible();
-  await expect(metrics.getByText("Identification unavailable")).toBeVisible();
-  await expect(metrics.getByText("—", { exact: true })).toHaveCount(2);
+  // Without a visitor estimate from the service, Visitors says so rather than showing zero.
+  await expect(metrics.getByText("Unavailable", { exact: true })).toBeVisible();
+  await expect(metrics.getByText("—", { exact: true })).toHaveCount(1);
   await page.setViewportSize({ width: 1920, height: 940 });
   await switchTheme(page, "light");
   await expect(page.locator("html")).not.toHaveAttribute("data-theme-transition");
@@ -287,7 +289,7 @@ test("Live Metrics aims its lines at the pointer and pauses ambient motion when 
   expect(await isHovered()).toBe(false);
   await expect.poll(picture).toBe(rest);
 
-  state.setPresence(7);
+  state.setOccupancy(7);
   await expect(metrics.getByText("7", { exact: true })).toBeVisible();
   await expect(ambience).toHaveAttribute("data-ambience-tone", "moderate");
   await expect.poll(palette).not.toEqual(calmPalette);
@@ -300,7 +302,7 @@ test("Live Metrics aims its lines at the pointer and pauses ambient motion when 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await expect(ambience).toHaveAttribute("data-ambient-active", "");
 
-  state.setPresence(18);
+  state.setOccupancy(18);
   await expect(metrics.getByText("18", { exact: true })).toBeVisible();
   await expect(ambience).toHaveAttribute("data-ambience-tone", "high");
   await switchTheme(page, "dark");
@@ -320,7 +322,7 @@ test("Live Metrics aims its lines at the pointer and pauses ambient motion when 
   await expect.poll(() => ambience.evaluate((element) => getComputedStyle(element, "::after").transitionDuration)).toBe("0s");
   state.setStatus("failed");
   await expect(ambience).toHaveAttribute("data-ambience-tone", "attention");
-  await expect(metrics.getByText("Live observations unavailable")).toBeVisible();
+  await expect(metrics.getByText("Unavailable", { exact: true })).toBeVisible();
 });
 
 test("Live Metrics lets its light rest, colours kept, where the window is drawn without a GPU", async ({ page }) => {
@@ -352,7 +354,7 @@ test("Live Metrics lets its light rest, colours kept, where the window is drawn 
   // The light still takes the tone of the count.
   const palette = () => ambience.evaluate((element) => getComputedStyle(element, "::before").backgroundColor);
   const calm = await palette();
-  state.setPresence(7);
+  state.setOccupancy(7);
   await expect(ambience).toHaveAttribute("data-ambience-tone", "moderate");
   await expect.poll(palette).not.toBe(calm);
   expect(await drifts()).toEqual([]);

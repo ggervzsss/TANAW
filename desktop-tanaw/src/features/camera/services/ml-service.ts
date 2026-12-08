@@ -1,4 +1,3 @@
-import type { AreaMetrics } from "../../open-space/types";
 import type { EstablishmentHourly, EstablishmentLive, EstablishmentSummary } from "./establishment.types";
 import type { EstablishmentReportPeriod } from "./establishment.types";
 import type { Camera } from "../../../types/enterprise";
@@ -566,12 +565,4 @@ function normalizeServiceErrorCode(value: string | undefined, fallback: MlServic
     "unknown",
   ];
   return supported.includes(value as MlServiceErrorCode) ? (value as MlServiceErrorCode) : fallback;
-}
-
-export function getOpenSpaceMetrics(baseUrl: string, cameraId: number, days: number, revisionId = "", offset = 0) {
-  const end = new Date();
-  const start = new Date(end.getTime() - days * 86400000);
-  const query = new URLSearchParams({ camera_id: String(cameraId), start: start.toISOString(), end: end.toISOString(), limit: "20", offset: String(offset) });
-  if (revisionId) query.set("revision_id", revisionId);
-  return requestJson<AreaMetrics>(`${baseUrl}/metrics/open-space/summary?${query}`, {}, 10000);
 }

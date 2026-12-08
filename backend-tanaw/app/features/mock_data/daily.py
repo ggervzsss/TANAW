@@ -56,10 +56,8 @@ class DailyPlan:
 class CameraDay:
     camera_id: int
     camera_name: str
-    mode: str
-    # None for open-space cameras, which do not count doorway movements.
-    entries: int | None
-    exits: int | None
+    entries: int
+    exits: int
     unique: int
     observations: int
     new: int

@@ -225,7 +225,7 @@ class EstablishmentReportRepository:
                 ),
             )
             # Raw doorway events are supporting evidence, not the reporting baseline.
-            # Consume only the selected local calendar month; area records remain separate.
+            # Consume only the selected local calendar month.
             # Evidence held by a refused report reopened for fixing moves to the fixed report.
             db.execute(
                 "update count_events set submitted_report_id=? where (submitted_report_id is null "

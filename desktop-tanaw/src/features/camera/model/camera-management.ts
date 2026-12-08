@@ -1,6 +1,5 @@
 import type { Camera, CameraStatus } from "../../../types/enterprise";
 import { validateCameraConnection } from "../utils/camera-connection";
-import { validateOpenSpace } from "../utils/open-space";
 import { buildTapoRtspUrl, isValidIpv4, maskStreamCredentials, parseRtspConnection, stripStreamCredentials } from "../utils/rtsp";
 import { createTripwireLine, normalizeTripwireLine } from "../utils/tripwire-path";
 import type { CameraCredentialMetadataRecords } from "../services/camera-credentials";
@@ -34,7 +33,6 @@ export function validateCamera(camera: Camera, hasStoredPassword: boolean) {
   if (!hasStoredPassword) return "Enter the camera password.";
   const streamError = validateCameraConnection(camera);
   if (streamError) return streamError;
-  if (camera.analysisMode === "open_space" && camera.openSpace) return validateOpenSpace(camera.openSpace);
   return null;
 }
 

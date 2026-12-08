@@ -162,9 +162,7 @@ class LiveReplay:
         self.generation = generation
         self.current: list[TrackResult] = []
         self.events: list[dict[str, int | str]] = []
-        self._counting_ids: set[int] | None = (
-            set() if config.analysis_mode == "entrance_exit" and config.reid_mode == "off" else None
-        )
+        self._counting_ids: set[int] | None = set() if config.reid_mode == "off" else None
         self.last_sweep = clock.now
         self.queue_mode = queue_mode
         self.start_at = clock.start if start_at is None else start_at
@@ -204,17 +202,14 @@ class LiveReplay:
             if fake_embedding is not None:
                 stack.enter_context(patch.object(reidentifier, "embed_crop", fake_embedding))
         stack.enter_context(patch.object(manager._tracker, "track_people", self._tracks))
-        if config.analysis_mode == "open_space":
-            manager._begin_area(config, scope)
-        else:
-            persist = manager._persist_count_event
+        persist = manager._persist_count_event
 
-            def record(*args: Any, **kwargs: Any) -> Any:
-                _, track, direction, *_ = args
-                self.events.append({"track_id": track.track_id, "direction": direction})
-                return persist(*args, **kwargs)
+        def record(*args: Any, **kwargs: Any) -> Any:
+            _, track, direction, *_ = args
+            self.events.append({"track_id": track.track_id, "direction": direction})
+            return persist(*args, **kwargs)
 
-            stack.enter_context(patch.object(manager, "_persist_count_event", record))
+        stack.enter_context(patch.object(manager, "_persist_count_event", record))
 
     def _worker(
         self, reidentifier: PersonReIdentifier, capacity: int, latency: float, max_queue_age: float
@@ -281,17 +276,12 @@ class LiveReplay:
 
     def finish(self) -> None:
         manager = self.manager
-        is_doorway = self.session.config.analysis_mode == "entrance_exit"
         if self.queue_mode == "live":
             self.clock.now += FINAL_DRAIN_SECONDS
             for worker in self.workers:
                 worker.advance(self.clock.now)
-        if is_doorway:
-            manager._apply_reid_results(self.session, self.clock.now)
-            manager._flush_pending_entry_events(self.session, self.clock.now, force=True)
-        else:
-            # Area applies results only against a real frame's visible tracks.
-            manager._finish_area("evaluation_end")
+        manager._apply_reid_results(self.session, self.clock.now)
+        manager._flush_pending_entry_events(self.session, self.clock.now, force=True)
         for worker in self.workers:
             worker.end_session(self.session.session_id)
             worker.close()
@@ -302,9 +292,9 @@ class LiveReplay:
         registry = self.manager._establishment_registry
         camera_id = self.session.config.camera_id
         assert registry is not None and camera_id is not None
-        return registry.repository.camera_day_figures(
-            camera_id, business_date_for(wall), self.session.config.analysis_mode
-        )["estimated_unique_count"]
+        return registry.repository.camera_day_figures(camera_id, business_date_for(wall))[
+            "estimated_unique_count"
+        ]
 
     def doorway_balance(self) -> int:
         registry = self.manager._establishment_registry

@@ -53,7 +53,6 @@ class DesktopHealthSummary(BaseModel):
 
 CameraMonitoringState = Literal["not_configured", "stopped", "partial", "running", "error"]
 CameraRuntimeState = Literal["stopped", "starting", "running", "error"]
-CameraAnalysisMode = Literal["entrance_exit", "open_space"]
 
 
 class DesktopCameraMonitoringItem(BaseModel):
@@ -62,7 +61,6 @@ class DesktopCameraMonitoringItem(BaseModel):
     status: CameraRuntimeState
     running: bool = False
     error: str | None = Field(default=None, max_length=1000)
-    mode: CameraAnalysisMode | None = None
     brand: str | None = Field(default=None, max_length=40)
 
 
@@ -297,7 +295,6 @@ class EnterpriseAppHealth(BaseModel):
 class CameraHealth(BaseModel):
     id: str
     name: str
-    mode: CameraAnalysisMode | None = None
     brand: str | None = None
     status: CameraHealthStatus
     since: datetime | None = None
@@ -333,7 +330,6 @@ class CameraHourSlot(BaseModel):
 class CameraDayStrip(BaseModel):
     id: str
     name: str
-    mode: CameraAnalysisMode | None = None
     brand: str | None = None
     slots: builtins.list[CameraHourSlot]
     dropCount: int = Field(ge=0)
@@ -478,17 +474,6 @@ class DesktopBackupCameraConfig(_StrictBackupModel):
     reverse: bool | None = None
 
 
-class DesktopBackupOpenSpace(_StrictBackupModel):
-    zone_id: str = Field(min_length=1, max_length=80)
-    zone_name: str = Field(min_length=1, max_length=120)
-    polygon: list[DesktopBackupPoint] = Field(min_length=3, max_length=12)
-    entry_confirmation_seconds: float | None = None
-    exit_confirmation_seconds: float | None = None
-    minimum_visit_seconds: float | None = None
-    gap_grace_seconds: float | None = None
-    boundary_tolerance: float | None = None
-
-
 class DesktopBackupCamera(_StrictBackupModel):
     """The camera settings allowed to leave the desktop.
 
@@ -511,8 +496,6 @@ class DesktopBackupCamera(_StrictBackupModel):
     trackingConfidence: float | None = Field(default=None, ge=0, le=1)
     reidMode: Literal["auto", "off", "fast", "quality"] | None = None
     uniqueCountingMode: Literal["entry_only", "estimated_reid"] | None = None
-    analysisMode: Literal["entrance_exit", "open_space"] | None = None
-    openSpace: DesktopBackupOpenSpace | None = None
     config: DesktopBackupCameraConfig
 
     @model_validator(mode="after")

@@ -15,28 +15,13 @@ from app.camera.models import DoorwayCrossing
 from app.config.camera_config import (
     CameraCountingConfigUpdate,
     CameraStartRequest,
-    RegionOfInterest,
 )
-from app.config.open_space_config import OpenSpaceConfig
 from app.counting.geometry import Centroid
 from app.counting.tripwire_counter import TripwireCounter
 from app.detection.yolo_detector import TrackResult
 from app.identity import UniqueVisitorRegistry
 from app.reid import AsyncReIdWorker, PersonReIdentifier, TrackAppearanceBuffer
 from app.storage.session_store import SessionStore
-
-POLYGON = [{"x": 0.2, "y": 0.2}, {"x": 0.8, "y": 0.2}, {"x": 0.8, "y": 0.8}, {"x": 0.2, "y": 0.8}]
-
-
-def open_space_configuration(**changes: Any) -> CameraStartRequest:
-    return CameraStartRequest(
-        stream_url="rtsp://192.168.1.20/stream2",
-        camera_id=1,
-        analysis_mode="open_space",
-        roi=RegionOfInterest(top=0, left=0, width=1, height=1),
-        open_space=OpenSpaceConfig.model_validate({"polygon": POLYGON}),
-        **changes,
-    )
 
 
 class FakePipeline(CameraProcessingManager):

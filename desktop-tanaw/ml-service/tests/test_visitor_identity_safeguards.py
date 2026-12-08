@@ -41,8 +41,7 @@ def observe(service: EstablishmentRegistry, key: str, **changes: Any) -> Any:
         observation_id=changes.pop("observation_id", f"visit-{key}"),
         camera_id=2,
         track_key=key,
-        analysis_mode="open_space",
-        kind="area_visit",
+        kind="entry",
         qualified=True,
         first_at=changes.pop("first_at", at),
         observed_at=at,
@@ -176,7 +175,6 @@ def test_an_entry_identified_after_midnight_counts_on_its_crossing_day(tmp_path:
         observation_id="late-entry",
         camera_id=1,
         track_key="door:7",
-        analysis_mode="entrance_exit",
         kind="entry",
         qualified=True,
     )
@@ -236,8 +234,8 @@ def test_a_link_to_a_visitor_in_view_elsewhere_changes_nothing(tmp_path: Path) -
     service = EstablishmentRegistry(str(tmp_path), "park")
     observe(service, "run:1")
     observe(service, "run:2", embedding=STRANGER, observed_at=NOW + timedelta(seconds=3))
-    # The first visitor is in view on another camera at the moment of the link.
-    observe(service, "x", camera_id=3, observed_at=NOW + timedelta(seconds=4))
+    # The first visitor is in view at another door, leaving, at the moment of the link.
+    observe(service, "x", camera_id=3, kind="exit", observed_at=NOW + timedelta(seconds=4))
     service.update_present_tracks(3, {"x"}, NOW + timedelta(seconds=4.5))
     linked = service.link_track(
         camera_id=2,

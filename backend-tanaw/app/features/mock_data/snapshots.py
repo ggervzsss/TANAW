@@ -60,13 +60,11 @@ def _camera_breakdown(figures: DayFigures) -> list[dict[str, Any]]:
             {
                 "camera_id": camera.camera_id,
                 "camera_name": camera.camera_name,
-                "analysis_modes": [camera.mode],
                 "observation_state": "observed",
                 "entries": camera.entries,
                 "exits": camera.exits,
                 "unique_count": camera.unique,
                 "qualified_observations": camera.observations,
-                "configuration_revisions": [],
                 "embedding_spaces": [EMBEDDING_SPACE],
                 "identity_confidence": {"high": camera.observations},
                 # Like Counter-built dicts, a decision that never happened has no key.
@@ -123,19 +121,13 @@ def _merge_sources(days: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
                 sources[camera_id] = json.loads(json.dumps(source))
                 continue
             target = sources[camera_id]
-            target["analysis_modes"] = sorted(
-                set(target["analysis_modes"]) | set(source["analysis_modes"])
-            )
             for key in ("entries", "exits"):
-                target[key] = (
-                    None
-                    if target[key] is None and source[key] is None
-                    else (target[key] or 0) + (source[key] or 0)
-                )
+                target[key] += source[key]
             target["unique_count"] += source["unique_count"]
             target["qualified_observations"] += source["qualified_observations"]
-            for key in ("configuration_revisions", "embedding_spaces"):
-                target[key] = sorted(set(target[key]) | set(source[key]))
+            target["embedding_spaces"] = sorted(
+                set(target["embedding_spaces"]) | set(source["embedding_spaces"])
+            )
             for key in ("identity_confidence", "matching_decisions"):
                 target[key] = dict(Counter(target[key]) + Counter(source[key]))
     return [sources[key] for key in sorted(sources)]

@@ -60,27 +60,11 @@ def _path(x: float) -> dict[str, Any]:
     return {"start": {"x": x, "y": 0}, "end": {"x": x, "y": 1}}
 
 
-def camera_request(
-    camera_id: int = 1, *, area: bool = False, **settings: Any
-) -> CameraStartRequest:
-    geometry = (
-        {
-            "analysis_mode": "open_space",
-            "open_space": {
-                "polygon": [
-                    {"x": 0.02, "y": 0.02},
-                    {"x": 0.98, "y": 0.02},
-                    {"x": 0.98, "y": 0.98},
-                    {"x": 0.02, "y": 0.98},
-                ],
-            },
-        }
-        if area
-        else {"exit_line": _path(0.40), "entry_line": _path(0.60)}
-    )
+def camera_request(camera_id: int = 1, **settings: Any) -> CameraStartRequest:
     return CameraStartRequest.model_validate(
         {
-            **geometry,
+            "exit_line": _path(0.40),
+            "entry_line": _path(0.60),
             "camera_id": camera_id,
             "stream_url": f"rtsp://192.0.2.{camera_id}/stream2",
             "reid_mode": "off",
@@ -182,16 +166,10 @@ class Simulation:
     def figures(self, *, wall: datetime = WALL_START) -> Figures:
         repository = self.registry.repository
         day = repository.rebuild_day(business_date_for(wall), wall)
-        presence = 0
-        for camera in self.cameras.values():
-            if camera.session.config.analysis_mode == "open_space":
-                tracker = camera.manager._area_tracker
-                assert tracker is not None
-                presence += tracker.snapshot()["presence"] or 0
         return Figures(
             int(day["entries"] or 0),
             int(day["exits"] or 0),
-            repository.today_balance(wall) + presence,
+            repository.today_balance(wall),
             int(day["unique_count"]),
         )
 

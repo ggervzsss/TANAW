@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { FakeMlSidecar } from "./support/fake-ml-sidecar";
+import { FIXED_DISPLAY_SWITCHES } from "./support/display";
 
 test("Dashboard chart clicks never paint native SVG focus rectangles in Electron", async ({ playwright }, testInfo) => {
   test.setTimeout(90_000);
@@ -55,7 +56,7 @@ test("Dashboard chart clicks never paint native SVG focus rectangles in Electron
   try {
     const env: Record<string, string> = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined && entry[0] !== "ELECTRON_RUN_AS_NODE"));
     Object.assign(env, { APPDATA: directory, LOCALAPPDATA: directory, TANAW_ML_SERVICE_PORT: String(sidecar.port) });
-    application = await playwright._electron.launch({ args: [".", `--user-data-dir=${path.join(directory, "profile")}`], env });
+    application = await playwright._electron.launch({ args: [".", `--user-data-dir=${path.join(directory, "profile")}`, ...FIXED_DISPLAY_SWITCHES], env });
     const context = application.context();
     const user = {
       id: "dashboard-ui-operator",

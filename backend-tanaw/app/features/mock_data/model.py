@@ -58,7 +58,6 @@ __all__ = [
 
 DWELL_GROUPS = 2
 CAMERA_SHARE_JITTER = 0.08
-AREA_SHARE_JITTER = 0.1
 
 
 @dataclass(frozen=True)
@@ -193,19 +192,15 @@ def bin_figures(
 def _bin_cameras(
     spec: EnterpriseSpec, day: date, *, unique: int, entries: int, exits: int
 ) -> tuple[CameraDay, ...]:
-    """Split the day's movements over the doorway cameras and add the open-space visits."""
+    """Split the day's movements over the doorway cameras."""
     rng = seeded_random(spec.key, day.isoformat(), "cameras")
-    doorways = spec.doorway_cameras
+    cameras = spec.cameras
     weights = [
         camera.share * rng.uniform(1 - CAMERA_SHARE_JITTER, 1 + CAMERA_SHARE_JITTER)
-        for camera in doorways
-    ]
-    area_shares = [
-        camera.share * rng.uniform(1 - AREA_SHARE_JITTER, 1 + AREA_SHARE_JITTER)
-        for camera in spec.area_cameras
+        for camera in cameras
     ]
     repeats = entries - unique
-    # Rows of a visitor's first visit are new identities; the rest match an earlier sighting.
+    # Rows of a visitor's first visit are new identities; the rest match an earlier one.
     new_total = unique + max(0, exits - repeats)
     camera_entries = split_total(entries, weights)
     camera_exits = split_total(exits, weights)
@@ -218,7 +213,6 @@ def _bin_cameras(
         CameraDay(
             camera_id=camera.id,
             camera_name=camera.name,
-            mode=camera.mode,
             entries=camera_entries[index],
             exits=camera_exits[index],
             unique=camera_unique[index],
@@ -226,23 +220,8 @@ def _bin_cameras(
             new=camera_new[index],
             matched=observations[index] - camera_new[index],
         )
-        for index, camera in enumerate(doorways)
+        for index, camera in enumerate(cameras)
     ]
-    for camera, share in zip(spec.area_cameras, area_shares, strict=True):
-        visits = min(unique, round(unique * share))
-        result.append(
-            CameraDay(
-                camera_id=camera.id,
-                camera_name=camera.name,
-                mode=camera.mode,
-                entries=None,
-                exits=None,
-                unique=visits,
-                observations=visits,
-                new=0,
-                matched=visits,
-            )
-        )
     return tuple(
         sorted(
             (camera for camera in result if camera.observations > 0),

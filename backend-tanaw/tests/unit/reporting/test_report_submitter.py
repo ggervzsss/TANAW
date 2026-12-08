@@ -27,7 +27,7 @@ from app.features.reporting.schemas import (
 )
 from tests.support.counting import REPORT_FIXTURES
 
-FIXTURE = REPORT_FIXTURES / "open-space-establishment-report.json"
+FIXTURE = REPORT_FIXTURES / "entrance-exit-establishment-report.json"
 
 
 def _body(submitted_by: Any = None, *, omit: bool = False) -> dict[str, Any]:

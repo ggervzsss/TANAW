@@ -5,6 +5,7 @@ import { once } from "node:events";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { FakeMlSidecar } from "./support/fake-ml-sidecar";
+import { FIXED_DISPLAY_SWITCHES } from "./support/display";
 
 test.describe.configure({ mode: "serial" });
 
@@ -17,7 +18,7 @@ test("mediates authenticated report events across preload and IPC", async () => 
   try {
     const env: Record<string, string> = Object.fromEntries(Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined && entry[0] !== "ELECTRON_RUN_AS_NODE"));
     electronApp = await electron.launch({
-      args: [".", `--user-data-dir=${path.join(dataDirectory, "profile")}`, "--headless", "--no-sandbox"],
+      args: [".", `--user-data-dir=${path.join(dataDirectory, "profile")}`, "--headless", "--no-sandbox", ...FIXED_DISPLAY_SWITCHES],
       env: { ...env, XDG_CONFIG_HOME: dataDirectory, APPDATA: dataDirectory, LOCALAPPDATA: dataDirectory, TANAW_ML_SERVICE_PORT: String(sidecar.port) },
     });
     const page = await getMainWindow(electronApp);

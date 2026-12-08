@@ -13,22 +13,28 @@ describe("ML report live-event contract", () => {
     expect(parseMlReportLiveEvent("x".repeat(MAX_ML_REPORT_LIVE_EVENT_BYTES + 1))).toBeNull();
   });
 
-  it("accepts Open Space counts without exposing fabricated doorway totals", () => {
+  it("rejects camera states whose counts are not measured numbers", () => {
     const envelope = cameraStatesEvent();
-    const area = {
+    const unmeasured = {
       ...envelope,
       data: {
         ...envelope.data,
-        cameras: envelope.data.cameras.map((camera) => ({
-          ...camera,
-          analysis_mode: "open_space",
-          counts: { ...camera.counts, entry: null, exit: null, occupancy: null },
-        })),
+        cameras: envelope.data.cameras.map((camera) => ({ ...camera, counts: { ...camera.counts, occupancy: null } })),
       },
     };
-    expect(parseMlReportLiveEvent(JSON.stringify(area))).toEqual(area);
-    delete (area.data.cameras[0] as { analysis_mode?: string }).analysis_mode;
-    expect(parseMlReportLiveEvent(JSON.stringify(area))).toBeNull();
+    expect(parseMlReportLiveEvent(JSON.stringify(unmeasured))).toBeNull();
+  });
+
+  it("accepts a doorway with no entries or exits measured yet today", () => {
+    const envelope = cameraStatesEvent();
+    const fresh = {
+      ...envelope,
+      data: {
+        ...envelope.data,
+        cameras: envelope.data.cameras.map((camera) => ({ ...camera, counts: { ...camera.counts, entry: null, exit: null } })),
+      },
+    };
+    expect(parseMlReportLiveEvent(JSON.stringify(fresh))).not.toBeNull();
   });
 
   it("forwards reset instructions but rejects malformed errors and detection data", () => {

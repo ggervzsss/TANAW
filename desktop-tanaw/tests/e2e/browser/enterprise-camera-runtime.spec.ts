@@ -69,7 +69,6 @@ test("recovers camera hydration after service startup and restores live updates 
         {
           camera_id: 1,
           counts,
-          area: null,
           detections: {
             running: true,
             status: "running",
@@ -208,7 +207,6 @@ test("themes the camera modal and keeps the counting line tools under the video"
                 counts,
                 detections: { running: true, status: "running", frame_width: 640, frame_height: 360, tracks: [] },
                 health: { status: "ok", model_ready: true, running: true, raw_frame_id: 1, raw_frame_stale_ms: 0, analytics_fps: 12 },
-                area: null,
                 session: { running: true, counts },
               },
             ],
@@ -267,7 +265,6 @@ async function mockStoppedCameraRuntime(page: Page, profiles: () => Array<Record
           counts: { entry: null, exit: null, occupancy: null, running: false, status: "stopped", error: null },
           detections: { running: false, status: "stopped", frame_width: 640, frame_height: 360, tracks: [] },
           health: { status: "ok", model_ready: true, running: false },
-          area: { available: false, active_visits: [] },
           session: {},
         })),
       }),
