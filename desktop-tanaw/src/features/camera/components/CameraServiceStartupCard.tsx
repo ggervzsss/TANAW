@@ -2,8 +2,8 @@ import { useState } from "react";
 import { Alert, Button, ConfirmDialog } from "../../../ui-kit";
 
 type CameraServiceStartupCardProps = {
-  /** Why the camera service could not start for this establishment, or null while it starts. */
-  error: string | null;
+  /** Why the camera service could not start for this establishment. While it starts, the page shows its skeleton screen instead of this card. */
+  error: string;
   /** The local data was saved by an earlier version that this one cannot open. */
   resetRequired: boolean;
   onRetry: () => void;
@@ -31,8 +31,8 @@ export function CameraServiceStartupCard({ error, resetRequired, onRetry, onRese
   };
 
   return (
-    <section className="mx-auto mt-8 max-w-lg rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900" role={error ? "alert" : "status"}>
-      <h2 className="font-semibold">{resetRequired ? "Local data needs a reset" : error ? "Camera service unavailable" : "Starting the local camera service"}</h2>
+    <section className="mx-auto mt-8 max-w-lg rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-900" role="alert">
+      <h2 className="font-semibold">{resetRequired ? "Local data needs a reset" : "Camera service unavailable"}</h2>
       {resetRequired ? (
         <>
           <p className="mt-2 text-sm">This version of TANAW cannot open the data that an earlier version saved on this computer.</p>
@@ -52,14 +52,12 @@ export function CameraServiceStartupCard({ error, resetRequired, onRetry, onRese
           </div>
         </>
       ) : (
-        error && (
-          <>
-            <p className="mt-2 text-sm wrap-break-word">{error}</p>
-            <Button className="mt-4" onClick={onRetry}>
-              Try again
-            </Button>
-          </>
-        )
+        <>
+          <p className="mt-2 text-sm wrap-break-word">{error}</p>
+          <Button className="mt-4" onClick={onRetry}>
+            Try again
+          </Button>
+        </>
       )}
       {confirmingReset && (
         <ConfirmDialog title="Reset local data?" confirmLabel="Reset local data" tone="danger" busy={resetting} onCancel={() => setConfirmingReset(false)} onConfirm={() => void resetLocalData()}>

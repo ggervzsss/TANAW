@@ -24,7 +24,7 @@ import { ShellMaintenanceBanner } from "../../features/system-notice/components/
 import { ThemedEnterpriseTopbar } from "./ThemedEnterpriseTopbar";
 
 import { usePageEnter } from "../../ui-kit/lib/page-enter";
-import { SkeletonScreenReveal } from "../../ui-kit/lib/skeleton";
+import { SkeletonScreenHold, SkeletonScreenReveal, useSkeletonScreenHold } from "../../ui-kit/lib/skeleton";
 import { enterpriseFrameClassNames } from "./enterprise-frame";
 import { EnterpriseViewSkeleton } from "./EnterpriseViewSkeleton";
 import { buildEnterpriseNotifications, readStoredNotificationIds, upsertBackendNotification, writeStoredNotificationIds } from "../../features/notifications/model/enterprise-notifications";
@@ -82,6 +82,11 @@ export function EnterpriseShell({ activeView }: EnterpriseShellProps) {
   const [mlContextError, setMlContextError] = useState<string | null>(null);
   const [mlContextResetRequired, setMlContextResetRequired] = useState(false);
   const [mlContextAttempt, setMlContextAttempt] = useState(0);
+  const usesMlContext = activeView === "dashboard" || activeView === "cameras" || activeView === "reports";
+  const mlContextFailed = usesMlContext && !mlContextReady && mlContextError !== null;
+  // While the local camera service starts, these pages stay on their own skeleton screen, the same
+  // one that then covers the page's load, so the start shows nothing of its own.
+  const mlContextHold = useSkeletonScreenHold(usesMlContext && !mlContextReady && mlContextError === null);
   const [backendNotifications, setBackendNotifications] = useState<BackendNotification[]>([]);
   const displayName = user?.enterpriseName ?? user?.name ?? "Enterprise User";
   const enterpriseCameraStorageKey = useMemo(() => getEnterpriseCameraStorageKey(user), [user]);
@@ -316,7 +321,7 @@ export function EnterpriseShell({ activeView }: EnterpriseShellProps) {
         ) : (
           <div ref={contentScrollRef} data-form-scroll-container className={frame.content}>
             <div className={frame.page}>
-              {!mlContextReady && (activeView === "dashboard" || activeView === "cameras" || activeView === "reports") && (
+              {mlContextFailed && (
                 <CameraServiceStartupCard
                   error={mlContextError}
                   resetRequired={mlContextResetRequired}
@@ -327,6 +332,7 @@ export function EnterpriseShell({ activeView }: EnterpriseShellProps) {
               <Suspense fallback={<EnterpriseViewSkeleton view={activeView} />}>
                 {/* The page fades in where its skeleton screen stood, when that screen was seen. */}
                 <SkeletonScreenReveal target={contentScrollRef} />
+                <SkeletonScreenHold hold={mlContextHold} />
                 {activeView === "dashboard" && mlContextReady && <DashboardView enterpriseName={displayName} cameras={cameras} />}
                 {activeView === "cameras" && mlContextReady && (
                   <CameraManagementView key={enterpriseCameraStorageKey} cameras={cameras} setCameras={setCameras} storageKey={enterpriseCameraStorageKey} />

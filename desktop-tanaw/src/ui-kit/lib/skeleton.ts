@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 /**
  * How long a skeleton waits before it shows (--tanaw-skeleton-wait in Skeleton.css). A load that
@@ -106,5 +106,39 @@ export function SkeletonScreenReveal({ target }: { target: RefObject<HTMLElement
     const animation = element.animate(keyframes, { duration: prefersReducedMotion() ? 160 : REVEAL_MS, easing: REVEAL_EASING });
     return () => animation.cancel();
   }, [target]);
+  return null;
+}
+
+type SkeletonHold = { promise: Promise<void>; release: () => void };
+
+function createSkeletonHold(): SkeletonHold {
+  let release = () => {};
+  const promise = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { promise, release };
+}
+
+/**
+ * Keeps a Suspense boundary on its skeleton screen while `waiting`, for a wait that comes before
+ * the page can load (a local service still starting). Pass what it returns to SkeletonScreenHold
+ * inside that boundary: the wait and the page's own load then share one skeleton screen, with no
+ * hand-over between two of them. The hold lets go once `waiting` ends.
+ */
+export function useSkeletonScreenHold(waiting: boolean): Promise<void> | null {
+  const hold = useMemo(() => (waiting ? createSkeletonHold() : null), [waiting]);
+  const previous = useRef<SkeletonHold | null>(null);
+  useEffect(() => {
+    // Released only when the hold is replaced, never in a cleanup: a development re-run of this
+    // effect must not let the boundary go while the wait goes on.
+    if (previous.current && previous.current !== hold) previous.current.release();
+    previous.current = hold;
+  }, [hold]);
+  return hold?.promise ?? null;
+}
+
+/** Rendered inside a Suspense boundary: shows the boundary's skeleton screen while `hold` is pending. */
+export function SkeletonScreenHold({ hold }: { hold: Promise<void> | null }) {
+  if (hold) throw hold;
   return null;
 }
