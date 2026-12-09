@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import delete, event, func, select, text
 from sqlalchemy.orm import selectinload
 
 from app.features.accounts.models import (
@@ -249,7 +249,21 @@ async def test_visitor_ranking_adds_reported_months_and_camera_days(
         assert profile is not None
         enterprise_id = profile.enterprise_id
 
-        ranking = await get_visitor_ranking(db, date(2026, 10, 1), date(2026, 11, 24), now=now)
+        statements: list[str] = []
+
+        def record_statement(*args: object) -> None:
+            statements.append(str(args[2]))
+
+        sync_engine = postgres_runtime.engine.sync_engine
+        event.listen(sync_engine, "before_cursor_execute", record_statement)
+        try:
+            ranking = await get_visitor_ranking(db, date(2026, 10, 1), date(2026, 11, 24), now=now)
+        finally:
+            event.remove(sync_engine, "before_cursor_execute", record_statement)
+        # The ranking needs each report's visitor total, never its stored payload.
+        report_queries = [sql for sql in statements if "enterprise_report_submissions" in sql]
+        assert report_queries
+        assert not [sql for sql in report_queries if "payload_json" in sql]
         assert ranking.reportMonths == ["2026-10"]
         assert ranking.includesToday is True
         assert ranking.cameraDays == 24

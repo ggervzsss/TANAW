@@ -136,6 +136,36 @@ describe("report alerts this computer raises", () => {
     expect(targetOf("REP-LATE is overdue")).toEqual({ view: "reports", params: { tab: "create", period: "September 2026" } });
     expect(targetOf("IT replied")).toEqual({ view: "tickets", params: { requestId: "request-42" } });
   });
+
+  it("says submitted only once TANAW has the report", () => {
+    const notifications = buildEnterpriseNotifications(
+      [
+        report({ id: "REP-WAIT", status: "Submitted", period: "July 2026", syncStatus: "pending_cloud_sync" }),
+        report({ id: "REP-REFUSED", status: "Submitted", period: "August 2026", syncStatus: "upload_rejected" }),
+        report({ id: "REP-SYNCED", status: "Submitted", period: "September 2026", syncStatus: "synced" }),
+      ],
+      new Set(),
+      [],
+      "12-hour",
+    );
+    const about = (id: string) => notifications.filter((notification) => notification.message.startsWith(id) || notification.message.includes(` ${id} `));
+
+    expect(about("REP-WAIT").map(({ type, message }) => ({ type, message }))).toEqual([
+      { type: "info", message: "REP-WAIT for July 2026 is saved on this computer and waiting to send. TANAW sends it when the connection is back." },
+    ]);
+    expect(about("REP-REFUSED").map(({ type, message }) => ({ type, message }))).toEqual([
+      { type: "warning", message: "TANAW did not accept REP-REFUSED for August 2026. Open it to see why and send a corrected report." },
+    ]);
+    expect(about("REP-SYNCED").map(({ type, message }) => ({ type, message }))).toEqual([{ type: "success", message: "REP-SYNCED was submitted for September 2026." }]);
+    expect(notifications.some((notification) => notification.message.includes("REP-WAIT was submitted"))).toBe(false);
+  });
+
+  it("keeps the waiting notification apart from the submitted one, so reading one does not read the other", () => {
+    const waiting = buildEnterpriseNotifications([report({ id: "REP-1", status: "Submitted", syncStatus: "pending_cloud_sync" })], new Set(), [], "12-hour")[0];
+    const sent = buildEnterpriseNotifications([report({ id: "REP-1", status: "Submitted", syncStatus: "synced" })], new Set([waiting.id]), [], "12-hour")[0];
+    expect(sent.id).not.toBe(waiting.id);
+    expect(sent.read).toBe(false);
+  });
 });
 
 describe("notificationTargetLabel", () => {

@@ -2,6 +2,8 @@ import type { BackendNotification } from "../services/notifications";
 import type { EnterpriseNotification, ReportRecord } from "../../../types/enterprise";
 import { formatPhilippineDateTime, type SystemTimeFormat } from "../../../utils/date-time";
 import { notificationTarget, reportNotificationTarget } from "./notification-target";
+import { isUploadRejected } from "../../reports/model/report-lifecycle";
+import { wasReceivedByTanaw } from "../../reports/model/report-status";
 
 export function buildEnterpriseNotifications(reportsHistory: ReportRecord[], readNotificationIds: Set<number>, backendNotifications: BackendNotification[], timeFormat: SystemTimeFormat) {
   const persistedNotifications = backendNotifications.map((notification) => backendNotificationToEnterpriseNotification(notification, readNotificationIds, timeFormat));
@@ -57,16 +59,30 @@ function buildReportNotifications(report: ReportRecord, timeFormat: SystemTimeFo
     notifications.push(createReportNotification(report, "warning", `${report.id} is still a draft for ${report.period ?? report.date}.`, timeFormat, "send", getLatestAuditTime(report)));
   }
 
+  // "Submitted" only once TANAW has the report: a report saved on this computer is still waiting
+  // to send, and one TANAW refused was never received.
   if (report.status === "Submitted") {
-    notifications.push(createReportNotification(report, "success", `${report.id} was submitted for ${report.period ?? report.date}.`, timeFormat, "sent", getLatestAuditTime(report)));
+    const period = report.period ?? report.date;
+    const time = getLatestAuditTime(report);
+    if (isUploadRejected(report)) {
+      notifications.push(createReportNotification(report, "warning", `TANAW did not accept ${report.id} for ${period}. Open it to see why and send a corrected report.`, timeFormat, "sent", time, "rejected"));
+    } else if (wasReceivedByTanaw(report)) {
+      notifications.push(createReportNotification(report, "success", `${report.id} was submitted for ${period}.`, timeFormat, "sent", time));
+    } else {
+      notifications.push(createReportNotification(report, "info", `${report.id} for ${period} is saved on this computer and waiting to send. TANAW sends it when the connection is back.`, timeFormat, "sent", time, "waiting"));
+    }
   }
 
   return notifications;
 }
 
-/** `kind`: "send" when the month still has to be sent, "sent" once its report is with TANAW. */
-function createReportNotification(report: ReportRecord, type: EnterpriseNotification["type"], message: string, timeFormat: SystemTimeFormat, kind: "send" | "sent", timeSource?: string): EnterpriseNotification {
-  const source = `report:${report.id}:${report.status}:${timeSource ?? report.date}`;
+/**
+ * `kind`: "send" when the month still has to be sent, "sent" once its report is made.
+ * `stage` keeps a waiting or refused upload's notification apart from the later "submitted" one,
+ * so reading one does not mark the next as read.
+ */
+function createReportNotification(report: ReportRecord, type: EnterpriseNotification["type"], message: string, timeFormat: SystemTimeFormat, kind: "send" | "sent", timeSource?: string, stage?: "waiting" | "rejected"): EnterpriseNotification {
+  const source = `report:${report.id}:${report.status}${stage ? `:${stage}` : ""}:${timeSource ?? report.date}`;
   return {
     id: stableNotificationId(source),
     type,

@@ -297,6 +297,14 @@ test("uses one form, frozen preview and offline report upload", async ({ page },
   // The panel keeps the outcome in view after the toast is gone.
   await expect(page.locator(".report-status-line")).toContainText(`Reference ${state.getSaved()!.report_id}`);
   await expect(page.locator(".report-status-line")).toContainText("Waiting to send");
+  // Notifications say the report waits to send; "submitted" only once TANAW has it.
+  const notificationsButton = page.getByRole("button", { name: "Notifications", exact: true });
+  const recentNotifications = page.getByRole("list", { name: "Recent notifications" });
+  await notificationsButton.click();
+  await expect(recentNotifications).toContainText("is saved on this computer and waiting to send");
+  await expect(recentNotifications).not.toContainText("was submitted");
+  await page.keyboard.press("Escape");
+  await expect(recentNotifications).toHaveCount(0);
   expect(state.uploads.length).toBeGreaterThan(0);
   expect(state.uploads[0].payload).toMatchObject({
     counting: { snapshot_version: state.counting.snapshot_version },
@@ -336,6 +344,11 @@ test("uses one form, frozen preview and offline report upload", async ({ page },
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.getByRole("tab", { name: "Reports History", exact: true }).click();
   await expect(savedRow).not.toContainText("Waiting to send");
+  await notificationsButton.click();
+  await expect(recentNotifications).toContainText(`${state.getSaved()!.report_id} was submitted`);
+  await expect(recentNotifications).not.toContainText("waiting to send");
+  await page.keyboard.press("Escape");
+  await expect(recentNotifications).toHaveCount(0);
   // Once uploaded, the same preview offers Print and Download PDF.
   await savedRow.click();
   await expect(preview.getByRole("button", { name: "Submit Form", exact: true })).toHaveCount(0);
@@ -399,6 +412,13 @@ test("a report TANAW refuses shows the backend's reason, a fix and a way to ask 
   expect(state.submissions).toHaveLength(1);
   // Nothing is sent again on its own.
   expect(state.uploads).toHaveLength(1);
+  // The bell names the refusal too, and never calls the refused report submitted.
+  const recentNotifications = page.getByRole("list", { name: "Recent notifications" });
+  await page.getByRole("button", { name: "Notifications", exact: true }).click();
+  await expect(recentNotifications).toContainText("TANAW did not accept");
+  await expect(recentNotifications).not.toContainText("was submitted");
+  await page.keyboard.press("Escape");
+  await expect(recentNotifications).toHaveCount(0);
   await refused.getByRole("button", { name: "Ask IT for help", exact: true }).click();
   await expect(page).toHaveURL(/#\/enterprise\/settings\/support$/);
   await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("TANAW did not accept the October 2026 report");

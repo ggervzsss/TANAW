@@ -197,21 +197,30 @@ async def _load_reports(db: AsyncSession, start: date, end: date) -> list[Report
     periods = [
         f"{MONTH_NAMES[month.month - 1]} {month.year}" for month in months_in_range(start, end)
     ]
-    submissions = (
-        await db.scalars(
-            select(EnterpriseReportSubmission).where(EnterpriseReportSubmission.period.in_(periods))
+    # Only the columns the ranking needs: a report's stored payload (its counting snapshot, tens of
+    # kilobytes) is never read, so the query stays small however many months the range covers.
+    rows = await db.execute(
+        select(
+            EnterpriseReportSubmission.period,
+            EnterpriseReportSubmission.unique_count,
+            EnterpriseProfile,
         )
-    ).all()
+        .join(
+            EnterpriseProfile,
+            EnterpriseProfile.account_id == EnterpriseReportSubmission.enterprise_profile_id,
+        )
+        .where(EnterpriseReportSubmission.period.in_(periods))
+    )
     reports: list[ReportVisitors] = []
-    for submission in submissions:
-        period_key = reporting_period_key(submission.period)
+    for period, unique_count, profile in rows.tuples():
+        period_key = reporting_period_key(period)
         if period_key is None:
             continue
         reports.append(
             ReportVisitors(
-                enterprise=_identity(submission.enterprise_profile),
+                enterprise=_identity(profile),
                 period_key=period_key,
-                unique_count=submission.unique_count,
+                unique_count=unique_count,
             )
         )
     return reports

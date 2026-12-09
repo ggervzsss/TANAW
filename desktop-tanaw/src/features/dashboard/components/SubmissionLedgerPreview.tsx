@@ -4,6 +4,7 @@ import type { ReportRecord } from "../../../types/enterprise";
 import { routePaths } from "../../../app/router/routePaths";
 import { ReportListLoading } from "./DashboardSkeleton";
 import { useSkeletonReveal } from "../../../ui-kit/lib/skeleton";
+import { isUploadRejected } from "../../reports/model/report-lifecycle";
 import { REPORTING_STATUS_TONE, isSubmittedStatus, reportingStatus } from "../../reports/model/report-status";
 
 type LedgerProps = {
@@ -24,7 +25,7 @@ export function SubmissionLedgerPreview({ reports, enterpriseName, loading = fal
     id: report.id,
     title: `Tourism Report, ${report.date}`,
     period: report.period ?? report.date,
-    sentTo: report.syncStatus === "pending_cloud_sync" ? "Waiting to send" : "LGU",
+    sentTo: sentToLabel(report),
     date: report.date,
     // The same four statuses as Reports History: Pending, Submitted, Missing or Consolidated.
     status: reportingStatus("history", report),
@@ -89,4 +90,11 @@ export function SubmissionLedgerPreview({ reports, enterpriseName, loading = fal
       )}
     </section>
   );
+}
+
+/** Where the report is: still on this computer, refused by TANAW, or with the LGU. */
+function sentToLabel(report: ReportRecord) {
+  if (report.syncStatus === "pending_cloud_sync") return "Waiting to send";
+  if (isUploadRejected(report)) return "Not accepted by TANAW";
+  return "LGU";
 }

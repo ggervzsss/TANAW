@@ -31,7 +31,7 @@ export const REPORTING_STATUS_TONE: Record<ReportingStatus, "pending" | "submitt
  */
 export function reportingStatus(kind: "current" | "pending" | "history", report: ReportRecord, now = new Date()): ReportingStatus {
   if (kind === "history" && (report.reviewStatus === "Consolidated" || report.status === "Consolidated")) return "Consolidated";
-  if (kind === "history" && wasReceived(report)) return "Submitted";
+  if (kind === "history" && wasReceivedByTanaw(report)) return "Submitted";
   return isReportingPeriodOverdue(report.period ?? report.date, now) ? "Missing" : "Pending";
 }
 
@@ -44,7 +44,7 @@ export function isSubmittedStatus(status: ReportingStatus) {
  * Sent and received by TANAW: not a draft, not refused, and either uploaded or already under
  * Staff review. A report saved on this computer that waits to upload is not submitted yet.
  */
-function wasReceived(report: ReportRecord) {
+export function wasReceivedByTanaw(report: ReportRecord) {
   if (report.status === "Draft" || isUploadRejected(report)) return false;
   return report.reviewStatus !== undefined || !report.syncStatus || report.syncStatus === "synced";
 }
