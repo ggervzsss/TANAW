@@ -98,7 +98,7 @@ describe("desktop release configuration", () => {
     await mkdir(path.join(root, "offline"), { recursive: true });
     await writeFile(path.join(root, "offline", "TANAW-Offline-Setup.exe"), "complete installer");
     await writeFile(path.join(root, "nsis-web", "TANAW-Setup.exe"), "installer");
-    await writeFile(path.join(root, "nsis-web", "desktop-tanaw-0.1.0-x64.nsis.7z"), "payload");
+    await writeFile(path.join(root, "nsis-web", "desktop-tanaw-1.0.0-x64.nsis.7z"), "payload");
     await writeFile(path.join(root, "win-unpacked", "TANAW.exe"), "application");
 
     const lines = await writeReleaseChecksums(root);
@@ -111,9 +111,9 @@ describe("desktop release configuration", () => {
     const root = await temporaryDirectory();
     await mkdir(path.join(root, "offline"));
     await mkdir(path.join(root, "nsis-web"));
-    const installer = "TANAW Enterprise Desktop-Windows-0.1.0-Offline-Setup.exe";
-    const bootstrapper = "TANAW Enterprise Desktop-Windows-0.1.0-Setup.exe";
-    const payload = "desktop-tanaw-0.1.0-x64.nsis.7z";
+    const installer = "TANAW Enterprise Desktop-Windows-1.0.0-Offline-Setup.exe";
+    const bootstrapper = "TANAW Enterprise Desktop-Windows-1.0.0-Setup.exe";
+    const payload = "desktop-tanaw-1.0.0-x64.nsis.7z";
     const hash = (value: string) => createHash("sha256").update(value).digest("hex");
     await writeFile(path.join(root, "offline", installer), "installer");
     await writeFile(path.join(root, "nsis-web", bootstrapper), "bootstrapper");
@@ -121,7 +121,7 @@ describe("desktop release configuration", () => {
     await writeFile(
       path.join(root, "offline", "installer-manifest.json"),
       JSON.stringify({
-        version: "0.1.0",
+        version: "1.0.0",
         installer,
         bytes: 9,
         sha256: hash("installer"),
@@ -132,11 +132,11 @@ describe("desktop release configuration", () => {
         payloadSha256: hash("payload"),
       }),
     );
-    await expect(inspectOfflineInstaller(root, "0.1.0")).resolves.toBe(9);
+    await expect(inspectOfflineInstaller(root, "1.0.0")).resolves.toBe(9);
     await writeFile(path.join(root, "nsis-web", payload), "different payload");
-    await expect(inspectOfflineInstaller(root, "0.1.0")).rejects.toThrow(/stale NSIS/);
+    await expect(inspectOfflineInstaller(root, "1.0.0")).rejects.toThrow(/stale NSIS/);
     await writeFile(path.join(root, "offline", installer), "damaged installer");
-    await expect(inspectOfflineInstaller(root, "0.1.0")).rejects.toThrow(/size or SHA-256/);
+    await expect(inspectOfflineInstaller(root, "1.0.0")).rejects.toThrow(/size or SHA-256/);
   });
 });
 

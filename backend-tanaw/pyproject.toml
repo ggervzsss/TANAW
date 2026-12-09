@@ -1,6 +1,6 @@
 [project]
 name = "backend-tanaw"
-version = "0.1.0"
+version = "1.0.0"
 description = "TANAW FastAPI backend for tourism operations, reporting, and realtime delivery"
 readme = "README.md"
 requires-python = ">=3.14"

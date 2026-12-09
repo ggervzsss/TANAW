@@ -62,11 +62,13 @@ try {
     assert.equal(localReport?.submission_id, previous.pendingSubmissionId);
     assert.equal(localReport?.sync_status, "synced");
     const installedAsar = path.join(path.dirname(executablePath), "resources", "app.asar");
-    const packagedAsar = path.resolve("release", "0.1.0", "win-unpacked", "resources", "app.asar");
+    // electron-builder writes each build under release/<package.json version>.
+    const { version } = JSON.parse(await readFile(path.resolve("package.json"), "utf8"));
+    const packagedAsar = path.resolve("release", version, "win-unpacked", "resources", "app.asar");
     const digest = (data) => createHash("sha256").update(data).digest("hex");
     result.installedAsarSha256 = digest(await readFile(installedAsar));
     assert.equal(result.installedAsarSha256, digest(await readFile(packagedAsar)));
-    result.installerSha256 = JSON.parse(await readFile(path.resolve("release", "0.1.0", "offline", "installer-manifest.json"), "utf8")).sha256;
+    result.installerSha256 = JSON.parse(await readFile(path.resolve("release", version, "offline", "installer-manifest.json"), "utf8")).sha256;
     await active.page.goto("tanaw-app://desktop/index.html#/enterprise/reports");
     await active.page.getByText(previous.reportId, { exact: true }).first().waitFor({ timeout: 30_000 });
     result.reportId = previous.reportId;

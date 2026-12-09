@@ -28,7 +28,7 @@ TODAY_STEP = timedelta(minutes=5)
 LATEST_CHECK_IN_LEAD = timedelta(seconds=3)
 # A place closed at the run time has its desktop app left on: it checked in over this span.
 IDLE_CHECK_IN_SPAN = timedelta(hours=1)
-DEFAULT_APP_VERSION = "0.1.0"
+DEFAULT_APP_VERSION = "1.0.0"
 PROCESSING_PROFILE = "balanced"
 FAULT_MINUTES = 50
 # The fault lasts at least this long past the camera wait, so its alert is already active.

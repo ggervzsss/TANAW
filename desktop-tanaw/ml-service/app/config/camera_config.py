@@ -206,7 +206,7 @@ class CameraTestResponse(BaseModel):
 
 class HealthResponse(BaseModel):
     status: Literal["ok"] = "ok"
-    service_version: str = "0.1.0"
+    service_version: str = "1.0.0"
     api_contract_version: int = API_CONTRACT_VERSION
     live_stream_frames_only: bool = True
     tripwire_hot_update: bool = True

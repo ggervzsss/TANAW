@@ -63,7 +63,7 @@ SAMSUNG_ANDROID_TABLET = (
 )
 TANAW_DESKTOP_WINDOWS = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
-    "desktop-tanaw/0.1.0 Chrome/134.0.6998.205 Electron/35.7.5 Safari/537.36"
+    "desktop-tanaw/1.0.0 Chrome/134.0.6998.205 Electron/35.7.5 Safari/537.36"
 )
 
 

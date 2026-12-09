@@ -407,7 +407,7 @@ def test_the_summary_reads_the_app_and_cameras_from_the_newest_check_in() -> Non
     assert summary.app.status == "delayed"
     assert (summary.app.version, summary.app.latestVersion, summary.app.computerName) == (
         "0.0.9",
-        "0.1.0",
+        "1.0.0",
         "OFFICE-PC",
     )
     assert (summary.openNow, summary.closedReason) == (True, None)

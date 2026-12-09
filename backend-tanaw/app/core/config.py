@@ -94,7 +94,7 @@ class Settings(BaseSettings):
     email_outbox_retention_days: int = Field(default=180, ge=30, le=3650)
     failed_email_outbox_retention_days: int = Field(default=365, ge=30, le=3650)
     # The newest desktop app release, so IT can see which places run an older version.
-    desktop_latest_app_version: str | None = Field(default="0.1.0", max_length=40)
+    desktop_latest_app_version: str | None = Field(default="1.0.0", max_length=40)
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", populate_by_name=True
     )
