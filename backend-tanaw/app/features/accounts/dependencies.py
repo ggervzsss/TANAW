@@ -24,7 +24,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 async def get_current_account(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> Account:
     if credentials is None:
         raise HTTPException(

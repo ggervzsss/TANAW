@@ -33,7 +33,7 @@ def _require_it(account: Account) -> None:
 @router.get("", response_model=list[ActivityLogSummary])
 async def list_activity_logs(
     account: Annotated[Account, Depends(get_current_operational_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
     limit: Annotated[
         int,
         Query(
@@ -54,7 +54,7 @@ async def list_activity_logs(
 @router.get("/cleanup", response_model=ActivityLogCleanupStatus)
 async def get_cleanup_status(
     account: Annotated[Account, Depends(get_current_operational_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> ActivityLogCleanupStatus:
     _require_it(account)
     return await get_activity_cleanup_status(db)
@@ -63,7 +63,7 @@ async def get_cleanup_status(
 @router.post("/purge-expired", response_model=ActivityLogPurgeResponse)
 async def purge_expired_logs(
     account: Annotated[Account, Depends(get_current_operational_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> ActivityLogPurgeResponse:
     _require_it(account)
     deleted_count, retention_days = await purge_old_activity(db, account)

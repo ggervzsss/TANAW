@@ -32,7 +32,7 @@ ITAccount = Annotated[Account, Depends(require_roles({"it"}))]
 @router.get("/deliveries", response_model=list[EmailDeliverySummary])
 async def list_email_deliveries(
     _: ITAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
     limit: Annotated[int, Query(ge=1, le=500)] = 250,
     since_days: Annotated[int | None, Query(alias="sinceDays", ge=1, le=365)] = None,
 ) -> list[EmailDeliverySummary]:
@@ -50,7 +50,7 @@ async def list_email_deliveries(
 async def get_email_delivery(
     delivery_id: str,
     _: ITAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> EmailDeliverySummary:
     record = await get_email_outbox(db, delivery_id)
     if record is None:
@@ -67,7 +67,7 @@ async def get_email_delivery(
 async def retry_email_delivery(
     delivery_id: str,
     actor: ITAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> EmailDeliverySummary:
     try:
         record = await retry_terminal_email(db, delivery_id)

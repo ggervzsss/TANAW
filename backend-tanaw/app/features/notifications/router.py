@@ -34,7 +34,7 @@ STAFF_FOLLOW_UP_TYPE = "Staff Follow-up"
 @router.get("/notifications", response_model=list[UserNotificationSummary])
 async def list_notifications(
     account: OperationalReadAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> list[UserNotificationSummary]:
     return await list_user_notifications(db, account)
 
@@ -44,7 +44,7 @@ async def update_notification_read_status(
     notification_id: str,
     payload: NotificationReadUpdate,
     account: OperationalReadAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> UserNotificationSummary:
     notification = await set_user_notification_read(db, account, notification_id, read=payload.read)
     if notification is None:
@@ -60,7 +60,7 @@ async def update_notification_read_status(
 async def create_enterprise_notification(
     payload: EnterpriseNotificationCreate,
     actor: NoticeSenderAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> UserNotificationSummary:
     recipient = await get_enterprise_notification_recipient(db, payload.enterpriseId)
     if (

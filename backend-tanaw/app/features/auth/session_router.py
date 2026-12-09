@@ -177,7 +177,7 @@ async def login(
     payload: LoginRequest,
     request: Request,
     response: Response,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> LoginResponse | TwoFactorChallengeResponse:
     candidate = await get_account_by_login_identifier(db, payload.username, for_update=True)
     if (
@@ -259,7 +259,7 @@ async def login_two_factor(
     payload: TwoFactorLoginRequest,
     request: Request,
     response: Response,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> LoginResponse:
     """The second sign-in step: a code from the authenticator app, or a one-time recovery code."""
     expired = _two_factor_rejection(
@@ -339,7 +339,7 @@ async def restore_session(
         HTTPAuthorizationCredentials | None,
         Depends(bearer_scheme),
     ],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> LoginResponse:
     token = (
         credentials.credentials
@@ -376,7 +376,7 @@ async def restore_session(
 @router.get("/me", response_model=AuthUser)
 async def me(
     account: Annotated[Account, Depends(get_current_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AuthUser:
     return await auth_user(db, account)
 
@@ -386,7 +386,7 @@ async def logout(
     response: Response,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     account: Annotated[Account, Depends(get_current_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> dict[str, str]:
     await record_auth_log(
         db,

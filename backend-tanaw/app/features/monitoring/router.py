@@ -82,7 +82,7 @@ AlertReadAccount = Annotated[Account, Depends(require_roles({"admin", "it"}))]
 async def ingest_desktop_telemetry(
     payload: DesktopTelemetryIngest,
     account: EnterpriseAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> TelemetrySnapshotSummary:
     return await record_desktop_check_in(db, account, payload)
 
@@ -91,7 +91,7 @@ async def ingest_desktop_telemetry(
 async def report_connection_gap(
     payload: DesktopConnectionGap,
     account: EnterpriseAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> None:
     """The desktop app reports, once it reconnects, how long it could not reach TANAW."""
     place = enterprise_name(account)
@@ -134,7 +134,7 @@ DESKTOP_EVENT_TEXT = {
 async def report_desktop_event(
     payload: DesktopEvent,
     account: EnterpriseAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> None:
     place = enterprise_name(account)
     action, text = DESKTOP_EVENT_TEXT[payload.type]
@@ -162,7 +162,7 @@ async def report_desktop_event(
 async def save_enterprise_desktop_backup(
     payload: DesktopBackupUpload,
     account: EnterpriseAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> DesktopBackupSummary:
     try:
         return await save_desktop_backup(db, account, payload)
@@ -173,7 +173,7 @@ async def save_enterprise_desktop_backup(
 @router.get("/desktop/backup", response_model=DesktopBackup | None)
 async def get_enterprise_desktop_backup(
     account: EnterpriseAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> DesktopBackup | None:
     return await get_desktop_backup(db, account)
 
@@ -181,7 +181,7 @@ async def get_enterprise_desktop_backup(
 @router.get("/visitor-insights", response_model=VisitorInsightsSummary)
 async def get_admin_visitor_insights(
     _: AdminAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
     range_value: Annotated[VisitorInsightRange, Query(alias="range")] = "7d",
     enterprise_id: Annotated[str | None, Query(alias="enterpriseId")] = None,
     barangay: str | None = None,
@@ -217,7 +217,7 @@ async def get_admin_visitor_insights(
 @router.get("/visitor-insights/ranking", response_model=VisitorRankingSummary)
 async def get_admin_visitor_ranking(
     _: AdminAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
     start: Annotated[date, Query(description="First day of the range, in Philippine time.")],
     end: Annotated[date, Query(description="Last day of the range, in Philippine time.")],
 ) -> VisitorRankingSummary:
@@ -233,7 +233,7 @@ async def get_admin_visitor_ranking(
 @router.get("/map-enterprises", response_model=list[MapEnterpriseSummary])
 async def list_map_enterprises(
     account: OperationalReadAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> list[MapEnterpriseSummary]:
     latest = {item.enterpriseId: item for item in await list_latest_telemetry(db, account)}
     statement = (
@@ -304,7 +304,7 @@ async def list_map_enterprises(
 @router.get("/enterprise-health", response_model=list[EnterpriseHealthSummary])
 async def list_enterprise_health_summaries(
     _: AlertReadAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> list[EnterpriseHealthSummary]:
     """Every enterprise account's desktop app and cameras, invited and deactivated included."""
     return await list_enterprise_health(db, utc_now())
@@ -325,7 +325,7 @@ async def _health_enterprise(db: AsyncSession, enterprise_id: str) -> Account:
 async def get_enterprise_health_summary(
     enterprise_id: str,
     _: AlertReadAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> EnterpriseHealthSummary:
     account = await _health_enterprise(db, enterprise_id)
     return await get_enterprise_health(db, account, utc_now())
@@ -339,7 +339,7 @@ async def get_enterprise_health_summary(
 async def get_enterprise_health_strip(
     enterprise_id: str,
     _: AlertReadAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> EnterpriseHealthToday:
     """Each camera's day so far, hour by hour, from today's check-ins and the opening hours."""
     account = await _health_enterprise(db, enterprise_id)
@@ -349,7 +349,7 @@ async def get_enterprise_health_strip(
 @router.get("/alerts", response_model=list[OperationalAlertSummary])
 async def list_alerts(
     account: AlertReadAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> list[OperationalAlertSummary]:
     """Every alert happening now: busier than usual, and cameras not counting."""
     return await list_live_alerts(db, account)

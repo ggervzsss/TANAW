@@ -33,7 +33,12 @@ AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 
 
 async def get_db() -> AsyncGenerator[AsyncSession]:
-    """Provide one atomic transaction for each HTTP request."""
+    """Provide one atomic transaction for each HTTP request.
+
+    Declare it as ``Depends(get_db, scope="function")``: FastAPI then commits before it sends the
+    response. With the default request scope the commit runs after the response is out, so a
+    client could act on a reply (a new session's token, say) before its rows exist, and would
+    see success for a transaction whose commit then failed."""
     async with AsyncSessionLocal() as session:
         try:
             yield session

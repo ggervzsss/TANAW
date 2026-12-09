@@ -65,7 +65,7 @@ def _to_active_session(session: AuthSession, *, current: bool) -> ActiveSession:
 @router.get("", response_model=ActiveSessionsResponse)
 async def list_sessions(
     device: Annotated[CurrentDevice, Depends(get_current_device)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> ActiveSessionsResponse:
     """Every device signed in to this account: this one first, then the most recently used."""
     sessions = await list_active_sessions(db, device.account, now=datetime.now(UTC))
@@ -83,7 +83,7 @@ async def list_sessions(
 async def sign_out_session(
     session_id: Annotated[str, Path(min_length=1, max_length=64)],
     device: Annotated[CurrentDevice, Depends(get_current_device)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> SessionsSignedOutResponse:
     """Sign out one other device. Its next request is refused."""
     account = device.account
@@ -124,7 +124,7 @@ async def sign_out_session(
 @router.post("/revoke-others", response_model=SessionsSignedOutResponse)
 async def sign_out_other_sessions(
     device: Annotated[CurrentDevice, Depends(get_current_device)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> SessionsSignedOutResponse:
     """Sign out every other device. This device keeps its session and token."""
     account = device.account

@@ -19,6 +19,6 @@ OperationalReadAccount = Annotated[
 @router.get("/telemetry/summary", response_model=OperationalSummary)
 async def get_summary(
     account: OperationalReadAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> OperationalSummary:
     return await get_operational_summary(db, account)

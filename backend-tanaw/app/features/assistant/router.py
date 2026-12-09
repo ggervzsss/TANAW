@@ -25,7 +25,7 @@ async def get_suggestions(_: AdminAccount) -> AssistantSuggestions:
 async def ask_question(
     payload: AssistantQuestion,
     account: AdminAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AssistantReply:
     """Answer an Admin's question about San Pedro's establishments from TANAW's own records."""
     return await answer_question(db, account, payload)

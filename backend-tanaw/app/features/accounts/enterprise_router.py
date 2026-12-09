@@ -89,7 +89,7 @@ async def search_enterprise_locations(
 @router.get("/enterprises", response_model=list[AccountSummary])
 async def list_enterprise_accounts(
     actor: EnterpriseReadAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> list[AccountSummary]:
     accounts = await list_accounts_by_roles(db, [AccountRole.ENTERPRISE])
     return await to_account_summaries_with_requests(db, accounts, viewer=actor)
@@ -99,7 +99,7 @@ async def list_enterprise_accounts(
 async def get_enterprise_account(
     account_or_enterprise_id: str,
     actor: EnterpriseReadAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AccountSummary:
     account = await get_enterprise_account_by_reference(db, account_or_enterprise_id)
     if account is None:
@@ -123,7 +123,7 @@ async def get_enterprise_account(
 async def get_enterprise_display_image(
     account_or_enterprise_id: str,
     _: EnterpriseReadAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
     version: Annotated[
         str | None,
         Query(
@@ -167,7 +167,7 @@ async def get_enterprise_display_image(
 async def create_enterprise_account(
     payload: EnterpriseAccountCreate,
     actor: ITAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AccountSummary:
     existing = await get_account_by_email(db, str(payload.email))
     if existing is not None:
@@ -240,7 +240,7 @@ async def update_enterprise_account(
     account_id: str,
     payload: EnterpriseAccountUpdate,
     actor: ITAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AccountSummary:
     account = await get_account_by_id(db, account_id, for_update=True)
     if account is None or account.role != AccountRole.ENTERPRISE:

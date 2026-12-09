@@ -43,7 +43,7 @@ router = APIRouter(prefix="/auth", tags=["account activation"])
 )
 async def validate_activation_link(
     payload: AccountActivationValidateRequest,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AccountActivationValidateResponse:
     try:
         activation = await validate_account_activation(db, payload.token)
@@ -63,7 +63,7 @@ async def validate_activation_link(
 )
 async def complete_activation(
     payload: AccountActivationCompleteRequest,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AccountActivationCompleteResponse:
     try:
         account = await complete_account_activation(
@@ -95,7 +95,7 @@ async def complete_activation(
 )
 async def verify_email_change_link(
     payload: AccountEmailChangeVerifyRequest,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AccountEmailChangeVerifyResponse:
     try:
         verification = await verify_account_email_change(db, payload.token, commit=False)

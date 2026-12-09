@@ -26,7 +26,7 @@ router = APIRouter(tags=["opening hours"])
 
 ITAccount = Annotated[Account, Depends(require_roles({"it"}))]
 ReaderAccount = Annotated[Account, Depends(require_roles({"it", "admin"}))]
-Db = Annotated[AsyncSession, Depends(get_db)]
+Db = Annotated[AsyncSession, Depends(get_db, scope="function")]
 
 
 def to_closure_summary(closure: EnterpriseClosure) -> ClosureSummary:

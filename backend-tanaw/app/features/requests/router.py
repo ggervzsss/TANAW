@@ -55,7 +55,7 @@ ConversationAccount = Annotated[Account, Depends(require_roles({"it", "enterpris
 EnterpriseAccount = Annotated[Account, Depends(require_roles({"enterprise"}))]
 AdminAccount = Annotated[Account, Depends(require_roles({"admin"}))]
 ITAccount = Annotated[Account, Depends(require_roles({"it"}))]
-Db = Annotated[AsyncSession, Depends(get_db)]
+Db = Annotated[AsyncSession, Depends(get_db, scope="function")]
 
 
 def _not_found() -> HTTPException:

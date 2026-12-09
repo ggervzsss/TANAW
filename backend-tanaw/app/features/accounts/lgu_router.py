@@ -47,7 +47,7 @@ router = APIRouter(prefix="/accounts", tags=["LGU accounts"])
 @router.get("/lgu", response_model=list[AccountSummary])
 async def list_lgu_accounts(
     actor: ITAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> list[AccountSummary]:
     accounts = await list_accounts_by_roles(
         db, [AccountRole.IT, AccountRole.ADMIN, AccountRole.STAFF]
@@ -59,7 +59,7 @@ async def list_lgu_accounts(
 async def create_lgu_account(
     payload: LguAccountCreate,
     actor: ITAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AccountSummary:
     existing = await get_account_by_email(db, str(payload.email))
     if existing is not None:
@@ -106,7 +106,7 @@ async def update_lgu_account(
     account_id: str,
     payload: LguAccountUpdate,
     actor: ITAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AccountSummary:
     account = await get_account_by_id(db, account_id, for_update=True)
     if account is None or account.role == AccountRole.ENTERPRISE:

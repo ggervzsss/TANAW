@@ -53,7 +53,7 @@ async def get_preferences(
 async def update_preferences(
     payload: AccountPreferences,
     account: Annotated[Account, Depends(get_current_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AccountPreferences:
     values = get_account_preferences(account)
     patch_values = payload.model_dump(mode="json", exclude_unset=True)
@@ -66,7 +66,7 @@ async def update_preferences(
 @router.get("/system-settings", response_model=SystemSettingsPayload)
 async def get_system_settings(
     _: Annotated[Account, Depends(get_current_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> SystemSettingsPayload:
     record = await db.scalar(
         select(SystemConfiguration).where(SystemConfiguration.id == SYSTEM_SETTINGS_ID)
@@ -80,7 +80,7 @@ async def get_system_settings(
 
 @router.get("/system-notice", response_model=MaintenanceNoticePayload)
 async def get_system_notice(
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> MaintenanceNoticePayload:
     """The maintenance notice, if one is on: the sign-in screens show it before anyone signs in."""
     record = await db.scalar(
@@ -98,7 +98,7 @@ async def get_system_notice(
 async def update_system_settings(
     payload: SystemSettingsPayload,
     account: Annotated[Account, Depends(get_current_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> SystemSettingsPayload:
     if account.role != AccountRole.IT:
         raise HTTPException(

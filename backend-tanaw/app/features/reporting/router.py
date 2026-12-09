@@ -83,7 +83,7 @@ ReportVerificationReader = Annotated[
 async def ingest_desktop_report_submission(
     payload: DesktopReportSubmissionIngest,
     account: EnterpriseAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> IntakeReportSummary:
     try:
         claim = await claim_report_submission(db, account, payload)
@@ -136,7 +136,7 @@ async def ingest_desktop_report_submission(
 @router.get("/desktop/report-submissions", response_model=list[IntakeReportSummary])
 async def list_desktop_report_submissions(
     account: EnterpriseAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
     period: Annotated[
         str | None,
         Query(
@@ -155,7 +155,7 @@ async def list_desktop_report_submissions(
 @router.get("/reports/intake", response_model=list[IntakeReportSummary])
 async def list_intake_report_submissions(
     account: OperationalReadAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
     period: Annotated[
         str | None,
         Query(
@@ -177,7 +177,7 @@ async def list_intake_report_submissions(
 @router.get("/reports/intake/months", response_model=list[IntakeReportMonth])
 async def list_intake_report_months_with_reports(
     account: OperationalReadAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> list[IntakeReportMonth]:
     """The reporting months that have reports, newest first, for choosing a month."""
     return await list_intake_report_months(db, account)
@@ -187,7 +187,7 @@ async def list_intake_report_months_with_reports(
 async def get_intake_report_verification(
     report_id: str,
     account: ReportVerificationReader,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> ReportSubmissionVerification:
     """What the establishment provided to vouch for a report (who submitted it, the declaration
     they acknowledged and their signature, with TANAW's receipt time) and who accepted and
@@ -203,7 +203,7 @@ async def update_intake_report_status(
     report_id: str,
     payload: ReportStatusUpdate,
     actor: StaffWorkflowAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> IntakeReportSummary:
     try:
         report = await update_report_status(db, report_id, payload, actor)
@@ -236,7 +236,7 @@ async def update_intake_report_status(
 @router.get("/reports/final", response_model=list[FinalReportSummary])
 async def list_final_report_submissions(
     account: OperationalReadAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
     limit: Annotated[int, Query(ge=1, le=FINAL_REPORT_LIST_LIMIT)] = FINAL_REPORT_LIST_LIMIT,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[FinalReportSummary]:
@@ -249,7 +249,7 @@ async def list_final_report_submissions(
 async def generate_final_report(
     payload: FinalReportCreate,
     actor: StaffWorkflowAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> FinalReportSummary:
     try:
         final_report = await create_final_report(db, payload, actor)
@@ -319,7 +319,7 @@ async def update_final_report_workflow_status(
     report_id: str,
     payload: FinalReportStatusUpdate,
     actor: StaffWorkflowAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> FinalReportSummary:
     try:
         final_report = await update_final_report_status(db, report_id, payload)
@@ -351,7 +351,7 @@ async def update_final_report_workflow_status(
 @router.get("/reports/enterprises")
 async def list_report_enterprises(
     account: Annotated[Account, Depends(get_current_operational_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> list[dict]:
     statement = (
         select(Account)

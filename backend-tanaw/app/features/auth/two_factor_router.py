@@ -64,7 +64,7 @@ def _bad_request(error: TwoFactorError) -> HTTPException:
 @router.post("/setup", response_model=TwoFactorSetupResponse)
 async def start_setup(
     account: TwoFactorAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> TwoFactorSetupResponse:
     """A new key for the authenticator app. Nothing changes at sign-in until it is confirmed."""
     locked = await _locked_account(db, account)
@@ -79,7 +79,7 @@ async def start_setup(
 async def confirm_setup(
     payload: TwoFactorConfirmRequest,
     account: TwoFactorAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> TwoFactorConfirmResponse:
     """Turn it on with a code from the app; the recovery codes are returned this once."""
     locked = await _locked_account(db, account)
@@ -107,7 +107,7 @@ async def confirm_setup(
 async def disable(
     payload: TwoFactorDisableRequest,
     account: TwoFactorAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AuthUser:
     """Turn it off after the current password is confirmed. A wrong password is a 400, not a
     401, so the web portal does not read it as an expired session."""

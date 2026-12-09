@@ -34,7 +34,7 @@ async def get_retention_status(_: ITAccount) -> RetentionStatusResponse:
 @router.post("/retention/run", response_model=RetentionStatusResponse)
 async def run_retention_now(
     actor: ITAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> RetentionStatusResponse:
     settings = get_settings()
     try:

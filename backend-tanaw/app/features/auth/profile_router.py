@@ -93,7 +93,7 @@ async def notify_enterprise_account_change(
 async def update_profile(
     payload: ProfileUpdate,
     account: Annotated[Account, Depends(get_current_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AuthUser:
     if str(payload.email) != account.email:
         raise HTTPException(
@@ -152,7 +152,7 @@ async def update_profile(
 async def update_profile_display_image(
     payload: ProfileDisplayImageUpdate,
     account: Annotated[Account, Depends(get_current_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AuthUser:
     set_display_image_data_url(account, payload.displayImageDataUrl)
     await db.flush()
@@ -175,7 +175,7 @@ async def update_profile_display_image(
 async def update_lead_admin_name(
     payload: LeadAdminNameUpdate,
     account: Annotated[Account, Depends(get_current_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AuthUser:
     profile = require_enterprise_account(account)
     profile.manager_name = payload.managerName
@@ -199,7 +199,7 @@ async def update_lead_admin_name(
 async def request_business_email_change(
     payload: BusinessEmailChangeRequest,
     account: Annotated[Account, Depends(get_current_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AccountChangeRequestResponse:
     require_enterprise_account(account)
     new_email = str(payload.email)
@@ -279,7 +279,7 @@ async def request_business_email_change(
 )
 async def get_business_email_change_status(
     account: Annotated[Account, Depends(get_current_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AccountEmailChangeStatusResponse | None:
     require_enterprise_account(account)
     request = await get_active_account_email_change_request(db, account.id)
@@ -301,7 +301,7 @@ async def get_business_email_change_status(
 @router.delete("/profile/business-email-change", response_model=AccountChangeRequestResponse)
 async def cancel_business_email_change(
     account: Annotated[Account, Depends(get_current_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AccountChangeRequestResponse:
     require_enterprise_account(account)
     try:
@@ -341,7 +341,7 @@ async def cancel_business_email_change(
 async def request_contact_number_change(
     payload: ContactNumberChangeRequest,
     account: Annotated[Account, Depends(get_current_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AccountChangeRequestResponse:
     require_enterprise_account(account)
     if payload.phone == account.phone:
@@ -389,7 +389,7 @@ async def request_contact_number_change(
 async def request_enterprise_name_change(
     payload: EnterpriseNameChangeRequest,
     account: Annotated[Account, Depends(get_current_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AccountChangeRequestResponse:
     profile = require_enterprise_account(account)
     name = " ".join(payload.enterpriseName.split())

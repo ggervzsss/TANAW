@@ -73,7 +73,7 @@ async def change_password(
         Depends(bearer_scheme),
     ],
     account: Annotated[Account, Depends(get_current_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> LoginResponse:
     changed = await change_account_password(
         db, account, payload.currentPassword, payload.newPassword
@@ -117,7 +117,7 @@ async def change_password(
 async def forgot_password_request(
     request: Request,
     payload: ForgotPasswordRequest,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> ForgotPasswordRequestResponse:
     started_at = monotonic()
     rate_limit_error: PasswordResetRateLimitExceeded | None = None
@@ -160,7 +160,7 @@ async def forgot_password_request(
 @router.post("/forgot-password/verify", response_model=ForgotPasswordVerifyResponse)
 async def forgot_password_verify(
     payload: ForgotPasswordVerifyRequest,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> ForgotPasswordVerifyResponse:
     try:
         reset_token = await verify_password_reset_code(db, payload.challengeId, payload.code)
@@ -172,7 +172,8 @@ async def forgot_password_verify(
 
 @router.post("/forgot-password/reset", response_model=StatusResponse)
 async def forgot_password_reset(
-    payload: ForgotPasswordResetRequest, db: Annotated[AsyncSession, Depends(get_db)]
+    payload: ForgotPasswordResetRequest,
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> StatusResponse:
     try:
         account = await reset_password_with_token(

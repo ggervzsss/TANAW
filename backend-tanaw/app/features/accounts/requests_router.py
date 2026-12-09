@@ -46,7 +46,7 @@ async def resolve_verified_account_email_change_request(
     account_id: str,
     payload: AccountEmailChangeRequestResolution,
     actor: ITAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AccountSummary:
     return await resolve_verified_email_change_request(
         db,
@@ -60,7 +60,7 @@ async def resolve_verified_account_email_change_request(
 async def resend_activation(
     account_id: str,
     actor: ITAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AccountSummary:
     account = await get_account_by_id(db, account_id)
     if account is None:
@@ -95,7 +95,7 @@ async def update_account_status(
     account_id: str,
     payload: AccountStatusUpdate,
     actor: ITAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AccountSummary:
     account = await get_account_by_id(db, account_id, for_update=True)
     if account is None:
@@ -165,7 +165,7 @@ async def update_account_status(
 async def send_account_password_reset(
     account_id: str,
     actor: ITAccount,
-    db: Annotated[AsyncSession, Depends(get_db)],
+    db: Annotated[AsyncSession, Depends(get_db, scope="function")],
 ) -> AccountPasswordResetSent:
     """Send the self-service password reset code to an account on its owner's behalf."""
     account = await get_account_by_id(db, account_id)

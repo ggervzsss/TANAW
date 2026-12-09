@@ -20,7 +20,7 @@ router = APIRouter(prefix="/auth", tags=["support"])
 
 @router.post("/support-request", response_model=StatusResponse)
 async def create_support_request(
-    payload: SupportRequest, db: Annotated[AsyncSession, Depends(get_db)]
+    payload: SupportRequest, db: Annotated[AsyncSession, Depends(get_db, scope="function")]
 ) -> StatusResponse:
     """The sign-in page's Contact support form: a Sign-in help request for IT."""
     email = str(payload.email).strip().lower()
