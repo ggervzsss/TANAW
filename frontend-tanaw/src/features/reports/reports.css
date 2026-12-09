@@ -1229,12 +1229,12 @@ html.dark .tanaw-var-sheet {
   overflow: hidden;
   border: 1px solid var(--tanaw-border-soft);
   border-radius: var(--radius-tanaw-md);
-  background: #fcfdfc;
-  color: #14213d;
+  background: var(--color-tanaw-paper);
+  color: var(--color-tanaw-paper-ink);
 }
 .dark .tanaw-verification-paper {
   border-color: transparent;
-  background: #e9efeb;
+  background: var(--color-tanaw-paper-dim);
 }
 .tanaw-verification-paper-line,
 .tanaw-verification-ink {
@@ -1244,7 +1244,7 @@ html.dark .tanaw-var-sheet {
   height: 100%;
 }
 .tanaw-verification-paper-line line {
-  stroke: #cbd5d1;
+  stroke: var(--color-tanaw-paper-line);
   stroke-width: 1.5;
 }
 .tanaw-verification-image {
@@ -1302,6 +1302,11 @@ html.dark .tanaw-var-sheet {
   font-weight: 600;
   color: var(--tanaw-danger);
 }
+.tanaw-verification-integrity[data-tone="warning"] {
+  font-weight: 600;
+  color: var(--tanaw-warning-text);
+}
+.tanaw-verification-integrity[data-tone="warning"] > svg,
 .tanaw-verification-integrity[data-tone="danger"] > svg {
   color: inherit;
 }

@@ -45,7 +45,8 @@ export function SubmissionVerification({ report, verification: preset }: Submiss
   const verification = preset === undefined ? query.data : preset;
   const signed = hasSignedDeclaration(report);
   const loading = preset === undefined && signed && query.isPending;
-  const failed = preset === undefined && signed && query.isError;
+  // A failed refresh keeps what already loaded: only a first load that failed counts as failed.
+  const failed = preset === undefined && signed && query.isError && query.data === undefined;
 
   const submitter = reportSubmitter(report);
   const email = reportSubmitterAccountEmail(report);
@@ -195,6 +196,14 @@ function Unavailable({ failed, onRetry }: { failed: boolean; onRetry: () => void
  */
 function IntegrityNote({ verification }: { verification: ApiReportVerification }) {
   if (!verification.submissionSha256) return null;
+  // TANAW took a fingerprint but could not check it, because part of the signed record is missing.
+  if (verification.recordIntact === null)
+    return (
+      <p role="alert" className="tanaw-verification-integrity" data-tone="warning">
+        <ShieldAlert size={16} aria-hidden="true" />
+        TANAW could not check this record against what it received. Ask IT to check it before relying on it.
+      </p>
+    );
   if (verification.recordIntact === false)
     return (
       <p role="alert" className="tanaw-verification-integrity" data-tone="danger">

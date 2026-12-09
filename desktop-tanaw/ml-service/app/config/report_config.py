@@ -1,9 +1,6 @@
 from __future__ import annotations
 
-import base64
-import binascii
 import re
-import struct
 from calendar import month_abbr, month_name, monthrange
 from datetime import date, datetime, timedelta
 from typing import Annotated, Any, Literal
@@ -19,6 +16,15 @@ from pydantic import (
     Tag,
     field_validator,
     model_validator,
+)
+
+from app.config.signature_image import (
+    SIGNATURE_IMAGE_MAX_BASE64,
+    SIGNATURE_IMAGE_MAX_HEIGHT,
+    SIGNATURE_IMAGE_MAX_WIDTH,
+    SIGNATURE_IMAGE_MIN_HEIGHT,
+    SIGNATURE_IMAGE_MIN_WIDTH,
+    signature_image_problem,
 )
 
 REPORTING_TIME_ZONE = ZoneInfo("Asia/Manila")
@@ -194,36 +200,22 @@ class ReportDrawnSignature(BaseModel):
         return self
 
 
-# An uploaded signature: the desktop app keeps only the ink of the chosen image, as a transparent
-# PNG. TANAW checks the image in full when the report reaches it; the device checks it is a PNG of
-# the stated size before saving it with the report.
-SIGNATURE_IMAGE_MAX_BYTES = 400 * 1024
-_PNG_MAGIC = bytes.fromhex("89504e470d0a1a0a")
-
-
 class ReportImageSignature(BaseModel):
     """A signature uploaded as an image, kept as a transparent PNG of its ink. Like a drawn one,
     it acknowledges the declaration; it is not a cryptographic digital signature."""
 
     kind: Literal["image"]
-    width: int = Field(ge=60, le=1600)
-    height: int = Field(ge=20, le=800)
+    width: int = Field(ge=SIGNATURE_IMAGE_MIN_WIDTH, le=SIGNATURE_IMAGE_MAX_WIDTH)
+    height: int = Field(ge=SIGNATURE_IMAGE_MIN_HEIGHT, le=SIGNATURE_IMAGE_MAX_HEIGHT)
     mediaType: Literal["image/png"]
-    data: str = Field(min_length=8, max_length=(SIGNATURE_IMAGE_MAX_BYTES + 2) // 3 * 4)
+    data: str = Field(min_length=8, max_length=SIGNATURE_IMAGE_MAX_BASE64)
 
     @model_validator(mode="after")
     def validate_image(self) -> ReportImageSignature:
-        try:
-            raw = base64.b64decode(self.data, validate=True)
-        except (binascii.Error, ValueError) as error:
-            raise ValueError("The signature image could not be read.") from error
-        if len(raw) > SIGNATURE_IMAGE_MAX_BYTES:
-            raise ValueError("The signature image is too large.")
-        if not raw.startswith(_PNG_MAGIC) or raw[12:16] != b"IHDR" or len(raw) < 33:
-            raise ValueError("The signature image must be a PNG.")
-        width, height = struct.unpack(">II", raw[16:24])
-        if (width, height) != (self.width, self.height):
-            raise ValueError("The signature image does not match its stated size.")
+        # The same check TANAW's server runs, so the device never saves a report TANAW refuses.
+        problem = signature_image_problem(self.data, self.width, self.height)
+        if problem is not None:
+            raise ValueError(problem)
         return self
 
 
@@ -243,9 +235,16 @@ class ReportVerification(BaseModel):
     """What the person sending the report vouched with: the declaration version they ticked and
     their signature. Saved with the report and sent to TANAW with it; never changed."""
 
-    declaration_version: Literal["2026-12"]
+    declaration_version: str
     declaration_accepted: Literal[True]
     signature: ReportSignature
+
+    @field_validator("declaration_version")
+    @classmethod
+    def current_declaration(cls, value: str) -> str:
+        if value != REPORT_DECLARATION_VERSION:
+            raise ValueError("This declaration version is not the one TANAW asks for.")
+        return value
 
 
 class ReportSubmissionRequest(BaseModel):

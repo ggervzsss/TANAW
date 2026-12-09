@@ -26,6 +26,9 @@ from app.features.accounts.models import (
     EnterpriseProfile,
 )
 from app.features.activity_logs.models import ActivityLog
+from app.features.mock_data.accounts import MockDataError
+from app.features.mock_data.marker import DatasetMarker
+from app.features.mock_data.removal import remove_dataset
 from app.features.notifications.models import UserNotification
 from app.features.realtime.models import RealtimeOutbox
 from app.features.reporting import router as reporting_router
@@ -648,3 +651,32 @@ async def test_the_database_refuses_changes_to_a_signed_record(
                 .values(consolidated_by_account_id=other_staff.id)
             )
         await db.rollback()
+
+
+@pytest.mark.asyncio
+async def test_mock_data_removal_stops_when_a_generated_account_acted_on_a_real_report(
+    postgres_runtime: PostgresRuntime,
+) -> None:
+    enterprise = await _create_account(postgres_runtime, AccountRole.ENTERPRISE, label="mixed")
+    staff = await _create_account(postgres_runtime, AccountRole.STAFF, label="mixed")
+    async with _client(postgres_runtime) as client:
+        report_id = (await _submit(client, enterprise, _submission())).json()["id"]
+        assert (await _accept(client, staff, report_id)).status_code == 200
+
+    # The accepting Staff account stands in for one the generated dataset created.
+    marker = DatasetMarker(
+        dataset_id="dataset-mixed",
+        generated_at=datetime.now(UTC).isoformat(),
+        staff_account_id=staff.id,
+        enterprise_account_ids=[],
+        enterprise_keys={},
+        desktop={},
+        device_ids={},
+        fault=None,
+        lgu_account_ids=[staff.id],
+    )
+    async with postgres_runtime.sessions() as db:
+        with pytest.raises(MockDataError, match="REP-DESKTOP-001"):
+            await remove_dataset(db, marker)
+        await db.rollback()
+        assert await db.get(Account, staff.id) is not None

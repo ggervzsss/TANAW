@@ -6,6 +6,8 @@ that show whether the signed record changed. Nothing here is a cryptographic dig
 
 import base64
 import json
+import struct
+import zlib
 from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Any, cast
@@ -16,6 +18,7 @@ from pydantic import ValidationError
 from app.features.reporting.declaration import (
     REPORT_DECLARATION_VERSION,
     REPORT_DECLARATIONS,
+    png_has_visible_pixels,
     signature_ink_length,
 )
 from app.features.reporting.idempotency import report_submission_fingerprint
@@ -86,7 +89,11 @@ def _signed_row(**overrides: Any) -> EnterpriseReportSubmission:
         payload_json=payload_json,
         payload_summary_json=summary_json,
         **signed_declaration_columns(
-            request, payload_json=payload_json, account_id="account-1", received_at=RECEIVED
+            request,
+            payload_json=payload_json,
+            account_id="account-1",
+            account_email="park@example.com",
+            received_at=RECEIVED,
         ),
     )
     for key, value in overrides.items():
@@ -197,6 +204,15 @@ def test_the_verification_record_carries_everything_the_submitter_signed() -> No
         {"declaration_text": "I confirm nothing."},
         {"signature_json": {"kind": "drawn", **SIGNATURE, "strokes": SIGNATURE["strokes"][:2]}},
         {"report_id": "REP-OTHER"},
+        # Consolidation reads the figures from these columns, not from the payload.
+        {"entries": 1},
+        {"exits": 1},
+        {"peak_occupancy": 1},
+        {"unique_count": 1},
+        {"notes": "Added later."},
+        {"submitted_by_account_email": "someone@example.com"},
+        {"submitted_at": datetime(2026, 1, 1, tzinfo=UTC)},
+        {"declaration_acknowledged_at": datetime(2026, 1, 1, tzinfo=UTC)},
     ],
 )
 def test_a_changed_signed_record_no_longer_matches_its_fingerprint(change: dict[str, Any]) -> None:
@@ -250,7 +266,11 @@ def test_an_uploaded_signature_image_is_accepted_and_stored_as_sent() -> None:
     assert request.signature.kind == "image"
     payload_json, _ = stored_report_payload(request.payload, "411", None)
     columns = signed_declaration_columns(
-        request, payload_json=payload_json, account_id="account-1", received_at=RECEIVED
+        request,
+        payload_json=payload_json,
+        account_id="account-1",
+        account_email="park@example.com",
+        received_at=RECEIVED,
     )
     assert columns["signature_json"] == signature
     row = _signed_row(**columns)
@@ -285,6 +305,16 @@ def _png_b64(data: bytes) -> str:
             {"data": _png_b64(png_bytes(extra_chunks=((b"tEXt", b"Comment\x00hidden"),)))},
             "does not accept",
         ),
+        (
+            {
+                "data": _png_b64(
+                    png_bytes(extra_chunks=((b"iCCP", b"profile\x00\x00" + bytes(9000)),))
+                )
+            },
+            "does not accept",
+        ),
+        ({"data": _png_b64(png_bytes(blank=True))}, "blank"),
+        ({"data": _png_b64(png_bytes(blank=True, row_filter=4))}, "blank"),
         ({"data": _png_b64(png_bytes()[:-20])}, "damaged"),
         ({"data": _png_b64(png_bytes()[:40] + b"\xff" + png_bytes()[41:])}, "damaged"),
         ({"mediaType": "image/jpeg"}, "image/png"),
@@ -298,3 +328,24 @@ def test_an_uploaded_signature_must_be_a_clean_transparent_png(
     signature = {**image_signature(), **change}
     with pytest.raises(ValidationError, match=message):
         DesktopReportSubmissionIngest.model_validate(_body(signature=signature))
+
+
+@pytest.mark.parametrize("row_filter", [0, 1, 2, 3, 4])
+def test_an_uploaded_signature_is_read_whatever_filter_its_rows_use(row_filter: int) -> None:
+    signature = {**image_signature(), "data": _png_b64(png_bytes(row_filter=row_filter))}
+    assert DesktopReportSubmissionIngest.model_validate(_body(signature=signature))
+    blank = {**image_signature(), "data": _png_b64(png_bytes(blank=True, row_filter=row_filter))}
+    with pytest.raises(ValidationError, match="blank"):
+        DesktopReportSubmissionIngest.model_validate(_body(signature=blank))
+
+
+@pytest.mark.parametrize("row_filter", [0, 1, 2, 3, 4])
+def test_visible_pixels_are_counted_exactly_whatever_the_row_filter(row_filter: int) -> None:
+    width, height = 120, 40
+    ink = sum(abs(x * height // width - y) <= 2 for y in range(height) for x in range(width))
+    png = png_bytes(width, height, row_filter=row_filter)
+    idat_at = png.index(b"IDAT")
+    (length,) = struct.unpack(">I", png[idat_at - 4 : idat_at])
+    pixels = zlib.decompress(png[idat_at + 4 : idat_at + 4 + length])
+    assert png_has_visible_pixels(pixels, width, height, ink)
+    assert not png_has_visible_pixels(pixels, width, height, ink + 1)

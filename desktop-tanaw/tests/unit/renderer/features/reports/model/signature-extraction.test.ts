@@ -128,15 +128,11 @@ describe("extracting a signature from a photo or scan", () => {
     expect(stages).toEqual(["assessing", "extracting", "verifying"]);
   });
 
-  it("works through a phone-sized image quickly enough for a background worker", () => {
+  // No wall-clock bound: CI runs this file under V8 coverage on shared runners, where timing says
+  // nothing about the worker's real speed. The worker's own 30-second timeout guards that.
+  it("works through a phone-sized image", () => {
     const subject = scene({ width: 1600, height: 1000, box: { x: 300, y: 300, width: 1000, height: 360 }, strokeWidth: 6, gradient: 0.7, noise: 4, texture: 6 });
-    extractSignature(subject.image);
-    const started = performance.now();
-    const result = extractSignature(subject.image);
-    const elapsed = performance.now() - started;
-    expect(result.ok).toBe(true);
-    // Measured near 0.6 s here; the bound only catches a pathological slowdown.
-    expect(elapsed).toBeLessThan(4000);
+    expect(extractSignature(subject.image).ok).toBe(true);
   }, 20_000);
 });
 

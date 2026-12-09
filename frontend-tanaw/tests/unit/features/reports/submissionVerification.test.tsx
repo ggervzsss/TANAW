@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { ApiReportVerification } from "@/contracts/api";
+import { operationalReportsQueryKey } from "@/app/hooks/useOperationalSync";
 import { SubmissionVerification } from "@/features/reports/components/SubmissionVerification";
 import type { IntakeReport } from "@/shared/types";
 
@@ -125,6 +126,30 @@ describe("the report's submission verification", () => {
     expect(markup).toContain('role="alert"');
     expect(markup).toContain("This record no longer matches what TANAW received.");
   });
+  it("says the record could not be checked, never that it is unchanged, when part of it is missing", () => {
+    const markup = render(report(), verification({ recordIntact: null }));
+    expect(markup).toContain('role="alert"');
+    expect(markup).toContain("TANAW could not check this record against what it received.");
+    expect(markup).not.toContain("Unchanged since TANAW received it.");
+  });
+
+  it("keeps a loaded declaration and signature when a later refresh fails", () => {
+    const item = report();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client
+      .getQueryCache()
+      .build(client, { queryKey: [...operationalReportsQueryKey, item.id, "verification"] })
+      .setState({ data: verification(), dataUpdatedAt: Date.now(), status: "error", error: new Error("offline"), fetchStatus: "idle" });
+    const markup = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <SubmissionVerification report={item} />
+      </QueryClientProvider>,
+    );
+    expect(row(markup, "Declaration of Verification")).toContain(DECLARATION);
+    expect(row(markup, "Electronic signature")).toContain('aria-label="Electronic signature of Maria Santos"');
+    expect(markup).not.toContain("Couldn&#x27;t load this part of the record.");
+  });
+
   it("shows an uploaded signature as the image itself, never stretched", () => {
     const signature = { kind: "image" as const, width: 240, height: 80, mediaType: "image/png" as const, data: "iVBORw0KGgoAAAANSUhEUg==" };
     const markup = render(report(), verification({ signature }));

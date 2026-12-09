@@ -38,6 +38,16 @@
   --color-tanaw-red: #a40e0e; /* Record Red: destructive actions */
   --color-tanaw-live: #45a549; /* Live Green: the running-camera dot */
 
+  /* Signature paper: the sheet a signature is shown on, light in both themes so ink of any colour
+     reads as it was signed. The dark theme uses the dimmer sheet so it does not glare. */
+  --color-tanaw-paper: #fcfdfc;
+  --color-tanaw-paper-dim: #e9efeb;
+  --color-tanaw-paper-scan: #f4f6f5; /* behind an uploaded photo while it is read */
+  --color-tanaw-paper-ink: #10241b; /* the light palette's ink */
+  --color-tanaw-paper-text: #475569; /* captions on the sheet: 6.5:1 on the dimmer sheet */
+  --color-tanaw-paper-line: #cbd5d1; /* the signature line */
+  --color-tanaw-paper-tint: #dcf3e6; /* a Ledger Green badge on the sheet */
+
   /* Map and chart palette (web map layers, chart series). Not for UI chrome. */
   --color-tanaw-lime: #45a549;
   --color-tanaw-yellow: #ffd200;

@@ -55,6 +55,56 @@ _PNG_MAGIC = bytes.fromhex("89504e470d0a1a0a")
 # Chunks a browser's PNG encoder may write besides the image itself; anything else (text,
 # metadata, unknown chunks) is refused rather than stored.
 _PNG_ALLOWED_CHUNKS = {b"IHDR", b"IDAT", b"IEND", b"sRGB", b"gAMA", b"cHRM", b"pHYs", b"iCCP"}
+# A colour profile is a few kilobytes at most (the full sRGB profile is about 3 KB); a larger one
+# would be room to carry other data inside the image.
+_PNG_MAX_PROFILE_BYTES = 8 * 1024
+# An uploaded signature must show at least this many pixels that are not fully transparent, so a
+# blank or nearly blank image cannot stand in for a signature.
+SIGNATURE_IMAGE_MIN_INK_PIXELS = 50
+
+
+def png_has_visible_pixels(pixels: bytes, width: int, height: int, needed: int) -> bool:
+    """Whether an 8-bit RGBA PNG's inflated rows show at least ``needed`` pixels that are not
+    fully transparent. Only the alpha channel is unfiltered, and reading stops once enough ink is
+    found; a filter type PNG does not define counts as no ink."""
+    stride = 1 + width * 4
+    above = bytearray(width)
+    found = 0
+    for y in range(height):
+        start = y * stride
+        method = pixels[start]
+        alpha = bytearray(pixels[start + 4 : start + stride : 4])
+        if method == 1:
+            for x in range(1, width):
+                alpha[x] = (alpha[x] + alpha[x - 1]) & 0xFF
+        elif method == 2:
+            alpha = bytearray((a + b) & 0xFF for a, b in zip(alpha, above, strict=True))
+        elif method == 3:
+            left = 0
+            for x in range(width):
+                left = alpha[x] = (alpha[x] + ((left + above[x]) >> 1)) & 0xFF
+        elif method == 4:
+            left = upper_left = 0
+            for x in range(width):
+                up = above[x]
+                estimate = left + up - upper_left
+                to_left, to_up = abs(estimate - left), abs(estimate - up)
+                to_upper_left = abs(estimate - upper_left)
+                if to_left <= to_up and to_left <= to_upper_left:
+                    predictor = left
+                elif to_up <= to_upper_left:
+                    predictor = up
+                else:
+                    predictor = upper_left
+                left = alpha[x] = (alpha[x] + predictor) & 0xFF
+                upper_left = up
+        elif method != 0:
+            return False
+        found += width - alpha.count(0)
+        if found >= needed:
+            return True
+        above = alpha
+    return False
 
 
 def report_declaration_text(version: str) -> str:
@@ -109,8 +159,8 @@ def signature_image_problem(data: str, width: int, height: int) -> str | None:
     """Why an uploaded signature image cannot be accepted, or None when it can.
 
     The image must be one 8-bit RGBA PNG of the stated size: every chunk whole with a matching
-    checksum, only the chunks a browser writes, and image data that inflates to exactly the size
-    the header promises (which also bounds how much memory reading it can take).
+    checksum, only the chunks a browser writes, image data that inflates to exactly the size the
+    header promises (which also bounds how much memory reading it can take), and some visible ink.
     """
     raw = signature_image_bytes(data)
     if raw is None:
@@ -135,7 +185,7 @@ def signature_image_problem(data: str, width: int, height: int) -> str | None:
         (crc,) = struct.unpack(">I", raw[crc_at : crc_at + 4])
         if zlib.crc32(kind + body) & 0xFFFFFFFF != crc:
             return "The signature image is damaged."
-        if kind not in _PNG_ALLOWED_CHUNKS:
+        if kind not in _PNG_ALLOWED_CHUNKS or (kind == b"iCCP" and length > _PNG_MAX_PROFILE_BYTES):
             return "The signature image carries data TANAW does not accept."
         if header is None and kind != b"IHDR":
             return "The signature image is damaged."
@@ -164,6 +214,10 @@ def signature_image_problem(data: str, width: int, height: int) -> str | None:
         return "The signature image is damaged."
     if len(pixels) != expected or inflater.unconsumed_tail:
         return "The signature image is damaged."
+    if not png_has_visible_pixels(
+        pixels, image_width, image_height, SIGNATURE_IMAGE_MIN_INK_PIXELS
+    ):
+        return "The signature image is blank. Upload a photo or scan of your signature."
     return None
 
 
@@ -186,17 +240,34 @@ def submission_fingerprint(
     submitted_by_last_name: str | None,
     submitted_by_position: str | None,
     submitted_by_account_id: str | None,
+    submitted_by_account_email: str | None,
+    submitted_at: str,
+    entries: int | None,
+    exits: int | None,
+    peak_occupancy: int | None,
+    unique_count: int,
+    notes: str | None,
     declaration_version: str,
     declaration_text: str,
+    declaration_acknowledged_at: str,
     signature_sha256: str,
     received_at: str,
 ) -> str:
     """The SHA-256 that ties a declaration and signature to the exact report they were sent with:
-    its figures and payload, who it names, the account that sent it and when TANAW received it."""
+    its figures and payload, who it names, the account that sent it and when TANAW received it.
+    The figures are the stored columns, not only the payload, because consolidation reads them."""
     record = {
         "reportId": report_id,
         "period": period,
         "payloadSha256": hashlib.sha256(payload_json.encode("utf-8")).hexdigest(),
+        "submittedAt": submitted_at,
+        "figures": {
+            "entries": entries,
+            "exits": exits,
+            "peakOccupancy": peak_occupancy,
+            "uniqueCount": unique_count,
+        },
+        "notes": notes,
         "submittedBy": {
             "name": submitted_by_name,
             "firstName": submitted_by_first_name,
@@ -204,7 +275,12 @@ def submission_fingerprint(
             "position": submitted_by_position,
         },
         "submittedByAccountId": submitted_by_account_id,
-        "declaration": {"version": declaration_version, "text": declaration_text},
+        "submittedByAccountEmail": submitted_by_account_email,
+        "declaration": {
+            "version": declaration_version,
+            "text": declaration_text,
+            "acknowledgedAt": declaration_acknowledged_at,
+        },
         "signatureSha256": signature_sha256,
         "receivedAt": received_at,
     }

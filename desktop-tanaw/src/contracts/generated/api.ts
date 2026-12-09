@@ -3702,7 +3702,7 @@ export interface components {
             /**
              * Version
              * @description The declaration version shown when the report was sent.
-             * @constant
+             * @enum {string}
              */
             version: "2026-12";
         };

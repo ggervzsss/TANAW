@@ -88,6 +88,7 @@ def signed_declaration_columns(
     *,
     payload_json: str,
     account_id: str,
+    account_email: str | None,
     received_at: datetime,
 ) -> dict[str, object]:
     """The report columns that record what the submitter signed: TANAW's own wording of the
@@ -113,8 +114,16 @@ def signed_declaration_columns(
             submitted_by_last_name=payload.submittedBy.lastName,
             submitted_by_position=payload.submittedBy.position,
             submitted_by_account_id=account_id,
+            submitted_by_account_email=account_email,
+            submitted_at=utc_isoformat(payload.submittedAt),
+            entries=payload.entries,
+            exits=payload.exits,
+            peak_occupancy=payload.peakOccupancy,
+            unique_count=payload.uniqueCount,
+            notes=payload.notes,
             declaration_version=payload.declaration.version,
             declaration_text=declaration_text,
+            declaration_acknowledged_at=received_at.isoformat(),
             signature_sha256=signature_sha256,
             received_at=received_at.isoformat(),
         ),
@@ -181,7 +190,11 @@ async def ingest_report_submission(
         submitted_by_account_email=account.email,
         # TANAW's clock, not the desktop's, dates the signed declaration.
         **signed_declaration_columns(
-            payload, payload_json=payload_json, account_id=account.id, received_at=datetime.now(UTC)
+            payload,
+            payload_json=payload_json,
+            account_id=account.id,
+            account_email=account.email,
+            received_at=datetime.now(UTC),
         ),
         payload_json=payload_json,
         payload_summary_json=payload_summary_json,
@@ -403,6 +416,11 @@ def report_verification(report: EnterpriseReportSubmission) -> ReportSubmissionV
     )
 
 
+def utc_isoformat(value: datetime) -> str:
+    """A time as the fingerprint records it: in UTC, so it hashes the same after a round trip."""
+    return ensure_aware(value).astimezone(UTC).isoformat()
+
+
 def report_record_intact(report: EnterpriseReportSubmission) -> bool | None:
     """Whether the signed record still matches the fingerprint TANAW took when it arrived: its
     payload, submitter, declaration and signature. None for reports sent before TANAW took one."""
@@ -411,6 +429,7 @@ def report_record_intact(report: EnterpriseReportSubmission) -> bool | None:
         or report.signature_json is None
         or report.declaration_version is None
         or report.declaration_text is None
+        or report.declaration_acknowledged_at is None
         or report.payload_json is None
     ):
         return None
@@ -426,10 +445,18 @@ def report_record_intact(report: EnterpriseReportSubmission) -> bool | None:
         submitted_by_last_name=report.submitted_by_last_name,
         submitted_by_position=report.submitted_by_position,
         submitted_by_account_id=report.submitted_by_account_id,
+        submitted_by_account_email=report.submitted_by_account_email,
+        submitted_at=utc_isoformat(report.submitted_at),
+        entries=report.entries,
+        exits=report.exits,
+        peak_occupancy=report.peak_occupancy,
+        unique_count=report.unique_count,
+        notes=report.notes,
         declaration_version=report.declaration_version,
         declaration_text=report.declaration_text,
+        declaration_acknowledged_at=utc_isoformat(report.declaration_acknowledged_at),
         signature_sha256=signature_sha256,
-        received_at=ensure_aware(report.received_at).astimezone(UTC).isoformat(),
+        received_at=utc_isoformat(report.received_at),
     )
     return expected == report.submission_sha256
 

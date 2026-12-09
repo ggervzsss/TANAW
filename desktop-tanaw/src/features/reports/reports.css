@@ -1966,7 +1966,7 @@ html[data-signing] * {
   height: 100%;
   overflow: hidden;
   border-radius: var(--radius-tanaw-sm);
-  background: #f4f6f5;
+  background: var(--color-tanaw-paper-scan);
 }
 .signature-upload-scan img {
   width: 100%;
@@ -2056,10 +2056,13 @@ li[data-step="active"] > .signature-upload-step-mark {
 .signature-upload-preview {
   border-style: solid;
   border-color: color-mix(in srgb, var(--tanaw-accent-ink) 55%, transparent);
-  background: #fcfdfc;
+  background: var(--color-tanaw-paper);
+}
+html.dark .signature-upload-scan {
+  background: var(--color-tanaw-paper-dim);
 }
 html.dark .signature-upload-preview {
-  background: #e9efeb;
+  background: var(--color-tanaw-paper-dim);
 }
 .signature-upload-preview img {
   position: absolute;
@@ -2094,7 +2097,7 @@ html.dark .signature-upload-preview {
   font-size: 0.75rem;
   line-height: 1.125rem;
   font-weight: 600;
-  color: #475569;
+  color: var(--color-tanaw-paper-text);
   cursor: pointer;
   transition:
     background-color var(--tanaw-duration-fast) var(--ease-tanaw-out),
@@ -2108,8 +2111,8 @@ html.dark .signature-upload-preview {
   cursor: inherit;
 }
 .signature-upload-compare-option[data-selected] {
-  background: #065f46;
-  color: #ffffff;
+  background: var(--color-tanaw-ledger);
+  color: var(--color-white);
 }
 .signature-upload-compare-option:has(input:focus-visible) {
   outline: 2px solid var(--tanaw-focus-ring);
@@ -2124,11 +2127,11 @@ html.dark .signature-upload-preview {
   gap: 0.25rem;
   padding: 0.125rem 0.5rem;
   border-radius: 999px;
-  background: #dcf3e6;
+  background: var(--color-tanaw-paper-tint);
   font-size: 0.75rem;
   line-height: 1.125rem;
   font-weight: 650;
-  color: #065f46;
+  color: var(--color-tanaw-ledger);
 }
 .signature-upload-file {
   position: absolute;
@@ -2138,7 +2141,7 @@ html.dark .signature-upload-preview {
   overflow: hidden;
   font-size: 0.75rem;
   line-height: 1rem;
-  color: #64748b;
+  color: var(--color-tanaw-paper-text);
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;

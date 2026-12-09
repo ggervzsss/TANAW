@@ -90,6 +90,7 @@ async def remove_dataset(db: AsyncSession, marker: DatasetMarker) -> dict[str, A
             )
         )
     await refuse_mixed_final_reports(db, final_ids, intake_ids)
+    await refuse_staff_actions_on_other_reports(db, people, intake_ids)
     final_codes = set(marker.final_report_codes)
     if final_ids:
         final_codes |= set(
@@ -278,4 +279,33 @@ async def refuse_mixed_final_reports(
             + ", ".join(mixed)
             + " also include reports of enterprises you created, so the generated data cannot "
             "be removed without them. Reset the local database instead: docker compose down -v."
+        )
+
+
+async def refuse_staff_actions_on_other_reports(
+    db: AsyncSession, people: list[str], intake_ids: set[str]
+) -> None:
+    """Stop when a generated LGU account accepted or consolidated another enterprise's report:
+    the report keeps a link to that account, and who acted on a report can never be changed."""
+    if not people:
+        return
+    acted_on = list(
+        await db.scalars(
+            select(EnterpriseReportSubmission.report_id)
+            .where(
+                or_(
+                    EnterpriseReportSubmission.reviewed_by_account_id.in_(people),
+                    EnterpriseReportSubmission.consolidated_by_account_id.in_(people),
+                ),
+                EnterpriseReportSubmission.id.not_in(intake_ids),
+            )
+            .order_by(EnterpriseReportSubmission.report_id)
+        )
+    )
+    if acted_on:
+        raise MockDataError(
+            "Generated LGU accounts accepted or consolidated reports "
+            + ", ".join(acted_on)
+            + " of enterprises you created, so the generated data cannot be removed without "
+            "them. Reset the local database instead: docker compose down -v."
         )

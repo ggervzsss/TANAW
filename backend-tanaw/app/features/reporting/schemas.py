@@ -15,6 +15,7 @@ from pydantic import (
 from app.features.accounts.attractions import AttractionClassification
 from app.features.reporting.counting import counting_metrics
 from app.features.reporting.declaration import (
+    REPORT_DECLARATIONS,
     SIGNATURE_IMAGE_MAX_BASE64,
     SIGNATURE_IMAGE_MAX_HEIGHT,
     SIGNATURE_IMAGE_MAX_WIDTH,
@@ -105,12 +106,22 @@ class ReportDeclarationIngest(BaseModel):
     """The declaration of verification the person sending the report acknowledged. TANAW stores
     its own wording of the version; the upload carries only the version and the acknowledgment."""
 
-    version: Literal["2026-12"] = Field(
-        description="The declaration version shown when the report was sent."
+    # Every version TANAW still has the wording of is accepted, so a desktop that has not yet
+    # updated keeps sending reports after the wording changes.
+    version: str = Field(
+        description="The declaration version shown when the report was sent.",
+        json_schema_extra={"enum": list(REPORT_DECLARATIONS)},
     )
     accepted: Literal[True] = Field(
         description="The person ticked the declaration. A report is refused without it."
     )
+
+    @field_validator("version")
+    @classmethod
+    def known_version(cls, value: str) -> str:
+        if value not in REPORT_DECLARATIONS:
+            raise ValueError("TANAW does not know this declaration version.")
+        return value
 
 
 class ReportDrawnSignatureRecord(BaseModel):

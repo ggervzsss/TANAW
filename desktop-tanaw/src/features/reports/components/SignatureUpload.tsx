@@ -35,7 +35,9 @@ export function SignatureUpload({ upload, disabled = false, labelledBy, describe
   const busy = disabled || state.status === "processing";
   const processed = state.status === "review" || state.status === "confirmed" ? state.processed : null;
   // Each new result opens on the cleaned signature.
-  useEffect(() => setView("cleaned"), [processed]);
+  useEffect(() => {
+    setView("cleaned");
+  }, [processed]);
 
   const pick = () => inputRef.current?.click();
   const dropTarget = busy

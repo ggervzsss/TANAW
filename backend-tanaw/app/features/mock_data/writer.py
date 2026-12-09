@@ -164,6 +164,7 @@ def intake_row(
             request,
             payload_json=payload_json,
             account_id=account.id,
+            account_email=account.email,
             received_at=report.received_at,
         ),
         payload_json=payload_json,
