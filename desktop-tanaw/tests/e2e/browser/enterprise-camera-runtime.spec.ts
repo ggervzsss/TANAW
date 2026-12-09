@@ -8,6 +8,9 @@ test("recovers camera hydration after service startup and restores live updates 
   await renderTestVideoFrames(page);
   let runtimeReads = 0;
   let profileReads = 0;
+  // Cloud telemetry reads the runtime too, once per check-in, beside this snapshot. Its check-ins
+  // retry on their own backoff, so the quiet window below counts them apart from the poller's reads.
+  let telemetryCheckIns = 0;
   const camera = {
     id: 1,
     name: "Live camera",
@@ -35,6 +38,10 @@ test("recovers camera hydration after service startup and restores live updates 
       profileReads += 1;
       if (profileReads < 3) throw new Error("connect ECONNREFUSED: ML service still starting");
       return mlResponse({ status: 200, body: JSON.stringify([camera]) });
+    });
+    await mockMlRequest(page, "/metrics/telemetry-snapshot", () => {
+      telemetryCheckIns += 1;
+      throw new Error("Cloud telemetry is not under test here.");
     });
     await mockMlRequest(page, "/cameras/runtime", () => {
       runtimeReads += 1;
@@ -105,10 +112,12 @@ test("recovers camera hydration after service startup and restores live updates 
   await expect.poll(() => box.evaluate((element) => (element as HTMLElement).style.left), { timeout: 1000 }).toBe("46.875%");
   await page.waitForTimeout(1200); // Allow the separate cloud-telemetry reconciliation to finish.
   const readsAfterLive = runtimeReads;
+  const checkInsAfterLive = telemetryCheckIns;
   // Deliberate quiet window: live events must suppress the runtime fallback poll for a whole poll
   // interval. A page clock cannot replace it because the poller's timer starts before this point.
+  // Any runtime read in the window must belong to a telemetry check-in, never to the poller.
   await page.waitForTimeout(2700);
-  expect(runtimeReads).toBe(readsAfterLive);
+  expect(runtimeReads - readsAfterLive).toBe(telemetryCheckIns - checkInsAfterLive);
   await emit({ type: "disconnected" });
   await expect.poll(() => runtimeReads).toBeGreaterThan(readsAfterLive);
   await emit({ type: "service.error", code: "local_database_reset_required", message: "Close TANAW and reset the local database.", retryable: false });
