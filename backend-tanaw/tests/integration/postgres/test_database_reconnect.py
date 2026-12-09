@@ -14,11 +14,19 @@ async def _backend_pid(engine: AsyncEngine) -> int:
 
 
 async def _terminate(database_url: str, pid: int) -> None:
-    """End a pooled connection from the server side, as a hosted database ends idle ones."""
+    """End a pooled connection from the server side, as a hosted database ends idle ones.
+
+    The timeout makes PostgreSQL wait until that backend has exited, so the pooled connection
+    is already closed when the test uses it again. Without it the next checkout could race the
+    server's closing message and fail inside asyncpg rather than on a dropped connection.
+    """
     admin = create_async_engine(database_url, poolclass=NullPool)
     try:
         async with admin.connect() as connection:
-            await connection.execute(text("select pg_terminate_backend(:pid)"), {"pid": pid})
+            ended = await connection.scalar(
+                text("select pg_terminate_backend(:pid, 5000)"), {"pid": pid}
+            )
+            assert ended, "PostgreSQL did not end the pooled connection within 5 seconds."
     finally:
         await admin.dispose()
 
