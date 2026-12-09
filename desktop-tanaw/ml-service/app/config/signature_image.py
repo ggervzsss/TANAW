@@ -9,6 +9,8 @@ import base64
 import binascii
 import struct
 import zlib
+from itertools import accumulate
+from operator import add
 
 # An uploaded signature image. The desktop app redraws whatever image the person chose (PNG, JPG
 # or WebP) as a transparent PNG of the ink alone, trimmed and scaled to fit; TANAW accepts only
@@ -28,34 +30,56 @@ _PNG_ALLOWED_CHUNKS = {b"IHDR", b"IDAT", b"IEND", b"sRGB", b"gAMA", b"cHRM", b"p
 # would be room to carry other data inside the image.
 _PNG_MAX_PROFILE_BYTES = 8 * 1024
 # An uploaded signature must show at least this many pixels that are not fully transparent, so a
-# blank or nearly blank image cannot stand in for a signature.
-SIGNATURE_IMAGE_MIN_INK_PIXELS = 50
+# blank or nearly blank image cannot stand in for a signature. The desktop only accepts an image
+# with at least 40 pixels' worth of ink, so what it sends always clears this.
+SIGNATURE_IMAGE_MIN_INK_PIXELS = 20
+_PNG_FILTER_TYPES = 5
+_low_byte = (0xFF).__and__
 
 
-def png_has_visible_pixels(pixels: bytes, width: int, height: int, needed: int) -> bool:
-    """Whether an 8-bit RGBA PNG's inflated rows show at least ``needed`` pixels that are not
-    fully transparent. Only the alpha channel is unfiltered, and reading stops once enough ink is
-    found; a filter type PNG does not define counts as no ink."""
+def png_row_filters_valid(pixels: bytes, width: int, height: int) -> bool:
+    """Whether every row of an inflated PNG names one of the five filters PNG defines."""
     stride = 1 + width * 4
-    above = bytearray(width)
+    return max(pixels[0 : height * stride : stride]) < _PNG_FILTER_TYPES
+
+
+def png_visible_pixels(pixels: bytes, width: int, height: int, needed: int) -> int:
+    """How many pixels of an 8-bit RGBA PNG's inflated rows are not fully transparent, counting
+    until ``needed`` are found. The rows' filters must already be known to be valid.
+
+    Only the alpha channel is unfiltered. A row whose filtered alpha is all zero, below a fully
+    transparent row, is itself fully transparent whatever its filter, so empty rows are skipped
+    without unfiltering them; only rows next to ink are worked through pixel by pixel. That
+    bounds the cost of an image made to be slow to read, such as a large one that is all blank.
+    """
+    stride = 1 + width * 4
+    # The alpha of the row above, or None while it is fully transparent (as above the first row).
+    above: bytes | None = None
     found = 0
     for y in range(height):
         start = y * stride
         method = pixels[start]
-        alpha = bytearray(pixels[start + 4 : start + stride : 4])
-        if method == 1:
-            for x in range(1, width):
-                alpha[x] = (alpha[x] + alpha[x - 1]) & 0xFF
+        filtered = pixels[start + 4 : start + stride : 4]
+        if above is None and filtered.count(0) == width:
+            continue
+        prior = above if above is not None else bytes(width)
+        if method == 0:
+            alpha = bytes(filtered)
+        elif method == 1:
+            alpha = bytes(map(_low_byte, accumulate(filtered)))
         elif method == 2:
-            alpha = bytearray((a + b) & 0xFF for a, b in zip(alpha, above, strict=True))
+            alpha = bytes(map(_low_byte, map(add, filtered, prior)))
         elif method == 3:
+            row = bytearray(filtered)
             left = 0
             for x in range(width):
-                left = alpha[x] = (alpha[x] + ((left + above[x]) >> 1)) & 0xFF
-        elif method == 4:
+                left = row[x] = (row[x] + ((left + prior[x]) >> 1)) & 0xFF
+            alpha = bytes(row)
+        else:
+            row = bytearray(filtered)
             left = upper_left = 0
             for x in range(width):
-                up = above[x]
+                up = prior[x]
                 estimate = left + up - upper_left
                 to_left, to_up = abs(estimate - left), abs(estimate - up)
                 to_upper_left = abs(estimate - upper_left)
@@ -65,15 +89,15 @@ def png_has_visible_pixels(pixels: bytes, width: int, height: int, needed: int) 
                     predictor = up
                 else:
                     predictor = upper_left
-                left = alpha[x] = (alpha[x] + predictor) & 0xFF
+                left = row[x] = (row[x] + predictor) & 0xFF
                 upper_left = up
-        elif method != 0:
-            return False
-        found += width - alpha.count(0)
+            alpha = bytes(row)
+        visible = width - alpha.count(0)
+        found += visible
         if found >= needed:
-            return True
-        above = alpha
-    return False
+            return found
+        above = alpha if visible else None
+    return found
 
 
 def signature_image_bytes(data: str) -> bytes | None:
@@ -145,8 +169,9 @@ def signature_image_problem(data: str, width: int, height: int) -> str | None:
         return "The signature image is damaged."
     if len(pixels) != expected or inflater.unconsumed_tail:
         return "The signature image is damaged."
-    if not png_has_visible_pixels(
-        pixels, image_width, image_height, SIGNATURE_IMAGE_MIN_INK_PIXELS
-    ):
+    if not png_row_filters_valid(pixels, image_width, image_height):
+        return "The signature image is damaged."
+    ink = png_visible_pixels(pixels, image_width, image_height, SIGNATURE_IMAGE_MIN_INK_PIXELS)
+    if ink < SIGNATURE_IMAGE_MIN_INK_PIXELS:
         return "The signature image is blank. Upload a photo or scan of your signature."
     return None

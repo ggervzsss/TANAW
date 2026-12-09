@@ -18,7 +18,7 @@ from pydantic import ValidationError
 from app.features.reporting.declaration import (
     REPORT_DECLARATION_VERSION,
     REPORT_DECLARATIONS,
-    png_has_visible_pixels,
+    png_visible_pixels,
     signature_ink_length,
 )
 from app.features.reporting.idempotency import report_submission_fingerprint
@@ -315,6 +315,7 @@ def _png_b64(data: bytes) -> str:
         ),
         ({"data": _png_b64(png_bytes(blank=True))}, "blank"),
         ({"data": _png_b64(png_bytes(blank=True, row_filter=4))}, "blank"),
+        ({"data": _png_b64(png_bytes(row_filter=5))}, "damaged"),
         ({"data": _png_b64(png_bytes()[:-20])}, "damaged"),
         ({"data": _png_b64(png_bytes()[:40] + b"\xff" + png_bytes()[41:])}, "damaged"),
         ({"mediaType": "image/jpeg"}, "image/png"),
@@ -347,5 +348,5 @@ def test_visible_pixels_are_counted_exactly_whatever_the_row_filter(row_filter: 
     idat_at = png.index(b"IDAT")
     (length,) = struct.unpack(">I", png[idat_at - 4 : idat_at])
     pixels = zlib.decompress(png[idat_at + 4 : idat_at + 4 + length])
-    assert png_has_visible_pixels(pixels, width, height, ink)
-    assert not png_has_visible_pixels(pixels, width, height, ink + 1)
+    assert png_visible_pixels(pixels, width, height, needed=width * height) == ink
+    assert png_visible_pixels(pixels, width, height, needed=10) >= 10
