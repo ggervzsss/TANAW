@@ -29,17 +29,18 @@ LOCAL_SYNC_STATUS = "pending_cloud_sync"
 SUBMITTED_ACTION = "Report Submitted"
 SUBMITTING_ACTOR = "Enterprise User"
 # Made-up establishment staff who sign the seeded reports; none is a real person.
-MOCK_SUBMITTERS: tuple[tuple[str, str | None], ...] = (
-    ("Ana Liza Reyes", "Front desk officer"),
-    ("Mark Anthony Bautista", "Operations supervisor"),
-    ("Joy Mendoza", "Tourism desk officer"),
-    ("Paolo Garcia", None),
-    ("Grace Fernandez", "Administrative assistant"),
-    ("Carlo Ramos", "Front desk officer"),
-    ("Bea Castillo", "Guest relations officer"),
-    ("Noel Aquino", "Site manager"),
-    ("Liza Torres", None),
-    ("Rafael Domingo", "Records officer"),
+# First name, last name and position, as the desktop asks for them.
+MOCK_SUBMITTERS: tuple[tuple[str, str, str | None], ...] = (
+    ("Ana Liza", "Reyes", "Front desk officer"),
+    ("Mark Anthony", "Bautista", "Operations supervisor"),
+    ("Joy", "Mendoza", "Tourism desk officer"),
+    ("Paolo", "Garcia", None),
+    ("Grace", "Fernandez", "Administrative assistant"),
+    ("Carlo", "Ramos", "Front desk officer"),
+    ("Bea", "Castillo", "Guest relations officer"),
+    ("Noel", "Aquino", "Site manager"),
+    ("Liza", "Torres", None),
+    ("Rafael", "Domingo", "Records officer"),
 )
 DEMO_FIELDS = (
     "thisProvMale",
@@ -307,12 +308,18 @@ class ReportPlan:
     unique_count: int
     notes: str
     payload: dict[str, Any]
-    submitted_by_name: str
+    submitted_by_first_name: str
+    submitted_by_last_name: str
     submitted_by_position: str | None
 
     @property
     def period(self) -> str:
         return self.month.period
+
+    @property
+    def submitted_by_name(self) -> str:
+        """The full name TANAW writes from the two parts, first name first."""
+        return f"{self.submitted_by_first_name} {self.submitted_by_last_name}"
 
     def payload_json(self) -> str:
         return json.dumps(self.payload, sort_keys=True)
@@ -324,7 +331,7 @@ def report_identifiers(spec: EnterpriseSpec, month: Month) -> tuple[str, str]:
     return desktop_report_id(rng), str(seeded_uuid(rng))
 
 
-def report_submitter(spec: EnterpriseSpec, month: Month) -> tuple[str, str | None]:
+def report_submitter(spec: EnterpriseSpec, month: Month) -> tuple[str, str, str | None]:
     """The made-up staff member who signs the month's report: usually the enterprise's regular
     submitter, sometimes a colleague, and the same on every run."""
     staff = seeded_random(spec.key, "submitters").sample(MOCK_SUBMITTERS, 2)
@@ -349,7 +356,7 @@ def build_report_plan(
     snapshot = counting_snapshot(enterprise_id, month, days)
     payload = intake_payload(spec, month, snapshot, origins, days, submitted_at, notes=notes)
     report_id, submission_id = report_identifiers(spec, month)
-    submitted_by_name, submitted_by_position = report_submitter(spec, month)
+    first_name, last_name, submitted_by_position = report_submitter(spec, month)
     received = received_time(submitted_at, now, seeded_random(spec.key, month.key, "received"))
     return ReportPlan(
         enterprise_key=spec.key,
@@ -365,6 +372,7 @@ def build_report_plan(
         unique_count=snapshot["unique_count"],
         notes=notes,
         payload=payload,
-        submitted_by_name=submitted_by_name,
+        submitted_by_first_name=first_name,
+        submitted_by_last_name=last_name,
         submitted_by_position=submitted_by_position,
     )

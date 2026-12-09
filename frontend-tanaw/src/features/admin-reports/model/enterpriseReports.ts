@@ -46,6 +46,8 @@ export type ReportRowFilters = { query: string; enterpriseId: string; submission
 /** Report actions in the activity log that record a staff review decision, by the action name the backend writes. */
 export const REVIEW_LOG_ACTIONS = new Set(["Report Ready to Consolidate", "Report Consolidated"]);
 export const SUBMIT_LOG_ACTION = "Submit Enterprise Report";
+/** Logged with a submission that carries the declaration of verification and a signature. */
+export const DECLARATION_LOG_ACTION = "Sign Report Declaration";
 
 /** Submission statuses in the order the list reads them: late reports first, then those still due, then those sent. */
 export const SUBMISSION_ORDER: Record<SubmissionStatus, number> = { Missing: 0, Pending: 1, Submitted: 2 };

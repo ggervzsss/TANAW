@@ -153,7 +153,30 @@ test("sorts Reports History from its column titles and shows five reports a page
     const endpoint = new URL(route.request().url()).pathname;
     return route.fulfill({ json: endpoint.endsWith("/me") ? themeUser : endpoint.endsWith("system-settings") ? { values: {} } : { token: "theme-session", user: themeUser } });
   });
-  await page.route("**/operational/**", (route) => route.fulfill({ json: [] }));
+  // TANAW's copy of August's report names the LGU account that consolidated it, and when.
+  const consolidatedAugust = {
+    id: "cloud-august",
+    enterpriseId: themeUser.enterpriseId,
+    enterprise: themeUser.enterpriseName,
+    category: "Parks",
+    attraction: { code: "411", typeCode: "4", type: "Sports and Recreational Facilities", category: "Parks", portfolioCategory: "Leisure and Entertainment Tourism", ntdpCode: "TD409" },
+    barangay: "Poblacion",
+    month: "August",
+    period: "August 2026",
+    submitted: "2026-11-02T02:00:00Z",
+    submittedAt: "2026-11-02T02:00:00Z",
+    status: "Consolidated",
+    code: "THEME-REPORT-1",
+    metrics: { entry: null, exit: null, unique: 0, peak: null },
+    remarks: null,
+    hasSignature: true,
+    reviewedBy: { name: "Jose Rizal", role: "LGU Staff", at: "2026-11-05T01:30:00Z" },
+    consolidatedBy: { name: "Maria Santos", role: "LGU Staff", at: "2026-11-10T07:40:00Z" },
+  };
+  await page.route("**/operational/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({ json: path.endsWith("/desktop/report-submissions") && route.request().method() === "GET" ? [consolidatedAugust] : [] });
+  });
   await page.routeWebSocket("**/realtime/ws", (socket) =>
     socket.onMessage((message) => {
       if (typeof message === "string" && JSON.parse(message).type === "auth") socket.send(JSON.stringify({ type: "realtime.ready", heartbeat_seconds: 120 }));
@@ -191,7 +214,27 @@ test("sorts Reports History from its column titles and shows five reports a page
     await expect.poll(() => scroll.evaluate((element) => element.scrollWidth - element.clientWidth), { message: `${width} wide scrolls sideways` }).toBeLessThanOrEqual(1);
     await expect(header("Submitted by")).toBeVisible();
     await expect(header("Time")).toBeVisible();
+    await expect(header("Consolidated by")).toBeVisible();
   }
+  // Consolidated by names the LGU account from TANAW's record, after Time and before the chevron.
+  const consolidators = () => rows.evaluateAll((nodes) => nodes.map((row) => row.children[7].textContent!.trim()));
+  expect(await table.locator("thead th").evaluateAll((cells) => cells.map((cell) => cell.textContent!.trim()))).toEqual([
+    "Report ID",
+    "Reporting Period",
+    "Visitor Counted",
+    "Status",
+    "Submitted by",
+    "Date Submitted",
+    "Time",
+    "Consolidated by",
+    "Open",
+  ]);
+  await expect.poll(consolidators).toEqual(["—", "—", "—", "Maria SantosLGU Staff", "—"]);
+  await expect(rows.filter({ hasText: "August 2026" }).locator("[data-consolidator]")).toHaveAttribute("title", "Maria Santos, LGU Staff, consolidated Nov 10, 2026, 3:40 PM");
+  await switchTheme(page, "dark");
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: testInfo.outputPath("reports-history-1440-dark.png"), animations: "disabled" });
+  await switchTheme(page, "light");
   await page.setViewportSize({ width: 900, height: 900 });
   await expect(header("Time")).toBeHidden();
   await expect(header("Submitted by")).toBeVisible();
@@ -250,6 +293,10 @@ test("sorts Reports History from its column titles and shows five reports a page
   await sortBy("Submitted by");
   await expect(header("Submitted by")).toHaveAttribute("aria-sort", "descending");
   expect((await submitters()).slice(0, 2)).toEqual(["Mark Bautista", "Ana ReyesFront desk officer"]);
+  // Consolidated by sorts by name too; reports not consolidated stay at the end.
+  await sortBy("Consolidated by");
+  await expect(header("Consolidated by")).toHaveAttribute("aria-sort", "ascending");
+  expect((await consolidators())[0]).toBe("Maria SantosLGU Staff");
   await sortBy("Date Submitted");
 
   // A new search starts again at page one, keeping the chosen order.

@@ -177,7 +177,14 @@ def export_local_backup(
                 "unique_count": int(row["unique_count"] or 0),
                 "notes": row["notes"],
                 "submitted_by_name": row["submitted_by_name"],
+                "submitted_by_first_name": row["submitted_by_first_name"],
+                "submitted_by_last_name": row["submitted_by_last_name"],
                 "submitted_by_position": row["submitted_by_position"],
+                "verification": (
+                    _load_json_object(row["verification_json"])
+                    if row["verification_json"]
+                    else None
+                ),
                 "payload": _load_json_object(row["payload_json"]),
                 "camera_breakdown": [
                     {
@@ -460,8 +467,9 @@ def _restore_submission(db: Any, submission: dict[str, Any]) -> int:
     db.execute(
         "insert into report_submissions (report_id, submission_id, period, submitted_at, "
         "entries, exits, peak_occupancy, unique_count, notes, submitted_by_name, "
-        "submitted_by_position, payload_json, sync_status) "
-        "values (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "submitted_by_first_name, submitted_by_last_name, "
+        "submitted_by_position, verification_json, payload_json, sync_status) "
+        "values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (
             submission["report_id"],
             submission["submission_id"],
@@ -473,7 +481,14 @@ def _restore_submission(db: Any, submission: dict[str, Any]) -> int:
             int(submission.get("unique_count") or 0),
             submission.get("notes"),
             submission.get("submitted_by_name"),
+            submission.get("submitted_by_first_name"),
+            submission.get("submitted_by_last_name"),
             submission.get("submitted_by_position"),
+            (
+                json.dumps(submission["verification"], sort_keys=True)
+                if submission.get("verification")
+                else None
+            ),
             json.dumps(submission["payload"], sort_keys=True),
             PENDING_SYNC_STATUS,
         ),

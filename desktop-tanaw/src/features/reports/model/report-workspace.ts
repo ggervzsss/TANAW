@@ -1,5 +1,5 @@
 import { formatReportAttraction } from "../../../utils/attractions";
-import type { DailyOrigins, DemoBreakdown, Metrics, ReportRecord, SystemLogPeriod } from "../../../types/enterprise";
+import type { DailyOrigins, DemoBreakdown, Metrics, ReportRecord, ReportStaffAction, SystemLogPeriod } from "../../../types/enterprise";
 import { type LocalMetricsSummary, type LocalReportSubmissionRecord } from "../../camera/services/ml-service";
 import type { EstablishmentSummary } from "../../camera/services/establishment.types";
 import { MlServiceRequestError } from "../../camera/services/ml-service.types";
@@ -267,7 +267,7 @@ export function reportFromLocalSubmission(submission: LocalReportSubmissionRecor
     remarks: null,
     submittedAt: submission.submitted_at,
     syncStatus: submission.sync_status,
-    submittedBy: reportSubmitterFrom(submission.submitted_by_name, submission.submitted_by_position),
+    submittedBy: reportSubmitterFrom(submission.submitted_by_name, submission.submitted_by_position, submission.submitted_by_first_name, submission.submitted_by_last_name),
   };
 }
 
@@ -326,9 +326,17 @@ export function reportFromCloudSubmission(report: EnterpriseIntakeReport, timeFo
     submittedAt: report.submittedAt,
     syncStatus: "synced",
     auditTrail,
-    ...(report.submittedBy ? { submittedBy: reportSubmitterFrom(report.submittedBy.name, report.submittedBy.position) } : {}),
+    ...(report.submittedBy ? { submittedBy: reportSubmitterFrom(report.submittedBy.name, report.submittedBy.position, report.submittedBy.firstName, report.submittedBy.lastName) } : {}),
     ...(report.submittedByAccount ? { submittedByAccount: { accountId: report.submittedByAccount.accountId, email: report.submittedByAccount.email } } : {}),
+    // Who in the LGU accepted and consolidated the report; TANAW alone knows, so it always says.
+    reviewedBy: staffAction(report.reviewedBy),
+    consolidatedBy: staffAction(report.consolidatedBy),
   };
+}
+
+function staffAction(action: EnterpriseIntakeReport["reviewedBy"]): ReportStaffAction | null {
+  if (!action?.name?.trim() || Number.isNaN(Date.parse(action.at))) return null;
+  return { name: action.name.trim(), role: action.role, at: action.at };
 }
 
 export function mergeReportHistory(localReports: ReportRecord[], cloudReports: ReportRecord[]) {
@@ -379,6 +387,8 @@ function cloudReview(report: ReportRecord): Partial<ReportRecord> {
     ...(report.reference ? { reference: report.reference } : {}),
     ...(report.reviewStatus ? { reviewStatus: report.reviewStatus } : {}),
     ...(report.submittedByAccount ? { submittedByAccount: report.submittedByAccount } : {}),
+    ...(report.reviewedBy !== undefined ? { reviewedBy: report.reviewedBy } : {}),
+    ...(report.consolidatedBy !== undefined ? { consolidatedBy: report.consolidatedBy } : {}),
   };
 }
 

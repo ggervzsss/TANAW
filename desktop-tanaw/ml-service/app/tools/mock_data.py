@@ -35,7 +35,9 @@ from time import perf_counter
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from app.config.report_config import reporting_period_key
+from pydantic import ValidationError
+
+from app.config.report_config import ReportVerification, reporting_period_key
 from app.storage.local_database import LocalDatabase
 from app.storage.repositories.camera_repository import CameraRepository
 from app.storage.repositories.establishment_repository import (
@@ -615,7 +617,10 @@ def _insert_submission(db: Any, submission: Mapping[str, Any]) -> None:
                 "metrics": metrics,
                 "expected_snapshot_version": counting.get("snapshot_version"),
                 "submitted_by_name": submission["submittedByName"],
+                "submitted_by_first_name": submission["submittedByFirstName"],
+                "submitted_by_last_name": submission["submittedByLastName"],
                 "submitted_by_position": submission["submittedByPosition"],
+                "verification": submission["verification"],
             },
             sort_keys=True,
             separators=(",", ":"),
@@ -624,9 +629,10 @@ def _insert_submission(db: Any, submission: Mapping[str, Any]) -> None:
     db.execute(
         """insert into report_submissions (
             report_id,submission_id,period,submitted_at,entries,exits,
-            peak_occupancy,unique_count,notes,submitted_by_name,submitted_by_position,
-            payload_json,sync_status,synced_at)
-            values (?,?,?,?,?,?,?,?,?,?,?,?,'synced',?)""",
+            peak_occupancy,unique_count,notes,submitted_by_name,submitted_by_first_name,
+            submitted_by_last_name,submitted_by_position,
+            verification_json,payload_json,sync_status,synced_at)
+            values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'synced',?)""",
         (
             submission["reportId"],
             submission["submissionId"],
@@ -638,7 +644,12 @@ def _insert_submission(db: Any, submission: Mapping[str, Any]) -> None:
             submission["uniqueCount"],
             submission["notes"],
             submission["submittedByName"],
+            submission["submittedByFirstName"],
+            submission["submittedByLastName"],
             submission["submittedByPosition"],
+            json.dumps(submission["verification"], sort_keys=True)
+            if submission["verification"]
+            else None,
             json.dumps(payload, sort_keys=True),
             submission["syncedAt"],
         ),
@@ -650,7 +661,10 @@ def _insert_submission(db: Any, submission: Mapping[str, Any]) -> None:
         "period": submission["period"],
         "submitted_at": submission["submittedAt"],
         "submitted_by_name": submission["submittedByName"],
+        "submitted_by_first_name": submission["submittedByFirstName"],
+        "submitted_by_last_name": submission["submittedByLastName"],
         "submitted_by_position": submission["submittedByPosition"],
+        "verification": submission["verification"],
         "sync_status": "pending_cloud_sync",
         "payload": payload,
         "counting": counting,
@@ -854,7 +868,7 @@ def _submission(raw: Any) -> dict[str, Any]:
     if payload.get("period", period) != period:
         raise MockDataError(f"{where}: payload period differs from the submission period")
     notes = raw.get("notes", payload.get("notes", ""))
-    submitted_by_name, submitted_by_position = _submitted_by(raw.get("submittedBy"), where)
+    submitter = _submitted_by(raw.get("submittedBy"), where)
     return {
         "reportId": report_id,
         "submissionId": _text(raw, "submissionId", where),
@@ -863,25 +877,65 @@ def _submission(raw: Any) -> dict[str, Any]:
         "syncedAt": timestamp(_instant(raw.get("syncedAt"), f"{where} syncedAt")),
         **figures,
         "notes": notes if isinstance(notes, str) else "",
-        "submittedByName": submitted_by_name,
-        "submittedByPosition": submitted_by_position,
+        "submittedByName": submitter["name"],
+        "submittedByFirstName": submitter["firstName"],
+        "submittedByLastName": submitter["lastName"],
+        "submittedByPosition": submitter["position"],
+        "verification": _verification(raw, where),
         "payload": payload,
     }
 
 
-def _submitted_by(raw: Any, where: str) -> tuple[str | None, str | None]:
-    """The person a bundled report names as responsible; a bundle without one names nobody."""
+def _submitted_by(raw: Any, where: str) -> dict[str, str | None]:
+    """The person a bundled report names as responsible; a bundle without one names nobody.
+    The first and last name make the full name when the bundle gives them."""
+    nobody: dict[str, str | None] = {"name": None, "firstName": None, "lastName": None}
     if raw is None:
-        return None, None
+        return {**nobody, "position": None}
     if not isinstance(raw, dict):
         raise MockDataError(f"{where}: submittedBy must be an object")
-    name = raw.get("name")
+    first = raw.get("firstName")
+    last = raw.get("lastName")
     position = raw.get("position")
-    if not isinstance(name, str) or len(name.strip()) < 2:
-        raise MockDataError(f"{where}: submittedBy.name must be a name")
     if position is not None and not isinstance(position, str):
         raise MockDataError(f"{where}: submittedBy.position must be text")
-    return name.strip(), (position.strip() or None) if position else None
+    kept_position = (position.strip() or None) if position else None
+    if first is not None or last is not None:
+        if not isinstance(first, str) or not first.strip():
+            raise MockDataError(f"{where}: submittedBy.firstName must be a name")
+        if not isinstance(last, str) or not last.strip():
+            raise MockDataError(f"{where}: submittedBy.lastName must be a name")
+        first, last = " ".join(first.split()), " ".join(last.split())
+        return {
+            "name": f"{first} {last}",
+            "firstName": first,
+            "lastName": last,
+            "position": kept_position,
+        }
+    name = raw.get("name")
+    if not isinstance(name, str) or len(name.strip()) < 2:
+        raise MockDataError(f"{where}: submittedBy.name must be a name")
+    return {**nobody, "name": name.strip(), "position": kept_position}
+
+
+def _verification(raw: Mapping[str, Any], where: str) -> dict[str, Any] | None:
+    """The declaration and signature a bundled report was sent with, as the desktop saves them;
+    a bundle without them sent none."""
+    declaration = raw.get("declaration")
+    signature = raw.get("signature")
+    if declaration is None and signature is None:
+        return None
+    try:
+        verification = ReportVerification.model_validate(
+            {
+                "declaration_version": (declaration or {}).get("version"),
+                "declaration_accepted": (declaration or {}).get("accepted"),
+                "signature": signature,
+            }
+        )
+    except ValidationError as exc:
+        raise MockDataError(f"{where}: declaration and signature are not valid") from exc
+    return verification.model_dump(mode="json")
 
 
 def _doorway(value: Any, doorways: set[int], where: str) -> int:

@@ -62,6 +62,7 @@ from app.features.reporting.schemas import (
 )
 from tests.support.auth_sessions import bearer_headers, ensure_bearer_session
 from tests.support.counting import REPORT_FIXTURES, counting_snapshot
+from tests.support.declaration import declaration_ingest, signature_ingest
 from tests.support.postgres import PostgresRuntime, open_postgres_runtime
 
 TEST_EMAIL_PATTERN = "tanaw-reporting-pg-%@example.com"
@@ -244,6 +245,8 @@ def _submission(
         peakOccupancy=max(entries - exits, 1),
         uniqueCount=unique_count,
         submittedBy=ReportSubmitterIngest(name="Ana Reyes", position="Front desk officer"),
+        declaration=declaration_ingest(),
+        signature=signature_ingest(),
         payload={
             "counting": counting_snapshot(
                 period,
@@ -285,6 +288,29 @@ async def _ingest(
             raise
 
 
+TEST_STAFF_EMAIL = "tanaw-reporting-pg-staff@example.com"
+
+
+async def _staff_actor(db: AsyncSession) -> Account:
+    """The signed-in LGU Staff account that accepts and consolidates the test reports."""
+    staff = await db.scalar(select(Account).where(Account.email == TEST_STAFF_EMAIL))
+    if staff is None:
+        staff = Account(
+            id=str(uuid4()),
+            email=TEST_STAFF_EMAIL,
+            password_hash="unused-test-password-hash",
+            role=AccountRole.STAFF,
+            display_name="Maria Santos",
+            title="Tourism Officer",
+            status=AccountStatus.ACTIVE,
+            activated_at=datetime.now(UTC),
+            password_changed_at=datetime.now(UTC),
+        )
+        db.add(staff)
+        await db.flush()
+    return staff
+
+
 async def _ready_report(
     runtime: PostgresRuntime,
     enterprise: CreatedEnterprise,
@@ -296,6 +322,7 @@ async def _ready_report(
             db,
             report.id,
             ReportStatusUpdate(status="Ready to Consolidate"),
+            await _staff_actor(db),
         )
         assert ready is not None
         await db.commit()
@@ -314,6 +341,7 @@ async def _consolidate(
             report = await create_final_report(
                 db,
                 FinalReportCreate(reportIds=report_ids, preparedBy=prepared_by, period=period),
+                await _staff_actor(db),
             )
             assert report is not None
             await db.commit()
@@ -556,7 +584,10 @@ async def test_a_submitted_report_cannot_be_replaced(
 
     async with postgres_runtime.sessions() as db:
         accepted = await update_report_status(
-            db, original.id, ReportStatusUpdate(status="Ready to Consolidate")
+            db,
+            original.id,
+            ReportStatusUpdate(status="Ready to Consolidate"),
+            await _staff_actor(db),
         )
         assert accepted is not None
         await db.commit()
@@ -1273,6 +1304,8 @@ async def test_unified_desktop_report_round_trip_and_single_staff_consolidation(
         peakOccupancy=2,
         uniqueCount=2,
         submittedBy=ReportSubmitterIngest(name="Ana Reyes", position="Front desk officer"),
+        declaration=declaration_ingest(),
+        signature=signature_ingest(),
         payload=saved["payload"],
     )
     report = await _ready_report(postgres_runtime, enterprise, payload)

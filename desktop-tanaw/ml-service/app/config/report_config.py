@@ -1,13 +1,25 @@
 from __future__ import annotations
 
+import base64
+import binascii
 import re
+import struct
 from calendar import month_abbr, month_name, monthrange
 from datetime import date, datetime, timedelta
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Discriminator,
+    Field,
+    Tag,
+    field_validator,
+    model_validator,
+)
 
 REPORTING_TIME_ZONE = ZoneInfo("Asia/Manila")
 REPORTING_PERIOD_MONTH_RE = re.compile(
@@ -136,6 +148,8 @@ class ReportSubmissionMetrics(BaseModel):
 
 
 REPORT_SUBMITTER_NAME_MAX_LENGTH = 120
+# Each part of the name: the two with a space between them fit the 120-character full name.
+REPORT_SUBMITTER_NAME_PART_MAX_LENGTH = 59
 REPORT_SUBMITTER_POSITION_MAX_LENGTH = 80
 
 
@@ -144,19 +158,137 @@ def _collapse_spaces(value: object) -> object:
     return " ".join(value.split()) if isinstance(value, str) else value
 
 
+# The declaration of verification TANAW asks the person sending a report to acknowledge. TANAW
+# keeps the wording on its server; a report carries the version shown and the signature.
+REPORT_DECLARATION_VERSION = "2026-12"
+SIGNATURE_MAX_POINTS = 6000
+SIGNATURE_MIN_INK_SHARE = 0.15
+
+
+class ReportDrawnSignature(BaseModel):
+    """A signature drawn in the send dialog: the strokes in a box of width x height units.
+    It acknowledges the declaration; it is not a cryptographic digital signature."""
+
+    kind: Literal["drawn"] = "drawn"
+    width: int = Field(ge=200, le=2000)
+    height: int = Field(ge=60, le=1000)
+    strokes: list[list[tuple[int, int]]] = Field(min_length=1, max_length=80)
+
+    @model_validator(mode="after")
+    def validate_strokes(self) -> ReportDrawnSignature:
+        points = 0
+        ink = 0.0
+        for stroke in self.strokes:
+            if not stroke:
+                raise ValueError("A signature stroke cannot be empty.")
+            for x, y in stroke:
+                if not (0 <= x <= self.width and 0 <= y <= self.height):
+                    raise ValueError("The signature must stay inside its box.")
+            for (x1, y1), (x2, y2) in zip(stroke, stroke[1:], strict=False):
+                ink += ((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5
+            points += len(stroke)
+        if points > SIGNATURE_MAX_POINTS:
+            raise ValueError(f"A signature can have at most {SIGNATURE_MAX_POINTS} points.")
+        if ink < self.width * SIGNATURE_MIN_INK_SHARE:
+            raise ValueError("The signature is too short. Sign your name in the signature box.")
+        return self
+
+
+# An uploaded signature: the desktop app keeps only the ink of the chosen image, as a transparent
+# PNG. TANAW checks the image in full when the report reaches it; the device checks it is a PNG of
+# the stated size before saving it with the report.
+SIGNATURE_IMAGE_MAX_BYTES = 400 * 1024
+_PNG_MAGIC = bytes.fromhex("89504e470d0a1a0a")
+
+
+class ReportImageSignature(BaseModel):
+    """A signature uploaded as an image, kept as a transparent PNG of its ink. Like a drawn one,
+    it acknowledges the declaration; it is not a cryptographic digital signature."""
+
+    kind: Literal["image"]
+    width: int = Field(ge=60, le=1600)
+    height: int = Field(ge=20, le=800)
+    mediaType: Literal["image/png"]
+    data: str = Field(min_length=8, max_length=(SIGNATURE_IMAGE_MAX_BYTES + 2) // 3 * 4)
+
+    @model_validator(mode="after")
+    def validate_image(self) -> ReportImageSignature:
+        try:
+            raw = base64.b64decode(self.data, validate=True)
+        except (binascii.Error, ValueError) as error:
+            raise ValueError("The signature image could not be read.") from error
+        if len(raw) > SIGNATURE_IMAGE_MAX_BYTES:
+            raise ValueError("The signature image is too large.")
+        if not raw.startswith(_PNG_MAGIC) or raw[12:16] != b"IHDR" or len(raw) < 33:
+            raise ValueError("The signature image must be a PNG.")
+        width, height = struct.unpack(">II", raw[16:24])
+        if (width, height) != (self.width, self.height):
+            raise ValueError("The signature image does not match its stated size.")
+        return self
+
+
+def _signature_kind(value: object) -> str:
+    """Which kind of signature a value is; signatures saved before uploads existed were drawn."""
+    kind = value.get("kind") if isinstance(value, dict) else getattr(value, "kind", None)
+    return kind if kind in ("drawn", "image") else "drawn"
+
+
+ReportSignature = Annotated[
+    Annotated[ReportDrawnSignature, Tag("drawn")] | Annotated[ReportImageSignature, Tag("image")],
+    Discriminator(_signature_kind),
+]
+
+
+class ReportVerification(BaseModel):
+    """What the person sending the report vouched with: the declaration version they ticked and
+    their signature. Saved with the report and sent to TANAW with it; never changed."""
+
+    declaration_version: Literal["2026-12"]
+    declaration_accepted: Literal[True]
+    signature: ReportSignature
+
+
 class ReportSubmissionRequest(BaseModel):
     request_id: UUID | None = None
     expected_snapshot_version: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     report_id: str = Field(..., min_length=3, max_length=80)
     period: str = Field(min_length=1, max_length=120)
     notes: str | None = Field(default=None, max_length=5000)
-    # The person responsible for the report, as typed when it was sent.
+    # The person responsible for the report, as typed when it was sent: the first and last name,
+    # and the full name written from them, first name first. A request with only a full name
+    # (from an older renderer) is kept as it is.
+    submitted_by_first_name: str | None = Field(
+        default=None, min_length=1, max_length=REPORT_SUBMITTER_NAME_PART_MAX_LENGTH
+    )
+    submitted_by_last_name: str | None = Field(
+        default=None, min_length=1, max_length=REPORT_SUBMITTER_NAME_PART_MAX_LENGTH
+    )
     submitted_by_name: str = Field(min_length=2, max_length=REPORT_SUBMITTER_NAME_MAX_LENGTH)
     submitted_by_position: str | None = Field(
         default=None, max_length=REPORT_SUBMITTER_POSITION_MAX_LENGTH
     )
+    # The declaration the person acknowledged and their signature; a report needs both.
+    verification: ReportVerification
     metrics: ReportSubmissionMetrics | None = None
     payload: dict | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def compose_submitted_by_name(cls, data: object) -> object:
+        if not isinstance(data, dict):
+            return data
+        first = _collapse_spaces(data.get("submitted_by_first_name"))
+        last = _collapse_spaces(data.get("submitted_by_last_name"))
+        if not first and not last:
+            return {**data, "submitted_by_first_name": None, "submitted_by_last_name": None}
+        if not first or not last:
+            raise ValueError("Give both the first name and the last name.")
+        return {
+            **data,
+            "submitted_by_first_name": first,
+            "submitted_by_last_name": last,
+            "submitted_by_name": f"{first} {last}",
+        }
 
     @field_validator("submitted_by_name", mode="before")
     @classmethod
@@ -219,7 +351,10 @@ class ReportSubmissionResponse(BaseModel):
     payload: dict
     counting: dict
     submitted_by_name: str | None = None
+    submitted_by_first_name: str | None = None
+    submitted_by_last_name: str | None = None
     submitted_by_position: str | None = None
+    verification: dict[str, Any] | None = None
     camera_breakdown: list[ReportCameraTotalResponse] = Field(default_factory=list)
 
 
@@ -244,9 +379,15 @@ class ReportSubmissionRecordResponse(BaseModel):
     peak_occupancy: int | None
     unique_count: int
     notes: str | None = None
-    # Who the report names as responsible; null for a report saved before TANAW asked.
+    # Who the report names as responsible; null for a report saved before TANAW asked. The
+    # first and last name are null for a report saved with one full name.
     submitted_by_name: str | None = None
+    submitted_by_first_name: str | None = None
+    submitted_by_last_name: str | None = None
     submitted_by_position: str | None = None
+    # The declaration version acknowledged and the signature; null for reports saved before
+    # TANAW asked for them.
+    verification: dict[str, Any] | None = None
     payload: dict = Field(default_factory=dict)
     sync_status: str
     synced_at: str | None = None
@@ -335,9 +476,16 @@ class LocalBackupSubmission(BaseModel):
     unique_count: int = Field(default=0, ge=0)
     notes: str | None = Field(default=None, max_length=4000)
     submitted_by_name: str | None = Field(default=None, max_length=REPORT_SUBMITTER_NAME_MAX_LENGTH)
+    submitted_by_first_name: str | None = Field(
+        default=None, max_length=REPORT_SUBMITTER_NAME_PART_MAX_LENGTH
+    )
+    submitted_by_last_name: str | None = Field(
+        default=None, max_length=REPORT_SUBMITTER_NAME_PART_MAX_LENGTH
+    )
     submitted_by_position: str | None = Field(
         default=None, max_length=REPORT_SUBMITTER_POSITION_MAX_LENGTH
     )
+    verification: dict[str, Any] | None = None
     payload: dict[str, Any]
     camera_breakdown: list[LocalBackupCameraTotal] = Field(default_factory=list, max_length=32)
 

@@ -1,3 +1,4 @@
+import { deflateSync } from "node:zlib";
 import { expect, test, type Page } from "@playwright/test";
 import { json, mockPortalSession, portalUser, waitForStillPage, type PortalTheme } from "./support/session";
 
@@ -23,9 +24,94 @@ function intakeReport(overrides: Record<string, unknown> = {}) {
     status: "Pending Review",
     code: "RPT-2026-10-003",
     metrics: { entry: 40, exit: 38, unique: 35, peak: "12" },
-    submittedBy: { name: "Joy Mercado", position: "Front desk officer" },
+    submittedBy: { name: "Joy Mercado", firstName: "Joy", lastName: "Mercado", position: "Front desk officer" },
     submittedByAccount: { accountId: "account-plaza", email: "plaza@example.test" },
+    receivedAt: "2026-11-09T09:00:04+08:00",
+    declaration: { version: "2026-12", acknowledgedAt: "2026-11-09T09:00:04+08:00" },
+    hasSignature: true,
     ...overrides,
+  };
+}
+
+const crcTable = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+function pngChunk(kind: string, body: Buffer) {
+  const head = Buffer.alloc(8);
+  head.writeUInt32BE(body.length, 0);
+  head.write(kind, 4, "ascii");
+  let c = 0xffffffff;
+  for (const byte of Buffer.concat([head.subarray(4), body])) c = crcTable[(c ^ byte) & 0xff] ^ (c >>> 8);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE((c ^ 0xffffffff) >>> 0, 0);
+  return Buffer.concat([head, body, crc]);
+}
+
+/** An uploaded signature as TANAW keeps it: a transparent PNG of blue-black ink alone. */
+function uploadedSignature(width = 480, height = 140) {
+  const rows = Buffer.alloc(height * (1 + width * 4));
+  for (let y = 0; y < height; y += 1)
+    for (let x = 0; x < width; x += 1) {
+      const t = x / width;
+      const curve = height * 0.55 + Math.sin(t * Math.PI * 4) * height * 0.28;
+      if (Math.abs(y - curve) < 3) rows.set([24, 32, 88, 255], y * (1 + width * 4) + 1 + x * 4);
+    }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 6, 0, 0, 0], 8);
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), pngChunk("IHDR", header), pngChunk("IDAT", deflateSync(rows)), pngChunk("IEND", Buffer.alloc(0))]);
+  return { kind: "image", width, height, mediaType: "image/png", data: png.toString("base64") };
+}
+
+const DECLARATION =
+  "I hereby certify that I am the person responsible for submitting this report on behalf of the enterprise. I confirm that I have thoroughly reviewed and verified the information contained in this report and that, to the best of my knowledge, the submitted information is accurate and complete.";
+
+/** What GET /reports/intake/{id}/verification returns for a report sent with a declaration and signature. */
+function verificationOf(report: Record<string, unknown>) {
+  return {
+    id: report.id,
+    code: report.code,
+    enterprise: report.enterprise,
+    period: report.period,
+    status: report.status,
+    submittedAt: report.submittedAt,
+    receivedAt: report.receivedAt,
+    submittedBy: report.submittedBy,
+    submittedByAccount: report.submittedByAccount,
+    notes: report.notes ?? null,
+    declaration: report.declaration ? { ...(report.declaration as object), text: DECLARATION } : null,
+    signature: !report.hasSignature
+      ? null
+      : report.signatureUploaded
+        ? uploadedSignature()
+        : {
+          kind: "drawn",
+          width: 600,
+          height: 180,
+          strokes: [
+            [
+              [60, 120],
+              [110, 50],
+              [160, 125],
+              [210, 60],
+              [260, 118],
+            ],
+            [
+              [300, 110],
+              [380, 70],
+              [460, 112],
+              [540, 80],
+            ],
+          ],
+        },
+    signatureSha256: report.hasSignature ? "a".repeat(64) : null,
+    submissionSha256: report.hasSignature ? "b".repeat(64) : null,
+    recordIntact: report.hasSignature ? true : null,
+    reviewedBy: report.reviewedBy ?? null,
+    consolidatedBy: report.consolidatedBy ?? null,
   };
 }
 
@@ -58,7 +144,7 @@ async function mockReports(
     notifications?: Record<string, unknown>[];
   },
 ) {
-  const state = { intake: options.intake ?? [intakeReport()], updates: [] as unknown[] };
+  const state = { intake: options.intake ?? [intakeReport()], updates: [] as unknown[], verificationReads: [] as string[] };
   await page.clock.setFixedTime(new Date(options.now));
   await mockPortalSession(page, portalUser("staff"), { theme: options.theme });
   await page.route("**/operational/**", (route) => {
@@ -68,8 +154,16 @@ async function mockReports(
     const status = /\/reports\/intake\/([^/]+)\/status$/.exec(path);
     if (status && request.method() === "PATCH") {
       state.updates.push(request.postDataJSON());
-      state.intake = state.intake.map((report) => (report.id === status[1] ? { ...report, ...request.postDataJSON() } : report));
+      // TANAW records the signed-in account that accepted the report, and when.
+      const reviewedBy = { name: "Portal Tester", role: "LGU Staff", at: options.now };
+      state.intake = state.intake.map((report) => (report.id === status[1] ? { ...report, ...request.postDataJSON(), reviewedBy } : report));
       return route.fulfill(json(state.intake.find((report) => report.id === status[1])));
+    }
+    const verification = /\/reports\/intake\/([^/]+)\/verification$/.exec(path);
+    if (verification) {
+      state.verificationReads.push(verification[1]);
+      const report = state.intake.find((item) => item.id === verification[1]);
+      return report ? route.fulfill(json(verificationOf(report))) : route.fulfill({ status: 404, json: { detail: "Report not found." } });
     }
     if (path.endsWith("/reports/intake") || path.endsWith("/reports/intake/months")) return route.fulfill(json(intakeResponse(new URL(request.url()), state.intake)));
     if (path.endsWith("/reports/final")) return route.fulfill(json(options.final ?? []));
@@ -85,18 +179,39 @@ test("A submitted report is Reviewing and can only be accepted; an enterprise ye
   const state = await mockReports(page, { now: "2026-11-24T10:00:00+08:00" });
   await page.goto("/staff/reports?month=2026-10&report=plaza-oct");
   const dialog = page.getByRole("dialog", { name: "Enterprise report", exact: true });
-  await expect(dialog.getByText("City Plaza Shops · October 2026")).toBeVisible();
+  // The header says whose report it is and where it stands; TANAW's green thread runs along the top.
+  await expect(dialog.getByText("October 2026 · Waiting for your review", { exact: true })).toBeVisible();
+  await expect(dialog.locator("header").getByText("City Plaza Shops", { exact: true })).toBeVisible();
+  await expect(dialog.locator('[data-dialog-accent="thread"]')).toBeVisible();
   await expect(dialog.getByText("No notes were sent with this report.")).toBeVisible();
-  // The report opens on its VAR 2M sheet: no status, report number, submitter or account above it.
+  // The report opens on its VAR 2M sheet, with no status or report number above it.
   await expect(dialog.getByRole("table", { name: "City Plaza Shops VAR 2M" })).toBeVisible();
   await expect(dialog.getByText("Reviewing", { exact: true })).toHaveCount(0);
-  await expect(dialog.getByText("Submitted by", { exact: true })).toHaveCount(0);
-  await expect(dialog).not.toContainText("Joy Mercado");
-  await expect(dialog).not.toContainText(/Sent from the \S+ account|from the TANAW desktop app/);
+  // Under the sheet: who vouched for the report, read only.
+  const verification = dialog.getByRole("region", { name: "Submission verification" });
+  const sheetBox = (await dialog.getByRole("table", { name: "City Plaza Shops VAR 2M" }).boundingBox())!;
+  const railBox = (await verification.boundingBox())!;
+  // The sheet keeps the dialog's full width and the record reads as a band under it.
+  expect(railBox.y).toBeGreaterThan(sheetBox.y + sheetBox.height - 1);
+  await expect(dialog.getByRole("table", { name: "City Plaza Shops VAR 2M" })).toBeInViewport({ ratio: 1 });
+  const value = (label: string) => verification.locator("dt", { hasText: new RegExp(`^${label}$`) }).locator("+ dd");
+  await expect(verification.locator("dt")).toHaveText(["Submitted by", "Position", "Date and time submitted", "Declaration of Verification", "Electronic signature", "Submission notes"]);
+  await expect(value("Submitted by")).toContainText("Joy Mercado");
+  await expect(value("Submitted by")).toContainText("Sent from the plaza@example.test account");
+  await expect(value("Position")).toHaveText("Front desk officer");
+  await expect(value("Date and time submitted")).toContainText("Nov 9, 2026, 9:00 AM");
+  await expect(value("Declaration of Verification")).toContainText(DECLARATION);
+  await expect(value("Declaration of Verification")).toContainText("Acknowledged by the submitter");
+  await expect(value("Electronic signature").getByRole("img", { name: "Electronic signature of Joy Mercado" })).toBeVisible();
+  await expect(verification).toContainText("Unchanged since TANAW received it.");
+  await expect(verification.locator("input, textarea, select")).toHaveCount(0);
+  expect(state.verificationReads).toEqual(["plaza-oct"]);
   // The enterprise report has no download or print.
   await expect(dialog.getByRole("button", { name: "Download PDF" })).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Print" })).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "Accept report" })).toBeVisible();
+  // What accepting records sits beside the button.
+  await expect(dialog.locator("footer")).toContainText("Accepting records your name and the time with this report.");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 
@@ -151,6 +266,8 @@ test("A submitted report is Reviewing and can only be accepted; an enterprise ye
   await expect(plaza.getByText("Accepted", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "View the report from City Plaza Shops" }).click();
   await expect(dialog.getByRole("button", { name: "Accept report" })).toHaveCount(0);
+  // The decision names the signed-in account that made it.
+  await expect(dialog.getByRole("region", { name: "Submission verification" })).toContainText("Accepted byPortal Tester · LGU Staff · Nov 24, 2026, 10:00 AM");
   await expect(dialog.getByRole("button", { name: "Download PDF" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -249,6 +366,42 @@ test("A draft whose month is now complete is finalized, not generated again", as
 });
 
 for (const theme of ["light", "dark"] as const) {
+  test(`An uploaded signature shows as the image on paper, under the full-width sheet, in ${theme} mode`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1680, height: 960 });
+    await mockReports(page, { theme, now: "2026-11-24T10:00:00+08:00", intake: [intakeReport({ signatureUploaded: true, notes: "Two days closed for repairs." })] });
+    await page.goto("/staff/reports?month=2026-10&report=plaza-oct");
+    const dialog = page.getByRole("dialog", { name: "Enterprise report", exact: true });
+    const verification = dialog.getByRole("region", { name: "Submission verification" });
+    const signature = verification.getByRole("img", { name: "Electronic signature of Joy Mercado" });
+    await expect(signature).toBeVisible();
+    // The image itself, scaled to fit without stretching, on a light sheet in either theme.
+    expect(await signature.evaluate((element) => [element.tagName, getComputedStyle(element).objectFit])).toEqual(["IMG", "contain"]);
+    expect(await signature.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth)).toBe(480);
+    await expect(verification).toContainText("Front desk officer · Uploaded signature image");
+    await expect(verification.getByText("Two days closed for repairs.", { exact: true })).toBeVisible();
+    // Even on a wide screen the record sits under the sheet, which keeps the dialog's full width.
+    const sheet = (await dialog.getByRole("table", { name: "City Plaza Shops VAR 2M" }).boundingBox())!;
+    const band = (await verification.boundingBox())!;
+    expect(band.y).toBeGreaterThan(sheet.y + sheet.height - 1);
+    expect(await dialog.locator(".tanaw-var-scroll").first().evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+    // One scroll area: the dialog body. The band reads in three rows: who and when; the declaration
+    // beside the signature; the notes.
+    await expect(dialog.locator(".tanaw-report-review-rail")).toHaveCSS("overflow-y", "visible");
+    await expect(dialog.locator("[data-dialog-body]")).toHaveCSS("overflow-y", "auto");
+    const box = async (area: string) => (await verification.locator(`[data-area="${area}"]`).boundingBox())!;
+    const [submitter, position, date, declaration, signed, notes] = await Promise.all(["submitter", "position", "date", "declaration", "signature", "notes"].map(box));
+    expect(Math.abs(position.y - submitter.y)).toBeLessThan(2);
+    expect(Math.abs(date.y - submitter.y)).toBeLessThan(2);
+    expect(Math.abs(signed.y - declaration.y)).toBeLessThan(2);
+    expect(signed.x).toBeGreaterThan(declaration.x + declaration.width);
+    expect(declaration.y).toBeGreaterThan(submitter.y + submitter.height);
+    expect(notes.y).toBeGreaterThan(declaration.y + declaration.height - 1);
+    await signature.scrollIntoViewIfNeeded();
+    await expect(dialog.getByRole("button", { name: "Accept report" })).toBeInViewport();
+    await waitForStillPage(page);
+    await page.screenshot({ path: testInfo.outputPath(`staff-report-uploaded-signature-${theme}.png`), animations: "disabled" });
+  });
+
   test(`Staff reports and consolidated reports read clearly in ${theme} mode`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     const final = [
@@ -270,8 +423,19 @@ for (const theme of ["light", "dark"] as const) {
         sources: [{ id: "s1", enterpriseProfileId: "plaza", attractionCode: "205", enterprise: "City Plaza Shops", code: "RPT-2026-09-003", unique: 70552, entry: null, exit: null }],
       },
     ];
-    // The resort's report was sent before TANAW recorded who submitted it.
-    const legacy = intakeReport({ id: "x", enterpriseId: "resort", enterprise: "Laguna Lakeside Resort", status: "Ready to Consolidate", code: "RPT-2026-10-011", submittedBy: null, submittedByAccount: null });
+    // The resort's report was sent before TANAW recorded who submitted it, or asked for a declaration.
+    const legacy = intakeReport({
+      id: "x",
+      enterpriseId: "resort",
+      enterprise: "Laguna Lakeside Resort",
+      status: "Ready to Consolidate",
+      code: "RPT-2026-10-011",
+      submittedBy: null,
+      submittedByAccount: null,
+      receivedAt: null,
+      declaration: null,
+      hasSignature: false,
+    });
     await mockReports(page, { theme, now: "2026-11-24T10:00:00+08:00", final, intake: [intakeReport(), legacy] });
     await page.goto("/staff/reports?month=2026-10");
     await expect(page.getByRole("button", { name: "Review the report from City Plaza Shops" })).toBeVisible();
@@ -280,16 +444,20 @@ for (const theme of ["light", "dark"] as const) {
     await waitForStillPage(page);
     await page.screenshot({ path: testInfo.outputPath(`staff-reports-${theme}.png`), animations: "disabled" });
 
-    // The report itself names no submitter or account, recorded or not: the table above does.
+    // A report sent before TANAW asked says Not recorded rather than show anything made up.
     await page.getByRole("button", { name: "View the report from Laguna Lakeside Resort" }).click();
     const dialog = page.getByRole("dialog", { name: "Enterprise report", exact: true });
     await expect(dialog.getByRole("table", { name: "Laguna Lakeside Resort VAR 2M" })).toBeVisible();
-    await expect(dialog).not.toContainText(/Not recorded|Sent from the \S+ account/);
+    const legacyVerification = dialog.getByRole("region", { name: "Submission verification" });
+    await expect(legacyVerification.getByText("Not recorded", { exact: true })).toHaveCount(4);
+    await expect(legacyVerification.getByRole("img")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await page.getByRole("button", { name: "Review the report from City Plaza Shops" }).click();
     await expect(dialog.getByRole("table", { name: "City Plaza Shops VAR 2M" })).toBeVisible();
-    await expect(dialog).not.toContainText("Joy Mercado");
+    const signature = dialog.getByRole("img", { name: "Electronic signature of Joy Mercado" });
+    await expect(signature).toBeVisible();
+    await signature.scrollIntoViewIfNeeded();
     await waitForStillPage(page);
     await page.screenshot({ path: testInfo.outputPath(`staff-report-dialog-${theme}.png`), animations: "disabled" });
     await page.keyboard.press("Escape");
@@ -420,7 +588,7 @@ test("A link to a report on a later page shows that page, and closing the report
   await mockReports(page, { now: "2026-11-24T10:00:00+08:00", enterprises: manyEnterprises, intake: manyIntake });
   await page.goto("/staff/reports?month=2026-10&report=museum-oct");
   const dialog = page.getByRole("dialog", { name: "Enterprise report", exact: true });
-  await expect(dialog.getByText("Cuyab Heritage Museum · October 2026")).toBeVisible();
+  await expect(dialog.locator("header").first()).toContainText("Cuyab Heritage Museum");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   await expect(page).toHaveURL(/\/staff\/reports\?month=2026-10&page=2$/);

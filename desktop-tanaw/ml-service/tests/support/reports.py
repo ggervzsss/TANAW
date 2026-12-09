@@ -12,6 +12,22 @@ OBSERVED = datetime(2026, 10, 10, 2, tzinfo=UTC)
 
 SUBMITTED = datetime(2026, 11, 2, 2, tzinfo=UTC)
 
+# The declaration a report's sender ticked and their signature: a short scrawl and an underline
+# in a 600 x 180 box.
+VERIFICATION: dict[str, Any] = {
+    "declaration_version": "2026-12",
+    "declaration_accepted": True,
+    "signature": {
+        "kind": "drawn",
+        "width": 600,
+        "height": 180,
+        "strokes": [
+            [[40, 120], [60, 70], [80, 120], [100, 70], [120, 120], [140, 80]],
+            [[40, 150], [320, 140]],
+        ],
+    },
+}
+
 
 def observed(
     service: EstablishmentRegistry,
@@ -41,7 +57,10 @@ def request(repo: Any, count: int = 1, **changes: Any) -> dict[str, Any]:
         "expected_snapshot_version": summary["counting"]["snapshot_version"],
         "metrics": summary["metrics"],
         "submitted_by_name": "Ana Reyes",
+        "submitted_by_first_name": "Ana",
+        "submitted_by_last_name": "Reyes",
         "submitted_by_position": "Front desk officer",
+        "verification": VERIFICATION,
         "payload": {
             "status": "Submitted",
             "demo": {

@@ -9,6 +9,7 @@ from app.features.monitoring.schemas import (
     DesktopBackup,
     DesktopBackupUpload,
 )
+from tests.support.declaration import image_signature
 
 
 def _camera_values(**overrides: Any) -> dict[str, Any]:
@@ -237,3 +238,35 @@ def _submission() -> dict[str, Any]:
         "payload": {"status": "Submitted", "metrics": {"unique": 90}},
         "cameraBreakdown": [],
     }
+
+
+def test_a_pending_report_keeps_its_declaration_and_signature_through_a_backup() -> None:
+    backup = _backup()
+    verification = {
+        "declarationVersion": "2026-12",
+        "declarationAccepted": True,
+        "signature": {"width": 600, "height": 180, "strokes": [[[40, 120], [320, 140]]]},
+    }
+    backup["submissions"][0]["verification"] = verification
+
+    parsed = DesktopBackupUpload.model_validate(backup)
+
+    assert parsed.submissions[0].verification is not None
+    assert parsed.submissions[0].verification.model_dump(mode="json") == {
+        **verification,
+        "signature": {
+            "kind": "drawn",
+            "width": 600,
+            "height": 180,
+            "strokes": [[[40, 120], [320, 140]]],
+        },
+    }
+    # An uploaded signature is kept as the image itself.
+    uploaded = {**verification, "signature": image_signature()}
+    backup["submissions"][0]["verification"] = uploaded
+    restored = DesktopBackupUpload.model_validate(backup).submissions[0].verification
+    assert restored is not None
+    assert restored.model_dump(mode="json") == uploaded
+    with pytest.raises(ValidationError):
+        backup["submissions"][0]["verification"] = {**verification, "text": "Anything"}
+        DesktopBackupUpload.model_validate(backup)

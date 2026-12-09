@@ -3,7 +3,8 @@ import { mkdtemp, rm, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { FakeMlSidecar } from "./support/fake-ml-sidecar";
-import { chooseReportingPeriod, openReportMonth } from "../support/reports";
+import { chooseReportingPeriod, openReportMonth, signAndDeclare, uploadSignatureImage } from "../support/reports";
+import { signaturePhoto } from "../support/signature-photos";
 import { rootFontSize } from "../support/type-scale";
 import { FIXED_DISPLAY_SWITCHES } from "./support/display";
 
@@ -92,8 +93,11 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
         unique_count: 617,
         submitted_at: "2026-11-14T02:00:00Z",
         sync_status: "pending_cloud_sync",
-        submitted_by_name: body.submitted_by_name,
+        submitted_by_name: body.submitted_by_name ?? `${body.submitted_by_first_name} ${body.submitted_by_last_name}`,
+        submitted_by_first_name: body.submitted_by_first_name ?? null,
+        submitted_by_last_name: body.submitted_by_last_name ?? null,
         submitted_by_position: body.submitted_by_position ?? null,
+        verification: body.verification,
         counting: frozen,
         payload: { ...body.payload, demo, counting: frozen, metrics: { entries: fixture.entries, exits: fixture.exits, peak: fixture.peak_occupancy, unique: 617 } },
       };
@@ -302,13 +306,22 @@ test("renders the Figma Create Reports arrangement in the actual desktop rendere
     const reviewBeforeSubmission = (await page.getByRole("button", { name: "Review Report Form", exact: true }).boundingBox())!;
     await page.getByRole("button", { name: "Submit Report", exact: true }).click();
     const sendDialog = page.getByRole("dialog", { name: "Send your October 2026 report to the LGU?" });
-    await sendDialog.getByLabel("Full name").fill("Ana Reyes");
+    await sendDialog.getByLabel("Last name").fill("Reyes");
+    await sendDialog.getByLabel("First name").fill("Ana");
     await sendDialog.getByLabel("Position (optional)").fill("Front desk officer");
+    // An uploaded photo is cleaned by a background worker, which loads from the app's own protocol.
+    await sendDialog.getByRole("radio", { name: "Upload signature" }).check();
+    await uploadSignatureImage(sendDialog, await signaturePhoto(page, { gradient: 0.7, noise: 4 }));
+    await expect(sendDialog.getByRole("img", { name: "Your signature, cleaned" })).toBeVisible({ timeout: 20_000 });
+    await sendDialog.getByRole("radio", { name: "Draw signature" }).check();
+    await signAndDeclare(page, sendDialog);
     await sendDialog.getByRole("button", { name: "Send report", exact: true }).click();
     await expect.poll(() => submissions.length).toBe(1);
-    expect(submissions[0]).toMatchObject({ submitted_by_name: "Ana Reyes", submitted_by_position: "Front desk officer" });
-    await expect.poll(() => uploads.find((item) => item.reportId === submissions[0].report_id)?.submittedBy).toEqual({ name: "Ana Reyes", position: "Front desk officer" });
+    expect(submissions[0]).toMatchObject({ submitted_by_first_name: "Ana", submitted_by_last_name: "Reyes", submitted_by_position: "Front desk officer" });
+    await expect.poll(() => uploads.find((item) => item.reportId === submissions[0].report_id)?.submittedBy).toEqual({ name: "Ana Reyes", firstName: "Ana", lastName: "Reyes", position: "Front desk officer" });
     await expect.poll(() => uploads.some((item) => item.reportId === submissions[0].report_id)).toBe(true);
+    // The declaration and the signature travel with the exact report they were given for.
+    expect(uploads.find((item) => item.reportId === submissions[0].report_id)).toMatchObject({ declaration: { version: "2026-12", accepted: true }, signature: { width: 600, height: 180 } });
     await expect(page.locator(".tanaw-toast--success").getByRole("status").filter({ hasText: "Report sent" })).toContainText(`Reference ${submissions[0].report_id}.`);
     expect(submissions[0].payload).toMatchObject({
       demo: { thisProvMale: "300", thisProvFemale: "317", thisProvUnspecified: "0" },

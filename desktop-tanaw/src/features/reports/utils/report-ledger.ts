@@ -5,7 +5,7 @@ import { REPORTING_STATUSES, isSubmittedStatus } from "../model/report-status";
 import { reportingMonthKey, reportingMonthSortValue } from "./reporting-period";
 
 /** The Reports History columns a reader can sort by. Time sorts with Date Submitted, which holds the whole moment. */
-export type ReportLedgerSortKey = "reference" | "period" | "visitors" | "status" | "submitter" | "submitted";
+export type ReportLedgerSortKey = "reference" | "period" | "visitors" | "status" | "submitter" | "submitted" | "consolidator";
 
 /** What Report ID shows: a sent report's reference, otherwise the month's own ID (the open month reads TANAW-DRAFT). */
 export function ledgerReportId(row: ReportLedgerRow) {
@@ -27,6 +27,21 @@ export function ledgerSubmitter(row: ReportLedgerRow): { kind: "none" } | { kind
   const name = row.report.submittedBy?.name?.trim();
   if (name) return { kind: "recorded", name, position: row.report.submittedBy?.position?.trim() || null };
   return isSubmittedStatus(row.statusLabel) ? { kind: "not-recorded" } : { kind: "none" };
+}
+
+/**
+ * The LGU account that consolidated a report, from TANAW's own record of who generated the city's
+ * consolidated report (never the name typed on the report). A report not consolidated yet has
+ * nobody (`kind: "none"`, a dash); a consolidated report TANAW has no record for reads
+ * "Not recorded".
+ */
+export function ledgerConsolidator(row: ReportLedgerRow): { kind: "none" } | { kind: "not-recorded" } | { kind: "recorded"; name: string; role: string | null; at: string | null } {
+  if (row.kind !== "history" || row.statusLabel !== "Consolidated") return { kind: "none" };
+  const record = row.report.consolidatedBy;
+  const name = record?.name?.trim();
+  if (!record || !name) return { kind: "not-recorded" };
+  const at = record.at && !Number.isNaN(Date.parse(record.at)) ? record.at : null;
+  return { kind: "recorded", name, role: record.role?.trim() || null, at };
 }
 
 /**
@@ -52,6 +67,11 @@ export const REPORT_LEDGER_SORT_ACCESSORS: SortAccessors<ReportLedgerRow, Report
     const sentAt = ledgerSubmittedAt(row);
     return sentAt ? Date.parse(sentAt) : null;
   },
+  // By name, A to Z; reports not consolidated, or with no recorded name, stay at the end.
+  consolidator: (row) => {
+    const consolidator = ledgerConsolidator(row);
+    return consolidator.kind === "recorded" ? consolidator.name.toLocaleLowerCase() : null;
+  },
 };
 
 /** Dates start newest first on their first click; the other columns start ascending. */
@@ -62,6 +82,7 @@ export const REPORT_LEDGER_FIRST_DIRECTION: Record<ReportLedgerSortKey, SortDire
   status: "ascending",
   submitter: "ascending",
   submitted: "descending",
+  consolidator: "ascending",
 };
 
 /**

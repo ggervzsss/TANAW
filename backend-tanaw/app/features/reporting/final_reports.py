@@ -16,6 +16,7 @@ from app.features.reporting.errors import (
     ReportAlreadyConsolidatedError,
 )
 from app.features.reporting.intake import (
+    lgu_role_label,
     parse_report_payload,
     report_demographics_from_payload,
     report_submitter,
@@ -118,14 +119,15 @@ async def load_final_report_sources(
 
 
 async def create_final_report(
-    db: AsyncSession, payload: FinalReportCreate
+    db: AsyncSession, payload: FinalReportCreate, actor: Account
 ) -> FinalReportSummary | None:
     """Consolidates a month's accepted reports into its one open consolidated report.
 
     With no open report for the month, this creates one; with a Draft, it adds the given reports.
     Either way the report is Finalized when the month is complete (every expected enterprise sent
     its report and every report is included) and stays a Draft otherwise. The included reports are
-    marked Consolidated in both cases, so the desktop app shows them as consolidated.
+    marked Consolidated in both cases, so the desktop app shows them as consolidated, and each
+    records the signed-in account that consolidated it.
     """
     source_reports = list(
         await db.scalars(
@@ -176,7 +178,7 @@ async def create_final_report(
             db.add(report)
             await db.flush()
         for source in source_reports:
-            mark_source_consolidated(source)
+            mark_source_consolidated(source, actor, now)
             db.add(final_report_source_snapshot(report.id, source))
         await db.flush()
     except IntegrityError as exc:
@@ -363,7 +365,10 @@ def final_report_summary(
                 demographics=source_demographics(source),
                 counting=source.counting_json if include_counting else None,
                 submittedBy=report_submitter(
-                    source.submitted_by_name, source.submitted_by_position
+                    source.submitted_by_name,
+                    source.submitted_by_position,
+                    source.submitted_by_first_name,
+                    source.submitted_by_last_name,
                 ),
                 submittedByAccount=report_submitter_account(
                     source.submitted_by_account_id, source.submitted_by_account_email
@@ -425,15 +430,24 @@ def final_report_source_snapshot(
         this_city_female=demographics.thisCityFemale if demographics else None,
         this_city_unspecified=demographics.thisCityUnspecified if demographics else None,
         submitted_by_name=source.submitted_by_name,
+        submitted_by_first_name=source.submitted_by_first_name,
+        submitted_by_last_name=source.submitted_by_last_name,
         submitted_by_position=source.submitted_by_position,
         submitted_by_account_id=source.submitted_by_account_id,
         submitted_by_account_email=source.submitted_by_account_email,
     )
 
 
-def mark_source_consolidated(source: EnterpriseReportSubmission) -> None:
+def mark_source_consolidated(
+    source: EnterpriseReportSubmission, actor: Account, at: datetime
+) -> None:
+    """Marks a report Consolidated, recording the LGU account that consolidated it and when."""
     source.review_status = "Consolidated"
     source.remarks = "Included in final report consolidation."
+    source.consolidated_by_account_id = actor.id
+    source.consolidated_by_name = actor.display_name
+    source.consolidated_by_role = lgu_role_label(actor)
+    source.consolidated_at = at
 
 
 async def generate_final_report_code(db: AsyncSession, period: str) -> str:

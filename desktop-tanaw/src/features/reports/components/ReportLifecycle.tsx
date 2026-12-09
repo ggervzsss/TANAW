@@ -5,7 +5,7 @@ import type { ReportRecord } from "../../../types/enterprise";
 import type { SystemTimeFormat } from "../../../utils/date-time";
 import { formatReportingPeriodLabel } from "../utils/reporting-period";
 import { ReportSubmitterLine } from "./ReportSubmitterLine";
-import { canReopenReport, reportReference, reviewState, sentConfirmationText, type ReportLifecycle } from "../model/report-lifecycle";
+import { canReopenReport, reportReference, reviewState, sentConfirmationText, staffActionLine, type ReportLifecycle } from "../model/report-lifecycle";
 
 const DRAFT_SUBTITLE = "Create and manage your monthly tourism reports.";
 
@@ -30,7 +30,26 @@ export function ReportStatusLine({ lifecycle, timeFormat }: { lifecycle: ReportL
         {review.text}
       </span>
       <ReportSubmitterLine submittedBy={lifecycle.report.submittedBy} className="report-status-line-submitter" />
+      <StaffActionLine line={staffActionLine(lifecycle.report, timeFormat)} />
     </p>
+  );
+}
+
+/** "Consolidated by Maria Santos · LGU Staff · on Dec 9, 2026, 3:40 PM", on its own line under the confirmation. */
+function StaffActionLine({ line }: { line: ReturnType<typeof staffActionLine> }) {
+  if (!line) return null;
+  if (!line.name)
+    return (
+      <span className="report-status-line-staff" data-empty="">
+        {line.label}: <span>Not recorded</span>
+      </span>
+    );
+  const text = `${line.label} ${line.name}${line.detail ? ` · ${line.detail}` : ""}`;
+  return (
+    <span className="report-status-line-staff" title={text}>
+      {line.label} <strong>{line.name}</strong>
+      {line.detail && <span>{` · ${line.detail}`}</span>}
+    </span>
   );
 }
 

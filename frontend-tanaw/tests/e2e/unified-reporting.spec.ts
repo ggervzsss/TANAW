@@ -136,7 +136,8 @@ test("Staff reviews, accepts and consolidates the frozen desktop establishment r
   await expect(page).toHaveURL(/report=source-one/);
   const intakeDialog = page.getByRole("dialog", { name: "Enterprise report", exact: true });
   await expect(intakeDialog).toBeVisible();
-  await expect(intakeDialog.getByText("Park · October 2026")).toBeVisible();
+  await expect(intakeDialog.getByText("October 2026 · Waiting for your review", { exact: true })).toBeVisible();
+  await expect(intakeDialog.locator("header").getByText("Park", { exact: true })).toBeVisible();
   await expect(intakeDialog).not.toContainText(saved.report_id);
   await expect(intakeDialog.getByText("Monthly visitor count submitted for LGU review.")).toBeVisible();
   const table = intakeDialog.getByRole("table", { name: "Park VAR 2M" });

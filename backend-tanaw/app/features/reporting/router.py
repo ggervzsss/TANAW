@@ -35,9 +35,12 @@ from app.features.reporting.idempotency import (
 )
 from app.features.reporting.intake import (
     PERIOD_REPORT_LIMIT,
+    get_report_verification,
     ingest_report_submission,
+    lgu_role_label,
     list_intake_report_months,
     list_intake_reports,
+    report_declaration_log_summary,
     report_submission_log_metadata,
     report_submission_log_summary,
     update_report_status,
@@ -50,6 +53,7 @@ from app.features.reporting.schemas import (
     IntakeReportMonth,
     IntakeReportSummary,
     ReportStatusUpdate,
+    ReportSubmissionVerification,
 )
 
 router = APIRouter(prefix="/operational", tags=["reporting"])
@@ -64,6 +68,11 @@ OperationalReadAccount = Annotated[
 ]
 EnterpriseAccount = Annotated[Account, Depends(require_roles({"enterprise"}))]
 StaffWorkflowAccount = Annotated[Account, Depends(require_roles({"admin", "staff"}))]
+# What an establishment signed is read by the LGU accounts that review reports and by the
+# establishment itself; IT does not read it.
+ReportVerificationReader = Annotated[
+    Account, Depends(require_roles({"admin", "staff", "enterprise"}))
+]
 
 
 @router.post(
@@ -96,6 +105,30 @@ async def ingest_desktop_report_submission(
         source_id=report.id,
         metadata=report_submission_log_metadata(report),
     )
+    if report.declaration is not None:
+        await record_operational_log(
+            db,
+            group="Reports",
+            severity="Success",
+            actor=enterprise_name(account),
+            actor_role="Enterprise Account",
+            action="Sign Report Declaration",
+            target=report.enterprise,
+            summary=report_declaration_log_summary(report),
+            source_id=report.id,
+            metadata={
+                "enterpriseId": report.enterpriseId,
+                "period": report.period,
+                "declarationVersion": report.declaration.version,
+                "acknowledgedAt": report.declaration.acknowledgedAt.isoformat(),
+                "signedBy": report.submittedBy.name if report.submittedBy else None,
+                # Drawn in the send dialog, or an uploaded image of the signature.
+                "signatureMethod": payload.signature.kind,
+                "submittedByAccountEmail": (
+                    report.submittedByAccount.email if report.submittedByAccount else None
+                ),
+            },
+        )
     await complete_report_submission(db, claim, report)
     return report
 
@@ -150,6 +183,21 @@ async def list_intake_report_months_with_reports(
     return await list_intake_report_months(db, account)
 
 
+@router.get("/reports/intake/{report_id}/verification", response_model=ReportSubmissionVerification)
+async def get_intake_report_verification(
+    report_id: str,
+    account: ReportVerificationReader,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> ReportSubmissionVerification:
+    """What the establishment provided to vouch for a report (who submitted it, the declaration
+    they acknowledged and their signature, with TANAW's receipt time) and who accepted and
+    consolidated it. Read only. An establishment reads only its own reports."""
+    verification = await get_report_verification(db, account, report_id)
+    if verification is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report not found.")
+    return verification
+
+
 @router.patch("/reports/intake/{report_id}/status", response_model=IntakeReportSummary)
 async def update_intake_report_status(
     report_id: str,
@@ -158,7 +206,7 @@ async def update_intake_report_status(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> IntakeReportSummary:
     try:
-        report = await update_report_status(db, report_id, payload)
+        report = await update_report_status(db, report_id, payload, actor)
     except InvalidReportWorkflowError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     if report is None:
@@ -169,7 +217,7 @@ async def update_intake_report_status(
         group="Reports",
         severity="Success",
         actor=actor.display_name,
-        actor_role="LGU Staff" if actor.role == AccountRole.STAFF else "Admin",
+        actor_role=lgu_role_label(actor),
         action=f"Report {payload.status}",
         target=report.enterprise,
         summary=f"{actor.display_name} marked {report.code} from {report.enterprise} as {payload.status}.",
@@ -178,6 +226,8 @@ async def update_intake_report_status(
             "enterpriseId": report.enterpriseId,
             "period": report.period,
             "remarks": payload.remarks,
+            "reviewedByAccountId": actor.id,
+            "reviewedAt": report.reviewedBy.at.isoformat() if report.reviewedBy else None,
         },
     )
     return report
@@ -202,7 +252,7 @@ async def generate_final_report(
     db: Annotated[AsyncSession, Depends(get_db)],
 ) -> FinalReportSummary:
     try:
-        final_report = await create_final_report(db, payload)
+        final_report = await create_final_report(db, payload, actor)
     except InvalidReportWorkflowError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     if final_report is None:
@@ -218,7 +268,7 @@ async def generate_final_report(
         group="Reports",
         severity="Success",
         actor=actor.display_name,
-        actor_role="LGU Staff" if actor.role == AccountRole.STAFF else "Admin",
+        actor_role=lgu_role_label(actor),
         action="Generate Final Report",
         target=final_report.id,
         summary=(
@@ -236,6 +286,31 @@ async def generate_final_report(
             "enterpriseTotal": final_report.enterpriseTotal,
         },
     )
+    # Each report consolidated now gets its own entry, so a report's trail runs from submission
+    # through acceptance to consolidation under its own ID.
+    added_ids = set(payload.reportIds)
+    for source in final_report.sources:
+        if source.id not in added_ids:
+            continue
+        await record_operational_log(
+            db,
+            group="Reports",
+            severity="Success",
+            actor=actor.display_name,
+            actor_role=lgu_role_label(actor),
+            action="Report Consolidated",
+            target=source.enterprise,
+            summary=(
+                f"{actor.display_name} consolidated {source.code} from {source.enterprise} into "
+                f"{final_report.id}."
+            ),
+            source_id=source.id,
+            metadata={
+                "period": final_report.period,
+                "finalReportId": final_report.id,
+                "consolidatedByAccountId": actor.id,
+            },
+        )
     return final_report
 
 

@@ -1,7 +1,7 @@
 import { formatMediumDate, formatShortDate } from "@/features/reports/model/reportStatuses";
 import type { FinalReport, SystemLog } from "@/shared/types";
 import type { ReportMonthEntry } from "./enterpriseReports";
-import { SUBMIT_LOG_ACTION } from "./enterpriseReports";
+import { DECLARATION_LOG_ACTION, SUBMIT_LOG_ACTION } from "./enterpriseReports";
 import { parseCalendarDate, parseTimestamp } from "./reportMonths";
 
 /** The colour of an event's timeline dot. */
@@ -43,6 +43,10 @@ function reviewEvent(log: SystemLog, at: Date): DatedEvent | null {
   if (log.action === "Report Consolidated") {
     return { ...base, title: "Added to city summary", detail: `${log.actor} marked it consolidated.` };
   }
+  if (log.action === DECLARATION_LOG_ACTION) {
+    const signedBy = typeof log.metadata?.signedBy === "string" && log.metadata.signedBy.trim() ? log.metadata.signedBy.trim() : "The submitter";
+    return { ...base, title: "Declaration signed", detail: `${signedBy} acknowledged the declaration of verification and signed electronically.` };
+  }
   if (log.action === "Report Pending Review") {
     return { ...base, title: "Waiting for review", detail: `${log.actor} moved it back to waiting for review.` };
   }
@@ -51,8 +55,8 @@ function reviewEvent(log: SystemLog, at: Date): DatedEvent | null {
 
 /**
  * The report log for one enterprise month, newest first. Every event comes from a record: the report's
- * own sent time, activity log entries for the report (submissions and staff review decisions), and the
- * city summaries that include it. A month without a report shows its due date instead.
+ * own sent time, activity log entries for the report (submissions, the signed declaration and staff
+ * review decisions), and the city summaries that include it. A month without a report shows its due date instead.
  */
 export function buildReportLog(entry: ReportMonthEntry, enterpriseName: string, logs: readonly SystemLog[], finalReports: readonly FinalReport[]): ReportLogEvent[] {
   const report = entry.report;

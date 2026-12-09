@@ -5,6 +5,7 @@ import {
   DEFAULT_REPORT_LEDGER_SORT,
   REPORT_LEDGER_FIRST_DIRECTION,
   REPORT_LEDGER_SORT_ACCESSORS,
+  ledgerConsolidator,
   ledgerReportId,
   ledgerSubmittedAt,
   ledgerSubmitter,
@@ -107,6 +108,28 @@ describe("Reports History column sorting", () => {
     expect(keys(sortRows(rows, REPORT_LEDGER_SORT_ACCESSORS, { key: "submitter", direction: "ascending" })).slice(0, 2)).toEqual(["history-august", "history-october"]);
     expect(keys(sortRows(rows, REPORT_LEDGER_SORT_ACCESSORS, { key: "submitter", direction: "descending" })).slice(0, 2)).toEqual(["history-october", "history-august"]);
     expect(nextSort(DEFAULT_REPORT_LEDGER_SORT, "submitter", REPORT_LEDGER_FIRST_DIRECTION.submitter)).toEqual({ key: "submitter", direction: "ascending" });
+  });
+
+  it("names the LGU account that consolidated a report, says Not recorded when TANAW kept none, and sorts by it", () => {
+    const august = ledger.find((item) => item.key === "history-august")!;
+    const october = ledger.find((item) => item.key === "history-october")!;
+    const consolidated = (item: ReportLedgerRow, name: string, at = "2026-09-12T07:40:00Z"): ReportLedgerRow => ({
+      ...item,
+      statusLabel: "Consolidated",
+      report: { ...item.report, consolidatedBy: { name, role: "LGU Staff", at } },
+    });
+    expect(ledgerConsolidator(consolidated(august, " Maria Santos "))).toEqual({ kind: "recorded", name: "Maria Santos", role: "LGU Staff", at: "2026-09-12T07:40:00Z" });
+    expect(ledgerConsolidator(consolidated(august, "Maria Santos", "not a time"))).toMatchObject({ kind: "recorded", at: null });
+    // Consolidated before TANAW kept who did it: nobody is made up.
+    expect(ledgerConsolidator(august)).toEqual({ kind: "not-recorded" });
+    // Not consolidated yet, or a month not sent: a dash, even if a stray name came along.
+    expect(ledgerConsolidator({ ...october, report: { ...october.report, consolidatedBy: { name: "Maria Santos", role: "LGU Staff", at: "2026-11-04T00:00:00Z" } } })).toEqual({ kind: "none" });
+    expect(ledgerConsolidator(ledger[0])).toEqual({ kind: "none" });
+
+    const rows = ledger.map((item) => (item.key === "history-august" ? consolidated(item, "Maria Santos") : item.key === "history-june" ? consolidated(item, "ben Cruz") : item));
+    expect(keys(sortRows(rows, REPORT_LEDGER_SORT_ACCESSORS, { key: "consolidator", direction: "ascending" })).slice(0, 2)).toEqual(["history-june", "history-august"]);
+    expect(keys(sortRows(rows, REPORT_LEDGER_SORT_ACCESSORS, { key: "consolidator", direction: "descending" })).slice(0, 2)).toEqual(["history-august", "history-june"]);
+    expect(REPORT_LEDGER_FIRST_DIRECTION.consolidator).toBe("ascending");
   });
 
   it("starts dates newest first and the other columns ascending", () => {

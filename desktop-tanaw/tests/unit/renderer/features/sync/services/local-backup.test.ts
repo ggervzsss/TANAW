@@ -72,7 +72,10 @@ function localBackup(overrides: Partial<LocalBackup> = {}): LocalBackup {
         unique_count: 90,
         notes: null,
         submitted_by_name: "Ana Reyes",
+        submitted_by_first_name: "Ana",
+        submitted_by_last_name: "Reyes",
         submitted_by_position: "Front desk officer",
+        verification: { declaration_version: "2026-12", declaration_accepted: true, signature: { kind: "drawn", width: 600, height: 180, strokes: [[[40, 120], [160, 60], [260, 130]]] } },
         payload: { status: "Submitted" },
         camera_breakdown: [{ camera_id: 1, camera_name: "Main entrance", entries: 120, exits: 108, peak_occupancy: 30, unique_count: 90 }],
       },
@@ -154,7 +157,18 @@ describe("desktop local backup", () => {
       baseRevision: 3,
       days: [{ businessDate: "2026-11-16", finalized: false, metrics: { entries: 12, unique_count: 9 } }],
       drafts: [{ draftKey: "period:November 2026", period: "November 2026", reportId: null }],
-      submissions: [{ reportId: "REP-OCT", submissionId: "SUB-OCT", submittedByName: "Ana Reyes", submittedByPosition: "Front desk officer", cameraBreakdown: [{ cameraId: 1, peakOccupancy: 30 }] }],
+      submissions: [
+        {
+          reportId: "REP-OCT",
+          submissionId: "SUB-OCT",
+          submittedByName: "Ana Reyes",
+          submittedByFirstName: "Ana",
+          submittedByLastName: "Reyes",
+          submittedByPosition: "Front desk officer",
+          verification: { declarationVersion: "2026-12", declarationAccepted: true, signature: { kind: "drawn", width: 600, height: 180, strokes: [[[40, 120], [160, 60], [260, 130]]] } },
+          cameraBreakdown: [{ cameraId: 1, peakOccupancy: 30 }],
+        },
+      ],
     });
     expect(toRestoreRequest(serverBackup(), ENTERPRISE_ID, LEDGER_ID, 3)).toEqual({
       enterprise_id: ENTERPRISE_ID,

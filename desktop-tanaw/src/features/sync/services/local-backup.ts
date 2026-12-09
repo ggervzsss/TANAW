@@ -107,7 +107,16 @@ export function toBackupUpload(local: LocalBackup, deviceId: string, capturedAt:
       uniqueCount: submission.unique_count,
       notes: submission.notes,
       submittedByName: submission.submitted_by_name ?? null,
+      submittedByFirstName: submission.submitted_by_first_name ?? null,
+      submittedByLastName: submission.submitted_by_last_name ?? null,
       submittedByPosition: submission.submitted_by_position ?? null,
+      verification: submission.verification
+        ? {
+            declarationVersion: submission.verification.declaration_version,
+            declarationAccepted: submission.verification.declaration_accepted,
+            signature: submission.verification.signature,
+          }
+        : null,
       payload: submission.payload,
       cameraBreakdown: submission.camera_breakdown.map((total) => ({
         cameraId: total.camera_id,
@@ -155,7 +164,16 @@ export function toRestoreRequest(backup: ApiDesktopBackup, enterpriseId: string,
       unique_count: submission.uniqueCount ?? 0,
       notes: submission.notes ?? null,
       submitted_by_name: submission.submittedByName ?? null,
+      submitted_by_first_name: submission.submittedByFirstName ?? null,
+      submitted_by_last_name: submission.submittedByLastName ?? null,
       submitted_by_position: submission.submittedByPosition ?? null,
+      verification: submission.verification
+        ? {
+            declaration_version: submission.verification.declarationVersion,
+            declaration_accepted: submission.verification.declarationAccepted,
+            signature: submission.verification.signature,
+          }
+        : null,
       payload: submission.payload,
       camera_breakdown: (submission.cameraBreakdown ?? []).map((total) => ({
         camera_id: total.cameraId ?? null,

@@ -1,14 +1,38 @@
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    Discriminator,
+    Field,
+    Tag,
+    TypeAdapter,
+    field_validator,
+    model_validator,
+)
 
 from app.features.accounts.attractions import AttractionClassification
 from app.features.reporting.counting import counting_metrics
+from app.features.reporting.declaration import (
+    SIGNATURE_IMAGE_MAX_BASE64,
+    SIGNATURE_IMAGE_MAX_HEIGHT,
+    SIGNATURE_IMAGE_MAX_WIDTH,
+    SIGNATURE_IMAGE_MIN_HEIGHT,
+    SIGNATURE_IMAGE_MIN_WIDTH,
+    SIGNATURE_MAX_HEIGHT,
+    SIGNATURE_MAX_STROKES,
+    SIGNATURE_MAX_WIDTH,
+    SIGNATURE_MIN_HEIGHT,
+    SIGNATURE_MIN_WIDTH,
+    signature_image_problem,
+    signature_problem,
+)
 from app.features.reporting.periods import reporting_period_submission_error
 
 REPORT_SUBMITTER_NAME_MAX_LENGTH = 120
+# Each part of the name: the two with a space between them fit the 120-character full name.
+REPORT_SUBMITTER_NAME_PART_MAX_LENGTH = 59
 REPORT_SUBMITTER_POSITION_MAX_LENGTH = 80
 
 
@@ -18,13 +42,47 @@ def _collapse_spaces(value: object) -> object:
 
 
 class ReportSubmitterIngest(BaseModel):
-    """The person the establishment names as responsible for the report."""
+    """The person the establishment names as responsible for the report.
 
+    The desktop sends the first and last name separately, and TANAW writes the full name from
+    them, first name first, so what Staff read is exactly what was typed. An upload from a
+    desktop that still sends one full name is accepted as it is.
+    """
+
+    firstName: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=REPORT_SUBMITTER_NAME_PART_MAX_LENGTH,
+        description="First name (given name) of the person responsible for the report.",
+    )
+    lastName: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=REPORT_SUBMITTER_NAME_PART_MAX_LENGTH,
+        description="Last name (surname) of the person responsible for the report.",
+    )
     name: str = Field(
         min_length=2,
         max_length=REPORT_SUBMITTER_NAME_MAX_LENGTH,
-        description="Full name of the person responsible for the report; trimmed, not blank.",
+        description=(
+            "Full name of the person responsible for the report; trimmed, not blank. Written by "
+            "TANAW from firstName and lastName when they are sent."
+        ),
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def compose_name(cls, data: object) -> object:
+        if not isinstance(data, dict):
+            return data
+        first = _collapse_spaces(data.get("firstName"))
+        last = _collapse_spaces(data.get("lastName"))
+        if not first and not last:
+            return {**data, "firstName": None, "lastName": None}
+        if not first or not last:
+            raise ValueError("Give both the first name and the last name.")
+        return {**data, "firstName": first, "lastName": last, "name": f"{first} {last}"}
+
     position: str | None = Field(
         default=None,
         max_length=REPORT_SUBMITTER_POSITION_MAX_LENGTH,
@@ -43,6 +101,89 @@ class ReportSubmitterIngest(BaseModel):
         return value or None
 
 
+class ReportDeclarationIngest(BaseModel):
+    """The declaration of verification the person sending the report acknowledged. TANAW stores
+    its own wording of the version; the upload carries only the version and the acknowledgment."""
+
+    version: Literal["2026-12"] = Field(
+        description="The declaration version shown when the report was sent."
+    )
+    accepted: Literal[True] = Field(
+        description="The person ticked the declaration. A report is refused without it."
+    )
+
+
+class ReportDrawnSignatureRecord(BaseModel):
+    """A signature drawn in TANAW, as the strokes in a box of width x height units. It
+    acknowledges the declaration; it is not a cryptographic digital signature."""
+
+    kind: Literal["drawn"] = Field(default="drawn", description="Drawn in the send dialog.")
+    width: int = Field(description="Width of the signature box, in the strokes' units.")
+    height: int = Field(description="Height of the signature box, in the strokes' units.")
+    strokes: list[list[tuple[int, int]]] = Field(
+        description="Each stroke is the pen's path from touch to lift, as [x, y] points."
+    )
+
+
+class ReportImageSignatureRecord(BaseModel):
+    """A signature the person uploaded as an image. The desktop app keeps only its ink, as a
+    transparent PNG. Like a drawn one, it acknowledges the declaration; it is not a
+    cryptographic digital signature."""
+
+    kind: Literal["image"] = Field(description="Uploaded as an image of the signature.")
+    width: int = Field(description="The image's width in pixels.")
+    height: int = Field(description="The image's height in pixels.")
+    mediaType: Literal["image/png"] = Field(description="Always a PNG of the ink alone.")
+    data: str = Field(description="The PNG, base64 encoded.")
+
+
+class ReportDrawnSignatureIngest(ReportDrawnSignatureRecord):
+    width: int = Field(ge=SIGNATURE_MIN_WIDTH, le=SIGNATURE_MAX_WIDTH)
+    height: int = Field(ge=SIGNATURE_MIN_HEIGHT, le=SIGNATURE_MAX_HEIGHT)
+    strokes: list[list[tuple[int, int]]] = Field(min_length=1, max_length=SIGNATURE_MAX_STROKES)
+
+    @model_validator(mode="after")
+    def validate_signature(self) -> ReportDrawnSignatureIngest:
+        problem = signature_problem(self.width, self.height, self.strokes)
+        if problem:
+            raise ValueError(problem)
+        return self
+
+
+class ReportImageSignatureIngest(ReportImageSignatureRecord):
+    width: int = Field(ge=SIGNATURE_IMAGE_MIN_WIDTH, le=SIGNATURE_IMAGE_MAX_WIDTH)
+    height: int = Field(ge=SIGNATURE_IMAGE_MIN_HEIGHT, le=SIGNATURE_IMAGE_MAX_HEIGHT)
+    data: str = Field(min_length=8, max_length=SIGNATURE_IMAGE_MAX_BASE64)
+
+    @model_validator(mode="after")
+    def validate_image(self) -> ReportImageSignatureIngest:
+        problem = signature_image_problem(self.data, self.width, self.height)
+        if problem:
+            raise ValueError(problem)
+        return self
+
+
+def _signature_kind(value: object) -> str:
+    """Which kind of signature a value is; signatures stored before uploads existed were drawn."""
+    kind = value.get("kind") if isinstance(value, dict) else getattr(value, "kind", None)
+    return kind if kind in ("drawn", "image") else "drawn"
+
+
+ReportSignatureRecord = Annotated[
+    Annotated[ReportDrawnSignatureRecord, Tag("drawn")]
+    | Annotated[ReportImageSignatureRecord, Tag("image")],
+    Discriminator(_signature_kind),
+]
+ReportSignatureIngest = Annotated[
+    Annotated[ReportDrawnSignatureIngest, Tag("drawn")]
+    | Annotated[ReportImageSignatureIngest, Tag("image")],
+    Discriminator(_signature_kind),
+]
+report_signature_record = TypeAdapter[ReportDrawnSignatureRecord | ReportImageSignatureRecord](
+    ReportSignatureRecord
+)
+
+
 class DesktopReportSubmissionIngest(BaseModel):
     submissionId: UUID
     reportId: str = Field(min_length=3, max_length=80)
@@ -57,6 +198,13 @@ class DesktopReportSubmissionIngest(BaseModel):
     submittedBy: ReportSubmitterIngest = Field(
         description="The person responsible for the report. The sending account is taken from "
         "the session, not from this field."
+    )
+    declaration: ReportDeclarationIngest = Field(
+        description="The declaration of verification the submitter acknowledged."
+    )
+    signature: ReportSignatureIngest = Field(
+        description="The submitter's signature acknowledging the declaration: drawn in the "
+        "send dialog, or an uploaded image of it."
     )
     payload: dict = Field(
         description="Frozen establishment counting snapshot, matching metrics, and demographic allocation."
@@ -143,7 +291,13 @@ class ReportDemographicsSummary(BaseModel):
 class ReportSubmitter(BaseModel):
     """The person a report names as responsible for it."""
 
-    name: str
+    name: str = Field(description="The full name as the report gives it, first name first.")
+    firstName: str | None = Field(
+        default=None, description="First name; null for a report sent with one full name."
+    )
+    lastName: str | None = Field(
+        default=None, description="Last name; null for a report sent with one full name."
+    )
     position: str | None = None
 
 
@@ -152,6 +306,27 @@ class ReportSubmitterAccount(BaseModel):
 
     accountId: str
     email: str
+
+
+class ReportDeclarationSummary(BaseModel):
+    """That the submitter acknowledged the declaration, and when TANAW recorded it."""
+
+    version: str
+    acknowledgedAt: datetime = Field(
+        description="When TANAW received the signed report: the server's clock, not the desktop's."
+    )
+
+
+class ReportDeclarationRecord(ReportDeclarationSummary):
+    text: str = Field(description="The declaration's wording, as TANAW asked for it.")
+
+
+class ReportStaffAction(BaseModel):
+    """An LGU decision on a report: who made it, from the signed-in account, and when."""
+
+    name: str = Field(description="The account's name when it acted.")
+    role: str = Field(description="LGU Staff or Admin.")
+    at: datetime
 
 
 class IntakeReportSummary(BaseModel):
@@ -181,6 +356,63 @@ class IntakeReportSummary(BaseModel):
         default=None,
         description="The account that sent the report; null when none was recorded.",
     )
+    receivedAt: datetime | None = Field(
+        default=None, description="When TANAW received the report, by the server's clock."
+    )
+    declaration: ReportDeclarationSummary | None = Field(
+        default=None,
+        description="The acknowledged declaration; null for reports sent before TANAW asked.",
+    )
+    hasSignature: bool = Field(
+        default=False, description="Whether the report carries the submitter's signature."
+    )
+    reviewedBy: ReportStaffAction | None = Field(
+        default=None, description="Who accepted the report and when; null until accepted."
+    )
+    consolidatedBy: ReportStaffAction | None = Field(
+        default=None,
+        description=(
+            "Who consolidated the report and when; null until consolidated, and for reports "
+            "consolidated before TANAW recorded it."
+        ),
+    )
+
+
+class ReportSubmissionVerification(BaseModel):
+    """Everything an establishment provided to vouch for a report, with the LGU's decisions on it.
+    Read only: nothing here can be changed once the report is sent."""
+
+    id: str
+    code: str
+    enterprise: str
+    period: str
+    status: ReportReviewStatus
+    submittedAt: datetime = Field(description="When the desktop app recorded the report.")
+    receivedAt: datetime = Field(description="When TANAW received it, by the server's clock.")
+    submittedBy: ReportSubmitter | None = None
+    submittedByAccount: ReportSubmitterAccount | None = None
+    notes: str | None = None
+    declaration: ReportDeclarationRecord | None = None
+    signature: ReportSignatureRecord | None = None
+    signatureSha256: str | None = Field(
+        default=None, description="SHA-256 of the stored signature, to detect later changes."
+    )
+    submissionSha256: str | None = Field(
+        default=None,
+        description=(
+            "SHA-256 tying the declaration and signature to this exact report. An integrity "
+            "fingerprint, not a digital signature."
+        ),
+    )
+    recordIntact: bool | None = Field(
+        default=None,
+        description=(
+            "Whether the report, declaration and signature still match submissionSha256; null "
+            "for reports sent before TANAW recorded one."
+        ),
+    )
+    reviewedBy: ReportStaffAction | None = None
+    consolidatedBy: ReportStaffAction | None = None
 
 
 class IntakeReportMonth(BaseModel):

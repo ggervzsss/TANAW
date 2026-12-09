@@ -98,6 +98,22 @@ test("an ML-service report syncs from the desktop app and Staff consolidate it i
     period: env.TANAW_STACK_PERIOD,
     notes: "SYNTHETIC DISPOSABLE-STACK SCENARIO. Test counts, not tourism measurements.",
     payload: { status: "Submitted", demo: demographics },
+    // The declaration of verification ticked and the signature drawn in the send dialog.
+    verification: {
+      declaration_version: "2026-12",
+      declaration_accepted: true,
+      signature: {
+        width: 600,
+        height: 180,
+        strokes: [
+          [
+            [60, 120],
+            [160, 50],
+            [260, 125],
+          ],
+        ],
+      },
+    },
   });
   expect(saved.sync_status).toBe("pending_cloud_sync");
   expect(saved.payload.counting?.snapshot_version).toMatch(/^[a-f0-9]{64}$/);

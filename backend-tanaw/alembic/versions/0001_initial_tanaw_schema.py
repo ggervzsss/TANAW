@@ -826,9 +826,25 @@ def upgrade() -> None:
         sa.Column("payload_json", sa.Text(), nullable=True),
         sa.Column("payload_summary_json", sa.Text(), nullable=True),
         sa.Column("submitted_by_name", sa.String(length=120), nullable=True),
+        sa.Column("submitted_by_first_name", sa.String(length=59), nullable=True),
+        sa.Column("submitted_by_last_name", sa.String(length=59), nullable=True),
         sa.Column("submitted_by_position", sa.String(length=80), nullable=True),
         sa.Column("submitted_by_account_id", sa.String(length=36), nullable=True),
         sa.Column("submitted_by_account_email", sa.String(length=255), nullable=True),
+        sa.Column("declaration_version", sa.String(length=20), nullable=True),
+        sa.Column("declaration_text", sa.Text(), nullable=True),
+        sa.Column("declaration_acknowledged_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("signature_json", postgresql.JSONB(astext_type=sa.Text()), nullable=True),
+        sa.Column("signature_sha256", sa.String(length=64), nullable=True),
+        sa.Column("submission_sha256", sa.String(length=64), nullable=True),
+        sa.Column("reviewed_by_account_id", sa.String(length=36), nullable=True),
+        sa.Column("reviewed_by_name", sa.String(length=120), nullable=True),
+        sa.Column("reviewed_by_role", sa.String(length=40), nullable=True),
+        sa.Column("reviewed_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("consolidated_by_account_id", sa.String(length=36), nullable=True),
+        sa.Column("consolidated_by_name", sa.String(length=120), nullable=True),
+        sa.Column("consolidated_by_role", sa.String(length=40), nullable=True),
+        sa.Column("consolidated_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column(
             "updated_at",
             sa.DateTime(timezone=True),
@@ -845,6 +861,18 @@ def upgrade() -> None:
             ["submitted_by_account_id"],
             ["accounts.id"],
             name="fk_enterprise_report_submissions_submitted_by_account_id",
+            ondelete="RESTRICT",
+        ),
+        sa.ForeignKeyConstraint(
+            ["reviewed_by_account_id"],
+            ["accounts.id"],
+            name="fk_enterprise_report_submissions_reviewed_by_account_id",
+            ondelete="RESTRICT",
+        ),
+        sa.ForeignKeyConstraint(
+            ["consolidated_by_account_id"],
+            ["accounts.id"],
+            name="fk_enterprise_report_submissions_consolidated_by_account_id",
             ondelete="RESTRICT",
         ),
         sa.PrimaryKeyConstraint("id"),
@@ -893,6 +921,18 @@ def upgrade() -> None:
         op.f("ix_enterprise_report_submissions_submitted_by_account_id"),
         "enterprise_report_submissions",
         ["submitted_by_account_id"],
+        unique=False,
+    )
+    op.create_index(
+        op.f("ix_enterprise_report_submissions_reviewed_by_account_id"),
+        "enterprise_report_submissions",
+        ["reviewed_by_account_id"],
+        unique=False,
+    )
+    op.create_index(
+        op.f("ix_enterprise_report_submissions_consolidated_by_account_id"),
+        "enterprise_report_submissions",
+        ["consolidated_by_account_id"],
         unique=False,
     )
     op.create_table(
@@ -1125,6 +1165,8 @@ def upgrade() -> None:
         sa.Column("foreign_male", sa.Integer(), nullable=True),
         sa.Column("foreign_female", sa.Integer(), nullable=True),
         sa.Column("submitted_by_name", sa.String(length=120), nullable=True),
+        sa.Column("submitted_by_first_name", sa.String(length=59), nullable=True),
+        sa.Column("submitted_by_last_name", sa.String(length=59), nullable=True),
         sa.Column("submitted_by_position", sa.String(length=80), nullable=True),
         sa.Column("submitted_by_account_id", sa.String(length=36), nullable=True),
         sa.Column("submitted_by_account_email", sa.String(length=255), nullable=True),
@@ -1606,11 +1648,91 @@ def upgrade() -> None:
             FOR EACH ROW EXECUTE FUNCTION tanaw_capture_realtime_event();
             """
         )
+
+    # A sent report's submitter, declaration, signature and receipt time never change, and the
+    # LGU's acceptance and consolidation are recorded once. The database refuses any other update,
+    # whatever the application does.
+    op.execute(
+        """
+        CREATE OR REPLACE FUNCTION tanaw_guard_report_verification()
+        RETURNS trigger
+        LANGUAGE plpgsql
+        AS $$
+        BEGIN
+            IF ROW(
+                NEW.received_at,
+                NEW.submitted_by_name,
+                NEW.submitted_by_first_name,
+                NEW.submitted_by_last_name,
+                NEW.submitted_by_position,
+                NEW.submitted_by_account_id,
+                NEW.submitted_by_account_email,
+                NEW.declaration_version,
+                NEW.declaration_text,
+                NEW.declaration_acknowledged_at,
+                NEW.signature_json,
+                NEW.signature_sha256,
+                NEW.submission_sha256
+            ) IS DISTINCT FROM ROW(
+                OLD.received_at,
+                OLD.submitted_by_name,
+                OLD.submitted_by_first_name,
+                OLD.submitted_by_last_name,
+                OLD.submitted_by_position,
+                OLD.submitted_by_account_id,
+                OLD.submitted_by_account_email,
+                OLD.declaration_version,
+                OLD.declaration_text,
+                OLD.declaration_acknowledged_at,
+                OLD.signature_json,
+                OLD.signature_sha256,
+                OLD.submission_sha256
+            ) THEN
+                RAISE EXCEPTION 'A sent report''s submitter, declaration and signature cannot be changed.'
+                    USING ERRCODE = 'integrity_constraint_violation';
+            END IF;
+            IF OLD.reviewed_at IS NOT NULL AND ROW(
+                NEW.reviewed_by_account_id, NEW.reviewed_by_name, NEW.reviewed_by_role,
+                NEW.reviewed_at
+            ) IS DISTINCT FROM ROW(
+                OLD.reviewed_by_account_id, OLD.reviewed_by_name, OLD.reviewed_by_role,
+                OLD.reviewed_at
+            ) THEN
+                RAISE EXCEPTION 'Who accepted a report, and when, cannot be changed.'
+                    USING ERRCODE = 'integrity_constraint_violation';
+            END IF;
+            IF OLD.consolidated_at IS NOT NULL AND ROW(
+                NEW.consolidated_by_account_id, NEW.consolidated_by_name,
+                NEW.consolidated_by_role, NEW.consolidated_at
+            ) IS DISTINCT FROM ROW(
+                OLD.consolidated_by_account_id, OLD.consolidated_by_name,
+                OLD.consolidated_by_role, OLD.consolidated_at
+            ) THEN
+                RAISE EXCEPTION 'Who consolidated a report, and when, cannot be changed.'
+                    USING ERRCODE = 'integrity_constraint_violation';
+            END IF;
+            RETURN NEW;
+        END;
+        $$;
+        """
+    )
+    op.execute(
+        """
+        CREATE TRIGGER trg_enterprise_report_submissions_verification_guard
+        BEFORE UPDATE ON enterprise_report_submissions
+        FOR EACH ROW EXECUTE FUNCTION tanaw_guard_report_verification();
+        """
+    )
     # ### end Alembic commands ###
 
 
 def downgrade() -> None:
     # ### commands auto generated by Alembic - please adjust! ###
+    op.execute(
+        "DROP TRIGGER IF EXISTS trg_enterprise_report_submissions_verification_guard "
+        "ON enterprise_report_submissions;"
+    )
+    op.execute("DROP FUNCTION IF EXISTS tanaw_guard_report_verification();")
     for table_name in reversed(TRIGGER_TABLES):
         op.execute(f"DROP TRIGGER IF EXISTS trg_{table_name}_realtime ON {table_name};")
     op.execute("DROP FUNCTION IF EXISTS tanaw_capture_realtime_event();")

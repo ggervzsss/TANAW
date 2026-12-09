@@ -1051,3 +1051,330 @@ html.dark .tanaw-var-sheet {
     animation: none;
   }
 }
+
+/*
+ * The enterprise report review: the official sheet, unchanged and at the dialog's full width, on
+ * the inset surface; under it, the submission verification as a wide, flat band. The dialog body
+ * is the one scroll area, and the footer with Accept report stays in view.
+ */
+.tanaw-report-review-body {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--tanaw-accent-ink) 30%, transparent) transparent;
+}
+.tanaw-report-review-body::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+.tanaw-report-review-body::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tanaw-accent-ink) 30%, transparent) padding-box;
+}
+.tanaw-report-review-body::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--tanaw-accent-ink) 48%, transparent);
+}
+.tanaw-report-review-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.tanaw-report-review-sheet {
+  min-width: 0;
+  padding: 1.5rem 1.75rem 1.75rem;
+  background: var(--tanaw-surface-inset);
+}
+.tanaw-report-review-rail {
+  container: review-rail / inline-size;
+  min-width: 0;
+  padding: 1.5rem 1.75rem 1.75rem;
+  border-top: 1px solid var(--tanaw-border-soft);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--tanaw-selected-bg) 60%, transparent), transparent 12rem),
+    var(--tanaw-surface-raised);
+}
+@media (width < 40rem) {
+  .tanaw-report-review-sheet,
+  .tanaw-report-review-rail {
+    padding: 1rem 1rem 1.5rem;
+  }
+}
+/* What accepting does, at the start of the footer; above the buttons on a phone. */
+.tanaw-report-footnote {
+  max-width: 72ch;
+  margin: 0 auto 0 0;
+  font-size: var(--tanaw-fs-meta, 0.875rem);
+  line-height: 1.35rem;
+  color: var(--tanaw-text-muted);
+}
+@media (width < 40rem) {
+  .tanaw-report-preview > footer > .tanaw-report-footnote {
+    grid-column: 1 / -1;
+    order: -2;
+    max-width: none;
+    margin: 0 0 0.25rem;
+  }
+}
+
+.tanaw-verification-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: var(--tanaw-fs-lead, 1.0625rem);
+  line-height: 1.5rem;
+  font-weight: 650;
+  color: var(--tanaw-text);
+}
+.tanaw-verification-title > svg {
+  flex: none;
+  color: var(--tanaw-accent-ink);
+}
+.tanaw-verification-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 1.25rem;
+  margin: 1.125rem 0 0;
+}
+.tanaw-verification-item {
+  min-width: 0;
+  animation: tanaw-verification-in 260ms var(--ease-tanaw-out) backwards;
+}
+.tanaw-verification-item:nth-child(2),
+.tanaw-verification-item:nth-child(3) {
+  animation-delay: 40ms;
+}
+.tanaw-verification-item:nth-child(4) {
+  animation-delay: 80ms;
+}
+.tanaw-verification-item:nth-child(5) {
+  animation-delay: 120ms;
+}
+.tanaw-verification-item:nth-child(n + 6) {
+  animation-delay: 160ms;
+}
+@keyframes tanaw-verification-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.tanaw-verification-item[data-span="full"] {
+  grid-column: 1 / -1;
+}
+/* Each group after the first (the declaration and signature, the notes, the LGU's decisions)
+   starts under one hairline. */
+.tanaw-verification-item[data-group] {
+  padding-top: 1rem;
+  border-top: 1px solid var(--tanaw-border-soft);
+}
+.tanaw-verification-item > dt {
+  font-size: var(--tanaw-fs-caption, 0.8125rem);
+  line-height: 1.125rem;
+  font-weight: 600;
+  color: var(--tanaw-text-muted);
+}
+.tanaw-verification-item > dd {
+  margin: 0.3125rem 0 0;
+  min-width: 0;
+  font-size: var(--tanaw-fs-control, 0.9375rem);
+  line-height: 1.375rem;
+  font-weight: 550;
+  color: var(--tanaw-text);
+  overflow-wrap: anywhere;
+}
+.tanaw-verification-name {
+  display: block;
+  font-size: var(--tanaw-fs-body, 1rem);
+  font-weight: 650;
+}
+.tanaw-verification-meta {
+  display: block;
+  margin-top: 0.125rem;
+  font-size: var(--tanaw-fs-caption, 0.8125rem);
+  line-height: 1.125rem;
+  font-weight: 400;
+  color: var(--tanaw-text-muted);
+}
+.tanaw-verification-declaration {
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-tanaw-md);
+  background: color-mix(in srgb, var(--tanaw-selected-bg) 85%, transparent);
+}
+.tanaw-verification-declaration blockquote {
+  margin: 0;
+  font-size: var(--tanaw-fs-meta, 0.875rem);
+  line-height: 1.4rem;
+  font-weight: 400;
+  color: var(--tanaw-text-secondary);
+}
+.tanaw-verification-ack {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.625rem;
+  font-size: var(--tanaw-fs-caption, 0.8125rem);
+  line-height: 1.125rem;
+  font-weight: 600;
+  color: var(--tanaw-accent-ink);
+}
+.tanaw-verification-ack > svg {
+  flex: none;
+}
+.tanaw-verification-signature {
+  margin: 0;
+}
+/* Paper in either theme: ink of any colour, drawn or uploaded, reads as it was signed. */
+.tanaw-verification-paper {
+  position: relative;
+  aspect-ratio: 600 / 180;
+  overflow: hidden;
+  border: 1px solid var(--tanaw-border-soft);
+  border-radius: var(--radius-tanaw-md);
+  background: #fcfdfc;
+  color: #14213d;
+}
+.dark .tanaw-verification-paper {
+  border-color: transparent;
+  background: #e9efeb;
+}
+.tanaw-verification-paper-line,
+.tanaw-verification-ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.tanaw-verification-paper-line line {
+  stroke: #cbd5d1;
+  stroke-width: 1.5;
+}
+.tanaw-verification-image {
+  position: absolute;
+  top: 8%;
+  left: 5%;
+  width: 90%;
+  height: 68%;
+  object-fit: contain;
+  object-position: center bottom;
+}
+.tanaw-verification-signature figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.5rem;
+  margin-top: 0.5rem;
+}
+.tanaw-verification-signer {
+  font-size: var(--tanaw-fs-meta, 0.875rem);
+  font-weight: 650;
+  color: var(--tanaw-text);
+}
+.tanaw-verification-signed {
+  font-size: var(--tanaw-fs-caption, 0.8125rem);
+  font-weight: 400;
+  color: var(--tanaw-text-muted);
+}
+.tanaw-verification-notes {
+  margin: 0;
+  padding: 0.75rem 0.875rem;
+  border-radius: var(--radius-tanaw-md);
+  background: var(--tanaw-surface-inset);
+  font-size: var(--tanaw-fs-meta, 0.875rem);
+  line-height: 1.4rem;
+  font-weight: 400;
+  color: var(--tanaw-text-secondary);
+  white-space: pre-wrap;
+}
+.tanaw-verification-integrity {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 1.25rem 0 0;
+  font-size: var(--tanaw-fs-caption, 0.8125rem);
+  line-height: 1.25rem;
+  color: var(--tanaw-text-muted);
+}
+.tanaw-verification-integrity > svg {
+  flex: none;
+  margin-top: 0.125rem;
+  color: var(--tanaw-accent-ink);
+}
+.tanaw-verification-integrity[data-tone="danger"] {
+  font-weight: 600;
+  color: var(--tanaw-danger);
+}
+.tanaw-verification-integrity[data-tone="danger"] > svg {
+  color: inherit;
+}
+@media (width < 30rem) {
+  .tanaw-verification-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Under the sheet, the same record reads as a wide band: who and when on one line, then the
+   declaration beside the signature, then the notes. */
+@container review-rail (width >= 46rem) {
+  .tanaw-verification-list {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 2rem;
+  }
+  .tanaw-verification-item[data-span="full"] {
+    grid-column: auto;
+  }
+  .tanaw-verification-item[data-group="attest"] {
+    grid-column: 1;
+  }
+  .tanaw-verification-item[data-pair="attest"] {
+    grid-column: 2 / -1;
+    padding-top: 1rem;
+    border-top: 1px solid var(--tanaw-border-soft);
+  }
+  .tanaw-verification-item:is([data-group="notes"], [data-group="trail"]),
+  .tanaw-verification-item[data-group="trail"] ~ .tanaw-verification-item {
+    grid-column: 1 / -1;
+  }
+  .tanaw-verification-signature {
+    max-width: 26rem;
+  }
+}
+/* With the dialog's full width: who and when across the top; the declaration beside the signature;
+   the notes beside the LGU's decisions. Three rows, read left to right, top to bottom. */
+@container review-rail (width >= 60rem) {
+  .tanaw-verification-list {
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 2.5rem;
+  }
+  .tanaw-verification-item[data-area="submitter"] {
+    grid-column: 1 / span 5;
+  }
+  .tanaw-verification-item[data-area="position"] {
+    grid-column: span 3;
+  }
+  .tanaw-verification-item[data-area="date"] {
+    grid-column: span 4;
+  }
+  .tanaw-verification-item[data-area="declaration"],
+  .tanaw-verification-item[data-area="notes"] {
+    grid-column: 1 / span 7;
+  }
+  .tanaw-verification-item:is([data-area="signature"], [data-area="accepted"], [data-area="consolidated"]) {
+    grid-column: 8 / -1;
+  }
+  .tanaw-verification-list:has([data-area="accepted"]):has([data-area="consolidated"]) > [data-area="notes"] {
+    grid-row: span 2;
+  }
+  .tanaw-verification-list:not(:has([data-area="accepted"], [data-area="consolidated"])) > [data-area="notes"] {
+    grid-column: 1 / -1;
+  }
+  .tanaw-verification-declaration blockquote {
+    max-width: 80ch;
+  }
+  .tanaw-verification-signature {
+    max-width: 30rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tanaw-verification-item {
+    animation: none;
+  }
+}
+

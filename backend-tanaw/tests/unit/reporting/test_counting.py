@@ -10,6 +10,7 @@ from app.features.reporting.final_reports import final_report_source_snapshot
 from app.features.reporting.models import EnterpriseReportSubmission
 from app.features.reporting.schemas import DesktopReportSubmissionIngest
 from tests.support.counting import REPORT_FIXTURES
+from tests.support.declaration import DECLARATION, SIGNATURE
 
 FIXTURE = REPORT_FIXTURES / "entrance-exit-establishment-report.json"
 
@@ -26,6 +27,8 @@ def submission():
         peakOccupancy=saved["peak_occupancy"],
         uniqueCount=saved["unique_count"],
         submittedBy={"name": "Ana Reyes", "position": None},
+        declaration=DECLARATION,
+        signature=SIGNATURE,
         payload=saved["payload"],
     )
 
@@ -115,6 +118,8 @@ def test_actual_doorway_snapshot_keeps_one_baseline_and_more_departures():
             peakOccupancy=saved["peak_occupancy"],
             uniqueCount=saved["unique_count"],
             submittedBy={"name": "Ana Reyes", "position": None},
+            declaration=DECLARATION,
+            signature=SIGNATURE,
             payload=saved["payload"],
         )
     )
