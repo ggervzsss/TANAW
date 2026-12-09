@@ -6,28 +6,44 @@ import "../reports.css";
 type ReportPreviewDialogProps = {
   title: string;
   size?: "md" | "full";
+  /** A short line above the title, such as where the report stands. */
+  eyebrow?: ReactNode;
   description?: ReactNode;
+  /** The green, gold and green thread along the top that TANAW's own dialogs carry. */
+  accent?: "none" | "thread";
   onClose: () => void;
   onDownload?: () => void;
   /** Prints the official sheet at once. */
   onPrint?: () => void;
   actions?: ReactNode;
+  /** What the actions will do, set at the start of the footer. */
+  footerNote?: ReactNode;
+  /**
+   * Read beside the sheet on a wide screen, in its own scrolling rail, and under it on a narrow
+   * one: the review workspace for one report. The sheet itself is never changed.
+   */
+  aside?: ReactNode;
   children: ReactNode;
 };
 
-export function ReportPreviewDialog({ title, size = "full", description, onClose, onDownload, onPrint, actions, children }: ReportPreviewDialogProps) {
+export function ReportPreviewDialog({ title, size = "full", eyebrow, description, accent = "none", onClose, onDownload, onPrint, actions, footerNote, aside, children }: ReportPreviewDialogProps) {
   return (
     <Dialog
       title={title}
+      eyebrow={eyebrow}
       description={description}
       size={size}
+      accent={accent}
       onClose={onClose}
       closeLabel="Close report"
-      className="tanaw-report-preview"
-      bodyClassName="space-y-5 bg-(--tanaw-surface-inset) pt-5! max-sm:space-y-4 max-sm:px-4! max-sm:pt-4! max-sm:pb-6!"
+      className={aside ? "tanaw-report-preview tanaw-report-review" : "tanaw-report-preview"}
+      bodyClassName={
+        aside ? "tanaw-report-review-body p-0!" : "space-y-5 bg-(--tanaw-surface-inset) pt-5! max-sm:space-y-4 max-sm:px-4! max-sm:pt-4! max-sm:pb-6!"
+      }
       footer={
-        (onDownload || onPrint || actions) && (
+        (onDownload || onPrint || actions || footerNote) && (
           <>
+            {footerNote && <p className="tanaw-report-footnote">{footerNote}</p>}
             {onDownload && (
               <Button variant="secondary" leadingIcon={<Download size={16} aria-hidden="true" />} onClick={onDownload}>
                 Download PDF
@@ -43,7 +59,16 @@ export function ReportPreviewDialog({ title, size = "full", description, onClose
         )
       }
     >
-      {children}
+      {aside ? (
+        <div className="tanaw-report-review-layout">
+          <div className="tanaw-report-review-sheet">{children}</div>
+          <aside className="tanaw-report-review-rail" aria-label="Report verification">
+            {aside}
+          </aside>
+        </div>
+      ) : (
+        children
+      )}
     </Dialog>
   );
 }

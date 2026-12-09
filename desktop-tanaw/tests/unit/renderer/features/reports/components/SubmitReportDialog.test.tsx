@@ -69,24 +69,88 @@ describe("SubmitReportDialog", () => {
     expect(render({ issue: { message: "Report not sent. The figures changed.", canRetry: false } })).toContain("Send report");
   });
 
-  it("asks who is responsible for the report and cannot send until a name is typed", () => {
+  it("asks for the last and first name of who is responsible, and cannot send until both are typed", () => {
     const markup = render({ suggestedSubmitter: null });
     expect(markup).toContain("Submitted by");
-    expect(markup).toMatch(/<label[^>]*>Full name/);
-    expect(markup).toContain("Position (optional)");
+    expect(markup).not.toContain("Full name");
+    expect(markup).toMatch(/<label[^>]*>Last name <span aria-hidden="true">\*<\/span>/);
+    expect(markup).toMatch(/<label[^>]*>First name <span aria-hidden="true">\*<\/span>/);
+    // Last name first, then first name, then the optional position and TANAW's date.
+    expect(markup.indexOf("Last name")).toBeLessThan(markup.indexOf("First name"));
+    expect(markup.indexOf("First name")).toBeLessThan(markup.indexOf("Position (optional)"));
+    expect(markup.indexOf("Position (optional)")).toBeLessThan(markup.indexOf("Date of submission"));
     expect(markup).toContain('placeholder="e.g. Front desk officer"');
-    // The name starts empty: nobody is filled in on the person's behalf.
-    expect(markup).toMatch(/<input[^>]*name="submitted-by-name"[^>]*value=""/);
-    expect(markup).toMatch(/<input[^>]*name="submitted-by-name"[^>]*required=""/);
-    expect(markup).toContain("Enter the full name of the person responsible for this report.");
+    // Both start empty and are required: nobody is filled in on the person's behalf.
+    for (const field of ["submitted-by-last-name", "submitted-by-first-name"]) {
+      const input = markup.match(new RegExp(`<input[^>]*name="${field}"[^>]*>`))?.[0] ?? "";
+      expect(input).toContain('value=""');
+      expect(input).toContain('required=""');
+      expect(input).toContain('aria-required="true"');
+    }
+    expect(markup).toMatch(/<input[^>]*name="submitted-by-last-name"[^>]*autocomplete="family-name"/i);
+    expect(markup).toMatch(/<input[^>]*name="submitted-by-first-name"[^>]*autocomplete="given-name"/i);
+    expect(markup).toContain("Enter the last name and first name of the person responsible for this report.");
     const send = markup.match(/<button[^>]*report-submit-send[^>]*>/)?.[0] ?? "";
     expect(send).toContain('disabled=""');
   });
 
-  it("offers the name sent last time on this computer only as a suggestion", () => {
-    const markup = render({ suggestedSubmitter: { name: "Ana Reyes", position: "Front desk officer" } });
-    expect(markup).toContain("Sent last time by Ana Reyes.");
+  it("offers the name sent last time on this computer only as a suggestion, and only when both parts were recorded", () => {
+    const markup = render({ suggestedSubmitter: { name: "Ana Liza Dela Cruz", firstName: "Ana Liza", lastName: "Dela Cruz", position: "Front desk officer" } });
+    expect(markup).toContain("Sent last time by Ana Liza Dela Cruz.");
     expect(markup).toContain("Use this name");
-    expect(markup).toMatch(/<input[^>]*name="submitted-by-name"[^>]*value=""/);
+    expect(markup).toMatch(/<input[^>]*name="submitted-by-last-name"[^>]*value=""/);
+    expect(markup).toMatch(/<input[^>]*name="submitted-by-first-name"[^>]*value=""/);
+    // A single full name from before is never split into parts by guesswork.
+    const legacy = render({ suggestedSubmitter: { name: "Ana Reyes", position: "Front desk officer" } });
+    expect(legacy).not.toContain("Use this name");
+  });
+
+  it("asks for the declaration of verification and a signature, with today's date read-only", () => {
+    const markup = render({ suggestedSubmitter: null });
+    expect(markup).toContain("Declaration of Verification");
+    expect(markup).toContain(
+      "I hereby certify that I am the person responsible for submitting this report on behalf of the enterprise. I confirm that I have thoroughly reviewed and verified the information contained in this report and that, to the best of my knowledge, the submitted information is accurate and complete.",
+    );
+    // The declaration starts unticked and is required.
+    const checkbox = markup.match(/<input[^>]*name="declaration-of-verification"[^>]*>/)?.[0] ?? "";
+    expect(checkbox).toContain('type="checkbox"');
+    expect(checkbox).toContain('required=""');
+    expect(checkbox).not.toContain("checked");
+    // The date is TANAW's, in Philippine time, and not a field the person can change.
+    expect(markup).toContain("Date of submission");
+    expect(markup).toContain("Dated in Philippine Standard Time. TANAW records the exact time when it receives the report.");
+    expect(markup).not.toMatch(/<input[^>]*type="date"/);
+    expect(markup).toMatch(/data-submission-date="true"[^>]*>[A-Z][a-z]+ \d{1,2}, \d{4}</);
+    // Uploading the signature is offered first, with nothing chosen yet.
+    expect(markup).toContain("Electronic signature");
+    expect(markup).toContain('class="signature-pad signature-upload" data-state="empty"');
+    expect(markup).toContain("Upload a photo or scan of your signature");
+    expect(markup).toContain("Choose a file or drop it here · PNG, JPG or WebP, up to 5 MB");
+    expect(markup).not.toContain("data-signature-pad");
+    // Nothing calls it a digital signature.
+    expect(markup.toLowerCase()).not.toContain("digital signature");
+    const send = markup.match(/<button[^>]*report-submit-send[^>]*>/)?.[0] ?? "";
+    expect(send).toContain('disabled=""');
+  });
+
+  it("offers uploading or drawing the signature, uploading first and chosen", () => {
+    const markup = render({ suggestedSubmitter: null });
+    expect(markup).toContain('role="radiogroup" aria-label="How to sign"');
+    const draw = markup.match(/<input[^>]*value="draw"[^>]*>/)?.[0] ?? "";
+    const upload = markup.match(/<input[^>]*value="upload"[^>]*>/)?.[0] ?? "";
+    expect(upload).toContain('type="radio"');
+    expect(upload).toContain('checked=""');
+    expect(draw).not.toContain("checked");
+    expect(markup.indexOf("Upload signature")).toBeLessThan(markup.indexOf("Draw signature"));
+    // The names, position and date sit together; the date is TANAW's, not a field.
+    expect(markup.indexOf("Last name")).toBeLessThan(markup.indexOf("Date of submission"));
+    expect(markup.indexOf("Date of submission")).toBeLessThan(markup.indexOf("Declaration of Verification"));
+  });
+
+  it("locks the declaration and the signature while sending", () => {
+    const markup = render({ isSubmitting: true });
+    expect(markup).toMatch(/<input[^>]*name="declaration-of-verification"[^>]*disabled=""/);
+    expect(markup).toContain('class="signature-pad signature-upload" data-state="empty" data-disabled="true"');
+    for (const field of ["submitted-by-last-name", "submitted-by-first-name"]) expect(markup).toMatch(new RegExp(`<fieldset[^>]*disabled=""[^>]*>[\\s\\S]*name="${field}"`));
   });
 });

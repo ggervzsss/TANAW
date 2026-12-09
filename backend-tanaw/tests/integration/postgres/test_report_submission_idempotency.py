@@ -34,6 +34,7 @@ from app.features.reporting.models import (
 from app.features.reporting.schemas import IntakeReportSummary
 from tests.support.auth_sessions import bearer_headers, ensure_bearer_session
 from tests.support.counting import counting_snapshot
+from tests.support.declaration import DECLARATION, SIGNATURE
 from tests.support.postgres import PostgresRuntime, open_postgres_runtime
 
 TEST_EMAIL_PATTERN = "tanaw-idempotency-pg-%@example.com"
@@ -222,6 +223,8 @@ def _submission(
         "notes": notes,
         "syncStatus": "pending_cloud_sync",
         "submittedBy": {"name": "Ana Reyes", "position": "Front desk officer"},
+        "declaration": dict(DECLARATION),
+        "signature": dict(SIGNATURE),
         "payload": {
             "counting": counting_snapshot("June 2026", entries=entries, exits=7, peak=5, unique=6),
             "status": "Submitted",
@@ -357,7 +360,7 @@ async def test_successful_retry_replays_without_duplicate_side_effects(
         assert replay.status_code == 202
         assert replay.json() == first.json()
 
-    assert first_counts == SideEffectCounts(1, 1, staff_count, 1, 1, staff_count)
+    assert first_counts == SideEffectCounts(1, 2, staff_count, 1, 2, staff_count)
     assert await _side_effect_counts(postgres_runtime, enterprise.id, report_id) == first_counts
 
 
@@ -382,7 +385,7 @@ async def test_concurrent_identical_submissions_are_processed_once(
     report_id = responses[0].json()["id"]
     assert await _side_effect_counts(
         postgres_runtime, enterprise.id, report_id
-    ) == SideEffectCounts(1, 1, staff_count, 1, 1, staff_count)
+    ) == SideEffectCounts(1, 2, staff_count, 1, 2, staff_count)
 
 
 @pytest.mark.asyncio
@@ -416,7 +419,7 @@ async def test_rolled_back_submission_identity_can_be_retried(
     report_id = await _report_id(postgres_runtime, enterprise.id)
     assert await _side_effect_counts(
         postgres_runtime, enterprise.id, report_id
-    ) == SideEffectCounts(1, 1, staff_count, 1, 1, staff_count)
+    ) == SideEffectCounts(1, 2, staff_count, 1, 2, staff_count)
 
 
 @pytest.mark.asyncio
@@ -450,4 +453,5 @@ async def test_second_submission_for_a_month_conflicts_and_does_not_consume_iden
     report_id = first.json()["id"]
     counts = await _side_effect_counts(postgres_runtime, enterprise.id, report_id)
     assert counts.operations == 1
-    assert counts.activities == 1
+    # The submission and its signed declaration are each recorded once.
+    assert counts.activities == 2

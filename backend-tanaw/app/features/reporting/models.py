@@ -81,8 +81,11 @@ class EnterpriseReportSubmission(Base):
     # written with payload_json so report lists never read or parse the full snapshot.
     payload_summary_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     # The person the establishment named as responsible for the report, as typed on the desktop.
-    # Null only for reports sent before TANAW asked for one; set once and never changed.
+    # Null only for reports sent before TANAW asked for one; set once and never changed. The full
+    # name is written from the first and last name, which are null for a report sent with one name.
     submitted_by_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    submitted_by_first_name: Mapped[str | None] = mapped_column(String(59), nullable=True)
+    submitted_by_last_name: Mapped[str | None] = mapped_column(String(59), nullable=True)
     submitted_by_position: Mapped[str | None] = mapped_column(String(80), nullable=True)
     # The signed-in account that sent the report, taken from the session rather than the upload.
     # RESTRICT keeps the link: an account that sent a report cannot be deleted out from under it.
@@ -98,6 +101,50 @@ class EnterpriseReportSubmission(Base):
     )
     # The account's email when it sent the report, kept even if the account's email changes.
     submitted_by_account_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # The declaration of verification the submitter acknowledged: TANAW's own wording of the
+    # version, and when TANAW received the signed report (the server's clock). Null only for
+    # reports sent before TANAW asked for it. The database refuses any change once set.
+    declaration_version: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    declaration_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    declaration_acknowledged_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # The submitter's handwritten signature, as the strokes they drew, acknowledging the
+    # declaration. It is not a cryptographic signature; the SHA-256 values only let a later change
+    # to the signed record be detected.
+    signature_json: Mapped[dict[str, object] | None] = mapped_column(JSONB, nullable=True)
+    signature_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    submission_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # The LGU account that accepted the report, and when; taken from the session. Its name is kept
+    # as it was, even if the account is renamed later. Set once.
+    reviewed_by_account_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey(
+            "accounts.id",
+            name="fk_enterprise_report_submissions_reviewed_by_account_id",
+            ondelete="RESTRICT",
+        ),
+        index=True,
+        nullable=True,
+    )
+    reviewed_by_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    reviewed_by_role: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The LGU account that consolidated the report into the month's consolidated report, and when.
+    # Null for reports consolidated before TANAW recorded it. Set once.
+    consolidated_by_account_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey(
+            "accounts.id",
+            name="fk_enterprise_report_submissions_consolidated_by_account_id",
+            ondelete="RESTRICT",
+        ),
+        index=True,
+        nullable=True,
+    )
+    consolidated_by_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    consolidated_by_role: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    consolidated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )
@@ -234,6 +281,8 @@ class FinalReportSource(Base):
     foreign_female: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # Who the source report names as submitted by, copied from it when it was consolidated.
     submitted_by_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    submitted_by_first_name: Mapped[str | None] = mapped_column(String(59), nullable=True)
+    submitted_by_last_name: Mapped[str | None] = mapped_column(String(59), nullable=True)
     submitted_by_position: Mapped[str | None] = mapped_column(String(80), nullable=True)
     submitted_by_account_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     submitted_by_account_email: Mapped[str | None] = mapped_column(String(255), nullable=True)

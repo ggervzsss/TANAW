@@ -1,6 +1,7 @@
 """An enterprise reads back its own reports, with where each stands in the staff review."""
 
 import copy
+import json
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -11,7 +12,8 @@ import pytest
 import pytest_asyncio
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient, Response
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request as StarletteRequest
 
@@ -24,6 +26,9 @@ from app.features.accounts.models import (
     EnterpriseProfile,
 )
 from app.features.activity_logs.models import ActivityLog
+from app.features.mock_data.accounts import MockDataError
+from app.features.mock_data.marker import DatasetMarker
+from app.features.mock_data.removal import remove_dataset
 from app.features.notifications.models import UserNotification
 from app.features.realtime.models import RealtimeOutbox
 from app.features.reporting import router as reporting_router
@@ -35,6 +40,7 @@ from app.features.reporting.models import (
 )
 from tests.support.auth_sessions import bearer_headers, ensure_bearer_session
 from tests.support.counting import counting_snapshot
+from tests.support.declaration import DECLARATION, SIGNATURE, image_signature
 from tests.support.postgres import PostgresRuntime, open_postgres_runtime
 
 TEST_EMAIL_PATTERN = "tanaw-desktop-reports-pg-%@example.com"
@@ -212,7 +218,9 @@ def _submission(
         "uniqueCount": unique_count,
         "notes": None,
         "syncStatus": "pending_cloud_sync",
-        "submittedBy": {"name": "Ana Reyes", "position": "Front desk officer"},
+        "submittedBy": {"firstName": "Ana", "lastName": "Reyes", "position": "Front desk officer"},
+        "declaration": dict(DECLARATION),
+        "signature": dict(SIGNATURE),
         "payload": {
             "counting": counting_snapshot(period, entries=entries, exits=7, peak=5, unique=6),
             "status": "Submitted",
@@ -314,7 +322,11 @@ async def test_reports_record_who_submitted_them_and_from_which_account(
     enterprise = await _create_account(postgres_runtime, AccountRole.ENTERPRISE, label="signer")
     staff = await _create_account(postgres_runtime, AccountRole.STAFF, label="signer")
     body = _submission()
-    body["submittedBy"] = {"name": "  Ana   Reyes ", "position": " Front desk officer "}
+    body["submittedBy"] = {
+        "lastName": "  Dela   Cruz ",
+        "firstName": " Ana  Liza",
+        "position": " Front desk officer ",
+    }
     # The sending account comes from the session; a value in the upload is ignored.
     body["submittedByAccount"] = {"accountId": staff.id, "email": "someone@example.com"}
 
@@ -325,6 +337,9 @@ async def test_reports_record_who_submitted_them_and_from_which_account(
         blank = _submission(report_id="REP-BLANK-SIGNER")
         blank["submittedBy"] = {"name": "   ", "position": None}
         refused_blank = await _submit(client, enterprise, blank)
+        half = _submission(report_id="REP-HALF-SIGNER")
+        half["submittedBy"] = {"firstName": "Ana", "lastName": " ", "position": None}
+        refused_half = await _submit(client, enterprise, half)
 
         sent = await _submit(client, enterprise, body)
         report_id = sent.json()["id"]
@@ -338,8 +353,14 @@ async def test_reports_record_who_submitted_them_and_from_which_account(
 
     assert refused_missing.status_code == 422
     assert refused_blank.status_code == 422
+    assert refused_half.status_code == 422
     assert sent.status_code == 202
-    expected_submitter = {"name": "Ana Reyes", "position": "Front desk officer"}
+    expected_submitter = {
+        "name": "Ana Liza Dela Cruz",
+        "firstName": "Ana Liza",
+        "lastName": "Dela Cruz",
+        "position": "Front desk officer",
+    }
     expected_account = {"accountId": enterprise.id, "email": enterprise.email}
     assert sent.json()["submittedBy"] == expected_submitter
     assert sent.json()["submittedByAccount"] == expected_account
@@ -353,13 +374,53 @@ async def test_reports_record_who_submitted_them_and_from_which_account(
     async with postgres_runtime.sessions() as db:
         row = await db.get(EnterpriseReportSubmission, report_id)
         assert row is not None
-        assert row.submitted_by_name == "Ana Reyes"
+        assert row.submitted_by_name == "Ana Liza Dela Cruz"
+        assert (row.submitted_by_first_name, row.submitted_by_last_name) == (
+            "Ana Liza",
+            "Dela Cruz",
+        )
         assert row.submitted_by_position == "Front desk officer"
         assert row.submitted_by_account_id == enterprise.id
         assert row.submitted_by_account_email == enterprise.email
-        log = await db.scalar(select(ActivityLog).where(ActivityLog.source_id == report_id))
+        log = await db.scalar(
+            select(ActivityLog).where(
+                ActivityLog.source_id == report_id,
+                ActivityLog.action == "Submit Enterprise Report",
+            )
+        )
         assert log is not None
-        assert log.summary.endswith("Submitted by Ana Reyes (Front desk officer).")
+        assert log.summary.endswith("Submitted by Ana Liza Dela Cruz (Front desk officer).")
+        # The record keeps the name as sent, even after the account's own details change.
+        account = await db.get(Account, enterprise.id)
+        assert account is not None
+        account.display_name = "Renamed Enterprise Contact"
+        await db.commit()
+
+    async with _client(postgres_runtime) as client:
+        later = await client.get("/operational/reports/intake", headers=_authorization(staff))
+    assert next(item for item in later.json() if item["id"] == report_id)["submittedBy"] == (
+        expected_submitter
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_report_sent_with_one_full_name_still_shows_it(
+    postgres_runtime: PostgresRuntime,
+) -> None:
+    enterprise = await _create_account(postgres_runtime, AccountRole.ENTERPRISE, label="onename")
+    staff = await _create_account(postgres_runtime, AccountRole.STAFF, label="onename")
+    body = _submission()
+    body["submittedBy"] = {"name": "  Ana   Reyes ", "position": None}
+    async with _client(postgres_runtime) as client:
+        sent = await _submit(client, enterprise, body)
+        listed = await client.get("/operational/reports/intake", headers=_authorization(staff))
+    assert sent.status_code == 202
+    expected = {"name": "Ana Reyes", "firstName": None, "lastName": None, "position": None}
+    assert sent.json()["submittedBy"] == expected
+    assert (
+        next(item for item in listed.json() if item["id"] == sent.json()["id"])["submittedBy"]
+        == expected
+    )
 
 
 @pytest.mark.asyncio
@@ -396,3 +457,226 @@ async def test_reports_without_a_recorded_submitter_read_as_null(
     report = next(item for item in listed.json() if item["id"] == legacy_id)
     assert report["submittedBy"] is None
     assert report["submittedByAccount"] is None
+
+
+@pytest.mark.asyncio
+async def test_signed_report_runs_from_submission_to_consolidation_with_a_trail(
+    postgres_runtime: PostgresRuntime,
+) -> None:
+    """The enterprise signs the declaration, Staff accept and consolidate, and each step records
+    the signed-in account and the server's time; the enterprise then sees who consolidated it."""
+    enterprise = await _create_account(postgres_runtime, AccountRole.ENTERPRISE, label="trail")
+    other = await _create_account(postgres_runtime, AccountRole.ENTERPRISE, label="trail-other")
+    staff = await _create_account(postgres_runtime, AccountRole.STAFF, label="trail")
+    it = await _create_account(postgres_runtime, AccountRole.IT, label="trail")
+    before = datetime.now(UTC)
+
+    async with _client(postgres_runtime) as client:
+        unsigned = _submission(report_id="REP-UNSIGNED")
+        del unsigned["signature"]
+        refused_unsigned = await _submit(client, enterprise, unsigned)
+        unticked = _submission(report_id="REP-UNTICKED")
+        unticked["declaration"] = {**DECLARATION, "accepted": False}
+        refused_unticked = await _submit(client, enterprise, unticked)
+
+        sent = await _submit(client, enterprise, _submission())
+        report_id = sent.json()["id"]
+        verification_path = f"/operational/reports/intake/{report_id}/verification"
+        as_staff = await client.get(verification_path, headers=_authorization(staff))
+        as_owner = await client.get(verification_path, headers=_authorization(enterprise))
+        as_other = await client.get(verification_path, headers=_authorization(other))
+        as_it = await client.get(verification_path, headers=_authorization(it))
+
+        accepted = await _accept(client, staff, report_id)
+        consolidated = await client.post(
+            "/operational/reports/final",
+            headers=_authorization(staff),
+            json={"reportIds": [report_id], "preparedBy": TEST_PREPARED_BY},
+        )
+        own_listed = await client.get(
+            "/operational/desktop/report-submissions", headers=_authorization(enterprise)
+        )
+        after = await client.get(verification_path, headers=_authorization(staff))
+
+    assert refused_unsigned.status_code == 422
+    assert refused_unticked.status_code == 422
+    assert sent.status_code == 202
+    assert sent.json()["hasSignature"] is True
+    assert "signature" not in sent.json()
+
+    assert as_staff.status_code == as_owner.status_code == 200
+    assert as_other.status_code == 404
+    assert as_it.status_code == 403
+    record = as_staff.json()
+    assert record["submittedBy"] == {
+        "name": "Ana Reyes",
+        "firstName": "Ana",
+        "lastName": "Reyes",
+        "position": "Front desk officer",
+    }
+    assert record["declaration"]["text"].startswith("I hereby certify")
+    assert record["signature"] == {"kind": "drawn", **SIGNATURE}
+    assert record["recordIntact"] is True
+    received = datetime.fromisoformat(record["receivedAt"])
+    # The receipt time is TANAW's clock, not the desktop's submittedAt.
+    assert before <= received <= datetime.now(UTC)
+    assert record["declaration"]["acknowledgedAt"] == record["receivedAt"]
+
+    assert accepted.status_code == 200
+    assert accepted.json()["reviewedBy"]["name"] == staff.display_name
+    assert accepted.json()["reviewedBy"]["role"] == "LGU Staff"
+    assert consolidated.status_code == 201
+    mine = own_listed.json()[0]
+    assert mine["status"] == "Consolidated"
+    assert mine["consolidatedBy"]["name"] == staff.display_name
+    assert mine["consolidatedBy"]["role"] == "LGU Staff"
+    assert datetime.fromisoformat(mine["consolidatedBy"]["at"]) >= received
+    assert after.json()["consolidatedBy"] == mine["consolidatedBy"]
+    assert after.json()["recordIntact"] is True
+
+    async with postgres_runtime.sessions() as db:
+        row = await db.get(EnterpriseReportSubmission, report_id)
+        assert row is not None
+        assert row.reviewed_by_account_id == row.consolidated_by_account_id == staff.id
+        actions = set(
+            await db.scalars(select(ActivityLog.action).where(ActivityLog.source_id == report_id))
+        )
+    assert actions == {
+        "Submit Enterprise Report",
+        "Sign Report Declaration",
+        "Report Ready to Consolidate",
+        "Report Consolidated",
+    }
+
+
+@pytest.mark.asyncio
+async def test_an_uploaded_signature_image_is_kept_and_shown_exactly_as_sent(
+    postgres_runtime: PostgresRuntime,
+) -> None:
+    """A report signed by uploading an image keeps that image, read only, under the same
+    fingerprint and guard as a drawn signature; an image TANAW cannot trust is refused."""
+    enterprise = await _create_account(postgres_runtime, AccountRole.ENTERPRISE, label="upload")
+    staff = await _create_account(postgres_runtime, AccountRole.STAFF, label="upload")
+    uploaded = image_signature()
+    async with _client(postgres_runtime) as client:
+        refused = await _submit(
+            client,
+            enterprise,
+            {
+                **_submission(report_id="REP-HIDDEN"),
+                "signature": image_signature(extra_chunks=((b"tEXt", b"Comment\x00hidden"),)),
+            },
+        )
+        sent = await _submit(client, enterprise, {**_submission(), "signature": uploaded})
+        report_id = sent.json()["id"]
+        record = await client.get(
+            f"/operational/reports/intake/{report_id}/verification", headers=_authorization(staff)
+        )
+
+    assert refused.status_code == 422
+    assert sent.status_code == 202
+    assert sent.json()["hasSignature"] is True
+    assert record.status_code == 200
+    assert record.json()["signature"] == uploaded
+    assert record.json()["recordIntact"] is True
+    async with postgres_runtime.sessions() as db:
+        with pytest.raises(DBAPIError, match="cannot be changed"):
+            await db.execute(
+                update(EnterpriseReportSubmission)
+                .where(EnterpriseReportSubmission.id == report_id)
+                .values(signature_json={**uploaded, "data": image_signature(300, 90)["data"]})
+            )
+        await db.rollback()
+        signed = await db.scalar(
+            select(ActivityLog.metadata_json).where(
+                ActivityLog.source_id == report_id, ActivityLog.action == "Sign Report Declaration"
+            )
+        )
+    assert signed is not None and json.loads(signed)["signatureMethod"] == "image"
+
+
+@pytest.mark.asyncio
+async def test_the_database_refuses_changes_to_a_signed_record(
+    postgres_runtime: PostgresRuntime,
+) -> None:
+    enterprise = await _create_account(postgres_runtime, AccountRole.ENTERPRISE, label="guard")
+    staff = await _create_account(postgres_runtime, AccountRole.STAFF, label="guard")
+    other_staff = await _create_account(postgres_runtime, AccountRole.STAFF, label="guard-2")
+    async with _client(postgres_runtime) as client:
+        report_id = (await _submit(client, enterprise, _submission())).json()["id"]
+        assert (await _accept(client, staff, report_id)).status_code == 200
+
+    changes: list[dict[str, Any]] = [
+        {"signature_json": {**SIGNATURE, "strokes": SIGNATURE["strokes"][:1]}},
+        {"signature_sha256": "0" * 64},
+        {"declaration_text": "I confirm nothing."},
+        {"declaration_acknowledged_at": datetime(2020, 1, 1, tzinfo=UTC)},
+        {"received_at": datetime(2020, 1, 1, tzinfo=UTC)},
+        {"submitted_by_name": "Someone Else"},
+        {"submitted_by_first_name": "Someone"},
+        {"submitted_by_last_name": "Else"},
+        {"submitted_by_account_id": staff.id},
+        {"reviewed_by_account_id": other_staff.id},
+        {"reviewed_at": datetime(2020, 1, 1, tzinfo=UTC)},
+    ]
+    for change in changes:
+        async with postgres_runtime.sessions() as db:
+            with pytest.raises(DBAPIError, match="cannot be changed"):
+                await db.execute(
+                    update(EnterpriseReportSubmission)
+                    .where(EnterpriseReportSubmission.id == report_id)
+                    .values(**change)
+                )
+            await db.rollback()
+
+    # The workflow's own updates still go through: remarks, and consolidating once.
+    async with postgres_runtime.sessions() as db:
+        await db.execute(
+            update(EnterpriseReportSubmission)
+            .where(EnterpriseReportSubmission.id == report_id)
+            .values(
+                remarks="Checked.",
+                consolidated_by_account_id=staff.id,
+                consolidated_by_name="Desktop Staff guard",
+                consolidated_by_role="LGU Staff",
+                consolidated_at=datetime.now(UTC),
+            )
+        )
+        await db.commit()
+    async with postgres_runtime.sessions() as db:
+        with pytest.raises(DBAPIError, match="cannot be changed"):
+            await db.execute(
+                update(EnterpriseReportSubmission)
+                .where(EnterpriseReportSubmission.id == report_id)
+                .values(consolidated_by_account_id=other_staff.id)
+            )
+        await db.rollback()
+
+
+@pytest.mark.asyncio
+async def test_mock_data_removal_stops_when_a_generated_account_acted_on_a_real_report(
+    postgres_runtime: PostgresRuntime,
+) -> None:
+    enterprise = await _create_account(postgres_runtime, AccountRole.ENTERPRISE, label="mixed")
+    staff = await _create_account(postgres_runtime, AccountRole.STAFF, label="mixed")
+    async with _client(postgres_runtime) as client:
+        report_id = (await _submit(client, enterprise, _submission())).json()["id"]
+        assert (await _accept(client, staff, report_id)).status_code == 200
+
+    # The accepting Staff account stands in for one the generated dataset created.
+    marker = DatasetMarker(
+        dataset_id="dataset-mixed",
+        generated_at=datetime.now(UTC).isoformat(),
+        staff_account_id=staff.id,
+        enterprise_account_ids=[],
+        enterprise_keys={},
+        desktop={},
+        device_ids={},
+        fault=None,
+        lgu_account_ids=[staff.id],
+    )
+    async with postgres_runtime.sessions() as db:
+        with pytest.raises(MockDataError, match="REP-DESKTOP-001"):
+            await remove_dataset(db, marker)
+        await db.rollback()
+        assert await db.get(Account, staff.id) is not None

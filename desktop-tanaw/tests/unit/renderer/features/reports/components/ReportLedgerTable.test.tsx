@@ -106,7 +106,10 @@ describe("ReportLedgerTable layout", () => {
   it("shows six columns and ends each row with a chevron instead of actions", () => {
     const markup = render([currentRow]);
 
-    for (const heading of ["Report ID", "Reporting Period", "Visitor Counted", "Status", "Submitted by", "Date Submitted", "Time"]) expect(headerCell(markup, heading)).toBeDefined();
+    for (const heading of ["Report ID", "Reporting Period", "Visitor Counted", "Status", "Submitted by", "Date Submitted", "Time", "Consolidated by"]) expect(headerCell(markup, heading)).toBeDefined();
+    // Consolidated by comes after Time, just before the chevron, and sorts like the other name column.
+    expect(markup.indexOf(">Time<")).toBeLessThan(markup.indexOf(">Consolidated by<"));
+    expect(headerCell(markup, "Consolidated by")).toContain("<button type=\"button\"");
     expect(markup).not.toContain(">Actions<");
     expect(markup).not.toContain("View report");
     expect(markup).not.toContain("Download PDF");
@@ -147,6 +150,20 @@ describe("ReportLedgerTable layout", () => {
     expect(cells("submitted")[4]).toBe('<span class="report-history-submitter" title="Ana Reyes, Front desk officer"><span>Ana Reyes</span><span>Front desk officer</span></span>');
     expect(cells("history")[4]).toBe('<span class="report-history-submitter" data-empty=""><span>Not recorded</span></span>');
     expect(cells("pending")[4]).toBe("—");
+  });
+
+  it("names the LGU Staff who consolidated a report, says Not recorded for older ones, and dashes the rest", () => {
+    const named: ReportLedgerRow = { ...consolidatedRow, key: "named", report: { ...consolidatedRow.report, id: "REP-202603", period: "March 2026", date: "March 2026", consolidatedBy: { name: "Maria Santos", role: "LGU Staff", at: "2026-04-12T07:40:00Z" } }, reportLabel: "REP-202603" };
+    const markup = render([pendingRow, consolidatedRow, submittedRow, named]);
+    const cells = (label: string) => {
+      const row = markup.match(new RegExp(`<tr[^>]*aria-label="${label},[^"]*"[^>]*>.*?</tr>`))?.[0] ?? "";
+      return [...row.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map((match) => match[1]);
+    };
+    // Report ID, Reporting Period, Visitor Counted, Status, Submitted by, Date Submitted, Time, Consolidated by, open.
+    expect(cells("REP-202603")[7]).toBe('<span class="report-history-submitter" title="Maria Santos, LGU Staff, consolidated Apr 12, 2026, 3:40 PM" data-consolidator=""><span>Maria Santos</span><span>LGU Staff</span></span>');
+    expect(cells("REP-202605")[7]).toBe('<span class="report-history-submitter" data-empty=""><span>Not recorded</span></span>');
+    expect(cells("REP-202604")[7]).toBe("—");
+    expect(cells("Report not sent")[7]).toBe("—");
   });
 
   it("renders canonical month and year labels", () => {

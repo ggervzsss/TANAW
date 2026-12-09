@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from support.cameras import FakePipeline
 from support.period_ledger import record_period
+from support.reports import VERIFICATION
 
 from app.analytics.restored_day import (
     DEDUP_RESTARTED_KEY,
@@ -716,7 +717,15 @@ def test_a_report_submitted_offline_is_restored_ready_to_upload(tmp_path: Path) 
     # Who the report names as responsible travels with it through the backup.
     assert backup["submissions"][0]["submitted_by_name"] == "Ana Reyes"
     assert submission["submitted_by_name"] == "Ana Reyes"
+    assert backup["submissions"][0]["submitted_by_first_name"] == "Ana"
+    assert (submission["submitted_by_first_name"], submission["submitted_by_last_name"]) == (
+        "Ana",
+        "Reyes",
+    )
     assert submission["submitted_by_position"] == "Front desk officer"
+    # So do the declaration and signature, so the restored report uploads as it was signed.
+    assert backup["submissions"][0]["verification"] == VERIFICATION
+    assert submission["verification"] == VERIFICATION
     assert {day[:7] for day in daily_summaries(restored)} == {"2026-10"}
     assert store.mark_report_synced("REP-OCT", "SUB-OCT")
 
@@ -884,8 +893,9 @@ def _insert_submission(
         db.execute(
             "insert into report_submissions (report_id, submission_id, period, submitted_at, "
             "entries, exits, peak_occupancy, unique_count, submitted_by_name, "
-            "submitted_by_position, payload_json) "
-            "values (?,?,?,?,?,?,?,?,?,?,?)",
+            "submitted_by_first_name, submitted_by_last_name, "
+            "submitted_by_position, verification_json, payload_json) "
+            "values (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 report_id,
                 submission_id,
@@ -896,7 +906,10 @@ def _insert_submission(
                 30,
                 90,
                 "Ana Reyes",
+                "Ana",
+                "Reyes",
                 "Front desk officer",
+                json.dumps(VERIFICATION),
                 json.dumps({"status": "Submitted", "metrics": {"unique": 90}}),
             ),
         )

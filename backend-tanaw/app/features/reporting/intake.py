@@ -1,6 +1,6 @@
 import json
 from collections.abc import Mapping, Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -12,6 +12,11 @@ from app.core.json_values import parse_json_object
 from app.features.accounts.attractions import ATTRACTION_CLASSIFICATIONS, attraction_category
 from app.features.accounts.enterprise import require_enterprise_profile
 from app.features.accounts.models import Account, AccountRole
+from app.features.reporting.declaration import (
+    report_declaration_text,
+    signature_fingerprint,
+    submission_fingerprint,
+)
 from app.features.reporting.errors import (
     DuplicateReportPeriodError,
     InvalidReportWorkflowError,
@@ -27,10 +32,15 @@ from app.features.reporting.schemas import (
     DesktopReportSubmissionIngest,
     IntakeReportMonth,
     IntakeReportSummary,
+    ReportDeclarationRecord,
+    ReportDeclarationSummary,
     ReportDemographicsSummary,
+    ReportStaffAction,
     ReportStatusUpdate,
+    ReportSubmissionVerification,
     ReportSubmitter,
     ReportSubmitterAccount,
+    report_signature_record,
 )
 
 REPORT_DEMOGRAPHIC_FIELDS = (
@@ -52,6 +62,11 @@ CITY_DEMOGRAPHIC_FIELDS = (
 # (about nine tenths of a stored report) and the origins hold the operator's daily entries.
 # Report lists leave them out; the desktop's own report list keeps them.
 REPORT_PAYLOAD_DETAIL_KEYS = frozenset({"counting", "origins"})
+# The signed record of a report: read only where a report's verification is shown, never by lists.
+REPORT_VERIFICATION_DETAIL_COLUMNS = (
+    EnterpriseReportSubmission.signature_json,
+    EnterpriseReportSubmission.declaration_text,
+)
 
 
 def stored_report_payload(
@@ -66,6 +81,53 @@ def stored_report_payload(
     return json.dumps(stored, sort_keys=True), json.dumps(
         report_payload_summary(stored), sort_keys=True
     )
+
+
+def signed_declaration_columns(
+    payload: DesktopReportSubmissionIngest,
+    *,
+    payload_json: str,
+    account_id: str,
+    account_email: str | None,
+    received_at: datetime,
+) -> dict[str, object]:
+    """The report columns that record what the submitter signed: TANAW's own wording of the
+    declaration version they acknowledged, their signature, when TANAW received it, and the
+    fingerprints that tie them to this exact report."""
+    received_at = ensure_aware(received_at).astimezone(UTC)
+    declaration_text = report_declaration_text(payload.declaration.version)
+    signature = payload.signature.model_dump(mode="json")
+    signature_sha256 = signature_fingerprint(signature)
+    return {
+        "received_at": received_at,
+        "declaration_version": payload.declaration.version,
+        "declaration_text": declaration_text,
+        "declaration_acknowledged_at": received_at,
+        "signature_json": signature,
+        "signature_sha256": signature_sha256,
+        "submission_sha256": submission_fingerprint(
+            report_id=payload.reportId,
+            period=payload.period,
+            payload_json=payload_json,
+            submitted_by_name=payload.submittedBy.name,
+            submitted_by_first_name=payload.submittedBy.firstName,
+            submitted_by_last_name=payload.submittedBy.lastName,
+            submitted_by_position=payload.submittedBy.position,
+            submitted_by_account_id=account_id,
+            submitted_by_account_email=account_email,
+            submitted_at=utc_isoformat(payload.submittedAt),
+            entries=payload.entries,
+            exits=payload.exits,
+            peak_occupancy=payload.peakOccupancy,
+            unique_count=payload.uniqueCount,
+            notes=payload.notes,
+            declaration_version=payload.declaration.version,
+            declaration_text=declaration_text,
+            declaration_acknowledged_at=received_at.isoformat(),
+            signature_sha256=signature_sha256,
+            received_at=received_at.isoformat(),
+        ),
+    }
 
 
 def report_payload_summary(payload: Mapping[str, object]) -> dict[str, object]:
@@ -120,10 +182,20 @@ async def ingest_report_submission(
         notes=payload.notes,
         sync_status=payload.syncStatus,
         submitted_by_name=payload.submittedBy.name,
+        submitted_by_first_name=payload.submittedBy.firstName,
+        submitted_by_last_name=payload.submittedBy.lastName,
         submitted_by_position=payload.submittedBy.position,
         # The sending account comes from the session, never from the upload.
         submitted_by_account_id=account.id,
         submitted_by_account_email=account.email,
+        # TANAW's clock, not the desktop's, dates the signed declaration.
+        **signed_declaration_columns(
+            payload,
+            payload_json=payload_json,
+            account_id=account.id,
+            account_email=account.email,
+            received_at=datetime.now(UTC),
+        ),
         payload_json=payload_json,
         payload_summary_json=payload_summary_json,
     )
@@ -156,6 +228,7 @@ async def list_intake_reports(
     """
     statement = (
         select(EnterpriseReportSubmission)
+        .options(*(defer(column, raiseload=True) for column in REPORT_VERIFICATION_DETAIL_COLUMNS))
         .order_by(
             EnterpriseReportSubmission.submitted_at.desc(),
             EnterpriseReportSubmission.id.asc(),
@@ -244,8 +317,9 @@ async def list_intake_report_months(
 
 
 async def update_report_status(
-    db: AsyncSession, report_id: str, payload: ReportStatusUpdate
+    db: AsyncSession, report_id: str, payload: ReportStatusUpdate, actor: Account
 ) -> IntakeReportSummary | None:
+    """Accepts a report for consolidation, recording the signed-in account that accepted it."""
     report = await find_report_for_update(db, report_id)
     if report is None:
         return None
@@ -253,9 +327,147 @@ async def update_report_status(
     validate_report_review_transition(report.review_status, payload.status)
     report.review_status = payload.status
     report.remarks = payload.remarks
+    report.reviewed_by_account_id = actor.id
+    report.reviewed_by_name = actor.display_name
+    report.reviewed_by_role = lgu_role_label(actor)
+    report.reviewed_at = datetime.now(UTC)
     await db.flush()
     await db.refresh(report)
     return to_intake_report_summary(report)
+
+
+def lgu_role_label(account: Account) -> str:
+    """How a report decision names the LGU role that made it."""
+    return "LGU Staff" if account.role == AccountRole.STAFF else "Admin"
+
+
+# Who may read what an establishment signed: the LGU accounts that review reports, and the
+# establishment for its own reports. IT manages the system, not the reports, and does not.
+REPORT_VERIFICATION_READER_ROLES = frozenset(
+    {AccountRole.ADMIN, AccountRole.STAFF, AccountRole.ENTERPRISE}
+)
+
+
+async def get_report_verification(
+    db: AsyncSession, account: Account, report_id: str
+) -> ReportSubmissionVerification | None:
+    """A report's signed declaration, signature and LGU decisions, or None when the report does
+    not exist or the account may not read it (an establishment reads only its own)."""
+    if account.role not in REPORT_VERIFICATION_READER_ROLES:
+        return None
+    for column in (EnterpriseReportSubmission.id, EnterpriseReportSubmission.report_id):
+        statement = select(EnterpriseReportSubmission).where(column == report_id)
+        statement = statement.options(defer(EnterpriseReportSubmission.payload_summary_json))
+        if account.role == AccountRole.ENTERPRISE:
+            statement = statement.where(
+                EnterpriseReportSubmission.enterprise_profile_id == account.id
+            )
+        report = (await db.scalars(statement.limit(1))).first()
+        if report is not None:
+            return report_verification(report)
+    return None
+
+
+def report_verification(report: EnterpriseReportSubmission) -> ReportSubmissionVerification:
+    declaration = None
+    if (
+        report.declaration_version
+        and report.declaration_text
+        and report.declaration_acknowledged_at
+    ):
+        declaration = ReportDeclarationRecord(
+            version=report.declaration_version,
+            text=report.declaration_text,
+            acknowledgedAt=ensure_aware(report.declaration_acknowledged_at),
+        )
+    return ReportSubmissionVerification(
+        id=report.id,
+        code=report.report_id,
+        enterprise=report.enterprise_name,
+        period=report.period,
+        status=report.review_status,  # type: ignore[arg-type]
+        submittedAt=ensure_aware(report.submitted_at),
+        receivedAt=ensure_aware(report.received_at),
+        submittedBy=report_submitter(
+            report.submitted_by_name,
+            report.submitted_by_position,
+            report.submitted_by_first_name,
+            report.submitted_by_last_name,
+        ),
+        submittedByAccount=report_submitter_account(
+            report.submitted_by_account_id, report.submitted_by_account_email
+        ),
+        notes=report.notes,
+        declaration=declaration,
+        signature=(
+            report_signature_record.validate_python(report.signature_json)
+            if report.signature_json
+            else None
+        ),
+        signatureSha256=report.signature_sha256,
+        submissionSha256=report.submission_sha256,
+        recordIntact=report_record_intact(report),
+        reviewedBy=report_staff_action(
+            report.reviewed_by_name, report.reviewed_by_role, report.reviewed_at
+        ),
+        consolidatedBy=report_staff_action(
+            report.consolidated_by_name, report.consolidated_by_role, report.consolidated_at
+        ),
+    )
+
+
+def utc_isoformat(value: datetime) -> str:
+    """A time as the fingerprint records it: in UTC, so it hashes the same after a round trip."""
+    return ensure_aware(value).astimezone(UTC).isoformat()
+
+
+def report_record_intact(report: EnterpriseReportSubmission) -> bool | None:
+    """Whether the signed record still matches the fingerprint TANAW took when it arrived: its
+    payload, submitter, declaration and signature. None for reports sent before TANAW took one."""
+    if (
+        report.submission_sha256 is None
+        or report.signature_json is None
+        or report.declaration_version is None
+        or report.declaration_text is None
+        or report.declaration_acknowledged_at is None
+        or report.payload_json is None
+    ):
+        return None
+    signature_sha256 = signature_fingerprint(report.signature_json)
+    if signature_sha256 != report.signature_sha256:
+        return False
+    expected = submission_fingerprint(
+        report_id=report.report_id,
+        period=report.period,
+        payload_json=report.payload_json,
+        submitted_by_name=report.submitted_by_name,
+        submitted_by_first_name=report.submitted_by_first_name,
+        submitted_by_last_name=report.submitted_by_last_name,
+        submitted_by_position=report.submitted_by_position,
+        submitted_by_account_id=report.submitted_by_account_id,
+        submitted_by_account_email=report.submitted_by_account_email,
+        submitted_at=utc_isoformat(report.submitted_at),
+        entries=report.entries,
+        exits=report.exits,
+        peak_occupancy=report.peak_occupancy,
+        unique_count=report.unique_count,
+        notes=report.notes,
+        declaration_version=report.declaration_version,
+        declaration_text=report.declaration_text,
+        declaration_acknowledged_at=utc_isoformat(report.declaration_acknowledged_at),
+        signature_sha256=signature_sha256,
+        received_at=utc_isoformat(report.received_at),
+    )
+    return expected == report.submission_sha256
+
+
+def report_staff_action(
+    name: str | None, role: str | None, at: datetime | None
+) -> ReportStaffAction | None:
+    """An LGU decision recorded on a report, or None when none was recorded."""
+    if not name or at is None:
+        return None
+    return ReportStaffAction(name=name, role=role or "LGU Staff", at=ensure_aware(at))
 
 
 async def find_report_for_update(
@@ -310,9 +522,30 @@ def intake_report_summary(
         },
         payload=payload,
         demographics=report_demographics_from_payload(payload, report.unique_count),
-        submittedBy=report_submitter(report.submitted_by_name, report.submitted_by_position),
+        submittedBy=report_submitter(
+            report.submitted_by_name,
+            report.submitted_by_position,
+            report.submitted_by_first_name,
+            report.submitted_by_last_name,
+        ),
         submittedByAccount=report_submitter_account(
             report.submitted_by_account_id, report.submitted_by_account_email
+        ),
+        receivedAt=ensure_aware(report.received_at) if report.received_at else None,
+        declaration=(
+            ReportDeclarationSummary(
+                version=report.declaration_version,
+                acknowledgedAt=ensure_aware(report.declaration_acknowledged_at),
+            )
+            if report.declaration_version and report.declaration_acknowledged_at
+            else None
+        ),
+        hasSignature=report.signature_sha256 is not None,
+        reviewedBy=report_staff_action(
+            report.reviewed_by_name, report.reviewed_by_role, report.reviewed_at
+        ),
+        consolidatedBy=report_staff_action(
+            report.consolidated_by_name, report.consolidated_by_role, report.consolidated_at
         ),
     )
 
@@ -340,14 +573,36 @@ def report_submission_log_metadata(
         metadata["submittedByPosition"] = report.submittedBy.position
     if report.submittedByAccount is not None:
         metadata["submittedByAccountEmail"] = report.submittedByAccount.email
+    if report.declaration is not None:
+        metadata["declarationVersion"] = report.declaration.version
+        metadata["declarationAcknowledged"] = True
+    metadata["signed"] = report.hasSignature
     return metadata
 
 
-def report_submitter(name: str | None, position: str | None) -> ReportSubmitter | None:
-    """Who a report names as responsible, or None for a report sent before TANAW asked."""
+def report_declaration_log_summary(report: IntakeReportSummary) -> str:
+    """The activity log line for the declaration of verification sent with a report."""
+    signer = report.submittedBy.name if report.submittedBy else "The submitter"
+    return (
+        f"{signer} acknowledged the declaration of verification and signed {report.code} "
+        f"for {report.period} on behalf of {report.enterprise}."
+    )
+
+
+def report_submitter(
+    name: str | None,
+    position: str | None,
+    first_name: str | None = None,
+    last_name: str | None = None,
+) -> ReportSubmitter | None:
+    """Who a report names as responsible, or None for a report sent before TANAW asked. The full
+    name is the one stored when the report arrived, never rebuilt from a later profile."""
     if not name or not name.strip():
         return None
-    return ReportSubmitter(name=name, position=position or None)
+    parts = (first_name, last_name) if first_name and last_name else (None, None)
+    return ReportSubmitter(
+        name=name, firstName=parts[0], lastName=parts[1], position=position or None
+    )
 
 
 def report_submitter_account(

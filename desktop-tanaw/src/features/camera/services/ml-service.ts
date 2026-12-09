@@ -1,6 +1,6 @@
 import type { EstablishmentHourly, EstablishmentLive, EstablishmentSummary } from "./establishment.types";
 import type { EstablishmentReportPeriod } from "./establishment.types";
-import type { Camera } from "../../../types/enterprise";
+import type { Camera, ReportVerification } from "../../../types/enterprise";
 import { getMemoryCameraCredential } from "./camera-credentials";
 import { devicePerformanceRuntime, readDevicePerformanceProfile, writeDevicePerformanceProfile, type DevicePerformanceProfile } from "../model/device-performance";
 import { buildCameraStartPayload, toMlRoi, toMlTripwireLine } from "../../../shared/camera-start-request";
@@ -203,8 +203,10 @@ export async function recordLocalReportSubmission(
     period: string;
     reportId: string;
     reportPayload: Record<string, unknown>;
-    /** The person responsible for the report. */
-    submittedBy: { name: string; position?: string | null };
+    /** The person responsible for the report: the service writes the full name from both parts. */
+    submittedBy: { firstName?: string | null; lastName?: string | null; name: string; position?: string | null };
+    /** The declaration they ticked and their signature; the report is saved with both. */
+    verification: ReportVerification;
   },
 ): Promise<LocalReportSubmission> {
   return requestJson<LocalReportSubmission>(
@@ -224,8 +226,15 @@ export async function recordLocalReportSubmission(
         payload: payload.reportPayload,
         period: payload.period,
         report_id: payload.reportId,
-        submitted_by_name: payload.submittedBy.name,
+        ...(payload.submittedBy.firstName && payload.submittedBy.lastName
+          ? { submitted_by_first_name: payload.submittedBy.firstName, submitted_by_last_name: payload.submittedBy.lastName }
+          : { submitted_by_name: payload.submittedBy.name }),
         submitted_by_position: payload.submittedBy.position ?? null,
+        verification: {
+          declaration_version: payload.verification.declarationVersion,
+          declaration_accepted: true,
+          signature: payload.verification.signature,
+        },
       }),
     },
     5000,

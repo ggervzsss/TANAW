@@ -55,7 +55,7 @@ def test_canonical_schema_enforces_owned_record_relationships() -> None:
         for constraint in table.foreign_key_constraints
     }
 
-    assert len(relationships) == 27
+    assert len(relationships) == 29
     assert {
         ("enterprise_profiles", ("account_id",), ("accounts.id",)),
         (
@@ -71,6 +71,16 @@ def test_canonical_schema_enforces_owned_record_relationships() -> None:
         (
             "enterprise_report_submissions",
             ("submitted_by_account_id",),
+            ("accounts.id",),
+        ),
+        (
+            "enterprise_report_submissions",
+            ("reviewed_by_account_id",),
+            ("accounts.id",),
+        ),
+        (
+            "enterprise_report_submissions",
+            ("consolidated_by_account_id",),
             ("accounts.id",),
         ),
         (

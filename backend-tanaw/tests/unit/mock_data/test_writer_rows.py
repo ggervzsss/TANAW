@@ -56,6 +56,18 @@ def _account(spec: EnterpriseSpec = SPEC, enterprise_id: str = ENTERPRISE_ID) ->
     )
 
 
+def _staff() -> Account:
+    return Account(
+        id="staff-1",
+        email="staff@example.com",
+        password_hash="hash",
+        role=AccountRole.STAFF,
+        display_name="Maria Santos",
+        title="Tourism Officer",
+        status=AccountStatus.ACTIVE,
+    )
+
+
 def _intake(status: str = CONSOLIDATED) -> IntakePlan:
     submitted = present(submission_time(SPEC.key, MONTH, NOW))
     report = build_report_plan(SPEC, ENTERPRISE_ID, MONTH, submitted, NOW)
@@ -128,6 +140,10 @@ def test_intake_row_is_what_the_intake_endpoint_stores() -> None:
     assert summary.submittedByAccount is not None
     assert summary.submittedByAccount.accountId == "account-1"
     assert summary.submittedByAccount.email == row.submitted_by_account_email
+    # Seeded reports carry a signed declaration, received at the planned time.
+    assert summary.declaration is not None and summary.hasSignature
+    assert summary.receivedAt == plan.report.received_at
+    assert row.signature_json == request.signature.model_dump(mode="json")
     assert not [text for text in _string_values(payload) if FORBIDDEN.search(text)]
 
 
@@ -142,10 +158,21 @@ def test_intake_row_is_what_the_intake_endpoint_stores() -> None:
 def test_review_status_and_remarks_follow_staff(status: str, remarks: str | None) -> None:
     plan = _intake(status)
     row = intake_row(plan, _account())
-    apply_review(row, plan)
+    apply_review(row, plan, _staff())
     assert row.review_status == status
     assert row.remarks == remarks
     assert row.updated_at == plan.updated_at
+    # The staff account that accepted and consolidated the report is recorded on it.
+    if plan.accepted_at is None:
+        assert row.reviewed_by_account_id is None and row.consolidated_by_account_id is None
+    else:
+        assert (row.reviewed_by_account_id, row.reviewed_by_name) == ("staff-1", "Maria Santos")
+        assert row.reviewed_by_role == "LGU Staff" and row.reviewed_at == plan.accepted_at
+    if status == CONSOLIDATED:
+        assert row.consolidated_by_name == "Maria Santos"
+        assert row.consolidated_at == plan.consolidated_at
+    else:
+        assert row.consolidated_at is None
 
 
 def test_activity_records_use_the_endpoint_wording() -> None:
@@ -168,6 +195,9 @@ def test_activity_records_use_the_endpoint_wording() -> None:
         "submittedBy": row.submitted_by_name,
         "submittedByPosition": row.submitted_by_position,
         "submittedByAccountEmail": row.submitted_by_account_email,
+        "declarationVersion": "2026-12",
+        "declarationAcknowledged": True,
+        "signed": True,
     }
     assert submitted.source_id == "intake-1" and submitted.ip_address is None
     accepted = acceptance_log(report, staff_name="Maria Santos", timestamp=NOW)

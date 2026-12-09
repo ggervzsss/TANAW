@@ -1,5 +1,5 @@
 import { apiClient } from "../lib/apiClient";
-import { apiPaths, type ApiIntakeReportMonth, type ApiNotification, type ApiSchemas, type ApiVisitorRanking } from "@/contracts/api";
+import { apiPaths, type ApiIntakeReportMonth, type ApiNotification, type ApiReportVerification, type ApiSchemas, type ApiVisitorRanking } from "@/contracts/api";
 import type { FinalReport, FinalReportStatus, IntakeReport, MapEnterprise, ReportStatus, VisitorInsightRange, VisitorInsights } from "../types";
 
 export type BackendNotificationSeverity = ApiNotification["severity"];
@@ -35,6 +35,16 @@ export async function listIntakeReportsForPeriod(period: string) {
 /** The reporting months that have reports, newest first. */
 export async function listIntakeReportMonths() {
   const response = await apiClient.get<ApiIntakeReportMonth[]>(apiPaths.intakeReportMonths);
+  return response.data;
+}
+
+/**
+ * What the establishment provided to vouch for one report: the declaration it acknowledged, the
+ * signature, and TANAW's integrity check. LGU Staff and Admin only.
+ */
+export async function getIntakeReportVerification(reportId: string, { signal }: { signal?: AbortSignal } = {}) {
+  const path = apiPaths.intakeReportVerification.replace("{report_id}", encodeURIComponent(reportId));
+  const response = await apiClient.get<ApiReportVerification>(path, { signal });
   return response.data;
 }
 

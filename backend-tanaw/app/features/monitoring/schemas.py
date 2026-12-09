@@ -3,11 +3,25 @@ import re
 from datetime import date, datetime
 from datetime import date as datetime_date
 from ipaddress import IPv4Address
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import parse_qsl, urlsplit
 from zoneinfo import ZoneInfo
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Discriminator,
+    Field,
+    Tag,
+    model_validator,
+)
+
+from app.features.reporting.declaration import (
+    SIGNATURE_IMAGE_MAX_BASE64,
+    SIGNATURE_IMAGE_MAX_HEIGHT,
+    SIGNATURE_IMAGE_MAX_WIDTH,
+)
 
 MAX_TELEMETRY_CAMERA_ITEMS = 32
 MAX_TELEMETRY_SERIALIZED_BYTES = 256 * 1024
@@ -417,6 +431,47 @@ class DesktopBackupCameraTotal(_StrictBackupModel):
     uniqueCount: int = Field(ge=0)
 
 
+class DesktopBackupDrawnSignature(_StrictBackupModel):
+    """A pending report's signature drawn in TANAW, as the strokes in its box."""
+
+    kind: Literal["drawn"] = "drawn"
+    width: int = Field(ge=1, le=2000)
+    height: int = Field(ge=1, le=1000)
+    strokes: list[list[tuple[int, int]]] = Field(max_length=80)
+
+
+class DesktopBackupImageSignature(_StrictBackupModel):
+    """A pending report's uploaded signature: the transparent PNG of its ink, base64 encoded.
+    The upload checks the image itself when the restored report is sent."""
+
+    kind: Literal["image"]
+    width: int = Field(ge=1, le=SIGNATURE_IMAGE_MAX_WIDTH)
+    height: int = Field(ge=1, le=SIGNATURE_IMAGE_MAX_HEIGHT)
+    mediaType: Literal["image/png"]
+    data: str = Field(min_length=1, max_length=SIGNATURE_IMAGE_MAX_BASE64)
+
+
+def _backup_signature_kind(value: object) -> str:
+    kind = value.get("kind") if isinstance(value, dict) else getattr(value, "kind", None)
+    return kind if kind in ("drawn", "image") else "drawn"
+
+
+DesktopBackupSignature = Annotated[
+    Annotated[DesktopBackupDrawnSignature, Tag("drawn")]
+    | Annotated[DesktopBackupImageSignature, Tag("image")],
+    Discriminator(_backup_signature_kind),
+]
+
+
+class DesktopBackupVerification(_StrictBackupModel):
+    """The declaration a pending report's sender acknowledged, with their signature, so the
+    restored report uploads exactly as it was signed."""
+
+    declarationVersion: str = Field(min_length=1, max_length=20)
+    declarationAccepted: bool
+    signature: DesktopBackupSignature
+
+
 class DesktopBackupSubmission(_StrictBackupModel):
     """A submitted report still waiting to reach the server, kept with its original IDs.
 
@@ -434,7 +489,10 @@ class DesktopBackupSubmission(_StrictBackupModel):
     notes: str | None = Field(default=None, max_length=4000)
     # Who the report names as responsible, kept so the restored report still carries it.
     submittedByName: str | None = Field(default=None, max_length=120)
+    submittedByFirstName: str | None = Field(default=None, max_length=59)
+    submittedByLastName: str | None = Field(default=None, max_length=59)
     submittedByPosition: str | None = Field(default=None, max_length=80)
+    verification: DesktopBackupVerification | None = None
     payload: dict[str, Any]
     cameraBreakdown: list[DesktopBackupCameraTotal] = Field(
         default_factory=list, max_length=MAX_BACKUP_CAMERAS

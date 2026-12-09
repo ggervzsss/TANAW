@@ -37,6 +37,17 @@ describe("formatLogTime", () => {
 });
 
 describe("buildReportLog", () => {
+  it("records the signed declaration of verification with the person who signed it", () => {
+    const events = buildReportLog(
+      entryFor([intake]),
+      "San Pedro Public Market",
+      [log("Submit Enterprise Report", "San Pedro Public Market", "2026-11-01T08:30:00"), log("Sign Report Declaration", "San Pedro Public Market", "2026-11-01T08:30:01", { signedBy: "Maria Santos" })],
+      [],
+    );
+    expect(events[0]).toMatchObject({ title: "Declaration signed", detail: "Maria Santos acknowledged the declaration of verification and signed electronically." });
+    expect(events[1]).toMatchObject({ title: "Report submitted" });
+  });
+
   it("uses the report's own sent time when the activity log has no submission", () => {
     const events = buildReportLog(entryFor([intake]), "San Pedro Public Market", [], []);
     expect(events).toEqual([{ id: "r-oct-sent", title: "Report submitted", when: "Nov 1, 8:30 AM", detail: "San Pedro Public Market sent RPT-2026-10-001.", tone: "submitted" }]);

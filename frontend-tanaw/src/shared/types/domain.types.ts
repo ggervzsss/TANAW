@@ -128,7 +128,9 @@ export type ReportPayload = Record<string, unknown> & {
   demo?: Partial<Record<keyof ReportDemographics, number | string>>;
 };
 
-export type IntakeReport = Omit<ApiIntakeReport, "demographics" | "metrics" | "payload" | "status" | "submittedAt"> & {
+export type IntakeReport = Omit<ApiIntakeReport, "demographics" | "hasSignature" | "metrics" | "payload" | "status" | "submittedAt"> & {
+  /** Whether the report was sent with an electronic signature; reports from before TANAW asked have none. */
+  hasSignature?: boolean;
   demographics?: ReportDemographics | null;
   status: Exclude<ReportStatus, "Missing">;
   metrics: {

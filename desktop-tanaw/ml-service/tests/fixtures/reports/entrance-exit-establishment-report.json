@@ -8,7 +8,22 @@
   "period": "October 2026",
   "submitted_at": "2026-11-02T02:00:00+00:00",
   "submitted_by_name": "Ana Reyes",
+  "submitted_by_first_name": "Ana",
+  "submitted_by_last_name": "Reyes",
   "submitted_by_position": "Front desk officer",
+  "verification": {
+    "declaration_accepted": true,
+    "declaration_version": "2026-12",
+    "signature": {
+      "height": 180,
+      "kind": "drawn",
+      "strokes": [
+        [[40, 120], [60, 70], [80, 120], [100, 70], [120, 120], [140, 80]],
+        [[40, 150], [320, 140]]
+      ],
+      "width": 600
+    }
+  },
   "sync_status": "pending_cloud_sync",
   "payload": {
     "demo": {

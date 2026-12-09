@@ -31,6 +31,17 @@ describe("report lifecycle", () => {
     expect(namedMarkup).toContain("Submitted by <strong>Ana Reyes</strong><span> · Front desk officer</span>");
   });
 
+  it("names the LGU account that accepted or consolidated the report, with when", () => {
+    const line = (report: ReportRecord) => renderToStaticMarkup(<ReportStatusLine lifecycle={reportLifecycle(report, [report], "October 2026")} timeFormat="12-hour" />);
+    expect(line(sent)).not.toContain("report-status-line-staff");
+    const accepted: ReportRecord = { ...sent, reviewStatus: "Ready to Consolidate", reviewedBy: { name: "Jose Rizal", role: "LGU Staff", at: "2026-11-05T01:30:00Z" } };
+    expect(line(accepted)).toContain("Accepted by <strong>Jose Rizal</strong><span> · LGU Staff · on Nov 5, 2026 at 9:30 AM</span>");
+    const consolidated: ReportRecord = { ...accepted, reviewStatus: "Consolidated", consolidatedBy: { name: "Maria Santos", role: "LGU Admin", at: "2026-11-10T07:40:00Z" } };
+    expect(line(consolidated)).toContain("Consolidated by <strong>Maria Santos</strong><span> · LGU Admin · on Nov 10, 2026 at 3:40 PM</span>");
+    // Consolidated before TANAW kept who did it: nobody is named.
+    expect(line({ ...sent, reviewStatus: "Consolidated" })).toContain("Consolidated by: <span>Not recorded</span>");
+  });
+
   it("offers no way to reopen a report TANAW accepted, whatever Staff's review says", () => {
     const accepted = { ...sent, reviewStatus: "Ready to Consolidate" as const };
     expect(banner(accepted, [accepted])).toBe("");

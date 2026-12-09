@@ -5,6 +5,7 @@ from threading import Event
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from support.reports import VERIFICATION
 
 from app.camera.pipeline_manager import CameraPipelineRegistry
 from app.main import create_app
@@ -165,7 +166,8 @@ def test_normal_report_api_freezes_counts_and_replays_one_submission(
             "period": "October 2026",
             "expected_snapshot_version": counts["counting"]["snapshot_version"],
             "metrics": counts["metrics"],
-            "submitted_by_name": "  Ana   Reyes ",
+            "submitted_by_last_name": "  Dela   Cruz ",
+            "submitted_by_first_name": " Ana  Liza",
             "submitted_by_position": " ",
             "payload": {
                 "status": "Submitted",
@@ -179,15 +181,47 @@ def test_normal_report_api_freezes_counts_and_replays_one_submission(
                 },
             },
         }
-        # The report must name the person responsible for it.
-        for name in (None, "", "  ", "A"):
-            unsigned = {**body, "submitted_by_name": name}
-            if name is None:
-                del unsigned["submitted_by_name"]
+        # The report must name the person responsible for it, by first and last name both.
+        named = {
+            key: value
+            for key, value in body.items()
+            if key not in {"submitted_by_first_name", "submitted_by_last_name"}
+        }
+        for given, family in (
+            (None, None),
+            ("Ana", None),
+            (None, "Reyes"),
+            ("Ana", "  "),
+            ("", ""),
+        ):
+            unsigned = {**named, "submitted_by_first_name": given, "submitted_by_last_name": family}
             assert client.post("/reports/local-submit", json=unsigned).status_code == 422
+        for name in ("", "  ", "A"):
+            assert (
+                client.post(
+                    "/reports/local-submit", json={**named, "submitted_by_name": name}
+                ).status_code
+                == 422
+            )
+        # ...and carry the ticked declaration and a signature that is more than a dot.
+        dot = {**VERIFICATION["signature"], "strokes": [[[10, 10], [12, 11]]]}
+        for verification in (
+            None,
+            {**VERIFICATION, "declaration_accepted": False},
+            {**VERIFICATION, "declaration_version": "2020-01"},
+            {**VERIFICATION, "signature": dot},
+            {**VERIFICATION, "signature": {**VERIFICATION["signature"], "strokes": [[[10, 999]]]}},
+        ):
+            unverified = {**body, "verification": verification}
+            assert client.post("/reports/local-submit", json=unverified).status_code == 422
+        body["verification"] = VERIFICATION
         first = client.post("/reports/local-submit", json=body)
         assert first.status_code == 200, first.text
-        assert first.json()["submitted_by_name"] == "Ana Reyes"
+        assert first.json()["verification"] == VERIFICATION
+        # The full name is written from the two parts, first name first.
+        assert first.json()["submitted_by_name"] == "Ana Liza Dela Cruz"
+        assert first.json()["submitted_by_first_name"] == "Ana Liza"
+        assert first.json()["submitted_by_last_name"] == "Dela Cruz"
         assert first.json()["submitted_by_position"] is None
         assert (first.json()["entries"], first.json()["exits"]) == (1, 0)
         assert first.json()["peak_occupancy"] is None
@@ -200,8 +234,14 @@ def test_normal_report_api_freezes_counts_and_replays_one_submission(
         saved = client.get("/reports/local").json()
         assert len(saved) == 1
         assert saved[0]["payload"]["counting"] == counts["counting"]
-        assert saved[0]["submitted_by_name"] == "Ana Reyes"
+        assert saved[0]["submitted_by_name"] == "Ana Liza Dela Cruz"
+        assert (saved[0]["submitted_by_first_name"], saved[0]["submitted_by_last_name"]) == (
+            "Ana Liza",
+            "Dela Cruz",
+        )
         assert saved[0]["submitted_by_position"] is None
+        # The declaration and signature stay with the saved report, ready to send to TANAW.
+        assert saved[0]["verification"] == VERIFICATION
         pipelines.bind_enterprise("other")
         assert client.get("/reports/local").json() == []
         assert client.get("/metrics/establishment/periods").json() == []

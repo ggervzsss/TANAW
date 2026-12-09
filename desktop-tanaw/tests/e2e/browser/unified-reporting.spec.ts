@@ -1,7 +1,9 @@
+import { writeFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { mlResponse, mockMlRequest, switchTheme } from "./support/preload";
-import { openReportMonth } from "../support/reports";
+import { declareAndUploadSignature, fillSubmitter, uploadSignatureImage, openReportMonth, signAndDeclare } from "../support/reports";
+import { signaturePhoto, type SignaturePhotoOptions } from "../support/signature-photos";
 
 const parkClassification = { code: "411", typeCode: "4", type: "Sports and Recreational Facilities", category: "Parks", portfolioCategory: "Leisure and Entertainment Tourism", ntdpCode: "TD409" };
 
@@ -167,8 +169,13 @@ async function setup(page: Page, submitted = false, recoverBackup = false, notif
       expect(body.expected_snapshot_version).toBe(counting.snapshot_version);
       expect(body.payload.attractionCode).toBe("411");
       expect(body.metrics).toEqual(metrics);
-      // The report names the person responsible for it, trimmed.
-      expect(body.submitted_by_name).toBe("Ana Reyes");
+      // The report names the person responsible for it, by last and first name, trimmed.
+      expect([body.submitted_by_last_name, body.submitted_by_first_name]).toEqual(["Reyes", "Ana"]);
+      // It carries the declaration the person ticked and the signature they drew, in the pad's units.
+      expect(body.verification).toMatchObject({ declaration_version: "2026-12", declaration_accepted: true });
+      // A drawn signature comes in the pad's box; an uploaded one as the PNG the app made.
+      if (body.verification.signature.kind === "image") expect(body.verification.signature).toMatchObject({ mediaType: "image/png", data: expect.any(String) });
+      else expect(body.verification.signature).toMatchObject({ kind: "drawn", width: 600, height: 180, strokes: expect.arrayContaining([expect.any(Array)]) });
       const reportPayload = { ...body.payload, counting, metrics: payloadMetrics };
       saved = {
         ...fixture,
@@ -176,8 +183,12 @@ async function setup(page: Page, submitted = false, recoverBackup = false, notif
         report_id: body.report_id,
         submission_id: body.request_id,
         notes: body.notes,
-        submitted_by_name: body.submitted_by_name,
+        // As the counting service does: the full name written from both parts, first name first.
+        submitted_by_name: body.submitted_by_name ?? `${body.submitted_by_first_name} ${body.submitted_by_last_name}`,
+        submitted_by_first_name: body.submitted_by_first_name ?? null,
+        submitted_by_last_name: body.submitted_by_last_name ?? null,
         submitted_by_position: body.submitted_by_position,
+        verification: body.verification,
         payload: reportPayload,
         counting,
         synced_at: null,
@@ -281,15 +292,48 @@ test("uses one form, frozen preview and offline report upload", async ({ page },
   // The report cannot go until someone names themselves as responsible for it.
   const send = dialog.getByRole("button", { name: "Send report", exact: true });
   await expect(send).toBeDisabled();
-  await expect(dialog.getByText("Enter the full name of the person responsible for this report.", { exact: true })).toBeVisible();
-  await dialog.getByLabel("Full name").fill("A");
+  await expect(dialog.getByText("Enter the last name and first name of the person responsible for this report.", { exact: true })).toBeVisible();
+  // Both parts are required: a first name alone is not enough, and the empty last name is marked.
+  await dialog.getByLabel("First name").fill("  Ana ");
+  await dialog.getByLabel("Last name").focus();
+  await dialog.getByLabel("Last name").blur();
   await expect(send).toBeDisabled();
-  await dialog.getByLabel("Full name").fill("  Ana   Reyes ");
+  await expect(dialog.getByLabel("Last name")).toHaveAttribute("aria-invalid", "true");
+  await expect(dialog.getByLabel("First name")).not.toHaveAttribute("aria-invalid", "true");
+  await expect(dialog.getByText("Enter the last name of the person responsible for this report.", { exact: true })).toBeVisible();
+  await dialog.getByLabel("Last name").fill("  Reyes ");
+  await dialog.getByLabel("First name").fill("   ");
+  await expect(dialog.getByText("Enter the first name of the person responsible for this report.", { exact: true })).toBeVisible();
+  await dialog.getByLabel("First name").fill("  Ana ");
+  await expect(dialog.getByLabel("Last name")).not.toHaveAttribute("aria-invalid", "true");
   await dialog.getByLabel("Position (optional)").fill("Front desk officer");
+  // Uploading the signature is offered first and already chosen.
+  await expect(dialog.getByRole("radio", { name: "Upload signature" })).toBeChecked();
+  const methods = await dialog.getByRole("radiogroup", { name: "How to sign" }).getByRole("radio").evaluateAll((radios) => radios.map((radio) => (radio as HTMLInputElement).value));
+  expect(methods).toEqual(["upload", "draw"]);
+  await dialog.getByRole("radio", { name: "Draw signature" }).check();
+  // A name is not enough: the declaration must be ticked and the report signed.
+  await expect(send).toBeDisabled();
+  await expect(dialog.getByText("Declaration of Verification", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Dated in Philippine Standard Time. TANAW records the exact time when it receives the report.", { exact: true })).toBeVisible();
+  await expect(dialog.locator("[data-submission-date]")).toHaveText(/^[A-Z][a-z]+ \d{1,2}, \d{4}$/);
+  await expect(dialog.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+  await signAndDeclare(page, dialog);
+  await expect(send).toBeEnabled();
+  // Undo takes back the last stroke; Clear starts again and Send waits for a new signature.
+  await dialog.getByRole("button", { name: "Undo", exact: true }).click();
+  await dialog.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(send).toBeDisabled();
+  await expect(dialog.getByText("Sign in the box with your mouse, touchpad, finger or stylus.", { exact: true })).toBeVisible();
+  await signAndDeclare(page, dialog);
+  await dialog.getByRole("checkbox", { name: /^I hereby certify/ }).uncheck();
+  await expect(send).toBeDisabled();
+  await dialog.getByRole("checkbox", { name: /^I hereby certify/ }).check();
   await expect(send).toBeEnabled();
   await dialog.screenshot({ path: testInfo.outputPath("submit-dialog-light.png") });
   await send.click();
   await expect.poll(() => state.submissions.length).toBe(1);
+  expect(state.submissions[0].verification).toMatchObject({ signature: { strokes: [expect.any(Array), expect.any(Array)] } });
   await expect.poll(() => state.getSaved()?.sync_status).toBe("pending_cloud_sync");
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".tanaw-toast--warning")).toContainText("Report saved on this computer");
@@ -313,7 +357,8 @@ test("uses one form, frozen preview and offline report upload", async ({ page },
     var1: { thisCityMale: "0", thisCityFemale: "1", thisCityUnspecified: "0" },
     origins: { "2026-10-10": { otherCity: { male: 1, female: 0 } } },
   });
-  expect(state.uploads[0].submittedBy).toEqual({ name: "Ana Reyes", position: "Front desk officer" });
+  // TANAW receives both parts; it writes the full name from them itself.
+  expect(state.uploads[0].submittedBy).toEqual({ name: "Ana Reyes", firstName: "Ana", lastName: "Reyes", position: "Front desk officer" });
   await expect(page.locator(".report-status-line")).toContainText("Submitted by Ana Reyes · Front desk officer");
   expect(state.uploads[0].entries).toBe(3);
   expect(state.uploads[0].exits).toBe(4);
@@ -365,6 +410,172 @@ test("uses one form, frozen preview and offline report upload", async ({ page },
   expect(state.submissions).toHaveLength(1);
 });
 
+test("signs by drawing with a visible pen, or by uploading an image of the signature", async ({ page }, testInfo) => {
+  const state = await setup(page);
+  await openReportMonth(page, "October 2026");
+  await page.getByRole("textbox", { name: "Other City Male", exact: true }).fill("1");
+  await expect(page.getByRole("button", { name: "Submit Report", exact: true })).not.toHaveAttribute("aria-disabled");
+  await page.getByRole("button", { name: "Submit Report", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Send your October 2026 report to the LGU?" });
+  const send = dialog.getByRole("button", { name: "Send report", exact: true });
+  await fillSubmitter(dialog);
+  await dialog.getByRole("radio", { name: "Draw signature" }).check();
+  // The form fits beside the report: the signature and both actions are in view without scrolling.
+  const body = dialog.locator("[data-dialog-body]");
+  expect(await body.evaluate((element) => element.scrollHeight <= element.clientHeight + 1)).toBe(true);
+  await expect(dialog.locator("[data-signature-pad]")).toBeInViewport();
+  await expect(send).toBeInViewport();
+  // The pad shows a pen cursor, not the system crosshair Windows can draw invisibly, and keeps it
+  // while a stroke runs past the pad's edge.
+  const pad = dialog.locator("[data-signature-pad]");
+  expect(await pad.evaluate((element) => getComputedStyle(element).cursor)).toMatch(/^url\("data:image\/svg\+xml/);
+  const box = (await pad.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.2, box.y + box.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.4, { steps: 8 });
+  await expect(page.locator("html")).toHaveAttribute("data-signing", "");
+  expect(await page.locator("body").evaluate((element) => getComputedStyle(element).cursor)).toMatch(/^url\(/);
+  await page.mouse.move(box.x + box.width + 60, box.y + box.height * 0.4, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator("html")).not.toHaveAttribute("data-signing", "");
+  await expect(pad.locator(".signature-pad-ink")).toHaveCount(1);
+  // Switching to an upload keeps the drawing for later; the upload alone is what is sent.
+  await dialog.getByRole("radio", { name: "Upload signature" }).check();
+  await expect(dialog.getByText("Upload a photo or scan of your signature", { exact: true })).toBeVisible();
+  // The upload icon keeps its own small size beside the words, not stretched across the field.
+  const icon = dialog.locator(".signature-upload-icon svg");
+  expect(await icon.evaluate((element) => element.getBoundingClientRect().width)).toBeLessThanOrEqual(20);
+  // Anything but a PNG, JPG or WebP image is refused, whatever its name, with a way to try again.
+  await uploadSignatureImage(dialog, { name: "signature.png", mimeType: "image/png", buffer: Buffer.from("<svg xmlns='http://www.w3.org/2000/svg'/>") });
+  await expect(dialog.getByRole("alert").filter({ hasText: "Choose a PNG, JPG or WebP image of your signature." })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Reupload signature", exact: true })).toBeVisible();
+  await uploadSignatureImage(dialog, { name: "signature.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
+  await expect(dialog.getByRole("alert").filter({ hasText: "Choose a PNG, JPG or WebP image of your signature." })).toBeVisible();
+  await expect(send).toBeDisabled();
+  await declareAndUploadSignature(dialog);
+  await expect(send).toBeEnabled();
+  // The preview keeps the signature's shape: never stretched to the box.
+  const preview = dialog.getByRole("img", { name: "Your signature, cleaned" });
+  expect(await preview.evaluate((image: HTMLImageElement) => getComputedStyle(image).objectFit)).toBe("contain");
+  await dialog.screenshot({ path: testInfo.outputPath("submit-dialog-upload-light.png") });
+  // Remove starts again; Draw still has the earlier strokes.
+  await dialog.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(send).toBeDisabled();
+  await dialog.getByRole("radio", { name: "Draw signature" }).check();
+  await expect(dialog.locator("[data-signature-pad] .signature-pad-ink")).toHaveCount(1);
+  await declareAndUploadSignature(dialog);
+  await switchTheme(page, "dark");
+  await page.waitForTimeout(600);
+  await dialog.screenshot({ path: testInfo.outputPath("submit-dialog-upload-dark.png"), animations: "disabled" });
+  await send.click();
+  await expect.poll(() => state.submissions.length).toBe(1);
+  const signature = (state.submissions[0].verification as { signature: { kind: string; mediaType: string; width: number; height: number; data: string } }).signature;
+  expect(signature).toMatchObject({ kind: "image", mediaType: "image/png" });
+  // What is sent is a fresh transparent PNG of the ink alone, trimmed and within TANAW's limits.
+  const png = Buffer.from(signature.data, "base64");
+  expect(png.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  expect(png.readUInt32BE(16)).toBe(signature.width);
+  expect(png.readUInt32BE(20)).toBe(signature.height);
+  expect(png[25]).toBe(6);
+  expect(png.length).toBeLessThanOrEqual(400 * 1024);
+  expect(signature.width).toBeLessThan(640);
+  await writeFile(testInfo.outputPath("uploaded-signature.b64"), signature.data);
+  await expect.poll(() => state.uploads.length).toBeGreaterThan(0);
+  expect(state.uploads[0].signature).toEqual(signature);
+});
+
+test("cleans real photos and scans of a signature, and refuses those it cannot clean faithfully", async ({ page }, testInfo) => {
+  test.setTimeout(180_000);
+  const state = await setup(page);
+  await openReportMonth(page, "October 2026");
+  await page.getByRole("textbox", { name: "Other City Male", exact: true }).fill("1");
+  // The name sent last time from this computer, with both parts, is offered to fill in.
+  await page.evaluate(() => localStorage.setItem("tanaw-report-last-submitter", JSON.stringify({ name: "Ana Reyes", firstName: "Ana", lastName: "Reyes", position: "Front desk officer" })));
+  await page.getByRole("button", { name: "Submit Report", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Send your October 2026 report to the LGU?" });
+  const send = dialog.getByRole("button", { name: "Send report", exact: true });
+  const field = dialog.locator(".signature-upload");
+  await expect(dialog.getByText("Sent last time by Ana Reyes.")).toBeVisible();
+  await expect(dialog.getByLabel("Last name")).toHaveValue("");
+  await dialog.getByRole("button", { name: "Use this name", exact: true }).click();
+  await expect(dialog.getByLabel("Last name")).toHaveValue("Reyes");
+  await expect(dialog.getByLabel("First name")).toHaveValue("Ana");
+  await expect(dialog.getByLabel("Position (optional)")).toHaveValue("Front desk officer");
+  await dialog.getByRole("checkbox", { name: /^I hereby certify that I am the person responsible/ }).check();
+  // Uploading is already the chosen way to sign.
+  await expect(dialog.getByRole("radio", { name: "Upload signature" })).toBeChecked();
+  const outcome = async (options: SignaturePhotoOptions) => {
+    await uploadSignatureImage(dialog, await signaturePhoto(page, options));
+    await expect(field).toHaveAttribute("data-state", /^(review|error)$/, { timeout: 20_000 });
+    return (await field.getAttribute("data-state")) === "review" ? "accepted" : await field.locator("[data-problem]").getAttribute("data-problem");
+  };
+  // Each photo is drawn and encoded by the browser itself, then cleaned by the real worker.
+  const accepted: Array<[string, SignaturePhotoOptions]> = [
+    ["a phone photo, lit from one side and slightly turned", { gradient: 0.7, noise: 4, rotate: 0.05 }],
+    ["a phone photo saved at low JPEG quality", { gradient: 0.7, noise: 4, quality: 0.3 }],
+    ["a scan saved as PNG", { type: "image/png", width: 1400, height: 600, noise: 2 }],
+    ["a WebP image", { type: "image/webp", quality: 0.8, noise: 3 }],
+    ["an already transparent PNG", { type: "image/png", transparent: true, width: 1200, height: 520 }],
+    ["blue ink on yellow paper", { ink: "#2a3d9c", paper: "#f6e8a4", noise: 3 }],
+    ["a thin pen", { pen: 2, noise: 3 }],
+    ["a thick marker", { ink: "#111", pen: 14, noise: 3 }],
+    ["light ink", { ink: "#7aa0d8", noise: 3 }],
+    ["a soft shadow", { shadow: 0.55, noise: 4 }],
+    ["ruled paper", { ruled: "#9bb6dc", noise: 3 }],
+    ["a printed caption under the signature", { printedText: true, noise: 3 }],
+  ];
+  for (const [name, options] of accepted) expect(await outcome(options), name).toBe("accepted");
+  const refused: Array<[string, SignaturePhotoOptions, string, string]> = [
+    ["a blurry photo", { blur: 8, noise: 3 }, "blurry", "The signature appears blurry."],
+    ["a deep shadow", { shadow: 0.22, noise: 4 }, "shadow", "shadow"],
+    ["glare", { glare: 0.92 }, "glare", "Glare is washing out"],
+    ["a grainy photo", { noise: 30 }, "noisy", ""],
+    ["a cut-off signature", { crop: { x: 0, y: 0, width: 900, height: 1000 } }, "cut-off", "Part of your signature may be cut off."],
+    ["a tiny image", { width: 200, height: 90, pen: 1.2 }, "low-resolution", ""],
+  ];
+  for (const [name, options, code, words] of refused) {
+    expect(await outcome(options), name).toBe(code);
+    // The reason is spoken and shown, with the way forward; nothing can be sent meanwhile.
+    await expect(dialog.getByRole("alert")).toContainText(words);
+    await expect(dialog.getByRole("button", { name: "Reupload signature", exact: true })).toBeVisible();
+    await expect(send).toBeDisabled();
+  }
+  await dialog.screenshot({ path: testInfo.outputPath("signature-problem-light.png") });
+  await switchTheme(page, "dark");
+  await page.waitForTimeout(400);
+  await dialog.screenshot({ path: testInfo.outputPath("signature-problem-dark.png"), animations: "disabled" });
+
+  // A good photo: the cleaned signature is shown first, the original can be compared, and only a
+  // confirmed signature lets the report go.
+  expect(await outcome({ gradient: 0.7, noise: 4, rotate: 0.05 })).toBe("accepted");
+  await expect(send).toBeDisabled();
+  await expect(dialog.getByText("Check the cleaned signature.", { exact: true })).toBeVisible();
+  await dialog.screenshot({ path: testInfo.outputPath("signature-review-dark.png"), animations: "disabled" });
+  await dialog.getByRole("radio", { name: "Original" }).check();
+  await expect(dialog.getByRole("img", { name: "The same part of your original image" })).toBeVisible();
+  await dialog.getByRole("radio", { name: "Cleaned" }).check();
+  await expect(dialog.getByRole("img", { name: "Your signature, cleaned" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Use this signature", exact: true }).click();
+  await expect(field).toHaveAttribute("data-state", "confirmed");
+  await expect(dialog.getByText("Confirmed", { exact: true })).toBeVisible();
+  await expect(send).toBeEnabled();
+  await dialog.screenshot({ path: testInfo.outputPath("signature-confirmed-dark.png"), animations: "disabled" });
+  await switchTheme(page, "light");
+  await page.waitForTimeout(400);
+  await dialog.screenshot({ path: testInfo.outputPath("signature-confirmed-light.png"), animations: "disabled" });
+  await send.click();
+  await expect.poll(() => state.submissions.length).toBe(1);
+  // What is sent is the cleaned ink as a transparent PNG; the original photo never leaves the app.
+  const signature = (state.submissions[0].verification as { signature: { kind: string; mediaType: string; width: number; height: number; data: string } }).signature;
+  expect(signature).toMatchObject({ kind: "image", mediaType: "image/png" });
+  const png = Buffer.from(signature.data, "base64");
+  expect(png[25]).toBe(6);
+  expect(png.length).toBeLessThanOrEqual(400 * 1024);
+  expect(signature.width).toBeLessThanOrEqual(1200);
+  expect(signature.height).toBeLessThanOrEqual(400);
+  expect(JSON.stringify(state.submissions[0])).not.toContain("image/jpeg");
+});
+
 test("a submitted month is complete and offers no way to submit it again", async ({ page }) => {
   const state = await setup(page, true);
   await page.locator("tbody tr").filter({ hasText: "REP-FIXTURE" }).click();
@@ -398,9 +609,12 @@ test("a report TANAW refuses shows the backend's reason, a fix and a way to ask 
   await openReportMonth(page, "October 2026");
   await page.getByRole("textbox", { name: "Other City Male", exact: true }).fill("1");
   await page.getByRole("button", { name: "Submit Report", exact: true }).click();
-  await page.getByLabel("Full name").fill("Ana Reyes");
+  await fillSubmitter(page.getByRole("dialog", { name: "Send your October 2026 report to the LGU?" }));
+  await signAndDeclare(page, page.getByRole("dialog", { name: "Send your October 2026 report to the LGU?" }));
   await page.getByRole("button", { name: "Send report", exact: true }).click();
   await expect.poll(() => state.uploads.length).toBe(1);
+  // TANAW receives the declaration version and the signature; it keeps its own copy of the wording.
+  expect(state.uploads[0]).toMatchObject({ declaration: { version: "2026-12", accepted: true }, signature: { width: 600, height: 180 } });
   // The refusal stays on the report, with TANAW's reason and the way forward, not in a passing toast.
   const refused = page.getByRole("region", { name: "TANAW did not accept this report" });
   await expect(refused).toBeVisible();
@@ -453,9 +667,11 @@ test("reports validation, failed saving and confirmed upload without duplicate f
   state.setLocalSaveAvailable(false);
   await submit.click();
   const confirm = dialog.getByRole("button", { name: /^(Send report|Try again)$/ });
-  await expect(dialog.getByText("Enter the full name of the person responsible for this report.", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Enter the last name and first name of the person responsible for this report.", { exact: true })).toBeVisible();
   await dialog.screenshot({ path: testInfo.outputPath("submit-dialog-dark-unsigned.png") });
-  await dialog.getByLabel("Full name").fill("Ana Reyes");
+  await fillSubmitter(dialog);
+  await signAndDeclare(page, dialog);
+  await dialog.screenshot({ path: testInfo.outputPath("submit-dialog-dark-signed.png") });
   await confirm.click();
   // A failed send is explained where the person is, and can be tried again.
   await expect(dialog.getByRole("alert")).toHaveText("Report not sent. Something went wrong on this computer. Try again.");

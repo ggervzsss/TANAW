@@ -26,6 +26,7 @@ from app.features.reporting.schemas import (
     IntakeReportSummary,
 )
 from tests.support.counting import REPORT_FIXTURES
+from tests.support.declaration import DECLARATION, SIGNATURE
 
 FIXTURE = REPORT_FIXTURES / "entrance-exit-establishment-report.json"
 
@@ -41,6 +42,8 @@ def _body(submitted_by: Any = None, *, omit: bool = False) -> dict[str, Any]:
         "exits": saved["exits"],
         "peakOccupancy": saved["peak_occupancy"],
         "uniqueCount": saved["unique_count"],
+        "declaration": dict(DECLARATION),
+        "signature": dict(SIGNATURE),
         "payload": saved["payload"],
     }
     if not omit:
@@ -81,6 +84,45 @@ def test_name_and_position_are_trimmed_and_capped() -> None:
     with pytest.raises(ValidationError, match="at most 80 characters"):
         DesktopReportSubmissionIngest.model_validate(
             _body({"name": "Ana Reyes", "position": "P" * 81})
+        )
+
+
+def test_first_and_last_names_make_the_full_name_first_name_first() -> None:
+    report = DesktopReportSubmissionIngest.model_validate(
+        _body({"lastName": "  Dela  Cruz ", "firstName": " Ana   Liza ", "position": None})
+    )
+    assert report.submittedBy.firstName == "Ana Liza"
+    assert report.submittedBy.lastName == "Dela Cruz"
+    assert report.submittedBy.name == "Ana Liza Dela Cruz"
+    # The full name is TANAW's own, whatever full name the upload also carried.
+    written = DesktopReportSubmissionIngest.model_validate(
+        _body({"firstName": "Ana", "lastName": "Reyes", "name": "Someone Else"})
+    )
+    assert written.submittedBy.name == "Ana Reyes"
+
+
+@pytest.mark.parametrize(
+    "submitted_by",
+    [
+        {"firstName": "Ana"},
+        {"lastName": "Reyes"},
+        {"firstName": "Ana", "lastName": "   "},
+        {"firstName": "  ", "lastName": "Reyes", "name": "Ana Reyes"},
+    ],
+)
+def test_one_part_of_the_name_alone_is_refused(submitted_by: dict[str, str]) -> None:
+    with pytest.raises(ValidationError, match="both the first name and the last name"):
+        DesktopReportSubmissionIngest.model_validate(_body(submitted_by))
+
+
+def test_each_part_of_the_name_fits_the_full_name() -> None:
+    longest = DesktopReportSubmissionIngest.model_validate(
+        _body({"firstName": "F" * 59, "lastName": "L" * 59})
+    )
+    assert len(longest.submittedBy.name) == 119
+    with pytest.raises(ValidationError, match="at most 59 characters"):
+        DesktopReportSubmissionIngest.model_validate(
+            _body({"firstName": "F" * 60, "lastName": "Reyes"})
         )
 
 
@@ -130,8 +172,11 @@ def test_summary_exposes_the_recorded_submitter_and_account() -> None:
         )
     )
     assert summary.submittedBy is not None
+    # A report sent with one full name keeps it exactly, with no parts guessed from it.
     assert summary.submittedBy.model_dump() == {
         "name": "Ana Reyes",
+        "firstName": None,
+        "lastName": None,
         "position": "Front desk officer",
     }
     assert summary.submittedByAccount is not None
@@ -143,6 +188,25 @@ def test_summary_exposes_the_recorded_submitter_and_account() -> None:
         "Submitted by Ana Reyes (Front desk officer)."
     )
     assert report_submission_log_metadata(summary)["submittedBy"] == "Ana Reyes"
+
+
+def test_summary_gives_the_recorded_first_and_last_name() -> None:
+    summary = _summary(
+        _row(
+            submitted_by_name="Ana Liza Dela Cruz",
+            submitted_by_first_name="Ana Liza",
+            submitted_by_last_name="Dela Cruz",
+            submitted_by_position=None,
+        )
+    )
+    assert summary.submittedBy is not None
+    assert summary.submittedBy.model_dump() == {
+        "name": "Ana Liza Dela Cruz",
+        "firstName": "Ana Liza",
+        "lastName": "Dela Cruz",
+        "position": None,
+    }
+    assert report_submission_log_metadata(summary)["submittedBy"] == "Ana Liza Dela Cruz"
 
 
 def test_reports_without_a_recorded_submitter_show_none() -> None:
@@ -157,6 +221,8 @@ def test_reports_without_a_recorded_submitter_show_none() -> None:
 def test_consolidated_sources_keep_the_submitter() -> None:
     row = _row(
         submitted_by_name="Ana Reyes",
+        submitted_by_first_name="Ana",
+        submitted_by_last_name="Reyes",
         submitted_by_position=None,
         submitted_by_account_id="account-1",
         submitted_by_account_email="park@example.com",
@@ -179,6 +245,7 @@ def test_consolidated_sources_keep_the_submitter() -> None:
     )
     first, second = final_report_summary(final, [source, legacy]).sources
     assert first.submittedBy is not None and first.submittedBy.name == "Ana Reyes"
+    assert (first.submittedBy.firstName, first.submittedBy.lastName) == ("Ana", "Reyes")
     assert first.submittedBy.position is None
     assert first.submittedByAccount is not None
     assert first.submittedByAccount.email == "park@example.com"

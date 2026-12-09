@@ -8,7 +8,7 @@ import type { ReportRecord } from "../../../types/enterprise";
 import { useSystemDisplayPreferences } from "../../preferences/system-display-preferences";
 import { formatPhilippineDateTime } from "../../../utils/date-time";
 import { formatReportingPeriodChoice, formatReportingPeriodLabel, matchesReportingPeriodChoice, reportingMonthBounds, type ReportingPeriodChoice } from "../utils/reporting-period";
-import { DEFAULT_REPORT_LEDGER_SORT, REPORT_LEDGER_FIRST_DIRECTION, REPORT_LEDGER_SORT_ACCESSORS, ledgerReportId, ledgerSubmittedAt, ledgerSubmitter, type ReportLedgerSortKey } from "../utils/report-ledger";
+import { DEFAULT_REPORT_LEDGER_SORT, REPORT_LEDGER_FIRST_DIRECTION, REPORT_LEDGER_SORT_ACCESSORS, ledgerConsolidator, ledgerReportId, ledgerSubmittedAt, ledgerSubmitter, type ReportLedgerSortKey } from "../utils/report-ledger";
 import type { ReportLedgerRow } from "../model/report-ledger";
 import { uploadStatusLabel } from "../model/report-workspace";
 import { isReopenedReport, isUploadRejected } from "../model/report-lifecycle";
@@ -40,8 +40,9 @@ const COLUMNS: readonly (readonly [title: string, sortKey: ReportLedgerSortKey |
   ["Submitted by", "submitter"],
   ["Date Submitted", "submitted"],
   ["Time", null],
+  ["Consolidated by", "consolidator"],
 ];
-const SKELETON_WIDTHS = ["72%", "64%", "40%", "70%", "68%", "66%", "48%"];
+const SKELETON_WIDTHS = ["72%", "64%", "40%", "70%", "68%", "66%", "48%", "68%"];
 
 export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = false, reveal = null, onPreviewReport, onSelectReport }: Props) {
   const openReport = (row: ReportLedgerRow) => {
@@ -59,7 +60,7 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = fal
     () =>
       ledgerRows.filter((row) => {
         const period = row.report.period ?? row.report.date;
-        const text = [row.report.id, row.reportLabel, row.reportDescription, period, formatReportingPeriodLabel(period), row.statusLabel, row.report.submittedBy?.name ?? "", row.report.submittedBy?.position ?? ""].join(" ").toLowerCase();
+        const text = [row.report.id, row.reportLabel, row.reportDescription, period, formatReportingPeriodLabel(period), row.statusLabel, row.report.submittedBy?.name ?? "", row.report.submittedBy?.position ?? "", row.report.consolidatedBy?.name ?? ""].join(" ").toLowerCase();
         return matchesReportingPeriodChoice(period, periodFilter) && (statusFilter === "All" || row.statusLabel === statusFilter) && (!searchQuery.trim() || text.includes(searchQuery.trim().toLowerCase()));
       }),
     [ledgerRows, periodFilter, statusFilter, searchQuery],
@@ -204,6 +205,9 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = fal
                     )}
                   </td>
                   <td>{submitted ? formatPhilippineDateTime(submitted, timeFormat, { timeStyle: "short" }) : "—"}</td>
+                  <td>
+                    <ConsolidatorCell row={row} />
+                  </td>
                   <td className="report-history-open" aria-hidden="true">
                     <ChevronRight />
                   </td>
@@ -228,7 +232,7 @@ export function ReportLedgerTable({ activeLedgerKey, ledgerRows, isLoading = fal
               ))}
             {!filteredRows.length && !isLoading && (
               <tr>
-                <td colSpan={8} className="report-history-empty">
+                <td colSpan={COLUMNS.length + 1} className="report-history-empty">
                   {ledgerRows.length ? "No matching reports found." : "No reporting periods available yet."}
                 </td>
               </tr>
@@ -264,6 +268,30 @@ function SubmitterCell({ row }: { row: ReportLedgerRow }) {
     <span className="report-history-submitter" title={submitter.position ? `${submitter.name}, ${submitter.position}` : submitter.name}>
       <span>{submitter.name}</span>
       {submitter.position && <span>{submitter.position}</span>}
+    </span>
+  );
+}
+
+/**
+ * Consolidated by: the LGU account's name with its role muted under it, "Not recorded" for a
+ * report consolidated before TANAW kept who did it, or a dash for a report not consolidated yet.
+ */
+function ConsolidatorCell({ row }: { row: ReportLedgerRow }) {
+  const { timeFormat } = useSystemDisplayPreferences();
+  const consolidator = ledgerConsolidator(row);
+  if (consolidator.kind === "none") return <>—</>;
+  if (consolidator.kind === "not-recorded")
+    return (
+      <span className="report-history-submitter" data-empty="">
+        <span>Not recorded</span>
+      </span>
+    );
+  const when = consolidator.at ? formatPhilippineDateTime(consolidator.at, timeFormat) : null;
+  const title = [consolidator.name, consolidator.role, when && `consolidated ${when}`].filter(Boolean).join(", ");
+  return (
+    <span className="report-history-submitter" title={title} data-consolidator="">
+      <span>{consolidator.name}</span>
+      {consolidator.role && <span>{consolidator.role}</span>}
     </span>
   );
 }

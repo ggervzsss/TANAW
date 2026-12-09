@@ -22,6 +22,7 @@ from app.features.mock_data.catalog import DESKTOP_ENTERPRISE, RANGE_START, Ente
 from app.features.mock_data.daily import DayOrigins, day_origins, utc_iso
 from app.features.mock_data.events import Visit, event_day, event_figures, truncate
 from app.features.mock_data.model import day_figures
+from app.features.mock_data.signatures import mock_declaration, mock_signature
 from app.features.mock_data.snapshots import ReportPlan
 
 BUNDLE_FORMAT = "tanaw-desktop-ledger/2"
@@ -118,7 +119,14 @@ def bundle_submission(plan: ReportPlan) -> dict[str, Any]:
         "peakOccupancy": plan.peak_occupancy,
         "uniqueCount": plan.unique_count,
         "notes": plan.notes,
-        "submittedBy": {"name": plan.submitted_by_name, "position": plan.submitted_by_position},
+        "submittedBy": {
+            "name": plan.submitted_by_name,
+            "firstName": plan.submitted_by_first_name,
+            "lastName": plan.submitted_by_last_name,
+            "position": plan.submitted_by_position,
+        },
+        "declaration": mock_declaration(),
+        "signature": mock_signature(plan.submitted_by_name),
         "payload": payload,
     }
 

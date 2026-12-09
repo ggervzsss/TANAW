@@ -18,7 +18,7 @@ import {
   type LocalReportSubmissionRecord,
   type LocalTelemetrySnapshot,
 } from "../../../../../../src/features/camera/services/ml-service";
-import { CloudCheckInError, isRefusedUpload, refusedUploadReason, syncDesktopTelemetry, syncDesktopReportSubmission, syncDesktopReportSubmissions } from "../../../../../../src/features/sync/services/cloud-sync";
+import { CloudCheckInError, declarationAndSignature, isRefusedUpload, refusedUploadReason, syncDesktopTelemetry, syncDesktopReportSubmission, syncDesktopReportSubmissions } from "../../../../../../src/features/sync/services/cloud-sync";
 
 vi.mock("../../../../../../src/lib/axios", () => ({
   staffApi: {
@@ -371,5 +371,23 @@ describe("establishment telemetry", () => {
     await expect(syncDesktopTelemetry()).rejects.toThrow("signed-in account changed");
     expect(staffApi.post).toHaveBeenCalledExactlyOnceWith("/operational/desktop/telemetry", expect.anything(), auth);
     expect(markLocalEventsSynced).not.toHaveBeenCalled();
+  });
+});
+
+describe("declarationAndSignature", () => {
+  const signature = { kind: "drawn" as const, width: 600, height: 180, strokes: [[[40, 120], [160, 60], [260, 130]]] as Array<Array<[number, number]>> };
+
+  it("sends the declaration version the person ticked with their signature", () => {
+    expect(declarationAndSignature({ declaration_version: "2026-12", declaration_accepted: true, signature })).toEqual({ declaration: { version: "2026-12", accepted: true }, signature });
+  });
+
+  it("sends an uploaded signature as the image itself", () => {
+    const uploaded = { kind: "image" as const, width: 240, height: 80, mediaType: "image/png" as const, data: "iVBORw0KGgo=" };
+    expect(declarationAndSignature({ declaration_version: "2026-12", declaration_accepted: true, signature: uploaded })).toEqual({ declaration: { version: "2026-12", accepted: true }, signature: uploaded });
+  });
+
+  it("never makes up a declaration or signature for a report sent without one", () => {
+    expect(declarationAndSignature(undefined)).toEqual({});
+    expect(declarationAndSignature(null)).toEqual({});
   });
 });

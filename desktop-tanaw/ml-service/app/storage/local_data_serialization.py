@@ -217,6 +217,16 @@ def _trend_point(label: str, bucket: _MetricsBucket) -> dict[str, int | str]:
     }
 
 
+def _json_object_or_none(value: str | None) -> dict[str, Any] | None:
+    if not value:
+        return None
+    try:
+        parsed = json.loads(value)
+    except json.JSONDecodeError:
+        return None
+    return parsed if isinstance(parsed, dict) else None
+
+
 def _report_submission_row(row: sqlite3.Row) -> dict[str, Any]:
     try:
         payload = json.loads(row["payload_json"]) if row["payload_json"] else {}
@@ -234,7 +244,10 @@ def _report_submission_row(row: sqlite3.Row) -> dict[str, Any]:
         "unique_count": _safe_int(row["unique_count"]),
         "notes": row["notes"],
         "submitted_by_name": row["submitted_by_name"],
+        "submitted_by_first_name": row["submitted_by_first_name"],
+        "submitted_by_last_name": row["submitted_by_last_name"],
         "submitted_by_position": row["submitted_by_position"],
+        "verification": _json_object_or_none(row["verification_json"]),
         "payload": payload if isinstance(payload, dict) else {},
         "sync_status": row["sync_status"],
         "synced_at": row["synced_at"],

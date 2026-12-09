@@ -478,7 +478,10 @@ class LocalDataStore:
         metrics: dict[str, Any] | None = None,
         *,
         submitted_by_name: str | None = None,
+        submitted_by_first_name: str | None = None,
+        submitted_by_last_name: str | None = None,
         submitted_by_position: str | None = None,
+        verification: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         with self._database.transaction():
             self.finalize_pending_entries()
@@ -489,7 +492,10 @@ class LocalDataStore:
                 payload,
                 metrics,
                 submitted_by_name=submitted_by_name,
+                submitted_by_first_name=submitted_by_first_name,
+                submitted_by_last_name=submitted_by_last_name,
                 submitted_by_position=submitted_by_position,
+                verification=verification,
             )
 
     def _record_report_submission(
@@ -501,7 +507,10 @@ class LocalDataStore:
         metrics: dict[str, Any] | None,
         *,
         submitted_by_name: str | None = None,
+        submitted_by_first_name: str | None = None,
+        submitted_by_last_name: str | None = None,
         submitted_by_position: str | None = None,
+        verification: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         submitted_at = _utc_now()
         submission_id = str(uuid4())
@@ -541,11 +550,14 @@ class LocalDataStore:
                     unique_count,
                     notes,
                     submitted_by_name,
+                    submitted_by_first_name,
+                    submitted_by_last_name,
                     submitted_by_position,
+                    verification_json,
                     payload_json,
                     sync_status
                 )
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     report_id,
@@ -558,7 +570,10 @@ class LocalDataStore:
                     summary["unique_count"],
                     notes,
                     submitted_by_name,
+                    submitted_by_first_name,
+                    submitted_by_last_name,
                     submitted_by_position,
+                    json.dumps(verification, sort_keys=True) if verification else None,
                     json.dumps(report_payload, sort_keys=True),
                     "pending_cloud_sync",
                 ),
@@ -608,7 +623,10 @@ class LocalDataStore:
             "submission_id": submission_id,
             "submitted_at": submitted_at,
             "submitted_by_name": submitted_by_name,
+            "submitted_by_first_name": submitted_by_first_name,
+            "submitted_by_last_name": submitted_by_last_name,
             "submitted_by_position": submitted_by_position,
+            "verification": verification,
             "sync_status": "pending_cloud_sync",
             "camera_breakdown": camera_breakdown,
         }
@@ -781,7 +799,10 @@ class LocalDataStore:
                     unique_count,
                     notes,
                     submitted_by_name,
+                    submitted_by_first_name,
+                    submitted_by_last_name,
                     submitted_by_position,
+                    verification_json,
                     payload_json,
                     sync_status,
                     synced_at,
@@ -813,7 +834,10 @@ class LocalDataStore:
                     unique_count,
                     notes,
                     submitted_by_name,
+                    submitted_by_first_name,
+                    submitted_by_last_name,
                     submitted_by_position,
+                    verification_json,
                     payload_json,
                     sync_status,
                     synced_at,
@@ -847,7 +871,10 @@ class LocalDataStore:
                     unique_count,
                     notes,
                     submitted_by_name,
+                    submitted_by_first_name,
+                    submitted_by_last_name,
                     submitted_by_position,
+                    verification_json,
                     payload_json,
                     sync_status,
                     synced_at,

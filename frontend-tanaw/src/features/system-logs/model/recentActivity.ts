@@ -111,6 +111,7 @@ const ACTION_TITLES: Record<string, string> = {
   "Decline Account Change": "Account Change Declined",
   // Reports
   "Submit Enterprise Report": "Report Submitted",
+  "Sign Report Declaration": "Report Declaration Signed",
   "Report Pending Review": "Report Set to Pending Review",
   "Report Ready to Consolidate": "Report Review Completed",
   "Report Consolidated": "Report Consolidated",

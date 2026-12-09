@@ -34,7 +34,11 @@ export type DailyOrigins = Record<string, DayOrigins>;
 
 /** The person a report names as responsible for it, as typed when it was sent. */
 export type ReportSubmitter = {
+  /** The full name, first name first, exactly as the report records it. */
   name: string;
+  /** The first and last name as typed; absent for a report sent with one full name. */
+  firstName?: string | null;
+  lastName?: string | null;
   position?: string | null;
 };
 
@@ -42,6 +46,48 @@ export type ReportSubmitter = {
 export type ReportSubmitterAccount = {
   accountId: string;
   email: string;
+};
+
+/** An LGU decision on a sent report: who made it and when, as TANAW recorded it. */
+export type ReportStaffAction = {
+  /** The LGU account's name when it acted. */
+  name: string;
+  /** LGU Staff or Admin. */
+  role: string;
+  /** When, as an ISO instant. */
+  at: string;
+};
+
+/**
+ * A signature drawn in the send dialog: the strokes in a box of `width` x `height` units, each a
+ * list of [x, y] points.
+ */
+export type ReportDrawnSignature = {
+  kind: "drawn";
+  width: number;
+  height: number;
+  strokes: Array<Array<[number, number]>>;
+};
+
+/** A signature uploaded as an image, kept as a transparent PNG of its ink alone, base64 encoded. */
+export type ReportImageSignature = {
+  kind: "image";
+  width: number;
+  height: number;
+  mediaType: "image/png";
+  data: string;
+};
+
+/**
+ * The submitter's signature, drawn or uploaded. Either acknowledges the declaration; neither is a
+ * cryptographic digital signature.
+ */
+export type ReportSignature = ReportDrawnSignature | ReportImageSignature;
+
+/** What the person sending a report vouched with: the declaration version they ticked and their signature. */
+export type ReportVerification = {
+  declarationVersion: string;
+  signature: ReportSignature;
 };
 
 export type AuditEntry = {
@@ -84,6 +130,10 @@ export type ReportRecord = {
   submittedBy?: ReportSubmitter | null;
   /** The account that sent the report, once TANAW has it. */
   submittedByAccount?: ReportSubmitterAccount | null;
+  /** The LGU account that accepted the report, and when; null until accepted. */
+  reviewedBy?: ReportStaffAction | null;
+  /** The LGU account that consolidated the report, and when; null until consolidated, or when TANAW did not record it. */
+  consolidatedBy?: ReportStaffAction | null;
 };
 
 /** Staff's review state of a sent report, as TANAW names it. */

@@ -25,7 +25,7 @@ export function reportFromLocalSubmission(submission: LocalReportSubmissionRecor
     notes: payloadNotes ?? submission.notes ?? "",
     submittedAt: submission.submitted_at,
     syncStatus: submission.sync_status,
-    submittedBy: reportSubmitterFrom(submission.submitted_by_name, submission.submitted_by_position),
+    submittedBy: reportSubmitterFrom(submission.submitted_by_name, submission.submitted_by_position, submission.submitted_by_first_name, submission.submitted_by_last_name),
   };
 }
 

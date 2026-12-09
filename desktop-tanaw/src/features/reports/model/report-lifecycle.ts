@@ -106,6 +106,23 @@ export function sentConfirmationText(report: ReportRecord, timeFormat: SystemTim
   return `${when} · Reference ${reportReference(report)}`;
 }
 
+/**
+ * Which LGU account acted on a sent report, and when, from TANAW's own record: who consolidated
+ * it once it is in the city's consolidated report, otherwise who accepted it. A consolidated
+ * report TANAW kept no name for says so instead of naming anyone.
+ */
+export function staffActionLine(report: ReportRecord, timeFormat: SystemTimeFormat): { label: string; name: string | null; detail: string | null } | null {
+  if (isUploadRejected(report) || (report.syncStatus && report.syncStatus !== "synced")) return null;
+  const consolidated = report.reviewStatus === "Consolidated" || report.status === "Consolidated";
+  const action = consolidated ? report.consolidatedBy : report.reviewStatus === "Ready to Consolidate" ? report.reviewedBy : undefined;
+  const label = consolidated ? "Consolidated by" : "Accepted by";
+  if (!consolidated && !action) return null;
+  const name = action?.name?.trim();
+  if (!action || !name) return { label, name: null, detail: null };
+  const at = action.at && !Number.isNaN(Date.parse(action.at)) ? `on ${formatSentAt(action.at, timeFormat)}` : null;
+  return { label, name, detail: [action.role?.trim() || null, at].filter(Boolean).join(" · ") || null };
+}
+
 export type ReviewTone = "waiting" | "accepted" | "consolidated" | "rejected" | "pending";
 
 /** Where Staff's review stands, in the words front-desk staff use. */

@@ -1331,6 +1331,28 @@ export interface paths {
         patch: operations["update_intake_report_status_operational_reports_intake__report_id__status_patch"];
         trace?: never;
     };
+    "/operational/reports/intake/{report_id}/verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Intake Report Verification
+         * @description What the establishment provided to vouch for a report (who submitted it, the declaration
+         *     they acknowledged and their signature, with TANAW's receipt time) and who accepted and
+         *     consolidated it. Read only. An establishment reads only its own reports.
+         */
+        get: operations["get_intake_report_verification_operational_reports_intake__report_id__verification_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/operational/requests": {
         parameters: {
             query?: never;
@@ -2446,6 +2468,50 @@ export interface components {
              */
             updatedAt: string;
         };
+        /**
+         * DesktopBackupDrawnSignature
+         * @description A pending report's signature drawn in TANAW, as the strokes in its box.
+         */
+        DesktopBackupDrawnSignature: {
+            /** Height */
+            height: number;
+            /**
+             * Kind
+             * @default drawn
+             * @constant
+             */
+            kind: "drawn";
+            /** Strokes */
+            strokes: [
+                number,
+                number
+            ][][];
+            /** Width */
+            width: number;
+        };
+        /**
+         * DesktopBackupImageSignature
+         * @description A pending report's uploaded signature: the transparent PNG of its ink, base64 encoded.
+         *     The upload checks the image itself when the restored report is sent.
+         */
+        DesktopBackupImageSignature: {
+            /** Data */
+            data: string;
+            /** Height */
+            height: number;
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "image";
+            /**
+             * Mediatype
+             * @constant
+             */
+            mediaType: "image/png";
+            /** Width */
+            width: number;
+        };
         /** DesktopBackupPoint */
         DesktopBackupPoint: {
             /** X */
@@ -2496,6 +2562,10 @@ export interface components {
              * Format: date-time
              */
             submittedAt: string;
+            /** Submittedbyfirstname */
+            submittedByFirstName?: string | null;
+            /** Submittedbylastname */
+            submittedByLastName?: string | null;
             /** Submittedbyname */
             submittedByName?: string | null;
             /** Submittedbyposition */
@@ -2505,6 +2575,7 @@ export interface components {
              * @default 0
              */
             uniqueCount: number;
+            verification?: components["schemas"]["DesktopBackupVerification"] | null;
         };
         /** DesktopBackupSummary */
         DesktopBackupSummary: {
@@ -2572,6 +2643,19 @@ export interface components {
             schemaVersion: 2;
             /** Submissions */
             submissions?: components["schemas"]["DesktopBackupSubmission"][];
+        };
+        /**
+         * DesktopBackupVerification
+         * @description The declaration a pending report's sender acknowledged, with their signature, so the
+         *     restored report uploads exactly as it was signed.
+         */
+        DesktopBackupVerification: {
+            /** Declarationaccepted */
+            declarationAccepted: boolean;
+            /** Declarationversion */
+            declarationVersion: string;
+            /** Signature */
+            signature: components["schemas"]["DesktopBackupDrawnSignature"] | components["schemas"]["DesktopBackupImageSignature"];
         };
         /** DesktopCameraMonitoringItem */
         DesktopCameraMonitoringItem: {
@@ -2755,6 +2839,8 @@ export interface components {
         };
         /** DesktopReportSubmissionIngest */
         DesktopReportSubmissionIngest: {
+            /** @description The declaration of verification the submitter acknowledged. */
+            declaration: components["schemas"]["ReportDeclarationIngest"];
             /** Entries */
             entries: number | null;
             /** Exits */
@@ -2774,6 +2860,11 @@ export interface components {
             period: string;
             /** Reportid */
             reportId: string;
+            /**
+             * Signature
+             * @description The submitter's signature acknowledging the declaration: drawn in the send dialog, or an uploaded image of it.
+             */
+            signature: components["schemas"]["ReportDrawnSignatureIngest"] | components["schemas"]["ReportImageSignatureIngest"];
             /**
              * Submissionid
              * Format: uuid
@@ -3240,11 +3331,21 @@ export interface components {
             category: string;
             /** Code */
             code: string;
+            /** @description Who consolidated the report and when; null until consolidated, and for reports consolidated before TANAW recorded it. */
+            consolidatedBy?: components["schemas"]["ReportStaffAction"] | null;
+            /** @description The acknowledged declaration; null for reports sent before TANAW asked. */
+            declaration?: components["schemas"]["ReportDeclarationSummary"] | null;
             demographics?: components["schemas"]["ReportDemographicsSummary"] | null;
             /** Enterprise */
             enterprise: string;
             /** Enterpriseid */
             enterpriseId: string;
+            /**
+             * Hassignature
+             * @description Whether the report carries the submitter's signature.
+             * @default false
+             */
+            hasSignature: boolean;
             /** Id */
             id: string;
             /** Metrics */
@@ -3261,8 +3362,15 @@ export interface components {
             } | null;
             /** Period */
             period: string;
+            /**
+             * Receivedat
+             * @description When TANAW received the report, by the server's clock.
+             */
+            receivedAt?: string | null;
             /** Remarks */
             remarks?: string | null;
+            /** @description Who accepted the report and when; null until accepted. */
+            reviewedBy?: components["schemas"]["ReportStaffAction"] | null;
             /**
              * Status
              * @enum {string}
@@ -3538,6 +3646,55 @@ export interface components {
             /** Phone */
             phone?: string | null;
         };
+        /**
+         * ReportDeclarationIngest
+         * @description The declaration of verification the person sending the report acknowledged. TANAW stores
+         *     its own wording of the version; the upload carries only the version and the acknowledgment.
+         */
+        ReportDeclarationIngest: {
+            /**
+             * Accepted
+             * @description The person ticked the declaration. A report is refused without it.
+             * @constant
+             */
+            accepted: true;
+            /**
+             * Version
+             * @description The declaration version shown when the report was sent.
+             * @enum {string}
+             */
+            version: "2026-12";
+        };
+        /** ReportDeclarationRecord */
+        ReportDeclarationRecord: {
+            /**
+             * Acknowledgedat
+             * Format: date-time
+             * @description When TANAW received the signed report: the server's clock, not the desktop's.
+             */
+            acknowledgedAt: string;
+            /**
+             * Text
+             * @description The declaration's wording, as TANAW asked for it.
+             */
+            text: string;
+            /** Version */
+            version: string;
+        };
+        /**
+         * ReportDeclarationSummary
+         * @description That the submitter acknowledged the declaration, and when TANAW recorded it.
+         */
+        ReportDeclarationSummary: {
+            /**
+             * Acknowledgedat
+             * Format: date-time
+             * @description When TANAW received the signed report: the server's clock, not the desktop's.
+             */
+            acknowledgedAt: string;
+            /** Version */
+            version: string;
+        };
         /** ReportDemographicsSummary */
         ReportDemographicsSummary: {
             /** Foreignfemale */
@@ -3574,6 +3731,134 @@ export interface components {
              */
             thisProvUnspecified: number;
         };
+        /** ReportDrawnSignatureIngest */
+        ReportDrawnSignatureIngest: {
+            /** Height */
+            height: number;
+            /**
+             * Kind
+             * @description Drawn in the send dialog.
+             * @default drawn
+             * @constant
+             */
+            kind: "drawn";
+            /** Strokes */
+            strokes: [
+                number,
+                number
+            ][][];
+            /** Width */
+            width: number;
+        };
+        /**
+         * ReportDrawnSignatureRecord
+         * @description A signature drawn in TANAW, as the strokes in a box of width x height units. It
+         *     acknowledges the declaration; it is not a cryptographic digital signature.
+         */
+        ReportDrawnSignatureRecord: {
+            /**
+             * Height
+             * @description Height of the signature box, in the strokes' units.
+             */
+            height: number;
+            /**
+             * Kind
+             * @description Drawn in the send dialog.
+             * @default drawn
+             * @constant
+             */
+            kind: "drawn";
+            /**
+             * Strokes
+             * @description Each stroke is the pen's path from touch to lift, as [x, y] points.
+             */
+            strokes: [
+                number,
+                number
+            ][][];
+            /**
+             * Width
+             * @description Width of the signature box, in the strokes' units.
+             */
+            width: number;
+        };
+        /** ReportImageSignatureIngest */
+        ReportImageSignatureIngest: {
+            /** Data */
+            data: string;
+            /** Height */
+            height: number;
+            /**
+             * Kind
+             * @description Uploaded as an image of the signature.
+             * @constant
+             */
+            kind: "image";
+            /**
+             * Mediatype
+             * @description Always a PNG of the ink alone.
+             * @constant
+             */
+            mediaType: "image/png";
+            /** Width */
+            width: number;
+        };
+        /**
+         * ReportImageSignatureRecord
+         * @description A signature the person uploaded as an image. The desktop app keeps only its ink, as a
+         *     transparent PNG. Like a drawn one, it acknowledges the declaration; it is not a
+         *     cryptographic digital signature.
+         */
+        ReportImageSignatureRecord: {
+            /**
+             * Data
+             * @description The PNG, base64 encoded.
+             */
+            data: string;
+            /**
+             * Height
+             * @description The image's height in pixels.
+             */
+            height: number;
+            /**
+             * Kind
+             * @description Uploaded as an image of the signature.
+             * @constant
+             */
+            kind: "image";
+            /**
+             * Mediatype
+             * @description Always a PNG of the ink alone.
+             * @constant
+             */
+            mediaType: "image/png";
+            /**
+             * Width
+             * @description The image's width in pixels.
+             */
+            width: number;
+        };
+        /**
+         * ReportStaffAction
+         * @description An LGU decision on a report: who made it, from the signed-in account, and when.
+         */
+        ReportStaffAction: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Name
+             * @description The account's name when it acted.
+             */
+            name: string;
+            /**
+             * Role
+             * @description LGU Staff or Admin.
+             */
+            role: string;
+        };
         /** ReportStatusUpdate */
         ReportStatusUpdate: {
             /** Remarks */
@@ -3585,11 +3870,80 @@ export interface components {
             status: "Pending Review" | "Ready to Consolidate" | "Consolidated";
         };
         /**
+         * ReportSubmissionVerification
+         * @description Everything an establishment provided to vouch for a report, with the LGU's decisions on it.
+         *     Read only: nothing here can be changed once the report is sent.
+         */
+        ReportSubmissionVerification: {
+            /** Code */
+            code: string;
+            consolidatedBy?: components["schemas"]["ReportStaffAction"] | null;
+            declaration?: components["schemas"]["ReportDeclarationRecord"] | null;
+            /** Enterprise */
+            enterprise: string;
+            /** Id */
+            id: string;
+            /** Notes */
+            notes?: string | null;
+            /** Period */
+            period: string;
+            /**
+             * Receivedat
+             * Format: date-time
+             * @description When TANAW received it, by the server's clock.
+             */
+            receivedAt: string;
+            /**
+             * Recordintact
+             * @description Whether the report, declaration and signature still match submissionSha256; null for reports sent before TANAW recorded one.
+             */
+            recordIntact?: boolean | null;
+            reviewedBy?: components["schemas"]["ReportStaffAction"] | null;
+            /** Signature */
+            signature?: (components["schemas"]["ReportDrawnSignatureRecord"] | components["schemas"]["ReportImageSignatureRecord"]) | null;
+            /**
+             * Signaturesha256
+             * @description SHA-256 of the stored signature, to detect later changes.
+             */
+            signatureSha256?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "Pending Review" | "Ready to Consolidate" | "Consolidated";
+            /**
+             * Submissionsha256
+             * @description SHA-256 tying the declaration and signature to this exact report. An integrity fingerprint, not a digital signature.
+             */
+            submissionSha256?: string | null;
+            /**
+             * Submittedat
+             * Format: date-time
+             * @description When the desktop app recorded the report.
+             */
+            submittedAt: string;
+            submittedBy?: components["schemas"]["ReportSubmitter"] | null;
+            submittedByAccount?: components["schemas"]["ReportSubmitterAccount"] | null;
+        };
+        /**
          * ReportSubmitter
          * @description The person a report names as responsible for it.
          */
         ReportSubmitter: {
-            /** Name */
+            /**
+             * Firstname
+             * @description First name; null for a report sent with one full name.
+             */
+            firstName?: string | null;
+            /**
+             * Lastname
+             * @description Last name; null for a report sent with one full name.
+             */
+            lastName?: string | null;
+            /**
+             * Name
+             * @description The full name as the report gives it, first name first.
+             */
             name: string;
             /** Position */
             position?: string | null;
@@ -3607,11 +3961,25 @@ export interface components {
         /**
          * ReportSubmitterIngest
          * @description The person the establishment names as responsible for the report.
+         *
+         *     The desktop sends the first and last name separately, and TANAW writes the full name from
+         *     them, first name first, so what Staff read is exactly what was typed. An upload from a
+         *     desktop that still sends one full name is accepted as it is.
          */
         ReportSubmitterIngest: {
             /**
+             * Firstname
+             * @description First name (given name) of the person responsible for the report.
+             */
+            firstName?: string | null;
+            /**
+             * Lastname
+             * @description Last name (surname) of the person responsible for the report.
+             */
+            lastName?: string | null;
+            /**
              * Name
-             * @description Full name of the person responsible for the report; trimmed, not blank.
+             * @description Full name of the person responsible for the report; trimmed, not blank. Written by TANAW from firstName and lastName when they are sent.
              */
             name: string;
             /**
@@ -6726,6 +7094,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IntakeReportSummary"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_intake_report_verification_operational_reports_intake__report_id__verification_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSubmissionVerification"];
                 };
             };
             /** @description Validation Error */

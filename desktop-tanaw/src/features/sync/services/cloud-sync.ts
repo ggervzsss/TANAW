@@ -194,7 +194,7 @@ function syncReportSubmission(baseUrl: string, session: SyncSession, submission:
 
 async function uploadReportSubmission(baseUrl: string, session: SyncSession, submission: LocalReportSubmissionRecord): Promise<ReportUploadResult> {
   const metrics = reportMetricsFromSubmission(submission);
-  const payload = {
+  const payload: ReportUpload = {
     submissionId: submission.submission_id,
     reportId: submission.report_id,
     period: submission.period,
@@ -206,8 +206,22 @@ async function uploadReportSubmission(baseUrl: string, session: SyncSession, sub
     notes: submission.notes,
     syncStatus: submission.sync_status,
     // TANAW refuses a report that names nobody; a report saved before the field was asked for is
-    // refused with that reason, and can be reopened and sent again with a name.
-    submittedBy: { name: submission.submitted_by_name ?? "", position: submission.submitted_by_position ?? null },
+    // refused with that reason, and can be reopened and sent again with a name. The first and last
+    // name go as typed, and TANAW writes the full name from them; a report saved with one full name
+    // sends that name as it is.
+    submittedBy:
+      submission.submitted_by_first_name && submission.submitted_by_last_name
+        ? {
+            name: submission.submitted_by_name ?? `${submission.submitted_by_first_name} ${submission.submitted_by_last_name}`,
+            firstName: submission.submitted_by_first_name,
+            lastName: submission.submitted_by_last_name,
+            position: submission.submitted_by_position ?? null,
+          }
+        : { name: submission.submitted_by_name ?? "", position: submission.submitted_by_position ?? null },
+    // The declaration and signature exactly as saved. TANAW refuses a report without them, so a
+    // report saved before they were asked for is refused with that reason and can be fixed; none
+    // is ever made up here.
+    ...declarationAndSignature(submission.verification),
     payload: {
       ...submission.payload,
       localLedger: {
@@ -216,7 +230,7 @@ async function uploadReportSubmission(baseUrl: string, session: SyncSession, sub
         syncedAt: submission.synced_at,
       },
     },
-  } satisfies ApiDesktopReportSubmission;
+  };
   try {
     await staffApi.post(apiPaths.desktopReportSubmissions, payload, { headers: session.headers });
   } catch (error) {
@@ -234,6 +248,17 @@ async function uploadReportSubmission(baseUrl: string, session: SyncSession, sub
   assertSyncSessionCurrent(session);
   const result = await markLocalReportSynced(baseUrl, session.enterpriseId, submission.report_id, submission.submission_id);
   return result.updated ? { status: "confirmed" } : { status: "pending" };
+}
+
+/** An upload as TANAW takes it, except that a report saved before the declaration has none. */
+type ReportUpload = Omit<ApiDesktopReportSubmission, "declaration" | "signature"> & Partial<Pick<ApiDesktopReportSubmission, "declaration" | "signature">>;
+
+export function declarationAndSignature(verification: LocalReportSubmissionRecord["verification"]): Pick<ReportUpload, "declaration" | "signature"> {
+  if (!verification || verification.declaration_accepted !== true) return {};
+  return {
+    declaration: { version: verification.declaration_version as ApiDesktopReportSubmission["declaration"]["version"], accepted: true },
+    signature: verification.signature,
+  };
 }
 
 function reportMetricsFromSubmission(submission: LocalReportSubmissionRecord) {

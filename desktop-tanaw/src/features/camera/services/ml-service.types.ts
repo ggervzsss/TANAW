@@ -273,6 +273,13 @@ export type LocalMetricsHistory = {
   };
 };
 
+/** The declaration a report's sender ticked and their signature, as this computer saved them. */
+export type LocalReportVerification = {
+  declaration_version: string;
+  declaration_accepted: boolean;
+  signature: import("../../../types/enterprise").ReportSignature;
+};
+
 export type LocalReportSubmission = {
   entries: number | null;
   exits: number | null;
@@ -286,7 +293,12 @@ export type LocalReportSubmission = {
   submitted_at: string;
   /** The person the report names as responsible for it. */
   submitted_by_name?: string | null;
+  /** The first and last name; null for a report saved with one full name. */
+  submitted_by_first_name?: string | null;
+  submitted_by_last_name?: string | null;
   submitted_by_position?: string | null;
+  /** The declaration they acknowledged and their signature. */
+  verification?: LocalReportVerification | null;
   sync_status: string;
   camera_breakdown: LocalReportCameraTotal[];
 };
@@ -313,7 +325,12 @@ export type LocalReportSubmissionRecord = {
   notes: string | null;
   /** Who the report names as responsible; null for a report saved before TANAW asked. */
   submitted_by_name?: string | null;
+  /** The first and last name; null for a report saved with one full name. */
+  submitted_by_first_name?: string | null;
+  submitted_by_last_name?: string | null;
   submitted_by_position?: string | null;
+  /** The declaration acknowledged and the signature; null for a report saved before TANAW asked. */
+  verification?: LocalReportVerification | null;
   payload: Record<string, unknown>;
   sync_status: string;
   synced_at: string | null;
@@ -361,7 +378,12 @@ export type LocalBackupSubmission = {
   notes: string | null;
   /** Who the report names as responsible; null for a report saved before TANAW asked. */
   submitted_by_name?: string | null;
+  /** The first and last name; null for a report saved with one full name. */
+  submitted_by_first_name?: string | null;
+  submitted_by_last_name?: string | null;
   submitted_by_position?: string | null;
+  /** The declaration acknowledged and the signature, so a restored report uploads as signed. */
+  verification?: LocalReportVerification | null;
   payload: Record<string, unknown>;
   camera_breakdown: LocalBackupCameraTotal[];
 };

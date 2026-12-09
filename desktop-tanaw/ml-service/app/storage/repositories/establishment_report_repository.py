@@ -93,7 +93,10 @@ class EstablishmentReportRepository:
         request_id: str | None = None,
         expected_snapshot_version: str | None = None,
         submitted_by_name: str | None = None,
+        submitted_by_first_name: str | None = None,
+        submitted_by_last_name: str | None = None,
         submitted_by_position: str | None = None,
+        verification: dict[str, Any] | None = None,
         now: datetime | None = None,
     ) -> dict[str, Any]:
         now = now or datetime.now(UTC)
@@ -114,7 +117,10 @@ class EstablishmentReportRepository:
                     "metrics": metrics,
                     "expected_snapshot_version": expected_snapshot_version,
                     "submitted_by_name": submitted_by_name,
+                    "submitted_by_first_name": submitted_by_first_name,
+                    "submitted_by_last_name": submitted_by_last_name,
                     "submitted_by_position": submitted_by_position,
+                    "verification": verification,
                 },
                 sort_keys=True,
                 separators=(",", ":"),
@@ -207,8 +213,9 @@ class EstablishmentReportRepository:
                 """insert into report_submissions (
                     report_id,submission_id,period,submitted_at,entries,exits,
                     peak_occupancy,unique_count,notes,submitted_by_name,
-                    submitted_by_position,payload_json,sync_status)
-                    values (?,?,?,?,?,?,?,?,?,?,?,?,'pending_cloud_sync')""",
+                    submitted_by_first_name,submitted_by_last_name,
+                    submitted_by_position,verification_json,payload_json,sync_status)
+                    values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending_cloud_sync')""",
                 (
                     report_id,
                     request_id,
@@ -220,7 +227,10 @@ class EstablishmentReportRepository:
                     authoritative["unique_count"],
                     notes,
                     submitted_by_name,
+                    submitted_by_first_name,
+                    submitted_by_last_name,
                     submitted_by_position,
+                    json.dumps(verification, sort_keys=True) if verification else None,
                     json.dumps(supplied, sort_keys=True),
                 ),
             )
@@ -245,7 +255,10 @@ class EstablishmentReportRepository:
                 "period": period,
                 "submitted_at": submitted_at,
                 "submitted_by_name": submitted_by_name,
+                "submitted_by_first_name": submitted_by_first_name,
+                "submitted_by_last_name": submitted_by_last_name,
                 "submitted_by_position": submitted_by_position,
+                "verification": verification,
                 "sync_status": "pending_cloud_sync",
                 "payload": supplied,
                 "counting": snapshot,

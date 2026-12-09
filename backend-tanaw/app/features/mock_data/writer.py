@@ -61,6 +61,7 @@ from app.features.mock_data.records import (
     submission_log,
     submission_notification,
 )
+from app.features.mock_data.signatures import mock_declaration, mock_signature
 from app.features.mock_data.snapshots import LOCAL_SYNC_STATUS, ReportPlan
 from app.features.mock_data.telemetry import CameraFault, default_fault, device_id
 from app.features.mock_data.workflow import (
@@ -84,7 +85,9 @@ from app.features.reporting.final_reports import (
 )
 from app.features.reporting.idempotency import report_submission_fingerprint
 from app.features.reporting.intake import (
+    lgu_role_label,
     month_from_submission,
+    signed_declaration_columns,
     stored_report_payload,
     to_intake_report_summary,
 )
@@ -117,8 +120,12 @@ class SeedResult:
     due_day: int
 
 
-def intake_row(plan: IntakePlan, account: Account) -> EnterpriseReportSubmission:
-    """The report row as the intake endpoint stores it on arrival (Pending Review)."""
+def intake_row(
+    plan: IntakePlan, account: Account, request: DesktopReportSubmissionIngest | None = None
+) -> EnterpriseReportSubmission:
+    """The report row as the intake endpoint stores it on arrival (Pending Review), with the
+    declaration and signature of ``request`` (the report's own upload unless given)."""
+    request = request or submission_request(plan.report)
     profile = account.enterprise_profile
     if profile is None:
         raise RuntimeError("Enterprise account is missing its profile.")
@@ -138,7 +145,6 @@ def intake_row(plan: IntakePlan, account: Account) -> EnterpriseReportSubmission
         period=report.period,
         month=month_from_submission(report.period),
         submitted_at=report.submitted_at,
-        received_at=report.received_at,
         entries=report.entries,
         exits=report.exits,
         peak_occupancy=report.peak_occupancy,
@@ -148,10 +154,19 @@ def intake_row(plan: IntakePlan, account: Account) -> EnterpriseReportSubmission
         remarks=None,
         notes=report.notes,
         sync_status=LOCAL_SYNC_STATUS,
-        submitted_by_name=report.submitted_by_name,
-        submitted_by_position=report.submitted_by_position,
+        submitted_by_name=request.submittedBy.name,
+        submitted_by_first_name=request.submittedBy.firstName,
+        submitted_by_last_name=request.submittedBy.lastName,
+        submitted_by_position=request.submittedBy.position,
         submitted_by_account_id=account.id,
         submitted_by_account_email=account.email,
+        **signed_declaration_columns(
+            request,
+            payload_json=payload_json,
+            account_id=account.id,
+            account_email=account.email,
+            received_at=report.received_at,
+        ),
         payload_json=payload_json,
         payload_summary_json=payload_summary_json,
         updated_at=report.received_at,
@@ -173,18 +188,27 @@ def submission_request(report: ReportPlan) -> DesktopReportSubmissionIngest:
             "notes": report.notes,
             "syncStatus": LOCAL_SYNC_STATUS,
             "submittedBy": {
-                "name": report.submitted_by_name,
+                "firstName": report.submitted_by_first_name,
+                "lastName": report.submitted_by_last_name,
                 "position": report.submitted_by_position,
             },
+            "declaration": mock_declaration(),
+            "signature": mock_signature(report.submitted_by_name),
             "payload": report.payload,
         }
     )
 
 
-def apply_review(row: EnterpriseReportSubmission, plan: IntakePlan) -> None:
-    """Move the row to where Staff took it, with the remarks the portal sends."""
+def apply_review(row: EnterpriseReportSubmission, plan: IntakePlan, staff: Account) -> None:
+    """Move the row to where Staff took it, with the remarks the portal sends, recording the
+    staff account that accepted and consolidated it."""
+    if plan.accepted_at is not None:
+        row.reviewed_by_account_id = staff.id
+        row.reviewed_by_name = staff.display_name
+        row.reviewed_by_role = lgu_role_label(staff)
+        row.reviewed_at = plan.accepted_at
     if plan.review_status == CONSOLIDATED:
-        mark_source_consolidated(row)
+        mark_source_consolidated(row, staff, plan.consolidated_at or plan.updated_at)
     else:
         row.review_status = plan.review_status
         row.remarks = plan.remarks
@@ -215,7 +239,7 @@ async def write_reports(
     for plan in workflow.intakes:
         account = accounts[plan.spec.key]
         request = submission_request(plan.report)
-        row = intake_row(plan, account)
+        row = intake_row(plan, account, request)
         summary = to_intake_report_summary(row)
         summaries[row.id] = summary
         rows[(plan.spec.key, plan.month.key)] = row
@@ -232,7 +256,7 @@ async def write_reports(
                 completed_at=plan.report.received_at,
             )
         )
-        apply_review(row, plan)
+        apply_review(row, plan, staff)
         db.add(row)
     await db.flush()
     db.add_all(operations)

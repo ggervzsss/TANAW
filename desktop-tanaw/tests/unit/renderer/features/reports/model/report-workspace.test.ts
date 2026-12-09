@@ -102,6 +102,7 @@ describe("one report per month", () => {
           notes: null,
           metrics: { entry: 2, exit: 2, unique: 2, peak: 1 },
           payload: { status: "Resubmitted" },
+          hasSignature: false,
         },
         "12-hour",
       ).status;
@@ -124,6 +125,7 @@ const intake = (changes: Partial<EnterpriseIntakeReport> = {}): EnterpriseIntake
   remarks: null,
   notes: null,
   metrics: { entry: 2, exit: 2, unique: 2, peak: 1 },
+  hasSignature: false,
   ...changes,
 });
 
@@ -190,6 +192,20 @@ describe("TANAW's review state and refused reports", () => {
     const applied = applyCloudReview([{ ...shown, notes: "kept" }], [accepted, fixed]);
     expect(applied.map((item) => item.id)).toEqual(["REP-OCT-FIX", "REP-OCT"]);
     expect(applied[1]).toMatchObject({ reviewStatus: "Ready to Consolidate", notes: "kept" });
+  });
+
+  it("keep which LGU account accepted and consolidated a report, from TANAW's copy only", () => {
+    const reviewedBy = { name: " Jose Rizal ", role: "LGU Staff", at: "2026-11-05T01:30:00Z" };
+    const consolidatedBy = { name: "Maria Santos", role: "LGU Admin", at: "2026-11-10T07:40:00Z" };
+    const cloud = reportFromCloudSubmission(intake({ status: "Consolidated", reviewedBy, consolidatedBy }), "12-hour");
+    expect(cloud).toMatchObject({ reviewedBy: { name: "Jose Rizal", role: "LGU Staff", at: reviewedBy.at }, consolidatedBy });
+    // A record TANAW kept no name or time for reads as not recorded, never a guess.
+    expect(reportFromCloudSubmission(intake({ status: "Consolidated", consolidatedBy: { name: " ", role: "LGU Staff", at: consolidatedBy.at } }), "12-hour").consolidatedBy).toBeNull();
+    expect(reportFromCloudSubmission(intake(), "12-hour")).toMatchObject({ reviewedBy: null, consolidatedBy: null });
+    // The report on this computer takes them from TANAW's copy.
+    const local = reportFromCloudSubmission(intake(), "12-hour");
+    const [applied] = applyCloudReview([{ ...local, reviewedBy: undefined, consolidatedBy: undefined }], [cloud]);
+    expect(applied).toMatchObject({ reviewStatus: "Consolidated", consolidatedBy });
   });
 
   it("list the month's fix as its draft, ahead of the refused report it replaces", () => {
