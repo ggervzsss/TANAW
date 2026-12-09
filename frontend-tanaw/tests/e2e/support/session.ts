@@ -29,7 +29,6 @@ export function portalUser(role: PortalRole, overrides: Partial<PortalUser> = {}
     managerName: null,
     barangay: null,
     address: null,
-    buildingCapacity: 100,
     displayImageDataUrl: null,
     ...overrides,
   };

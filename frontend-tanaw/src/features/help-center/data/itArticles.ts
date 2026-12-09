@@ -361,7 +361,7 @@ export const itArticles: HelpArticle[] = [
     roles: ["it"],
     category: "Enterprises",
     kind: "guide",
-    keywords: ["register enterprise", "new enterprise", "add enterprise", "invitation", "owner email", "attraction type", "dot category", "barangay", "map pin", "capacity", "opening hours"],
+    keywords: ["register enterprise", "new enterprise", "add enterprise", "invitation", "owner email", "attraction type", "dot category", "barangay", "map pin", "opening hours"],
     recommended: true,
     sections: [
       {
@@ -377,7 +377,7 @@ export const itArticles: HelpArticle[] = [
             text: "Under Owner or manager, enter the First name and Last name (M.I. is optional). Add a Contact number if you have one: 10 digits after +63, starting with 9.",
             result: "The owner's name shows on the enterprise's account.",
           },
-          { text: "Enter the Capacity (people) and the Owner email.", result: "The sign-in invitation goes to the Owner email." },
+          { text: "Enter the Owner email.", result: "The sign-in invitation goes to the Owner email." },
         ],
       },
       {
@@ -453,7 +453,7 @@ export const itArticles: HelpArticle[] = [
     roles: ["it"],
     category: "Enterprises",
     kind: "guide",
-    keywords: ["edit enterprise", "save details", "details and account", "password reset", "reset password", "deactivate enterprise", "activate enterprise", "sign-in account", "owner email", "capacity", "address"],
+    keywords: ["edit enterprise", "save details", "details and account", "password reset", "reset password", "deactivate enterprise", "activate enterprise", "sign-in account", "owner email", "address"],
     sections: [
       {
         heading: "Change the details",

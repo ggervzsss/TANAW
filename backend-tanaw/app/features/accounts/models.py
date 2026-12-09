@@ -139,7 +139,6 @@ class EnterpriseProfile(Base):
     location_updated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    building_capacity: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
     gateway_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
     gateway_status: Mapped[str | None] = mapped_column(String(40), nullable=True)
     opening_hours_json: Mapped[str | None] = mapped_column(Text, nullable=True)

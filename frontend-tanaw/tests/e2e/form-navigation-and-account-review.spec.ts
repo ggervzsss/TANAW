@@ -15,7 +15,6 @@ const itUser = {
   managerName: null,
   barangay: null,
   address: null,
-  buildingCapacity: 100,
   displayImageDataUrl: null,
 };
 
@@ -36,7 +35,6 @@ const enterprise = {
   locationUpdatedAt: "2026-07-21T13:00:00Z",
   enterpriseId: "lolo_uwenger_001@tanaw.sanpedro",
   gatewayStatus: "online",
-  buildingCapacity: 100,
   displayName: "Lolo Uwenger Pilgrim Church",
   role: "enterprise",
   title: "Enterprise Account",

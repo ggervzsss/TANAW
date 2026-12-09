@@ -20,7 +20,7 @@ import { formatPhilippineDateAndTime } from "@/shared/utils/dateTime";
 import { detailsPayload } from "../model/accountPayload";
 import { accessText, resendLabel, type DisplayFormats, type EnterpriseAccount, type EnterpriseRow } from "../model/enterprises";
 import { notifyError, notifySuccess, refreshEnterprises, useAccountStatus, usePasswordReset, useResendInvitation } from "../hooks/useEnterpriseActions";
-import { AddressFields, AttractionFields, CapacityField, ContactNumberInput, EmailField, ManagerFields, NameField, type TextField } from "./EnterpriseFields";
+import { AddressFields, AttractionFields, ContactNumberInput, EmailField, ManagerFields, NameField, type TextField } from "./EnterpriseFields";
 import { useLocationDraft } from "../hooks/useLocationDraft";
 import { LocationField } from "./LocationField";
 import { SectionHeading, StateText } from "./StateText";
@@ -111,10 +111,7 @@ function DetailsForm({ account, onAccountUpdated }: { account: EnterpriseAccount
         <LocationField draft={draft} mapId={`it-enterprise-map-${account.id}`} hint="No map pin yet. Search above, or click the map to pin the entrance." />
         <AddressFields {...fieldProps} />
         <ManagerFields {...fieldProps} />
-        <div className="grid grid-cols-2 gap-x-4 gap-y-6 max-sm:grid-cols-[minmax(0,1fr)_7rem]">
-          <ContactNumberInput {...fieldProps} />
-          <CapacityField {...fieldProps} />
-        </div>
+        <ContactNumberInput {...fieldProps} />
         {!account.isActivated && <EmailField {...fieldProps} hint="The owner has not signed in yet. Changing the email sends a new invitation to the new address." />}
         <div>
           <Button type="submit" className="max-sm:w-full pointer-coarse:min-h-11" loading={save.isPending}>

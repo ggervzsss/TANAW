@@ -101,22 +101,6 @@ def answer_live(
                 f"{place.name} has {inside} inside right now.",
                 f"May {inside} sa loob ng {place.name} ngayon.",
             )
-            if place.occupancyStatus == "High Occupancy":
-                details.append(
-                    say(
-                        lang,
-                        "It is at or above its building capacity.",
-                        "Abot o lampas na ito sa kapasidad ng gusali.",
-                    )
-                )
-            elif place.occupancyStatus == "Warning":
-                details.append(
-                    say(
-                        lang,
-                        "It is near its building capacity.",
-                        "Malapit na ito sa kapasidad ng gusali.",
-                    )
-                )
         if place is not None:
             details.extend(alert.summary for alert in place.alerts)
     elif not in_scope:

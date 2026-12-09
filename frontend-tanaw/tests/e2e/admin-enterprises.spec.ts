@@ -49,7 +49,7 @@ function monitoring(cameras: Array<{ name: string; status: "running" | "error" |
   };
 }
 
-const base = { lat: 14.35, lng: 121.05, occupancyStatus: "Normal" as const, fullAddress: "Address not provided" };
+const base = { lat: 14.35, lng: 121.05, fullAddress: "Address not provided" };
 
 const mapEnterprises: MapEnterprise[] = [
   {
@@ -119,7 +119,6 @@ function account(enterpriseId: string, name: string, attraction: AccountSummary[
     locationUpdatedAt: null,
     enterpriseId,
     gatewayStatus: null,
-    buildingCapacity: 200,
     displayName: name,
     role: "enterprise",
     title: "Enterprise",

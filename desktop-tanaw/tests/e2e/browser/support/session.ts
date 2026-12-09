@@ -19,7 +19,6 @@ export function enterpriseUser(overrides: Partial<EnterpriseUser> = {}): Enterpr
     title: "Enterprise Account",
     enterpriseId: "interaction_test@tanaw.sanpedro",
     enterpriseName: "Interaction Test Enterprise",
-    buildingCapacity: 100,
     ...overrides,
   };
 }

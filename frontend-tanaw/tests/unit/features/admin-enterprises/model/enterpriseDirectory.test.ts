@@ -33,7 +33,6 @@ function mapEnterprise(id: string, name: string, overrides: Partial<MapEnterpris
     totalLiveOccupancy: 5,
     estimatedUniqueCount: 40,
     monitoringStatus: "Fully Monitoring",
-    occupancyStatus: "Normal",
     gatewayStatus: "Connected",
     lastSync: new Date(2026, 10, 24, 15, 29).toISOString(),
     cameraMonitoring: {
@@ -68,7 +67,6 @@ function account(enterpriseId: string, overrides: Partial<AccountSummary> = {}):
     locationUpdatedAt: null,
     enterpriseId,
     gatewayStatus: null,
-    buildingCapacity: 100,
     displayName: `Account ${enterpriseId}`,
     role: "enterprise",
     title: "Enterprise",

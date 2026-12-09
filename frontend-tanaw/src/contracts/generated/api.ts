@@ -503,23 +503,6 @@ export interface paths {
         patch: operations["update_profile_auth_profile_patch"];
         trace?: never;
     };
-    "/auth/profile/building-capacity": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update Building Capacity */
-        patch: operations["update_building_capacity_auth_profile_building_capacity_patch"];
-        trace?: never;
-    };
     "/auth/profile/business-email-change": {
         parameters: {
             query?: never;
@@ -1826,8 +1809,6 @@ export interface components {
             attractionDescription?: string | null;
             /** Barangay */
             barangay: string | null;
-            /** Buildingcapacity */
-            buildingCapacity: number;
             /** Category */
             category: string | null;
             /**
@@ -2148,11 +2129,6 @@ export interface components {
             attractionDescription?: string | null;
             /** Barangay */
             barangay?: string | null;
-            /**
-             * Buildingcapacity
-             * @default 100
-             */
-            buildingCapacity: number;
             /** Category */
             category?: string | null;
             /** Displayimagedataurl */
@@ -2188,11 +2164,6 @@ export interface components {
             title: string;
             /** Twofactorenabled */
             twoFactorEnabled?: boolean | null;
-        };
-        /** BuildingCapacityUpdate */
-        BuildingCapacityUpdate: {
-            /** Buildingcapacity */
-            buildingCapacity: number;
         };
         /** BusinessEmailChangeRequest */
         BusinessEmailChangeRequest: {
@@ -2914,11 +2885,6 @@ export interface components {
             attractionDescription?: string | null;
             /** Barangay */
             barangay: string;
-            /**
-             * Buildingcapacity
-             * @default 100
-             */
-            buildingCapacity: number;
             /** Contactnumber */
             contactNumber?: string | null;
             /**
@@ -2951,11 +2917,6 @@ export interface components {
             attractionDescription?: string | null;
             /** Barangay */
             barangay: string;
-            /**
-             * Buildingcapacity
-             * @default 100
-             */
-            buildingCapacity: number;
             /** Contactnumber */
             contactNumber?: string | null;
             /**
@@ -3449,8 +3410,6 @@ export interface components {
             monitoringStatus: string;
             /** Name */
             name: string;
-            /** Occupancystatus */
-            occupancyStatus: string;
             /** Offlinesince */
             offlineSince?: string | null;
             /** Opennow */
@@ -5270,39 +5229,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ProfileUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AuthUser"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    update_building_capacity_auth_profile_building_capacity_patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BuildingCapacityUpdate"];
             };
         };
         responses: {

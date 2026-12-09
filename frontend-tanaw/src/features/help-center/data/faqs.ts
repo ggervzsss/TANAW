@@ -126,14 +126,14 @@ export const helpFaqs: HelpFaq[] = [
     articleId: "admin-recent-activity",
   },
   {
-    id: "faq-admin-busy-capacity",
-    question: "Does busier than usual mean a place is over capacity?",
+    id: "faq-admin-busy-full",
+    question: "Does busier than usual mean a place is full?",
     answer: [
-      "No. It compares a place with its own usual crowd for that day and hour over the past five weeks: about half as many again, and at least 10 more people. It says nothing about the building's capacity.",
+      "No. It compares a place with its own usual crowd for that day and hour over the past five weeks: about half as many again, and at least 10 more people. It does not mean the place is full.",
     ],
     roles: ["admin"],
     category: "Dashboard and analytics",
-    keywords: ["capacity", "crowded", "busier than usual", "over capacity", "full"],
+    keywords: ["crowded", "busier than usual", "full", "too many people"],
     articleId: "admin-busy-places",
   },
   {

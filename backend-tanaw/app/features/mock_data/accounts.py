@@ -168,7 +168,6 @@ def enterprise_account(
             latitude=spec.latitude,
             longitude=spec.longitude,
             location_updated_at=registered,
-            building_capacity=spec.capacity,
             gateway_id=device,
             gateway_status=CONNECTED,
             opening_hours_json=spec.hours.model_dump_json(),

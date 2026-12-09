@@ -208,7 +208,6 @@ async def create_enterprise_account(
             location_updated_at=datetime.now(UTC),
             enterprise_id=enterprise_id,
             gateway_status="Not Linked",
-            building_capacity=payload.buildingCapacity,
             opening_hours_json=dump_opening_hours(payload.openingHours),
         ),
     )
@@ -231,7 +230,6 @@ async def create_enterprise_account(
         metadata={
             "enterpriseId": profile.enterprise_id,
             "barangay": profile.barangay,
-            "buildingCapacity": profile.building_capacity,
         },
     )
     return await to_account_summary_with_requests(db, account, viewer=actor)
@@ -302,7 +300,6 @@ async def update_enterprise_account(
     account.phone = payload.contactNumber
     profile.barangay = payload.barangay
     profile.address = payload.address
-    profile.building_capacity = payload.buildingCapacity
     if payload.openingHours is not None:
         profile.opening_hours_json = dump_opening_hours(payload.openingHours)
     if payload.latitude is not None and payload.longitude is not None:
@@ -347,7 +344,6 @@ async def update_enterprise_account(
         metadata={
             "enterpriseId": profile.enterprise_id,
             "barangay": profile.barangay,
-            "buildingCapacity": profile.building_capacity,
             "locationChanged": location_changed,
             "previousLatitude": previous_location[0],
             "previousLongitude": previous_location[1],

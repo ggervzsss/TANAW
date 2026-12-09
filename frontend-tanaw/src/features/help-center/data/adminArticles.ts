@@ -1058,7 +1058,7 @@ export const adminArticles: HelpArticle[] = [
           "Recent Activity pins a Busiest Enterprises row for each, marked Still busy, at the top of the first page.",
         ],
         callouts: [
-          { tone: "note", text: "Busier than usual compares a place with its own usual crowd for that day and hour, not with other places or with its capacity." },
+          { tone: "note", text: "Busier than usual compares a place with its own usual crowd for that day and hour, not with other places." },
         ],
       },
     ],

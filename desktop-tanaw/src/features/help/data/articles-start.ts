@@ -73,7 +73,7 @@ export const gettingStartedArticles: HelpArticle[] = [
         heading: "General Settings",
         paragraphs: ["Open the account menu and choose General Settings. The list on the left has five sections."],
         terms: [
-          { term: "Profile Information", definition: "Your establishment's name, contacts, logo, building capacity, opening hours and closures." },
+          { term: "Profile Information", definition: "Your establishment's name, contacts, logo, opening hours and closures." },
           { term: "Password & Security", definition: "Change the password you sign in with." },
           { term: "Appearance", definition: "Theme and text size." },
           { term: "Requests", definition: "Ask IT for help with the desktop app, a camera or a report, and follow their replies." },
@@ -112,7 +112,7 @@ export const gettingStartedArticles: HelpArticle[] = [
         steps: [
           { text: "Sign in to the Enterprise Portal.", result: "The Dashboard opens. While the counting service starts, Starting the local camera service shows at the top." },
           {
-            text: "Open the account menu, choose General Settings and check Profile Information: your enterprise name, contact number, building capacity and opening hours.",
+            text: "Open the account menu, choose General Settings and check Profile Information: your enterprise name, contact number and opening hours.",
             result: "Details that IT must approve show a waiting note until IT acts.",
           },
           {
@@ -302,10 +302,10 @@ export const accountArticles: HelpArticle[] = [
   {
     id: "profile-information",
     title: "Update your profile",
-    summary: "Keep your name, contacts, capacity and logo current. Some details wait for IT.",
+    summary: "Keep your name, contacts and logo current. Some details wait for IT.",
     category: "Account & Sign-in",
     kind: "guide",
-    keywords: ["profile", "account details", "lead admin", "building capacity", "logo", "contact number", "enterprise name", "registration", "address", "edit profile"],
+    keywords: ["profile", "account details", "lead admin", "logo", "contact number", "enterprise name", "registration", "address", "edit profile"],
     page: { label: "Open Profile Information", destination: "profile" },
     sections: [
       {
@@ -316,7 +316,6 @@ export const accountArticles: HelpArticle[] = [
         heading: "What changes at once, and what IT approves",
         terms: [
           { term: "Lead Admin Name", definition: "Changes as soon as you select Update name." },
-          { term: "Building Capacity", definition: "Changes as soon as you select Update capacity. Use a whole number from 1 to 100,000." },
           { term: "Contact Number", definition: "Sends IT a request. It changes once IT approves it." },
           { term: "Enterprise Name", definition: "Sends IT a request. Reports you already sent keep the name they were sent with." },
           { term: "Business email", definition: "You verify the new address first, then IT approves it. Use Edit email beside your email." },
@@ -327,7 +326,7 @@ export const accountArticles: HelpArticle[] = [
         heading: "Edit a detail",
         steps: [
           { text: "Under Contact and operations, select Edit beside the detail.", result: "A window shows the Current value and a field for the new one." },
-          { text: "Enter the new value and select Update name, Update capacity or Send request.", result: "The detail changes, or a note says the change is waiting for IT." },
+          { text: "Enter the new value and select Update name or Send request.", result: "The detail changes, or a note says the change is waiting for IT." },
         ],
       },
       {

@@ -6,10 +6,7 @@ import pytest
 from app.features.accounts.models import Account, AccountRole, AccountStatus
 from app.features.monitoring.alerts import visitor_activity_condition
 from app.features.monitoring.models import EnterpriseTelemetrySnapshot
-from app.features.monitoring.router import (
-    monitoring_status_from_telemetry,
-    occupancy_status_from_telemetry,
-)
+from app.features.monitoring.router import monitoring_status_from_telemetry
 from app.features.monitoring.schemas import (
     DesktopCameraMonitoringSummary,
     TelemetrySnapshotSummary,
@@ -122,12 +119,10 @@ def test_enterprise_insight_marks_unusual_activity() -> None:
 
 def test_enterprise_map_uses_neutral_status_when_device_is_offline_or_inactive() -> None:
     assert monitoring_status_from_telemetry(None) == "Offline"
-    assert occupancy_status_from_telemetry(None, building_capacity=100) == "No Data"
 
     telemetry = _telemetry_summary(gateway_status="Offline")
 
     assert monitoring_status_from_telemetry(telemetry) == "Offline"
-    assert occupancy_status_from_telemetry(telemetry, building_capacity=100) == "No Data"
 
 
 @pytest.mark.parametrize(
@@ -166,32 +161,6 @@ def test_enterprise_map_monitoring_status_uses_gateway_and_camera_health(
     )
 
     assert monitoring_status_from_telemetry(telemetry) == expected_status
-
-
-@pytest.mark.parametrize(
-    ("gateway_status", "current_occupancy", "capacity", "expected_status"),
-    [
-        ("Offline", 100, 100, "No Data"),
-        ("Sync Delayed", 100, 100, "No Data"),
-        ("Connected", 100, 100, "High Occupancy"),
-        ("Connected", 80, 100, "Warning"),
-        ("Connected", 79, 100, "Normal"),
-        ("Connected", 0, 0, "No Data"),
-    ],
-)
-def test_enterprise_map_occupancy_status_is_independent_of_monitoring(
-    gateway_status: str,
-    current_occupancy: int,
-    capacity: int,
-    expected_status: str,
-) -> None:
-    telemetry = _telemetry_summary(
-        gateway_status=gateway_status,
-        current_occupancy=current_occupancy,
-        monitoring_state="stopped",
-    )
-
-    assert occupancy_status_from_telemetry(telemetry, capacity) == expected_status
 
 
 def _hourly_observation(

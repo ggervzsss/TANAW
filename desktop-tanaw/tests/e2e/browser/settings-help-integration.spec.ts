@@ -11,7 +11,6 @@ const user = {
   title: "Enterprise Account",
   enterpriseId: "integration@tanaw.sanpedro",
   enterpriseName: "Integration Enterprise",
-  buildingCapacity: 100,
   displayImageDataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2sAAAAASUVORK5CYII=",
 };
 

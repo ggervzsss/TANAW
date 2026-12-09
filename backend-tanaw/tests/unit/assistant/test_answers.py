@@ -75,7 +75,6 @@ def map_place(
         fullAddress="San Pedro",
         totalLiveOccupancy=occupancy,
         monitoringStatus="Fully Monitoring",
-        occupancyStatus="Normal",
         contact="0917",
         gatewayStatus="Connected",
         pinState=pin,

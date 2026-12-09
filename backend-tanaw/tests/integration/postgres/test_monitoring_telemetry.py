@@ -384,7 +384,6 @@ def _enterprise(label: str) -> Account:
             attraction_code="413",
             manager_name="F08 Manager",
             barangay="Nueva",
-            building_capacity=100,
         ),
     )
 

@@ -150,7 +150,6 @@ class ExtraEnterprise:
     longitude: float
     email: str
     phone: str
-    capacity: int
     state: Literal["invited", "deactivated"]
 
     @property
@@ -175,7 +174,6 @@ EXTRA_ENTERPRISES: tuple[ExtraEnterprise, ...] = (
         longitude=121.0624,
         email="info@cuyabriverecopark.example",
         phone="+639171110010",
-        capacity=400,
         state="invited",
     ),
     ExtraEnterprise(
@@ -189,7 +187,6 @@ EXTRA_ENTERPRISES: tuple[ExtraEnterprise, ...] = (
         longitude=121.0168,
         email="bookings@estrellapavilion.example",
         phone="+639171110011",
-        capacity=350,
         state="deactivated",
     ),
 )

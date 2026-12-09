@@ -35,7 +35,6 @@ export type AccountSummary = {
   locationUpdatedAt: string | null;
   enterpriseId: string | null;
   gatewayStatus: string | null;
-  buildingCapacity: number;
   /** Per-day opening hours, entered by IT at account creation. */
   openingHours?: ApiSchemas["OpeningHours"] | null;
   displayName: string;

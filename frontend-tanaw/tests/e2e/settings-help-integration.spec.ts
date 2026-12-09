@@ -16,7 +16,6 @@ function userFor(role: "it" | "admin" | "staff") {
     managerName: null,
     barangay: null,
     address: null,
-    buildingCapacity: 100,
     displayImageDataUrl: null,
   };
 }

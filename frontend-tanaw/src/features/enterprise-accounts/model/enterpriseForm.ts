@@ -27,7 +27,6 @@ export type EnterpriseFormState = {
   contactLocal: string;
   address: string;
   barangay: string;
-  buildingCapacity: string;
   openingHours: OpeningHours;
 };
 
@@ -49,7 +48,6 @@ const enterpriseFieldOrder: readonly (keyof EnterpriseFormState)[] = [
   "managerLastName",
   "email",
   "contactLocal",
-  "buildingCapacity",
   "address",
   "barangay",
   "openingHours",
@@ -68,7 +66,6 @@ export function createEmptyEnterpriseForm(): EnterpriseCreateFormState {
     enterpriseId: "",
     address: "",
     barangay: "",
-    buildingCapacity: "100",
     openingHours: defaultOpeningHours(),
   };
 }
@@ -86,7 +83,6 @@ export function createEnterpriseEditForm(enterprise: AccountSummary): Enterprise
     contactLocal: enterprise.phone ? toPhilippineLocalDigits(enterprise.phone) : "",
     barangay: enterprise.barangay ?? "",
     address: enterprise.address ?? "",
-    buildingCapacity: String(enterprise.buildingCapacity),
     openingHours: enterprise.openingHours ?? defaultOpeningHours(),
   };
 }
@@ -112,8 +108,6 @@ export function validateEnterpriseForm(form: EnterpriseFormState): EnterpriseFor
   if (phoneError) errors.contactLocal = phoneError;
   if (!sanPedroBarangayValues.has(form.barangay)) errors.barangay = "Choose a valid barangay.";
   if (!form.address.trim()) errors.address = "Address is required.";
-  const capacityError = validateBuildingCapacity(form.buildingCapacity);
-  if (capacityError) errors.buildingCapacity = capacityError;
   const hoursError = validateOpeningHours(form.openingHours);
   if (hoursError) errors.openingHours = hoursError;
   return errors;
@@ -134,7 +128,6 @@ function toEnterpriseAccountFields(form: EnterpriseFormState) {
     contactNumber: normalizedPhone || undefined,
     barangay: form.barangay,
     address: form.address.trim(),
-    buildingCapacity: Number(form.buildingCapacity),
     openingHours: form.openingHours,
   };
 }
@@ -173,20 +166,10 @@ export function getEnterpriseChanges(enterprise: AccountSummary, payload: Update
   if ((enterprise.phone ?? "") !== (payload.contactNumber ?? "")) changes.push(`Contact number: ${enterprise.phone ?? "Not provided"} -> ${payload.contactNumber ?? "Not provided"}`);
   if ((enterprise.barangay ?? "") !== payload.barangay) changes.push(`Barangay: ${enterprise.barangay ?? "Not provided"} -> ${payload.barangay}`);
   if ((enterprise.address ?? "") !== payload.address) changes.push("Registered address will be updated.");
-  if (enterprise.buildingCapacity !== payload.buildingCapacity) changes.push(`Building capacity: ${enterprise.buildingCapacity} -> ${payload.buildingCapacity}`);
   if (payload.openingHours && !sameOpeningHours(enterprise.openingHours, payload.openingHours)) changes.push("Opening hours changed");
   if (payload.latitude != null && payload.longitude != null && (enterprise.latitude !== payload.latitude || enterprise.longitude !== payload.longitude)) {
     const previousLocation = enterprise.latitude !== null && enterprise.longitude !== null ? `${enterprise.latitude.toFixed(6)}, ${enterprise.longitude.toFixed(6)}` : "Not pinned";
     changes.push(`Map location: ${previousLocation} -> ${payload.latitude.toFixed(6)}, ${payload.longitude.toFixed(6)}`);
   }
   return changes;
-}
-
-function validateBuildingCapacity(value: string) {
-  const capacity = Number(value);
-  if (!value.trim()) return "Building capacity is required.";
-  if (!Number.isInteger(capacity)) return "Building capacity must be a whole number.";
-  if (capacity < 1) return "Building capacity must be at least 1.";
-  if (capacity > 100000) return "Building capacity cannot exceed 100,000.";
-  return null;
 }

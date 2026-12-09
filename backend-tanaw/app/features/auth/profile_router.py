@@ -13,7 +13,6 @@ from app.features.accounts.models import Account, AccountRole
 from app.features.accounts.schemas import (
     AccountChangeRequestResponse,
     AuthUser,
-    BuildingCapacityUpdate,
     BusinessEmailChangeRequest,
     ContactNumberChangeRequest,
     EnterpriseNameChangeRequest,
@@ -192,35 +191,6 @@ async def update_lead_admin_name(
         target=account.email,
         summary=f"{account.display_name} updated the lead admin name.",
         source_id=account.id,
-    )
-    return await auth_user(db, account)
-
-
-@router.patch("/profile/building-capacity", response_model=AuthUser)
-async def update_building_capacity(
-    payload: BuildingCapacityUpdate,
-    account: Annotated[Account, Depends(get_current_account)],
-    db: Annotated[AsyncSession, Depends(get_db)],
-) -> AuthUser:
-    profile = require_enterprise_account(account)
-    previous_capacity = profile.building_capacity
-    profile.building_capacity = payload.buildingCapacity
-    await db.flush()
-    await db.refresh(account)
-    await record_auth_log(
-        db,
-        group="Accounts",
-        severity="Success",
-        actor=account.display_name,
-        actor_role=get_actor_role_label(account),
-        action="Update Building Capacity",
-        target=account.email,
-        summary=f"{account.display_name} updated building capacity to {profile.building_capacity}.",
-        source_id=account.id,
-        metadata={
-            "previousBuildingCapacity": previous_capacity,
-            "buildingCapacity": profile.building_capacity,
-        },
     )
     return await auth_user(db, account)
 

@@ -10,7 +10,6 @@ const user = {
   title: "Enterprise Account",
   enterpriseId: "help@tanaw.sanpedro",
   enterpriseName: "Help Enterprise",
-  buildingCapacity: 100,
 };
 
 async function mockEnterprise(page: Page) {

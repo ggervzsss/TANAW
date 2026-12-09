@@ -107,7 +107,6 @@ const ACTION_TITLES: Record<string, string> = {
   "Update Profile": "Profile Updated",
   "Update Profile Logo": "Profile Photo Updated",
   "Update Lead Admin": "Lead Admin Updated",
-  "Update Building Capacity": "Building Capacity Updated",
   "Approve Account Change": "Account Change Approved",
   "Decline Account Change": "Account Change Declined",
   // Reports
@@ -369,8 +368,6 @@ function accountFields(log: SystemLog, label = "Account"): ActivityField[] {
   if (value) fields.push({ label: "Change", value });
   const email = change(metaString(log, "previousEmail"), metaString(log, "requestedEmail"));
   if (email) fields.push({ label: "Email", value: email });
-  const capacity = change(metaNumber(log, "previousBuildingCapacity"), metaNumber(log, "buildingCapacity"));
-  if (capacity) fields.push({ label: "Building capacity", value: capacity });
   const resolution = metaString(log, "resolution");
   if (resolution) fields.push({ label: "Decision", value: resolution === "approve" ? "Approved" : resolution === "decline" ? "Declined" : resolution });
   const barangay = metaString(log, "barangay");

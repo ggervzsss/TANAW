@@ -212,7 +212,3 @@ export function EmailField({ hint, ...props }: FieldsProps & { hint?: ReactNode 
     </div>
   );
 }
-
-export function CapacityField(props: FieldsProps) {
-  return <TextInput {...props} field="buildingCapacity" label="Capacity (people)" type="number" inputMode="numeric" placeholder="100" />;
-}

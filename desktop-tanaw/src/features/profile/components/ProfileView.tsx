@@ -11,7 +11,6 @@ import {
   requestBusinessEmailChange,
   requestContactNumberChange,
   requestEnterpriseNameChange,
-  updateBuildingCapacity,
   updateLeadAdminName,
   updateOpeningHours,
   updateProfileImage,
@@ -50,7 +49,6 @@ export function ProfileView() {
   const [isEmailChangeCancelling, setIsEmailChangeCancelling] = useState(false);
   const enterpriseName = user?.enterpriseName ?? user?.displayName ?? user?.name ?? "Enterprise Account";
   const managerName = user?.managerName ?? user?.name ?? user?.displayName ?? "Not provided";
-  const buildingCapacity = user?.buildingCapacity ?? 100;
   const phoneLocal = toPhilippineLocalDigits(user?.phone ?? "");
   const phoneDisplay = phoneLocal ? `+63 ${phoneLocal}` : "Not provided";
   const initials = getInitials(enterpriseName);
@@ -73,9 +71,7 @@ export function ProfileView() {
       ? formatPersonName(modalName) !== formatPersonName(parsePersonName(user?.managerName ?? ""))
       : activeModal === "email"
         ? modalValue !== (user?.email ?? "")
-        : activeModal === "phone"
-          ? Boolean(modalPhoneLocal)
-          : activeModal === "buildingCapacity" && modalValue !== String(buildingCapacity);
+        : activeModal === "phone" && Boolean(modalPhoneLocal);
   const draftMarker = useSettingsDraft(formDirty || modalDirty);
 
   useEffect(() => {
@@ -243,7 +239,6 @@ export function ProfileView() {
                 <ProfileDisplayField label="Enterprise Name" value={enterpriseName} onEdit={() => openEditModal("enterpriseName")} />
                 <ProfileDisplayField label="Lead Admin Name" value={managerName} onEdit={() => openEditModal("managerName")} />
                 <ProfileDisplayField label="Contact Number" value={phoneDisplay} onEdit={() => openEditModal("phone")} />
-                <ProfileDisplayField label="Building Capacity" value={buildingCapacity.toLocaleString() + " people"} onEdit={() => openEditModal("buildingCapacity")} />
               </div>
             </SettingsGroup>
             <SettingsGroup title="Enterprise registration">
@@ -332,11 +327,8 @@ export function ProfileView() {
     } else if (field === "phone") {
       setModalValue("");
       setModalPhoneLocal(toPhilippineLocalDigits(user?.phone ?? ""));
-    } else if (field === "enterpriseName") {
-      setModalValue(enterpriseName);
-      setModalPhoneLocal("");
     } else {
-      setModalValue(String(buildingCapacity));
+      setModalValue(enterpriseName);
       setModalPhoneLocal("");
     }
   }
@@ -354,7 +346,6 @@ export function ProfileView() {
   function getCurrentModalDisplay(field: EditableProfileField) {
     if (field === "managerName") return managerName;
     if (field === "email") return user?.email ?? "Not provided";
-    if (field === "buildingCapacity") return `${buildingCapacity.toLocaleString()} people`;
     if (field === "enterpriseName") return enterpriseName;
     return phoneDisplay;
   }
@@ -394,16 +385,11 @@ export function ProfileView() {
         setAccountChangeStatus({ message: response.message, tone: "info" });
         notifyInfo("Contact number change sent to IT for approval.");
         onAccountChangeRequested();
-      } else if (activeModal === "enterpriseName") {
+      } else {
         const response = await requestEnterpriseNameChange(modalValue.trim());
         setAccountChangeStatus({ message: response.message, tone: "info" });
         notifyInfo("Enterprise name change sent to IT for approval.");
         onAccountChangeRequested();
-      } else {
-        const updated = await updateBuildingCapacity(Number(modalValue));
-        updateUser(updated);
-        setAccountChangeStatus({ message: "Building capacity updated.", tone: "success" });
-        notifySuccess("Building capacity updated.");
       }
       closeEditModal();
     } catch (error) {

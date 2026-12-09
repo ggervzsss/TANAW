@@ -211,7 +211,6 @@ def to_auth_user(account: Account) -> AuthUser:
         managerName=profile.manager_name if profile else None,
         barangay=profile.barangay if profile else None,
         address=profile.address if profile else None,
-        buildingCapacity=profile.building_capacity if profile else 100,
         openingHours=parse_opening_hours(profile.opening_hours_json) if profile else None,
         displayImageDataUrl=display_image_data_url
         if isinstance(display_image_data_url, str)
@@ -282,7 +281,6 @@ def to_account_summary(
         locationUpdatedAt=profile.location_updated_at if profile else None,
         enterpriseId=profile.enterprise_id if profile else None,
         gatewayStatus=profile.gateway_status if profile else None,
-        buildingCapacity=profile.building_capacity if profile else 100,
         openingHours=parse_opening_hours(profile.opening_hours_json) if profile else None,
         displayName=account.display_name,
         role=account.role.value,

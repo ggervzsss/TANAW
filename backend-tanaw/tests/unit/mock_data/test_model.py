@@ -51,7 +51,7 @@ def test_male_and_female_split_the_unique_visitors_every_day() -> None:
             assert figures.male + figures.female == figures.unique > 0
             assert figures.entries == figures.unique + figures.repeats
             assert figures.exits <= figures.entries
-            assert 0 <= figures.peak <= spec.capacity
+            assert 0 <= figures.peak <= spec.max_simulated_occupancy
             assert figures.qualified_observations >= figures.entries + figures.exits
             doorway = [camera for camera in figures.cameras if camera.entries is not None]
             assert sum(camera.entries or 0 for camera in doorway) == figures.entries

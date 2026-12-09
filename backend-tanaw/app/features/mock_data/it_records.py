@@ -501,7 +501,6 @@ class ItRecorder(ItRequests):
             metadata={
                 "enterpriseId": profile.enterprise_id,
                 "barangay": profile.barangay,
-                "buildingCapacity": profile.building_capacity,
             },
         )
 
@@ -522,7 +521,6 @@ class ItRecorder(ItRequests):
             metadata={
                 "enterpriseId": profile.enterprise_id,
                 "barangay": profile.barangay,
-                "buildingCapacity": profile.building_capacity,
                 "locationChanged": False,
                 "previousLatitude": profile.latitude,
                 "previousLongitude": profile.longitude,

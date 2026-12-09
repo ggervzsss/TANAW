@@ -12,7 +12,6 @@ const enterpriseUser = {
   title: "Enterprise Account",
   enterpriseId: "sample_enterprise@tanaw.sanpedro",
   enterpriseName: "Sample Enterprise",
-  buildingCapacity: 100,
 };
 
 test("advances the desktop splash progress separator", async ({ page }) => {

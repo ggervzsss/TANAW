@@ -1,5 +1,4 @@
 export type MonitoringStatus = "Fully Monitoring" | "Partially Monitoring" | "Stopped" | "Fault" | "Offline" | "Not Configured" | "Updates Delayed";
-export type OccupancyStatus = "Normal" | "Warning" | "High Occupancy" | "No Data";
 export type GatewayStatus = "Connected" | "Sync Delayed" | "Offline" | "Not Linked" | "Closed";
 export type AlertSeverity = "Info" | "Warning" | "Critical";
 export type LogSeverity = AlertSeverity | "Success";
@@ -35,7 +34,6 @@ export type MapEnterprise = {
   totalLiveOccupancy: number | null;
   estimatedUniqueCount: number | null;
   monitoringStatus: MonitoringStatus;
-  occupancyStatus: OccupancyStatus;
   cameraMonitoring: CameraMonitoringSummary | null;
   contact?: string;
   trend?: "Up" | "Stable" | "Down";

@@ -22,7 +22,6 @@ export function hoursPayload(account: AccountSummary, openingHours: OpeningHours
     contactNumber: account.phone ?? undefined,
     barangay: account.barangay,
     address: account.address,
-    buildingCapacity: account.buildingCapacity,
     openingHours,
   };
 }

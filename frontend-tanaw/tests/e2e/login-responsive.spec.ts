@@ -15,7 +15,6 @@ const staffUser = {
   managerName: null,
   barangay: null,
   address: null,
-  buildingCapacity: 100,
   displayImageDataUrl: null,
 };
 

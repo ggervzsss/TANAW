@@ -24,7 +24,6 @@ function account(id: string, overrides: Partial<Account>): Account {
     locationUpdatedAt: null,
     enterpriseId: null,
     gatewayStatus: null,
-    buildingCapacity: 0,
     displayName: `Test ${id}`,
     role: "staff",
     title: "LGU Staff",

@@ -133,7 +133,6 @@ describe("save payloads", () => {
     locationUpdatedAt: null,
     enterpriseId: "ENT-1",
     gatewayStatus: null,
-    buildingCapacity: 250,
     displayName: "Lakeside Park",
     role: "enterprise",
     title: "Enterprise Account",
@@ -156,18 +155,17 @@ describe("save payloads", () => {
       contactNumber: "+639171110003",
       barangay: "San Antonio",
       address: "Lakeside Road",
-      buildingCapacity: 250,
       openingHours: hours,
     });
     expect(hoursPayload({ ...account, attraction: null }, hours)).toBeNull();
   });
 
   it("saves details without touching the hours, and keeps an activated owner's email", () => {
-    const form = { ...createEnterpriseEditForm(account), email: "typo@example.test", buildingCapacity: "300" };
+    const form = { ...createEnterpriseEditForm(account), email: "typo@example.test", address: "  Lakeside Road, Block 2  " };
     const payload = detailsPayload(form, { latitude: 14.36, longitude: 121.04 }, account);
     expect(payload.openingHours).toBeUndefined();
     expect(payload.email).toBe("office@example.test");
-    expect(payload.buildingCapacity).toBe(300);
+    expect(payload.address).toBe("Lakeside Road, Block 2");
     expect(payload.latitude).toBe(14.36);
     expect(detailsPayload(form, null, { ...account, isActivated: false }).email).toBe("typo@example.test");
   });

@@ -23,7 +23,6 @@ const user = {
   managerName: null,
   barangay: null,
   address: null,
-  buildingCapacity: 100,
 };
 
 describe("sign-in with two-step verification", () => {

@@ -11,7 +11,6 @@ const user = {
   title: "Enterprise Account",
   enterpriseId: "display_enterprise@tanaw.sanpedro",
   enterpriseName: "Display Enterprise",
-  buildingCapacity: 100,
 };
 
 async function mockDisplayAccount(page: Page) {

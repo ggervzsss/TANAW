@@ -45,7 +45,6 @@ function person(overrides: Partial<PersonnelAccount> & Pick<PersonnelAccount, "i
     locationUpdatedAt: null,
     enterpriseId: null,
     gatewayStatus: null,
-    buildingCapacity: 0,
     displayName: `Test ${overrides.id}`,
     role: "staff",
     title: "LGU Staff",

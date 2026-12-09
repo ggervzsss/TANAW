@@ -60,7 +60,6 @@ function account(id: string, overrides: Partial<EnterpriseAccount> = {}): Enterp
     locationUpdatedAt: null,
     enterpriseId: `ENT-${id}`,
     gatewayStatus: null,
-    buildingCapacity: 100,
     displayName: `Place ${id}`,
     role: "enterprise",
     title: "Enterprise Account",

@@ -74,7 +74,6 @@ function account(enterpriseId: string, createdAt: string, overrides: Partial<Acc
     locationUpdatedAt: null,
     enterpriseId,
     gatewayStatus: null,
-    buildingCapacity: 100,
     displayName: enterpriseId,
     role: "enterprise",
     title: "Enterprise",
@@ -100,7 +99,6 @@ function mapEntry(id: string, configured: number, healthy: number): MapEnterpris
     totalLiveOccupancy: null,
     estimatedUniqueCount: null,
     monitoringStatus: "Fully Monitoring",
-    occupancyStatus: "Normal",
     cameraMonitoring: { status: "running", configuredCameraCount: configured, activeCameraCount: healthy, healthyCameraCount: healthy, startingCameraCount: 0, stoppedCameraCount: 0, errorCameraCount: 0 },
   };
 }

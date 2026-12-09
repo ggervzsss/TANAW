@@ -9,7 +9,6 @@ export function mapEnterprise(overrides: Partial<MapEnterprise> & Pick<MapEnterp
     totalLiveOccupancy: null,
     estimatedUniqueCount: null,
     monitoringStatus: "Fully Monitoring",
-    occupancyStatus: "Normal",
     cameraMonitoring: null,
     ...overrides,
   };

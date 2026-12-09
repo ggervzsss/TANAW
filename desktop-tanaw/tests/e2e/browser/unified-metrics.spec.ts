@@ -11,7 +11,6 @@ const enterpriseUser = {
   title: "Enterprise Account",
   enterpriseId: "unified_metrics@tanaw.sanpedro",
   enterpriseName: "Unified Metrics Enterprise",
-  buildingCapacity: 100,
 };
 
 const localReport = {

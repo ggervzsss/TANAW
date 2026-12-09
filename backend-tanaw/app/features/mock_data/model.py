@@ -69,7 +69,7 @@ class BinDay:
     plan: DailyPlan
     arrivals: tuple[int, ...]
     departures: tuple[int, ...]
-    # Occupancy at the end of each bin, kept within [0, capacity].
+    # Occupancy at the end of each bin, kept within [0, max_simulated_occupancy].
     occupancy: tuple[int, ...]
     windows: tuple[tuple[int, int], ...]
 
@@ -115,10 +115,10 @@ def _bin_day(key: str, day: date) -> BinDay | None:
         departures[leave] += visitors - dropped
     occupancy: list[int] = []
     inside = 0
-    capacity = spec.capacity
+    ceiling = spec.max_simulated_occupancy
     for arrived, left in zip(arrivals, departures, strict=True):
         inside += arrived - left
-        occupancy.append(capacity if inside > capacity else inside if inside > 0 else 0)
+        occupancy.append(ceiling if inside > ceiling else inside if inside > 0 else 0)
     return BinDay(
         key=spec.key,
         day=day,

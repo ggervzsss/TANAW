@@ -67,8 +67,8 @@ export function ProfileEditModal({
   const isPhone = field === "phone";
   const isName = field === "managerName";
   const title =
-    field === "managerName" ? "Update Lead Admin Name" : field === "email" ? "Change Business Email" : field === "phone" ? "Change Contact Number" : field === "enterpriseName" ? "Change Enterprise Name" : "Update Building Capacity";
-  const label = field === "managerName" ? "New lead admin name" : field === "email" ? "New business email" : field === "phone" ? "New contact number" : field === "enterpriseName" ? "New enterprise name" : "Building capacity";
+    field === "managerName" ? "Update Lead Admin Name" : field === "email" ? "Change Business Email" : field === "phone" ? "Change Contact Number" : "Change Enterprise Name";
+  const label = field === "managerName" ? "New lead admin name" : field === "email" ? "New business email" : field === "phone" ? "New contact number" : "New enterprise name";
   const description =
     field === "managerName"
       ? "This updates the primary enterprise contact name after validation."
@@ -76,9 +76,7 @@ export function ProfileEditModal({
         ? "TANAW sends a single-use verification link to the proposed address and a warning to your current address. IT can approve the change only after ownership is verified."
         : field === "phone"
           ? "This sends IT a request to approve the new contact number. It changes once IT approves it."
-          : field === "enterpriseName"
-            ? "This sends IT a request to approve the new name. Reports you already sent keep the name they were sent with."
-            : "This updates the occupancy capacity used by TANAW alerts.";
+          : "This sends IT a request to approve the new name. Reports you already sent keep the name they were sent with.";
 
   return (
     <ModalPortal>
@@ -179,8 +177,8 @@ export function ProfileEditModal({
                   </div>
                 ) : (
                   <input
-                    type={field === "email" ? "email" : field === "buildingCapacity" ? "number" : "text"}
-                    autoComplete={field === "email" ? "email" : field === "buildingCapacity" ? "off" : "organization"}
+                    type={field === "email" ? "email" : "text"}
+                    autoComplete={field === "email" ? "email" : "organization"}
                     autoFocus
                     value={value}
                     maxLength={field === "email" ? 254 : field === "enterpriseName" ? 120 : undefined}
@@ -191,7 +189,7 @@ export function ProfileEditModal({
                 )}
                 {(error || !isPhone) && (
                   <p className={`mt-1.5 text-[0.8125rem] ${error ? "font-semibold text-(--tanaw-error)" : "text-(--tanaw-text-muted)"}`}>
-                    {error || (field === "email" ? "Enter a valid email address." : field === "enterpriseName" ? "Use the name your visitors know you by." : "Use a whole number from 1 to 100,000.")}
+                    {error || (field === "email" ? "Enter a valid email address." : "Use the name your visitors know you by.")}
                   </p>
                 )}
               </label>
@@ -202,7 +200,7 @@ export function ProfileEditModal({
                 Cancel
               </Button>
               <Button type="submit" loading={isSaving} className="min-w-32">
-                {isSaving ? "Saving..." : field === "managerName" ? "Update name" : field === "buildingCapacity" ? "Update capacity" : "Send request"}
+                {isSaving ? "Saving..." : field === "managerName" ? "Update name" : "Send request"}
               </Button>
             </div>
           </form>

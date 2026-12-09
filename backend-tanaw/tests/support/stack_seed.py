@@ -55,7 +55,6 @@ async def seed(password: str) -> dict[str, str]:
                 latitude=14.3595,
                 longitude=121.0473,
                 location_updated_at=now,
-                building_capacity=100,
             ),
         )
         db.add(account)

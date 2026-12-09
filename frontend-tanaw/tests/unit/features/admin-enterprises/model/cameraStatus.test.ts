@@ -22,7 +22,6 @@ function enterprise(overrides: Partial<MapEnterprise> = {}, cameras: CameraMonit
     totalLiveOccupancy: 60,
     estimatedUniqueCount: 400,
     monitoringStatus: "Fully Monitoring",
-    occupancyStatus: "Normal",
     gatewayStatus: "Connected",
     lastSync: at(15, 29),
     cameraMonitoring: {

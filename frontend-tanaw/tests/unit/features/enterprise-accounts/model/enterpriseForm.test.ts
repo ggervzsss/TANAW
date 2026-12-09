@@ -3,14 +3,13 @@ import { createEmptyEnterpriseForm, getInvalidEnterpriseFieldNames, toCreateEnte
 
 describe("enterprise form model", () => {
   it("reports the shared required-field errors in focus order", () => {
-    const errors = validateEnterpriseForm({ ...createEmptyEnterpriseForm(), buildingCapacity: "" });
+    const errors = validateEnterpriseForm(createEmptyEnterpriseForm());
 
     expect(errors).toMatchObject({
       enterpriseName: "Enterprise name is required.",
       attractionCode: "Choose a DOT attraction category.",
       email: "Email address is required.",
       barangay: "Choose a valid barangay.",
-      buildingCapacity: "Building capacity is required.",
     });
     expect(getInvalidEnterpriseFieldNames(errors)[0]).toBe("enterpriseName");
   });
@@ -27,7 +26,6 @@ describe("enterprise form model", () => {
       enterpriseId: "  lake-01  ",
       address: "  National Highway  ",
       barangay: "San Antonio",
-      buildingCapacity: "250",
     };
 
     expect(toCreateEnterprisePayload(form, { latitude: 14.34, longitude: 121.05 })).toMatchObject({
@@ -39,7 +37,6 @@ describe("enterprise form model", () => {
       contactNumber: "+639171234567",
       enterpriseId: "lake-01",
       address: "National Highway",
-      buildingCapacity: 250,
       latitude: 14.34,
       longitude: 121.05,
     });
@@ -52,19 +49,4 @@ describe("enterprise form model", () => {
       .toMatchObject({ attractionCode: "901", attractionDescription: "Heritage well" });
   });
 
-  it("enforces whole-number building capacity limits", () => {
-    const base = {
-      ...createEmptyEnterpriseForm(),
-      enterpriseName: "Lakeside Hotel",
-      attractionCode: "413",
-      managerFirstName: "Ana",
-      managerLastName: "Santos",
-      email: "ana@example.com",
-      address: "National Highway",
-      barangay: "San Antonio",
-    };
-
-    expect(validateEnterpriseForm({ ...base, buildingCapacity: "1.5" }).buildingCapacity).toBe("Building capacity must be a whole number.");
-    expect(validateEnterpriseForm({ ...base, buildingCapacity: "100001" }).buildingCapacity).toBe("Building capacity cannot exceed 100,000.");
-  });
 });

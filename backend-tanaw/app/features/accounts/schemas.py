@@ -98,7 +98,6 @@ class AuthUser(BaseModel):
     barangay: str | None = None
     address: str | None = None
     displayImageDataUrl: str | None = None
-    buildingCapacity: int = 100
     openingHours: OpeningHours | None = None
     status: str | None = None
     isActivated: bool | None = None
@@ -143,7 +142,6 @@ class EnterpriseAccountCreate(AttractionSelection):
     enterpriseId: str | None = Field(default=None, max_length=120)
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
-    buildingCapacity: int = Field(default=100, ge=1, le=100_000)
     openingHours: OpeningHours = Field(default_factory=default_opening_hours)
     """Set by IT in the Create Enterprise Account form; 8:00 AM to 5:00 PM daily if left out."""
 
@@ -235,7 +233,6 @@ class AccountSummary(BaseModel):
     locationUpdatedAt: datetime | None
     enterpriseId: str | None
     gatewayStatus: str | None
-    buildingCapacity: int
     openingHours: OpeningHours | None = None
     displayName: str
     role: str
@@ -317,7 +314,6 @@ class EnterpriseAccountUpdate(AttractionSelection):
     contactNumber: str | None = Field(default=None, max_length=40)
     barangay: str = Field(min_length=1, max_length=120)
     address: str = Field(min_length=1, max_length=255)
-    buildingCapacity: int = Field(default=100, ge=1, le=100_000)
     openingHours: OpeningHours | None = None
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
@@ -446,10 +442,6 @@ class LeadAdminNameUpdate(BaseModel):
     @classmethod
     def validate_manager_name(cls, value: str) -> str:
         return normalize_person_name(value)
-
-
-class BuildingCapacityUpdate(BaseModel):
-    buildingCapacity: int = Field(ge=1, le=100_000)
 
 
 class BusinessEmailChangeRequest(BaseModel):

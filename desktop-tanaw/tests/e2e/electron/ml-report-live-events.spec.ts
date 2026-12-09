@@ -162,7 +162,6 @@ async function configureBackendRoutes(page: Page) {
     title: "Enterprise Account",
     enterpriseId: "enterprise-1",
     enterpriseName: "Electron Test Enterprise",
-    buildingCapacity: 100,
   };
   await page.route("http://localhost:8000/**", async (route) => {
     const path = new URL(route.request().url()).pathname;

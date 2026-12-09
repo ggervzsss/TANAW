@@ -367,7 +367,6 @@ def enterprise_account(hours: OpeningHours | None = None) -> Account:
         attraction_code="411",
         manager_name="Manager",
         barangay="Nueva",
-        building_capacity=100,
         opening_hours_json=hours.model_dump_json() if hours else None,
     )
     return account

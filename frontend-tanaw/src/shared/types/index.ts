@@ -13,7 +13,6 @@ export type {
   LogSeverity,
   MapEnterprise,
   MonitoringStatus,
-  OccupancyStatus,
   LiveAlert,
   LiveAlertType,
   MapEnterpriseAlert,

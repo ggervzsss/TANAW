@@ -13,7 +13,7 @@ NOW = datetime(2026, 11, 30, 18, 0, tzinfo=MANILA)
 BUDGET_SECONDS = 60
 
 
-def test_whole_range_for_every_enterprise_is_quick_and_within_capacity() -> None:
+def test_whole_range_for_every_enterprise_is_quick_and_within_simulated_occupancy_limit() -> None:
     model._whole_day.cache_clear()
     model._bin_day.cache_clear()
     started = time.perf_counter()
@@ -26,7 +26,7 @@ def test_whole_range_for_every_enterprise_is_quick_and_within_capacity() -> None
             for figures in month_day_figures(spec, month, NOW if month == months[-1] else None)
         ]
         first_days.append(days[0].day)
-        assert max(figures.peak for figures in days) <= spec.capacity
+        assert max(figures.peak for figures in days) <= spec.max_simulated_occupancy
     elapsed = time.perf_counter() - started
     assert min(first_days) == RANGE_START
     assert elapsed < BUDGET_SECONDS, f"took {elapsed:.1f} s"

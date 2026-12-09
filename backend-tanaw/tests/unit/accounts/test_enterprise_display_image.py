@@ -61,7 +61,6 @@ def _account(
             attraction_code="411",
             manager_name="Ana Cruz",
             barangay="Poblacion",
-            building_capacity=100,
         )
     return account
 

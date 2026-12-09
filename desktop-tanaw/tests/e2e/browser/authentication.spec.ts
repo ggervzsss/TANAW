@@ -10,7 +10,6 @@ const enterpriseUser = {
   title: "Enterprise Account",
   enterpriseId: "sample_enterprise@tanaw.sanpedro",
   enterpriseName: "Sample Enterprise",
-  buildingCapacity: 100,
 };
 
 async function openLogin(page: Page) {

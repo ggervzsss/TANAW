@@ -1,10 +1,9 @@
 import { type PersonNameParts, validateEmail, validateMiddleInitial, validateName, validatePhilippineContactNumber } from "../../../utils/form-validation";
 
-export type EditableProfileField = "managerName" | "email" | "phone" | "buildingCapacity" | "enterpriseName";
+export type EditableProfileField = "managerName" | "email" | "phone" | "enterpriseName";
 
 export function validateModalValue(field: EditableProfileField, value: string, phoneLocal: string) {
   if (field === "email") return validateEmail(value);
-  if (field === "buildingCapacity") return validateBuildingCapacity(value);
   if (field === "enterpriseName") return validateEnterpriseName(value);
   return validatePhilippineContactNumber(phoneLocal ? `+63${phoneLocal}` : "", true);
 }
@@ -39,15 +38,6 @@ export function getInitials(value: string) {
       .join("")
       .toUpperCase() || "EA"
   );
-}
-
-function validateBuildingCapacity(value: string) {
-  const capacity = Number(value);
-  if (!value.trim()) return "Building capacity is required.";
-  if (!Number.isInteger(capacity)) return "Building capacity must be a whole number.";
-  if (capacity < 1) return "Building capacity must be at least 1.";
-  if (capacity > 100000) return "Building capacity cannot exceed 100,000.";
-  return "";
 }
 
 function validateEnterpriseName(value: string) {

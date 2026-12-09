@@ -8,8 +8,6 @@ import {
   getMonitoringStatusColor,
   getMonitoringStatusLabel,
   getMonitoringStatusPresentation,
-  getOccupancyBadgeClass,
-  getOccupancyRingColor,
   monitoringStatusLegend,
 } from "../../../../../src/features/mapview/utils/mapStatusStyles";
 
@@ -60,16 +58,6 @@ describe("enterprise map monitoring styles", () => {
       { label: "Needs Attention", tone: "fault" },
       { label: "Not Configured", tone: "unconfigured" },
     ]);
-  });
-
-  it.each([
-    ["Normal", "transparent", "sky"],
-    ["No Data", "transparent", "slate"],
-    ["Warning", "#facc15", "yellow"],
-    ["High Occupancy", "#ef4444", "red"],
-  ] as const)("uses a separate occupancy ring and badge for %s", (status, color, classColor) => {
-    expect(getOccupancyRingColor(status)).toBe(color);
-    expect(getOccupancyBadgeClass(status)).toContain(classColor);
   });
 });
 

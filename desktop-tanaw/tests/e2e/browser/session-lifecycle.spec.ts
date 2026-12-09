@@ -10,7 +10,6 @@ const enterpriseUser = {
   title: "Enterprise Account",
   enterpriseId: "session_test@tanaw.sanpedro",
   enterpriseName: "Session Test Enterprise",
-  buildingCapacity: 100,
 };
 
 async function mockAuthenticatedEnterprise(page: Page, onSessionRestore: () => void, onLogout: () => void) {

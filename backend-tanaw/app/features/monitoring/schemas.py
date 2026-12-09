@@ -261,7 +261,6 @@ class MapEnterpriseSummary(BaseModel):
     totalLiveOccupancy: int | None = None
     estimatedUniqueCount: int | None = None
     monitoringStatus: str
-    occupancyStatus: str
     cameraMonitoring: dict[str, object] | None = None
     contact: str
     lastSync: str | None = None

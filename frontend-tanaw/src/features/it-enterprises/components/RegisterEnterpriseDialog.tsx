@@ -17,7 +17,7 @@ import { useFocusFirstInvalidField } from "@/shared/hooks/useFocusFirstInvalidFi
 import { enterpriseHealthQueryKey } from "@/shared/services/enterpriseHealth";
 import { Button, Dialog } from "@/shared/ui-kit";
 import { getApiErrorMessage } from "@/shared/utils/apiErrors";
-import { AddressFields, AttractionFields, CapacityField, ContactNumberInput, EmailField, ManagerFields, NameField, type TextField } from "./EnterpriseFields";
+import { AddressFields, AttractionFields, ContactNumberInput, EmailField, ManagerFields, NameField, type TextField } from "./EnterpriseFields";
 import { useLocationDraft } from "../hooks/useLocationDraft";
 import { LocationField } from "./LocationField";
 
@@ -120,10 +120,7 @@ export function RegisterEnterpriseDialog({ onClose }: { onClose: () => void }) {
           <AttractionFields {...fieldProps} />
           <AddressFields {...fieldProps} />
           <ManagerFields {...fieldProps} />
-          <div className="grid grid-cols-2 gap-x-4 gap-y-6 max-sm:grid-cols-[minmax(0,1fr)_7rem]">
-            <ContactNumberInput {...fieldProps} />
-            <CapacityField {...fieldProps} />
-          </div>
+          <ContactNumberInput {...fieldProps} />
           <EmailField {...fieldProps} />
           <div data-field-name="openingHours">
             <p className="mb-1.5 text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-text-secondary)">Opening hours</p>

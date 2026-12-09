@@ -127,7 +127,6 @@ def test_canonical_schema_enforces_owned_record_relationships() -> None:
         "latitude",
         "longitude",
         "location_updated_at",
-        "building_capacity",
         "gateway_id",
         "gateway_status",
     }.isdisjoint(account_columns)

@@ -94,7 +94,6 @@ def test_enterprise_account_is_registered_and_activated_in_january_2024() -> Non
     assert profile.address == "Barangay Sampaguita, San Pedro, Laguna 4023"
     assert profile.gateway_id == "device-1" and profile.gateway_status == "Connected"
     assert json.loads(profile.opening_hours_json or "")["days"][0]["day"] == "monday"
-    assert profile.building_capacity == SPEC.capacity
 
 
 def test_intake_row_is_what_the_intake_endpoint_stores() -> None:

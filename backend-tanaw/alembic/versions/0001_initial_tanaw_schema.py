@@ -573,7 +573,6 @@ def upgrade() -> None:
         sa.Column("latitude", sa.Float(), nullable=True),
         sa.Column("longitude", sa.Float(), nullable=True),
         sa.Column("location_updated_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("building_capacity", sa.Integer(), nullable=False),
         sa.Column("gateway_id", sa.String(length=120), nullable=True),
         sa.Column("gateway_status", sa.String(length=40), nullable=True),
         sa.Column("opening_hours_json", sa.Text(), nullable=True),

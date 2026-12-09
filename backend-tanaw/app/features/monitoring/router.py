@@ -277,9 +277,6 @@ async def list_map_enterprises(
                 else None,
                 estimatedUniqueCount=telemetry.uniqueCount if telemetry else None,
                 monitoringStatus=monitoring_status_from_telemetry(telemetry),
-                occupancyStatus=occupancy_status_from_telemetry(
-                    telemetry, profile.building_capacity
-                ),
                 cameraMonitoring=telemetry.monitoring.model_dump() if telemetry else None,
                 contact=enterprise.phone or enterprise.email,
                 lastSync=telemetry.receivedAt.isoformat() if telemetry else None,
@@ -376,22 +373,3 @@ def monitoring_status_from_telemetry(
         "error": "Fault",
         "not_configured": "Not Configured",
     }[telemetry.monitoring.status]
-
-
-def occupancy_status_from_telemetry(
-    telemetry: TelemetrySnapshotSummary | None, building_capacity: int
-) -> str:
-    if (
-        telemetry is None
-        or telemetry.gatewayStatus != "Connected"
-        or telemetry.error
-        or telemetry.status == "error"
-        or telemetry.currentOccupancy is None
-        or building_capacity <= 0
-    ):
-        return "No Data"
-    if telemetry.currentOccupancy >= building_capacity:
-        return "High Occupancy"
-    if telemetry.currentOccupancy * 100 >= building_capacity * 80:
-        return "Warning"
-    return "Normal"

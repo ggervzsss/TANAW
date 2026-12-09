@@ -134,7 +134,6 @@ def _enterprise(
             attraction_code="413",
             manager_name="Health Manager",
             barangay="Nueva",
-            building_capacity=100,
             opening_hours_json=OPEN_ALL_DAY.model_dump_json(),
         ),
     )

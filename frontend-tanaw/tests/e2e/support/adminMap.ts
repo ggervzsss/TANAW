@@ -27,7 +27,6 @@ export const mapEnterprise: MapEnterprise = {
   totalLiveOccupancy: 12,
   estimatedUniqueCount: 24,
   monitoringStatus: "Fully Monitoring",
-  occupancyStatus: "Normal",
   cameraMonitoring: {
     status: "running",
     configuredCameraCount: 1,

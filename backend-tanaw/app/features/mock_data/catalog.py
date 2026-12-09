@@ -76,7 +76,8 @@ class EnterpriseSpec:
     longitude: float
     email: str
     phone: str
-    capacity: int
+    # Upper bound for simulated people inside at once; only clamps the generated counts.
+    max_simulated_occupancy: int
     hours: OpeningHours = field(compare=False, hash=False)
     cameras: tuple[CameraSpec, ...]
     # Base unique visitors per weekday, Monday first (0 on days the place is closed).
@@ -263,7 +264,7 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         longitude=121.067985,
         email="info@balonnilolouweng.example",
         phone="+639171110001",
-        capacity=250,
+        max_simulated_occupancy=250,
         hours=_hours(default="07:00-20:00"),
         cameras=(
             CameraSpec(1, "Main Gate", "tapo", "192.168.1.64", 0.65),
@@ -288,7 +289,7 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         longitude=121.056564,
         email="parish.office@sanpedroapostol.example",
         phone="+639171110002",
-        capacity=900,
+        max_simulated_occupancy=900,
         hours=_hours(default="05:30-20:00", sunday="05:00-21:00"),
         cameras=(
             CameraSpec(1, "Church Main Door", "dahua", "192.168.10.21", 0.7),
@@ -312,7 +313,7 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         longitude=121.066450,
         email="pilgrim.office@lolouwengchurch.example",
         phone="+639171110003",
-        capacity=600,
+        max_simulated_occupancy=600,
         hours=_hours(default="05:00-20:00"),
         cameras=(CameraSpec(1, "Front Entrance", "tapo", "192.168.0.31", 1.0),),
         base_unique=_week(300, saturday=450, sunday=1500),
@@ -333,7 +334,7 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         longitude=121.064359,
         email="reservations@triciasbar.example",
         phone="+639171110004",
-        capacity=150,
+        max_simulated_occupancy=150,
         hours=_hours(default="16:00-24:00", monday="closed"),
         cameras=(CameraSpec(1, "Entrance", "tapo", "192.168.1.80", 1.0),),
         base_unique=_week(80, friday=210, saturday=210, closed=("monday",)),
@@ -356,7 +357,7 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         longitude=121.028243,
         email="proshop@hallowridgegolf.example",
         phone="+639171110005",
-        capacity=300,
+        max_simulated_occupancy=300,
         hours=_hours(default="06:00-18:00", monday="closed"),
         cameras=(CameraSpec(1, "Clubhouse Entrance", "dahua", "10.0.5.11", 1.0),),
         base_unique=_week(110, saturday=260, sunday=260, closed=("monday",)),
@@ -385,7 +386,7 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         longitude=121.060053,
         email="admin@pacitacomplex.example",
         phone="+639171110006",
-        capacity=4000,
+        max_simulated_occupancy=4000,
         hours=_hours(default="10:00-21:00"),
         cameras=(
             CameraSpec(1, "Main Entrance", "dahua", "10.10.1.21", 0.5),
@@ -410,7 +411,7 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         longitude=121.059092,
         email="market.office@sanpedromarket.example",
         phone="+639171110007",
-        capacity=1500,
+        max_simulated_occupancy=1500,
         hours=_hours(default="open24h"),
         cameras=(
             CameraSpec(1, "Main Entrance", "tenda", "192.168.2.10", 0.55),
@@ -434,7 +435,7 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         longitude=121.031807,
         email="gardens@sampaguitagardens.example",
         phone="+639171110008",
-        capacity=800,
+        max_simulated_occupancy=800,
         hours=_hours(default="06:00-19:00"),
         cameras=(CameraSpec(1, "Park Gate", "tapo", "192.168.3.20", 1.0),),
         base_unique=_week(220, saturday=650, sunday=650),
@@ -456,7 +457,7 @@ ENTERPRISES: tuple[EnterpriseSpec, ...] = (
         longitude=121.027693,
         email="frontdesk@riversidesports.example",
         phone="+639171110009",
-        capacity=500,
+        max_simulated_occupancy=500,
         hours=_hours(default="06:00-22:00"),
         cameras=(CameraSpec(1, "Lobby Entrance", "dahua", "10.0.8.31", 1.0),),
         base_unique=_week(280, saturday=480, sunday=480),

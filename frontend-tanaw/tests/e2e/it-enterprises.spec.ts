@@ -33,7 +33,6 @@ function account(id: string, name: string, overrides: Json = {}): Json {
     locationUpdatedAt: "2026-07-21T13:00:00Z",
     enterpriseId: `ENT-${id}`,
     gatewayStatus: null,
-    buildingCapacity: 250,
     openingHours: hours,
     displayName: name,
     role: "enterprise",
@@ -503,7 +502,6 @@ test.describe("IT Enterprises list", () => {
         address: "Mahogany Street",
         managerName: "Rosa Dizon",
         email: "rosa@example.test",
-        buildingCapacity: 100,
       });
     await expect(page.getByText("Enterprise registered")).toBeVisible();
     await expect(page.getByText("The invitation went to rosa@example.test.")).toBeVisible();
@@ -577,12 +575,12 @@ test.describe("Manage an enterprise", () => {
     // An activated owner's email changes only through a request.
     await expect(panel.getByLabel("Owner email")).toHaveCount(0);
 
-    await panel.getByLabel("Capacity (people)").fill("300");
+    await panel.getByLabel("Block, lot and street").fill("Narra Street");
     await panel.getByRole("button", { name: "Save details" }).click();
     const review = page.getByRole("dialog", { name: "Save these changes?" });
-    await expect(review).toContainText("Building capacity: 250 → 300");
+    await expect(review).toContainText("Registered address will be updated.");
     await review.getByRole("button", { name: "Save details" }).click();
-    await expect.poll(() => api.patches.find((patch) => patch.path === "/accounts/enterprises/lakeside")?.body).toMatchObject({ buildingCapacity: 300, email: "lakeside@example.test" });
+    await expect.poll(() => api.patches.find((patch) => patch.path === "/accounts/enterprises/lakeside")?.body).toMatchObject({ address: "Narra Street", email: "lakeside@example.test" });
     expect((api.patches.find((patch) => patch.path === "/accounts/enterprises/lakeside")?.body as Json).openingHours).toBeUndefined();
     await expect(page.getByText("Details saved")).toBeVisible();
 

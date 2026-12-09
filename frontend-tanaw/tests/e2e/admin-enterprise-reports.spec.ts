@@ -33,7 +33,6 @@ function account(enterpriseId: string, createdAt: string, managerName: string, p
     locationUpdatedAt: null,
     enterpriseId,
     gatewayStatus: null,
-    buildingCapacity: 100,
     displayName: enterpriseId,
     role: "enterprise",
     title: "Enterprise",
@@ -133,7 +132,6 @@ const mapEnterprises = [
     totalLiveOccupancy: 10,
     estimatedUniqueCount: 40,
     monitoringStatus: "Fully Monitoring",
-    occupancyStatus: "Normal",
     cameraMonitoring: { status: "running", configuredCameraCount: 6, activeCameraCount: 6, healthyCameraCount: 6, startingCameraCount: 0, stoppedCameraCount: 0, errorCameraCount: 0 },
   },
 ];

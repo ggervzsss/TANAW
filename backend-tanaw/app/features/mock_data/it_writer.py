@@ -170,7 +170,6 @@ async def extra_enterprise_account(
             latitude=spec.latitude,
             longitude=spec.longitude,
             location_updated_at=created,
-            building_capacity=spec.capacity,
             gateway_status="Not Linked",
             opening_hours_json=hours.model_dump_json(),
             created_at=created,

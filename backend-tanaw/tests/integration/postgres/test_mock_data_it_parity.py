@@ -104,7 +104,6 @@ def _account(role: AccountRole, name: str) -> Account:
             address="Barangay Landayan, San Pedro, Laguna 4023",
             latitude=14.352361,
             longitude=121.067985,
-            building_capacity=100,
         )
     return account
 
