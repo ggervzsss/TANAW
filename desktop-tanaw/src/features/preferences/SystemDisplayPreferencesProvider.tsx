@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { staffApi } from "../../lib/axios";
 import { resolveSystemTimeFormat } from "../../utils/date-time";
 import { resolveReportDueDay, setReportDueDay } from "../reports/model/report-due-day";
 
 import { useAuthStore } from "../login/stores/auth-store";
 import { notifyError, notifySuccess } from "../toasts/services/toast-service";
 import { getAccountPreferences, updateAccountPreferences } from "./account-preferences-service";
+import { getSystemSettings, systemSettingsQueryKey } from "./system-settings-service";
 import {
   defaultDisplayPreferences,
   sameDisplayPreferences,
@@ -17,17 +17,13 @@ import {
   type PreferenceSaveStatus,
 } from "./system-display-preferences";
 
-type SystemSettingsResponse = {
-  values: Record<string, string | boolean | number>;
-};
-
 const EMPTY_VALUES: Record<string, string | boolean | number> = {};
 
 export function SystemDisplayPreferencesProvider({ children }: { children: ReactNode }) {
   const token = useAuthStore((state) => state.token);
   const accountId = useAuthStore((state) => state.user?.id);
   const settingsQuery = useQuery({
-    queryKey: ["system-settings"],
+    queryKey: systemSettingsQueryKey,
     queryFn: getSystemSettings,
     enabled: Boolean(token),
     staleTime: 60_000,
@@ -138,9 +134,4 @@ export function SystemDisplayPreferencesProvider({ children }: { children: React
       {children}
     </SystemDisplayPreferencesContext.Provider>
   );
-}
-
-async function getSystemSettings() {
-  const response = await staffApi.get<SystemSettingsResponse>("/auth/system-settings");
-  return response.data;
 }

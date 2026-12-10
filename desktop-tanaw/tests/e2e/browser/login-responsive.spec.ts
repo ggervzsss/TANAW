@@ -92,6 +92,39 @@ test("keeps the Enterprise card usable at supported Electron window sizes", asyn
   }
 });
 
+test("sizes the login logo to span the portal title and subtitle", async ({ page }) => {
+  for (const theme of ["light", "dark"]) {
+    await page.addInitScript((initialTheme) => window.localStorage.setItem("tanaw-enterprise-theme", initialTheme), theme);
+    for (const viewport of electronViewports) {
+      await page.setViewportSize(viewport);
+      await page.goto("/#/login");
+      await expect(page.locator(".tanaw-auth-brand-logo")).toBeVisible();
+      const logo = await page.evaluate(async () => {
+        await document.fonts.ready;
+        const title = document.querySelector<HTMLElement>(".tanaw-auth-brand-title")!;
+        const subtitle = document.querySelector<HTMLElement>(".tanaw-auth-brand-subtitle")!;
+        const baseline = (element: HTMLElement) => {
+          const probe = document.createElement("span");
+          probe.style.display = "inline-block";
+          element.append(probe);
+          const y = probe.getBoundingClientRect().bottom;
+          probe.remove();
+          return y;
+        };
+        const context = document.createElement("canvas").getContext("2d")!;
+        const titleStyle = getComputedStyle(title);
+        context.font = `${titleStyle.fontWeight} ${titleStyle.fontSize} ${titleStyle.fontFamily}`;
+        const box = document.querySelector(".tanaw-auth-brand-logo")!.getBoundingClientRect();
+        return { top: box.top, bottom: box.bottom, ratio: box.width / box.height, capTop: baseline(title) - context.measureText("H").actualBoundingBoxAscent, subtitleBaseline: baseline(subtitle) };
+      });
+      // The plate's top meets the caps of TANAW PORTAL and its foot the subtitle's baseline, at 3:2.
+      expect(Math.abs(logo.top - logo.capTop)).toBeLessThanOrEqual(1.5);
+      expect(Math.abs(logo.bottom - logo.subtitleBaseline)).toBeLessThanOrEqual(1.5);
+      expect(logo.ratio).toBeCloseTo(1.5, 2);
+    }
+  }
+});
+
 test("keeps typed Enterprise credentials on the dark auth surface", async ({ page }) => {
   await page.addInitScript(() => window.localStorage.setItem("tanaw-enterprise-theme", "dark"));
   await page.goto("/#/login");

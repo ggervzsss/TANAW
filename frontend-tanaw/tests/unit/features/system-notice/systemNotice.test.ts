@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { countdownLabel, idlePhase, idleSignOutMessage, latestActivity } from "@/features/system-notice/model/idleSignOut";
-import { maintenanceNoticeKey, maintenanceTitle, maintenanceWindowText } from "@/features/system-notice/model/maintenanceNotice";
+import { requestMaintenanceDialog, settleMaintenanceDialogRequest, useMaintenanceDialogRequest } from "@/features/system-notice/model/maintenanceDialogRequest";
+import { maintenanceNoticeKey, maintenanceSchedule, maintenanceTitle, maintenanceWindowText } from "@/features/system-notice/model/maintenanceNotice";
 import { getReportDueDay, setReportDueDay } from "@/shared/utils/reportDueDay";
 import { reportDueDate, submissionNote, submissionStatus } from "@/features/reports/model/reportStatuses";
 import {
@@ -70,6 +71,26 @@ describe("Maintenance notice", () => {
   it("changes its key when IT edits it, so a hidden notice comes back", () => {
     const notice = resolveMaintenanceNotice(values, new Date("2026-12-01T03:00:00Z"))!;
     expect(maintenanceNoticeKey(notice)).not.toBe(maintenanceNoticeKey({ ...notice, message: "Moved to Friday." }));
+  });
+
+  it("lists the status and times the sign-in dialog shows", () => {
+    const before = new Date("2026-12-01T03:00:00Z");
+    const during = new Date("2026-12-01T14:30:00Z");
+    const notice = resolveMaintenanceNotice(values, before)!;
+    expect(maintenanceSchedule(notice, before, formats)).toEqual({ state: "scheduled", stateLabel: "Scheduled", starts: "Dec 1, 2026, 10:00 PM", ends: "Dec 1, 2026, 11:30 PM" });
+    expect(maintenanceSchedule(notice, during, formats)).toMatchObject({ state: "ongoing", stateLabel: "Under way" });
+    expect(maintenanceSchedule(notice, during, { dateFormat: "yyyy-MM-dd", timeFormat: "24-hour" })).toMatchObject({ starts: "2026-12-01, 22:00", ends: "2026-12-01, 23:30" });
+    expect(maintenanceSchedule({ ...notice, startsAt: null, endsAt: null }, during, formats)).toEqual({ state: "ongoing", stateLabel: "Under way", starts: "Now", ends: "No end time" });
+  });
+});
+
+describe("Maintenance dialog request", () => {
+  it("is asked for by a sign-in and answered once by the portal", () => {
+    expect(useMaintenanceDialogRequest.getState().requested).toBe(false);
+    requestMaintenanceDialog();
+    expect(useMaintenanceDialogRequest.getState().requested).toBe(true);
+    settleMaintenanceDialogRequest();
+    expect(useMaintenanceDialogRequest.getState().requested).toBe(false);
   });
 });
 

@@ -12,7 +12,7 @@ import type { UserRole } from "@/shared/types/role.types";
 import { createPageStateKey, readPageState, writePageState } from "@/shared/utils/pageState";
 import { PortalRouteSkeleton } from "./PortalRouteSkeleton";
 import { AssistantPanel } from "@/features/admin-assistant";
-import { PortalMaintenanceBanner } from "@/features/system-notice";
+import { PortalMaintenanceBanner, PortalMaintenanceDialog } from "@/features/system-notice";
 import { PortalTopbar } from "./PortalTopbar";
 import { usePortalThemePreference } from "./hooks/usePortalThemePreference";
 
@@ -120,6 +120,8 @@ export function AccountLayout({ role }: AccountLayoutProps) {
       <div className={`relative flex min-w-0 flex-1 flex-col overflow-hidden ${windowScrolls}`}>
         <PortalTopbar role={role} resolvedTheme={theme.resolvedTheme} theme={theme.theme} onThemeChange={theme.selectTheme} />
         <PortalMaintenanceBanner />
+        {/* Once after each sign-in while a notice is on; closing it leaves the banner above. */}
+        <PortalMaintenanceDialog />
 
         <main ref={mainRef} data-page-scroller className={isSettings ? `tanaw-settings-page overflow-auto ${windowScrolls}` : `${mainClassName} ${fitViewport} has-data-fit-viewport:pb-6`}>
           {isSettings ? (

@@ -191,7 +191,7 @@ export const notificationArticles: HelpArticle[] = [
           {
             term: "Scheduled maintenance",
             definition:
-              "When the City plans work on TANAW, a gold band under the top bar (and on the sign-in page) says Scheduled maintenance or Maintenance under way, when it happens in Philippine time, and the City's message. It goes away by itself when the work ends; the X hides it until the City changes the notice.",
+              "When the City plans work on TANAW, a gold band under the top bar (and on the sign-in page) says Scheduled maintenance or Maintenance under way, when it happens in Philippine time, and the City's message. When TANAW opens or you sign in, the same notice also shows once in a small window; closing it leaves the band in place and cameras keep counting. The band goes away by itself when the work ends; its X hides it until the City changes the notice.",
           },
         ],
       },

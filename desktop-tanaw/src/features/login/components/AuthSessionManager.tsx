@@ -3,6 +3,7 @@ import { isAxiosError } from "axios";
 import { restoreSession } from "../api/login";
 import type { LoginResponse } from "../types";
 import { isRememberEnabled, useAuthStore } from "../stores/auth-store";
+import { requestMaintenanceDialogOnLaunch } from "../../system-notice/model/maintenance-dialog-request";
 import { notifyWarning } from "../../toasts/services/toast-service";
 import { sessionEndedMessage } from "../../../utils/session-ended";
 
@@ -12,6 +13,12 @@ export function AuthSessionManager() {
 
   useEffect(() => {
     let disposed = false;
+    // Opening the app with a saved session counts as a launch: the shell then shows the maintenance
+    // notice as a dialog, if one is on, once per launch (a window reload is not a new launch).
+    const openRestoredSession = (session: LoginResponse) => {
+      setSession(session);
+      requestMaintenanceDialogOnLaunch();
+    };
     void (async () => {
       let savedSession: LoginResponse | null = null;
       try {
@@ -24,10 +31,10 @@ export function AuthSessionManager() {
         }
 
         const session = await restoreSession(savedSession.token);
-        if (!disposed) setSession(session);
+        if (!disposed) openRestoredSession(session);
       } catch (error) {
         if (savedSession && isRememberEnabled() && isBackendUnavailable(error)) {
-          if (!disposed) setSession(savedSession);
+          if (!disposed) openRestoredSession(savedSession);
           return;
         }
         void window.tanawAuthSession?.clear();

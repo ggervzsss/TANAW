@@ -397,6 +397,7 @@ export const sharedArticles: HelpArticle[] = [
         heading: "The maintenance notice",
         paragraphs: [
           "When IT plans work on TANAW, a gold notice appears under the top bar and on the sign-in page. It says Scheduled maintenance before the work starts and Maintenance under way once it has, when it happens in Philippine time, and IT's message.",
+          "Right after you sign in, the same notice also opens once in a small window with its status, start and end times. Close it with its X or Got it; the notice under the top bar stays.",
           "Save your work before the time it gives. The notice goes away by itself when the work ends. Select its X to hide it for now; it comes back if IT changes the notice.",
         ],
       },
