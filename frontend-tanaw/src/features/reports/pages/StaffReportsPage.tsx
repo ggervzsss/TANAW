@@ -5,6 +5,7 @@ import { routes } from "@/app/routers/routes";
 import { Button, MonthPicker, Pagination, PortalPageHeader, TableSortControl, pageOf, sortRows, type PickerMonth, type TableSort } from "@/shared/ui-kit";
 import { EnterpriseReportDialog } from "../components/EnterpriseReportDialog";
 import { ReportActionConfirmDialog } from "../components/ReportActionConfirmDialog";
+import { ConsolidationProgress } from "../components/ConsolidationProgress";
 import { StaffReportsFilters } from "../components/StaffReportsFilters";
 import { StaffReportsTable } from "../components/StaffReportsTable";
 import { StaffTableSkeleton, type StaffTableSkeletonColumn } from "../components/StaffTableSkeleton";
@@ -155,6 +156,7 @@ export function StaffReportsPage() {
         )}
       </PortalPageHeader>
 
+      {ready && <ConsolidationProgress progress={progress} />}
       <StaffReportsFilters rows={data.rows} filters={filters} onChange={changeFilters} />
       {/* Phones stack the rows without their column headers, so the order is chosen here instead. */}
       {!data.isLoading && !data.isError && data.rows.length > 0 && (

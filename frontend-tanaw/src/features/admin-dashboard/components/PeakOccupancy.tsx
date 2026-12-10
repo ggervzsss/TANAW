@@ -4,7 +4,7 @@ import { visitorInsightsQueryKey } from "@/app/hooks/useOperationalSync";
 import { useAuthStore } from "@/app/store/authStore";
 import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
 import { getVisitorInsights } from "@/shared/services/operationalSync";
-import { Skeleton, type DateRange } from "@/shared/ui-kit";
+import { RollingNumber, Skeleton, type DateRange } from "@/shared/ui-kit";
 import { highestPoint, niceAxisMax, peakLabel, peakPoints, peakSubtitle, peakWhen, peakWindowFor } from "../model/peakOccupancy";
 import type { PlaceOption } from "../model/places";
 import { PlacePicker } from "./PlacePicker";
@@ -118,7 +118,11 @@ export function PeakOccupancy({ range, today, places, monitoredCount }: PeakOccu
             <p className="tanaw-dashboard-readout">
               <span aria-hidden="true" className="tanaw-dashboard-key" />
               <span>
-                <strong>Peak {peak.value.toLocaleString("en-US")}</strong> {peakWhen(peak, peakWindow)}
+                {/* A new peak rolls in as counts arrive; the reading under the pointer follows it at once. */}
+                <strong>
+                  Peak <RollingNumber value={peak.value} />
+                </strong>{" "}
+                {peakWhen(peak, peakWindow)}
               </span>
             </p>
           )}

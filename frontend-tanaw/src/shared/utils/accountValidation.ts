@@ -114,6 +114,30 @@ export function validatePhilippineContactNumber(value: string, required = false)
   return "";
 }
 
+/**
+ * Reads what was typed or pasted into a +63 mobile field the way people write numbers (Postel):
+ * spaces, dashes, dots and brackets between digits, and a leading 0, 63 or +63, all fine.
+ * Returns the local digits (up to ten), or null when the text is not a phone number or the
+ * number does not start with 9. The value kept and sent is always the clean ten digits.
+ */
+export function readPhilippineMobileInput(value: string): string | null {
+  if (value && !/^[\d\s+().-]*$/.test(value)) return null;
+  const digits = toPhilippineLocalDigits(value);
+  if (digits && !digits.startsWith("9")) return null;
+  return digits;
+}
+
+/**
+ * The text a paste into a +63 mobile field stands for: a whole number pasted replaces the field,
+ * anything shorter goes in at the caret like an ordinary paste.
+ */
+export function pastedPhilippineMobile(current: string, pasted: string, selectionStart: number | null, selectionEnd: number | null) {
+  if (normalizePhilippineContactNumber(pasted)) return pasted;
+  const start = selectionStart ?? current.length;
+  const end = selectionEnd ?? current.length;
+  return current.slice(0, start) + pasted + current.slice(end);
+}
+
 export function toPhilippineLocalDigits(value: string) {
   const normalized = normalizePhilippineContactNumber(value);
   if (normalized) return normalized.slice(3);

@@ -14,8 +14,9 @@ type NotificationListProps = {
 export function NotificationList({ isLoading, notifications, onOpen }: NotificationListProps) {
   if (notifications.length === 0) return isLoading ? <NotificationSkeleton /> : <NotificationEmptyState />;
 
+  // Rows come in one after another; a notification that arrives later enters on its own, where it lands.
   return (
-    <ul className="m-0 list-none p-0">
+    <ul className="tanaw-stagger m-0 list-none p-0">
       {notifications.map((notification) => (
         <li key={notification.id} className="border-b border-(--tanaw-border-soft) py-0.5 last:border-b-0">
           <NotificationRow notification={notification} onOpen={onOpen} />

@@ -20,9 +20,12 @@ import {
   openRowFromClick,
   pageOf,
   pageSummary,
+  RollingNumber,
+  captureSharedElement,
   sortRows,
   type TableSort,
 } from "@/shared/ui-kit";
+import { enterpriseManageFlight } from "../model/paths";
 import { useMediaQuery } from "@/shared/ui-kit/lib/media";
 import { StateText } from "../components/StateText";
 import { toneText } from "../components/tones";
@@ -252,7 +255,7 @@ function Figures({ isLoading, figures, onShowAttention }: { isLoading: boolean; 
       <Skeleton className="h-9 w-20" />
     ) : (
       <span className="ite-value block text-4xl whitespace-nowrap leading-none font-semibold tracking-[-0.03em] text-(--tanaw-text) tabular-nums">
-        {main.toLocaleString("en-US")}
+        <RollingNumber value={main} />
         {of !== undefined && " "}
         {of !== undefined && <span className="text-xl font-medium tracking-normal text-(--tanaw-text-muted)">of {of.toLocaleString("en-US")}</span>}
       </span>
@@ -324,7 +327,7 @@ function EnterpriseTable({ rows, isLoading, formats, sort, onSort, empty }: Ente
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className={isLoading ? undefined : "tanaw-stagger"}>
           {isLoading
             ? Array.from({ length: DEFAULT_PAGE_SIZE }, (_, index) => (
                 <tr key={index} className="align-top">
@@ -360,7 +363,12 @@ function EnterpriseTableRow({ row, formats }: { row: EnterpriseRow; formats: Dis
   return (
     <tr onClick={openRowFromClick} className="tanaw-row-link align-top">
       <th scope="row" className="py-2.5 pr-4 pl-3 font-normal">
-        <Link data-row-primary to={manageEnterprisePath(row.enterpriseId)} className="block font-semibold text-(--tanaw-text)">
+        <Link
+          data-row-primary
+          to={manageEnterprisePath(row.enterpriseId)}
+          onClick={(event) => captureSharedElement(enterpriseManageFlight(row.enterpriseId), event.currentTarget)}
+          className="block font-semibold text-(--tanaw-text)"
+        >
           {row.name}
         </Link>
         <span className="mt-0.5 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary)">{placeLine(row)}</span>

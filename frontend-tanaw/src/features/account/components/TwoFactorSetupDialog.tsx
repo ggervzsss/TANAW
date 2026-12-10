@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 
 import toast from "react-hot-toast/headless";
 import { useAuthStore } from "@/app/store/authStore";
 import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
-import { Button, Dialog, Skeleton } from "@/shared/ui-kit";
+import { Button, Dialog, Skeleton, StepProgress, useSuccessFlash } from "@/shared/ui-kit";
 import { SettingsNote } from "@/shared/ui-kit/patterns/GeneralSettings";
 import { getApiErrorMessage } from "@/shared/utils/apiErrors";
 import { formatPhilippineDateAndTime } from "@/shared/utils/dateTime";
@@ -13,6 +13,15 @@ import { confirmTwoFactorSetup, startTwoFactorSetup, type TwoFactorSetup } from 
 import { AuthenticatorQrCode } from "./AuthenticatorQrCode";
 
 type Step = "key" | "code" | "codes";
+
+const STEP_NAMES = ["Add TANAW", "Confirm a code", "Save recovery codes"] as const;
+
+/** Steps finished: the code counts once the server accepted it, the codes once they are marked saved. */
+function stepsDone(step: Step, saved: boolean) {
+  if (step === "key") return 0;
+  if (step === "code") return 1;
+  return saved ? 3 : 2;
+}
 
 const titles: Record<Step, string> = {
   key: "Set up two-step verification",
@@ -26,12 +35,15 @@ const descriptions: Record<Step, string> = {
   codes: "Step 3 of 3. Two-step verification is on. If you lose your phone, each of these codes signs you in once.",
 };
 
+/** Copies `text`; true once the clipboard has it. */
 async function copyText(text: string, done: string) {
   try {
     await navigator.clipboard.writeText(text);
     toast.success(done);
+    return true;
   } catch {
     toast.error("Unable to copy. Select the text and copy it instead.");
+    return false;
   }
 }
 
@@ -67,6 +79,9 @@ export function TwoFactorSetupDialog({ onClose }: { onClose: () => void }) {
   const codeId = useId();
   const loadRequest = useRef(0);
   const started = useRef(false);
+  // A copy button shows its check once the clipboard has the text, then turns back.
+  const [keyCopied, flashKeyCopied] = useSuccessFlash();
+  const [codesCopied, flashCodesCopied] = useSuccessFlash();
 
   // Each request replaces the pending key on the server, so only the newest answer is shown.
   const requestKey = useCallback(() => {
@@ -174,6 +189,8 @@ export function TwoFactorSetupDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog title={titles[step]} description={descriptions[step]} accent="thread" size="md" onClose={close} closeOnBackdrop={step === "key" && !isConfirming} footer={footer}>
+      {/* The description names the step; the bar shows the ground covered (goal gradient). */}
+      <StepProgress steps={STEP_NAMES} completed={stepsDone(step, saved)} showLabel={false} className="mb-5" />
       {step === "key" &&
         (loadError ? (
           <SettingsNote tone="danger">
@@ -205,7 +222,7 @@ export function TwoFactorSetupDialog({ onClose }: { onClose: () => void }) {
               {setup ? (
                 <div className="tanaw-two-factor-key">
                   <code aria-label="Setup key">{formatAuthenticatorKey(setup.secret)}</code>
-                  <Button variant="secondary" size="sm" leadingIcon={<Copy size={15} aria-hidden="true" />} onClick={() => void copyText(setup.secret, "Setup key copied.")}>
+                  <Button variant="secondary" size="sm" leadingIcon={<Copy size={15} aria-hidden="true" />} succeeded={keyCopied} onClick={() => void copyText(setup.secret, "Setup key copied.").then((copied) => copied && flashKeyCopied())}>
                     Copy key
                   </Button>
                 </div>
@@ -278,7 +295,8 @@ export function TwoFactorSetupDialog({ onClose }: { onClose: () => void }) {
               variant="secondary"
               size="sm"
               leadingIcon={<Copy size={15} aria-hidden="true" />}
-              onClick={() => void copyText(recoveryCodes.join("\n"), "Recovery codes copied.")}
+              succeeded={codesCopied}
+              onClick={() => void copyText(recoveryCodes.join("\n"), "Recovery codes copied.").then((copied) => copied && flashCodesCopied())}
             >
               Copy codes
             </Button>

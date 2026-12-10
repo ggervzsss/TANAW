@@ -28,6 +28,7 @@ import {
   staffReportRows,
   staffReportsCaption,
   staffReportsProgress,
+  consolidationProgressText,
   staffReportsSummary,
   type StaffReportRow,
   type StaffReportSortKey,
@@ -271,7 +272,14 @@ describe("generating the consolidated report", () => {
   it("counts the month's progress and is incomplete while any report is missing or being reviewed", () => {
     const rows = staffReportRows(enterprises, [report("a", "Pending Review"), report("b", "Pending Review"), report("c", "Ready to Consolidate")], october, afterDue);
     const progress = staffReportsProgress(rows);
-    expect(progress).toMatchObject({ enterprises: 5, received: 3, consolidated: 0, reviewing: 2, waiting: 2, readyReportIds: ["r-c"], complete: false });
+    expect(progress).toMatchObject({ enterprises: 5, received: 3, accepted: 1, consolidated: 0, reviewing: 2, waiting: 2, readyReportIds: ["r-c"], complete: false });
+  });
+
+  it("describes the month's progress from real counts only (goal gradient)", () => {
+    const rows = staffReportRows(enterprises, [report("a", "Pending Review"), report("b", "Consolidated"), report("c", "Ready to Consolidate")], october, afterDue);
+    expect(consolidationProgressText(staffReportsProgress(rows))).toBe("2 of 5 reports accepted, 1 to review, 2 not sent");
+    const one = staffReportsProgress(staffReportRows([enterprise("d", "Daisy Resort")], [report("d", "Ready to Consolidate")], october, afterDue));
+    expect(consolidationProgressText(one)).toBe("1 of 1 report accepted");
   });
 
   it("is complete once every enterprise sent a report and every report is accepted", () => {

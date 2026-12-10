@@ -56,7 +56,7 @@ export function useLogin() {
   const handleLoginSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
-    const clientId = String(formData.get("clientId") ?? "");
+    const clientId = String(formData.get("clientId") ?? "").trim();
     const encryptionKey = String(formData.get("encryptionKey") ?? "");
     const rememberMe = formData.get("rememberMe") === "on";
     setLoginMessage("");

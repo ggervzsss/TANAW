@@ -1,6 +1,7 @@
 import { Bell, CheckCheck } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import type { CSSProperties } from "react";
+import { useRef, type CSSProperties } from "react";
+import { RollingNumber, useCountBump } from "@/shared/ui-kit";
 import type { PortalNotification } from "../hooks/usePortalNotifications";
 import { NotificationEmptyState, NotificationRow, NotificationSkeleton } from "./NotificationList";
 
@@ -31,6 +32,9 @@ export function PortalNotificationDropdown({
 }: PortalNotificationDropdownProps) {
   const countLabel = unreadCount > 99 ? "99+" : String(unreadCount);
   const reduceMotion = useReducedMotion();
+  // A new arrival bumps the badge once and rolls its count, so it is seen from across the page.
+  const badgeRef = useRef<HTMLSpanElement>(null);
+  useCountBump(badgeRef, unreadCount);
 
   return (
     <>
@@ -43,8 +47,11 @@ export function PortalNotificationDropdown({
       >
         <Bell size={18} />
         {unreadCount > 0 && (
-          <span className="bg-tanaw-red border-tanaw-green absolute -top-1 -right-1 flex min-h-5 min-w-5 items-center justify-center rounded-full border-2 px-1 text-(length:--tanaw-fs-caption,0.8125rem) leading-none font-bold text-white shadow-sm">
-            {countLabel}
+          <span
+            ref={badgeRef}
+            className="bg-tanaw-red border-tanaw-green absolute -top-1 -right-1 flex min-h-5 min-w-5 items-center justify-center rounded-full border-2 px-1 text-(length:--tanaw-fs-caption,0.8125rem) leading-none font-bold text-white shadow-sm"
+          >
+            <RollingNumber value={countLabel} />
           </span>
         )}
       </button>
@@ -86,7 +93,7 @@ export function PortalNotificationDropdown({
                   <NotificationEmptyState compact />
                 )
               ) : (
-                <ul className="m-0 list-none p-0">
+                <ul className="tanaw-stagger m-0 list-none p-0">
                   {notifications.map((notification) => (
                     <li key={notification.id} className="border-b border-(--tanaw-border-soft) py-0.5 last:border-b-0">
                       <NotificationRow notification={notification} onOpen={onSelectNotification} compact />

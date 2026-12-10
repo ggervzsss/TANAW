@@ -20,6 +20,11 @@ export function manageEnterprisePath(enterpriseId: string, tab?: ManageTab) {
   return tab && tab !== "connection" ? `${path}?tab=${tab}` : path;
 }
 
+/** The shared-element id under which an enterprise's name travels from the list to its manage page. */
+export function enterpriseManageFlight(enterpriseId: string) {
+  return `it-enterprise-name:${enterpriseId}`;
+}
+
 /** One request opened in IT Requests. */
 export function requestPath(requestId: string) {
   return `${REQUESTS_PATH}?request=${encodeURIComponent(requestId)}`;

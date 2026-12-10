@@ -3,7 +3,7 @@ import { AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff, KeyRound, LockKeyho
 import { Link } from "react-router-dom";
 import { routes } from "@/app/routers/routes";
 import { PasswordMatchIndicator, PasswordRequirements } from "@/shared/components/PasswordRequirements";
-import { Skeleton } from "@/shared/ui-kit";
+import { Skeleton, SuccessMark } from "@/shared/ui-kit";
 import { PASSWORD_INPUT_MAX_CODE_UNITS, PASSWORD_MIN_LENGTH } from "@/shared/utils/passwordPolicy";
 import { formatActivationExpiration, formatActivationRole, type ActivationPasswordErrors, type ActivationPasswordValues, type ActivationView } from "../model";
 import type { AccountActivationDetails } from "../services";
@@ -126,9 +126,8 @@ function SuccessState({ details }: { details: AccountActivationDetails }) {
   const isEnterprise = details.role === "enterprise";
   return (
     <div className="tanaw-auth-state" aria-live="polite">
-      <span className="tanaw-auth-state__mark tanaw-auth-state__mark--success">
-        <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
-      </span>
+      {/* The end of setting up an account is marked once, after the server activated it (peak-end). */}
+      <SuccessMark size={48} className="mb-4" />
       <h2 className="tanaw-auth-state__title">Account activated</h2>
       <p className="tanaw-auth-state__copy">
         {isEnterprise

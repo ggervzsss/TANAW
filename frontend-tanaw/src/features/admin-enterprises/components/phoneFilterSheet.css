@@ -104,6 +104,8 @@
 }
 
 .tanaw-phone-filters__head {
+  /* The head is where the sheet is dragged down from (useSwipeDismiss), so the browser leaves it be. */
+  touch-action: none;
   padding: 8px 16px 12px;
 }
 
