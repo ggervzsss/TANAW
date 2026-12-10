@@ -81,6 +81,10 @@
   /* A small overshoot for feedback that should land with a little life: a check that pops, a
      switch knob settling. Use it on scale only, never on position or size. */
   --ease-tanaw-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Things that leave start softly and speed away, quicker than they came. */
+  --ease-tanaw-exit: cubic-bezier(0.4, 0, 1, 1);
+  /* Things that travel a distance and land (a shared element flying to the next view) decelerate long. */
+  --ease-tanaw-emphasized: cubic-bezier(0.2, 0, 0, 1);
 }
 
 /*
@@ -229,6 +233,9 @@
   --tanaw-duration-fast: 150ms; /* hover, focus, tooltips */
   --tanaw-duration-base: 220ms; /* menus, popovers, switches, status changes */
   --tanaw-duration-slow: 280ms; /* dialogs, page enter */
+  --tanaw-duration-roll: 420ms; /* a figure rolling to a new reading (RollingNumber) */
+  /* Related items that appear together come in this far apart, the last within 150ms (.tanaw-stagger). */
+  --tanaw-stagger-step: 30ms;
   /* Pressed controls settle to 97%; things that appear grow from 97%, never from nothing. */
   --tanaw-press-scale: 0.97;
   --tanaw-enter-scale: 0.97;
@@ -240,6 +247,8 @@
     --tanaw-duration-fast: 1ms;
     --tanaw-duration-base: 1ms;
     --tanaw-duration-slow: 1ms;
+    --tanaw-duration-roll: 1ms;
+    --tanaw-stagger-step: 0ms;
     --tanaw-press-scale: 1;
     --tanaw-enter-scale: 1;
   }

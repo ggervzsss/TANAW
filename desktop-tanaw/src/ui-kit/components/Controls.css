@@ -302,3 +302,258 @@ details[open]::details-content {
     animation: none;
   }
 }
+
+/* ---------- Figures that change (RollingNumber) ---------- */
+
+/*
+ * Each digit is a column the height of one line: its own figure laid out invisibly (so the column
+ * keeps the width, height and baseline of plain text) and over it a strip of figures that rolls on
+ * transform alone. The clip is a clip-path, not overflow, so the column keeps its text baseline. A
+ * soft edge shows only while a column rolls.
+ */
+.tanaw-rolling-number {
+  font-variant-numeric: tabular-nums;
+}
+
+.tanaw-rolling-number__figure {
+  white-space: nowrap;
+}
+
+.tanaw-digit {
+  position: relative;
+  display: inline-block;
+  clip-path: inset(0 -0.25em);
+}
+
+.tanaw-digit[data-rolling] {
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent);
+  mask-image: linear-gradient(180deg, transparent, #000 18%, #000 82%, transparent);
+}
+
+.tanaw-digit__sizer {
+  visibility: hidden;
+}
+
+.tanaw-digit__strip {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  text-align: center;
+  white-space: pre;
+  user-select: none;
+}
+
+/* ---------- Completion (SuccessMark) ---------- */
+
+/*
+ * The seal at the end of a task: a soft green disc and halo, its ring drawn closed, then the check
+ * written in, the whole mark settling from 88% with a touch of spring (exaggeration, kept small).
+ */
+.tanaw-success-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--tanaw-selected-bg);
+  color: var(--tanaw-accent-ink);
+  box-shadow: 0 0 0 8px color-mix(in srgb, var(--tanaw-selected-bg) 55%, transparent);
+  animation: tanaw-success-settle 520ms var(--ease-tanaw-spring) both;
+}
+
+.tanaw-success-mark svg {
+  overflow: visible;
+}
+
+.tanaw-success-mark__ring,
+.tanaw-success-mark__check {
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+}
+
+.tanaw-success-mark__ring {
+  stroke-width: 2;
+  opacity: 0.32;
+  animation: tanaw-success-draw 420ms var(--ease-tanaw-out) both;
+}
+
+.tanaw-success-mark__check {
+  stroke-width: 3.4;
+  animation: tanaw-success-draw 300ms var(--ease-tanaw-out) 240ms both;
+}
+
+@keyframes tanaw-success-settle {
+  from {
+    opacity: 0;
+    scale: 0.88;
+  }
+}
+
+@keyframes tanaw-success-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ---------- Progress through steps (StepProgress) ---------- */
+
+.tanaw-step-progress__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  margin: 0 0 0.5rem;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-meta);
+  font-weight: 600;
+}
+
+.tanaw-step-progress__count {
+  color: var(--tanaw-accent-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.tanaw-step-progress__name::before {
+  margin-inline-end: 0.5rem;
+  color: var(--tanaw-text-muted);
+  content: "·";
+}
+
+.tanaw-step-progress__track {
+  display: flex;
+  gap: 0.25rem;
+}
+
+/* Each segment is a quiet track; a finished one fills from its start, the current one is tinted. */
+.tanaw-step-progress__segment {
+  position: relative;
+  height: 0.25rem;
+  flex: 1 1 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--tanaw-control-hover);
+  transition: background-color var(--tanaw-duration-base) var(--ease-tanaw-out);
+}
+
+.tanaw-step-progress__segment[data-state="current"] {
+  background: color-mix(in srgb, var(--tanaw-action) 35%, transparent);
+}
+
+.tanaw-step-progress__fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--tanaw-action);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 420ms var(--ease-tanaw-out);
+}
+
+.tanaw-step-progress__segment[data-state="done"] .tanaw-step-progress__fill {
+  transform: none;
+}
+
+/* Civic Green is as deep in dark mode as in light and would sink into a dark surface, so there the
+   bar is drawn in Ledger Green: solid for a finished step, a tint for the current one. */
+html.dark .tanaw-step-progress__segment[data-state="current"] {
+  background: color-mix(in srgb, var(--tanaw-accent-ink) 35%, transparent);
+}
+
+html.dark .tanaw-step-progress__fill {
+  background: var(--tanaw-accent-ink);
+}
+
+/* ---------- A change worth seeing ---------- */
+
+/* A soft green glow that fades back to the element's own background (lib/change-highlight.ts). */
+.tanaw-changed {
+  animation: tanaw-changed 1400ms var(--ease-tanaw-out);
+}
+
+@keyframes tanaw-changed {
+  from {
+    background-color: var(--tanaw-selected-bg);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tanaw-accent-ink) 22%, transparent);
+  }
+}
+
+/* A count that goes up (an unread badge) gives one small squash and stretch, so the corner it sits in is noticed. */
+.tanaw-count-bump {
+  animation: tanaw-count-bump 420ms var(--ease-tanaw-out);
+}
+
+@keyframes tanaw-count-bump {
+  30% {
+    scale: 1.18 0.9;
+  }
+
+  60% {
+    scale: 0.96 1.05;
+  }
+}
+
+/* ---------- Button state morphs ---------- */
+
+/* The leading icon turns into the spinner, and the spinner into a check, rather than swapping in a blink. */
+.tanaw-button__busy {
+  animation: tanaw-icon-swap var(--tanaw-duration-base) var(--ease-tanaw-out);
+}
+
+.tanaw-button__done {
+  animation: tanaw-button-done 360ms var(--ease-tanaw-spring) both;
+}
+
+@keyframes tanaw-button-done {
+  from {
+    opacity: 0;
+    scale: 0.5;
+    rotate: -12deg;
+  }
+}
+
+/* ---------- Anticipation ---------- */
+
+/* A disclosure's chevron dips under the press, a beat before it turns to open. */
+:is(button, summary, [role="button"])[aria-expanded="false"]:active :is(.lucide-chevron-down, .tanaw-select-chevron) {
+  translate: 0 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tanaw-digit[data-rolling] {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .tanaw-success-mark,
+  .tanaw-success-mark__ring,
+  .tanaw-success-mark__check,
+  .tanaw-changed,
+  .tanaw-count-bump,
+  .tanaw-button__busy,
+  .tanaw-button__done {
+    animation: none;
+  }
+
+  .tanaw-step-progress__fill {
+    transition: none;
+  }
+
+  :is(button, summary, [role="button"])[aria-expanded="false"]:active :is(.lucide-chevron-down, .tanaw-select-chevron) {
+    translate: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .tanaw-step-progress__segment {
+    border: 1px solid CanvasText;
+  }
+
+  .tanaw-step-progress__fill {
+    background: Highlight;
+  }
+}
