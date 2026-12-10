@@ -6,9 +6,9 @@ import { Spinner, Textarea } from "../../../ui-kit";
 import { getApiErrorMessage, validateRecoveryEmail } from "../utils/auth-dialog";
 import { AuthDialogShell } from "./AuthDialogShell";
 
-export function SupportRequestDialog({ onClose }: { onClose: () => void }) {
+export function SupportRequestDialog({ initialEmail = "", onClose }: { initialEmail?: string; onClose: () => void }) {
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [submitted, setSubmitted] = useState(false);
@@ -33,7 +33,8 @@ export function SupportRequestDialog({ onClose }: { onClose: () => void }) {
     setIsSubmitting(true);
     setError("");
     try {
-      await staffApi.post("/auth/support-request", { name, email, message });
+      // Sent as typed, less the spaces around each field.
+      await staffApi.post("/auth/support-request", { name: name.trim().replace(/\s+/g, " "), email: email.trim(), message: message.trim() });
       setSubmitted(true);
       setName("");
       setEmail("");

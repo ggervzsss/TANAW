@@ -5,6 +5,7 @@ import type { DashboardRange } from "../types/dashboard";
 import { isSingleDay, rangePhrase } from "../utils/dashboard-range";
 import { isCameraCounting } from "../utils/establishment";
 import { useSkeletonReveal } from "../../../ui-kit/lib/skeleton";
+import { RollingNumber } from "../../../ui-kit/components/RollingNumber";
 
 type MetricsProps = {
   cameras: Camera[];
@@ -14,8 +15,6 @@ type MetricsProps = {
   today: string;
   loading: boolean;
 };
-
-const count = (value: number) => value.toLocaleString("en-US");
 
 function Figure({ segment, name, qualifier, tone, children }: { segment: string; name: string; qualifier: string; tone?: "alert"; children: ReactNode }) {
   return (
@@ -57,7 +56,7 @@ export function EstablishmentMetrics({ cameras, summary, live, range, today, loa
       {/* Which camera is not counting reads in Monitored Locations; here the bars say how many. */}
       <Figure segment="cameras" name="Cameras" qualifier="counting right now" tone={stopped.length ? "alert" : undefined}>
         <Value loading={loading} reveal={reveal}>
-          {counting.length}
+          <RollingNumber value={counting.length} />
           <span className="dash-figure-of">of {cameras.length}</span>
           {cameras.length > 0 && (
             <span className="dash-meter" aria-hidden="true">
@@ -71,19 +70,20 @@ export function EstablishmentMetrics({ cameras, summary, live, range, today, loa
 
       <Figure segment="entries" name="Total Entries" qualifier={range.from === today && single ? "recorded today" : `recorded ${rangePhrase(range, today)}`}>
         <Value loading={loading} reveal={reveal} missing={entriesUnavailable ? "Unavailable for these cameras" : null}>
-          {summary && !entriesUnavailable ? count(summary.entries) : "—"}
+          {/* Live figures roll only the digits that change as counts arrive. */}
+          {summary && !entriesUnavailable ? <RollingNumber value={summary.entries} /> : "—"}
         </Value>
       </Figure>
 
       <Figure segment="occupancy" name="Live Occupancy" qualifier="current visitor inside">
         <Value loading={loading} reveal={reveal} missing={live?.state === "unavailable" ? "No camera is counting" : null}>
-          {occupancy !== null ? count(occupancy) : "—"}
+          {occupancy !== null ? <RollingNumber value={occupancy} /> : "—"}
         </Value>
       </Figure>
 
       <Figure segment="peak" name="Peak Occupancy" qualifier="highest visitor record">
         <Value loading={loading} reveal={reveal} missing={peakValue === null ? "No visitors recorded yet" : null}>
-          {peakValue !== null ? count(peakValue) : "—"}
+          {peakValue !== null ? <RollingNumber value={peakValue} /> : "—"}
         </Value>
       </Figure>
     </section>

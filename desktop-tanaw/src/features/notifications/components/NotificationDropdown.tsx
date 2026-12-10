@@ -1,4 +1,6 @@
 import { Bell, Inbox } from "lucide-react";
+import { useRef } from "react";
+import { RollingNumber, useCountBump } from "../../../ui-kit";
 import type { EnterpriseNotification } from "../../../types/enterprise";
 import { NotificationRow } from "./NotificationRow";
 
@@ -15,6 +17,9 @@ type NotificationDropdownProps = {
 
 export function NotificationDropdown({ isOpen, notifications, unreadCount, onToggleOpen, onMarkAllRead, onSelectNotification, onViewAll, triggerVariant = "default" }: NotificationDropdownProps) {
   const countLabel = unreadCount > 99 ? "99+" : String(unreadCount);
+  // A new arrival bumps the badge once and rolls its count, so it is seen from across the window.
+  const badgeRef = useRef<HTMLSpanElement>(null);
+  useCountBump(badgeRef, unreadCount);
   const triggerClassName =
     triggerVariant === "topbar-dark"
       ? "tanaw-topbar-compact-control relative flex h-11 w-11 items-center justify-center rounded-full border border-emerald-100/14 bg-black/18 text-white/88 shadow-sm backdrop-blur-md transition-[background-color,border-color,color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-emerald-100/24 hover:bg-emerald-200/9 hover:shadow-[0_10px_24px_rgba(0,0,0,0.4)] active:translate-y-0"
@@ -28,11 +33,12 @@ export function NotificationDropdown({ isOpen, notifications, unreadCount, onTog
         <Bell size={18} />
         {unreadCount > 0 && (
           <span
+            ref={badgeRef}
             className={`bg-tanaw-red absolute flex min-h-5 min-w-5 items-center justify-center rounded-full border-2 px-1 text-[10px] leading-none font-black text-white shadow-sm ${
               triggerVariant === "topbar" || triggerVariant === "topbar-dark" ? "border-tanaw-green -top-1 -right-1" : "-top-1 -right-1 border-white"
             }`}
           >
-            {countLabel}
+            <RollingNumber value={countLabel} />
           </span>
         )}
       </button>
@@ -55,7 +61,7 @@ export function NotificationDropdown({ isOpen, notifications, unreadCount, onTog
           </div>
 
           {notifications.length > 0 ? (
-            <ul aria-label="Recent notifications" className="enterprise-notification-menu__body flex-1 divide-y divide-(--tanaw-border-soft) overflow-y-auto overscroll-contain">
+            <ul aria-label="Recent notifications" className="enterprise-notification-menu__body tanaw-stagger flex-1 divide-y divide-(--tanaw-border-soft) overflow-y-auto overscroll-contain">
               {notifications.map((notification) => (
                 <li key={notification.id}>
                   <NotificationRow compact notification={notification} onOpen={onSelectNotification} />

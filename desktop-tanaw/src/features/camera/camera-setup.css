@@ -249,6 +249,13 @@
     background-color 160ms ease,
     color 160ms ease;
 }
+/* The 34px circle takes presses across a 40px square, inside the row (Fitts). */
+.camera-list-delete::before {
+  position: absolute;
+  inset: -3px;
+  content: "";
+}
+
 .camera-list-row:is(:hover, :focus-within, [data-selected]) .camera-list-delete {
   opacity: 1;
 }

@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, ImageIcon, MessageSquare, Paperclip, RotateCcw, Send, X } from "lucide-react";
 import { ModalPortal } from "../../../components/ModalPortal";
-import { Button, initialsOf, Skeleton, Textarea, useDialogFocus } from "../../../ui-kit";
+import { Button, initialsOf, Skeleton, Textarea, useDialogFocus, useSuccessFlash } from "../../../ui-kit";
 import { notifyError, notifySuccess } from "../../toasts/services/toast-service";
 import type { SystemTimeFormat } from "../../../utils/date-time";
 import { canReopenSupportTicket, canReplyToSupportTicket, reopenSupportTicket, replyToSupportTicket, type SupportTicketAttachment, type SupportTicketDetail } from "../services/tickets";
@@ -29,6 +29,8 @@ export function TicketDetailModal({ covered = false, error, isLoading, onClose, 
   const [reply, setReply] = useState("");
   const [replyError, setReplyError] = useState("");
   const [isReplying, setIsReplying] = useState(false);
+  // The Send button shows a check for a moment once TANAW has the reply (never before).
+  const [replySent, flashReplySent] = useSuccessFlash();
   const [isReopening, setIsReopening] = useState(false);
   const conversationRef = useRef<HTMLDivElement>(null);
   const latestMessageId = ticket?.messages[ticket.messages.length - 1]?.id;
@@ -90,6 +92,7 @@ export function TicketDetailModal({ covered = false, error, isLoading, onClose, 
       const updatedTicket = await replyToSupportTicket(ticket.id, message);
       onTicketUpdated(updatedTicket);
       setReply("");
+      flashReplySent();
       notifySuccess(`Reply added to ${updatedTicket.code}.`);
     } catch (requestError) {
       const messageText = getTicketRequestError(requestError, "Unable to send the reply.");
@@ -290,8 +293,8 @@ export function TicketDetailModal({ covered = false, error, isLoading, onClose, 
                       {replyError ? <p role="alert" className="text-[0.8125rem] font-semibold text-(--tanaw-error)">{replyError}</p> : null}
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-xs text-(--tanaw-text-muted) tabular-nums">{reply.length.toLocaleString()} / 2,000</span>
-                        <Button type="submit" loading={isReplying} leadingIcon={<Send size={15} aria-hidden="true" />}>
-                          {isReplying ? "Sending…" : "Send reply"}
+                        <Button type="submit" loading={isReplying} succeeded={replySent} leadingIcon={<Send size={15} aria-hidden="true" />}>
+                          {isReplying ? "Sending…" : replySent ? "Sent" : "Send reply"}
                         </Button>
                       </div>
                     </form>
