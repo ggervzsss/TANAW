@@ -776,6 +776,7 @@ html.dark .tanaw-activation-banner__copy {
 }
 
 .tanaw-toast__dismiss {
+  position: relative;
   display: grid;
   width: 28px;
   height: 28px;
@@ -792,6 +793,13 @@ html.dark .tanaw-activation-banner__copy {
     color 180ms var(--ease-tanaw-out),
     rotate 220ms var(--ease-tanaw-out),
     scale 160ms var(--ease-tanaw-out);
+}
+
+/* The visible circle stays 28px; presses land on a 36px square around it, inside the toast (Fitts). */
+.tanaw-toast__dismiss::before {
+  position: absolute;
+  inset: -4px;
+  content: "";
 }
 
 .tanaw-toast__dismiss:hover {

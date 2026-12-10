@@ -19,6 +19,10 @@ export { ModalPortal, type ModalPortalProps } from "./components/ModalPortal";
 export { SearchField, type SearchFieldProps } from "./components/SearchField";
 export { SegmentedControl, type SegmentedControlProps, type SegmentedOption } from "./components/SegmentedControl";
 export { Pagination, type PaginationProps } from "./components/Pagination";
+export { RollingNumber, type RollingNumberProps } from "./components/RollingNumber";
+export { figureValue, rollTarget } from "./lib/rolling-number";
+export { StepProgress, type StepProgressProps } from "./components/StepProgress";
+export { SuccessMark, type SuccessMarkProps } from "./components/SuccessMark";
 export { SortButton, type SortButtonProps } from "./components/SortButton";
 export { TableSortControl, type TableSortControlProps } from "./components/TableSortControl";
 export { Select, type SelectOption, type SelectProps } from "./components/Select";
@@ -98,7 +102,30 @@ export {
   type RefractionMode,
 } from "./lib/liquidGlassMap";
 export { SAVED_NOTICE_MS, isFloating, savedJustNow, unsavedChangesLine, unsavedChangesStatus, type UnsavedChangesState, type UnsavedChangesStatus } from "./lib/unsavedChanges";
-export { dialogIn, easeOut, fadeInDown, popIn } from "./lib/motion";
+export {
+  ROLL_MS,
+  STAGGER_MAX_MS,
+  STAGGER_STEP_MS,
+  dialogIn,
+  easeEmphasizedCss,
+  easeIn,
+  easeInCss,
+  easeOut,
+  easeOutCss,
+  fadeInDown,
+  glide,
+  popIn,
+  prefersReducedMotion,
+  settle,
+  sheetSpring,
+  staggerDelay,
+} from "./lib/motion";
+export { VelocityTracker, isFling, projectDistance, rubberBand, type FlingInput } from "./lib/gesture";
+export { useSwipeDismiss, type SwipeDirection, type SwipeDismissOptions } from "./lib/swipe-dismiss";
+export { PRESS_ORIGIN_FRESH_MS, recentPress, trackPressOrigins, transformOriginFor, type PressPoint } from "./lib/press-origin";
+export { flashChange, useChangeHighlight, useCountBump } from "./lib/change-highlight";
+export { SUCCESS_FLASH_MS, useSuccessFlash } from "./lib/success-flash";
+export { SHARED_ELEMENT_MS, captureSharedElement, useSharedElementTarget, type SharedElementTargetOptions } from "./lib/shared-element";
 export { usePageEnter } from "./lib/page-enter";
 export { SKELETON_WAIT_MS, SkeletonScreenReveal, syncSkeletonSweep, useSkeletonReveal, useSkeletonScreen } from "./lib/skeleton";
 export { hasVisualOverflow } from "./lib/overflow";

@@ -71,9 +71,17 @@ html.dark .tanaw-unified-metrics .tanaw-unified-metrics__success-dot {
   transform: translateY(-2px);
 }
 
+/* A row of figures that scrolls sideways comes to rest on a whole figure after a flick or swipe,
+   never halfway through one. Proximity only: a slow, deliberate scroll stops where it is let go. */
 .tanaw-unified-metrics__scroller {
+  scroll-snap-type: x proximity;
   scrollbar-color: rgb(100 116 139 / 0.42) transparent;
   scrollbar-width: thin;
+}
+
+.tanaw-metric-cell,
+.tanaw-metric-control {
+  scroll-snap-align: start;
 }
 
 .tanaw-unified-metrics__scroller::-webkit-scrollbar {

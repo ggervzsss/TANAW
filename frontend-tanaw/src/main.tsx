@@ -9,6 +9,7 @@ import "./index.css";
 import App from "./app/App.tsx";
 import { configureWebApiClientAuthentication } from "./app/api/configureApiClient.ts";
 import { startAdaptiveAmbientMotion } from "./shared/ui-kit/lib/ambient-motion.ts";
+import { trackPressOrigins } from "./shared/ui-kit/lib/press-origin.ts";
 import { syncSkeletonSweep } from "./shared/ui-kit/lib/skeleton.ts";
 import { applyThemePreference, getStoredThemePreference } from "./shared/utils/theme.ts";
 
@@ -18,6 +19,8 @@ configureWebApiClientAuthentication();
 syncSkeletonSweep();
 // The sign-in stage's ambient loops draw 30 times a second, and rest where the page is drawn without a GPU.
 startAdaptiveAmbientMotion();
+// Dialogs grow out of the spot that opened them, so the page remembers its last press.
+trackPressOrigins();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

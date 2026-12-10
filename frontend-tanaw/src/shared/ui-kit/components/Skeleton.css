@@ -14,6 +14,7 @@
  * - Content that replaces a skeleton the person saw fades and rises in (useSkeletonReveal and
  *   SkeletonScreenReveal in lib/skeleton.ts), rather than popping. Nothing is left on it afterwards.
  * - Reduced motion: a still tint, no sweep and no pulse; blocks still wait, then appear at once.
+ * - Low-end machines: where the page is drawn without a GPU the sweep rests too (below).
  *
  * The colours, radius and pass length live in styles/tokens.css.
  */
@@ -75,6 +76,16 @@
   .tanaw-skeleton-screen {
     --tanaw-skeleton-delay: 0ms;
     animation: tanaw-skeleton-fade 240ms var(--tanaw-skeleton-ease) var(--tanaw-skeleton-wait) backwards;
+  }
+
+  /*
+   * Drawn without a GPU (lib/ambient-motion.ts marks the root), the sweep is repainted in software
+   * across every block on every frame, which takes the CPU the page needs to load. There the blocks
+   * keep their fade-in and hold a still tint, as with reduced motion.
+   */
+  :root[data-software-rendering] .tanaw-skeleton {
+    background-image: none;
+    animation: tanaw-skeleton-fade 240ms var(--tanaw-skeleton-ease) var(--tanaw-skeleton-delay, var(--tanaw-skeleton-wait)) backwards;
   }
 
   @media (prefers-reduced-motion: reduce) {
