@@ -1,14 +1,16 @@
 /*
  * The portal menu below the desktop breakpoint (under 1280px wide), or wider when the links do not
- * fit beside the account controls (a larger text size), where the topbar has no room for its
- * links. The menu button opens a sheet that hangs from the topbar: on phones it fills the screen
- * below the bar; on wider screens it is a 24rem panel along the right edge over a soft scrim.
- * PortalTopbar closes it once the links are back in the bar.
+ * fit beside the account controls (a larger text size). PortalTopbar closes it once the links are
+ * back in the bar. Two shapes:
+ *
+ *  - Phones (under 40rem): the Menu tab of the tab bar opens a menu of glass that grows out of the
+ *    tab, as tall as what it holds, with the account, General Settings, Help Center, the theme and
+ *    Sign Out. The pages are in the tab bar itself, one tap away.
+ *  - Tablets and narrow desktops: the menu button in the topbar opens a 24rem panel along the right
+ *    edge with the role's pages, over a soft scrim.
  *
  * It keeps the default UI style: the page surface frosted over the content, the Civic Green wash
  * at the top, rows split by air rather than boxes, and Civic Green only for the current page.
- * The role's pages come first; on phones the account (profile, settings, help, theme, sign out)
- * sits at the foot of the sheet, where a thumb reaches it.
  */
 
 .tanaw-nav-sheet-scrim {
@@ -49,6 +51,66 @@
   }
 }
 
+/* ---------- Phones: the glass menu out of the Menu tab ---------- */
+
+/* A light dim over the page while the menu is open; the tab bar stays above it, so Menu closes it too. */
+.tanaw-nav-sheet-scrim--phone {
+  inset: var(--tanaw-topbar-height) 0 0;
+  background: rgb(4 24 14 / 0.16);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  touch-action: none;
+}
+
+.dark .tanaw-nav-sheet-scrim--phone {
+  background: rgb(0 0 0 / 0.36);
+}
+
+/*
+ * The menu floats 8px over the tab bar, its right edge on the bar's, as tall as its rows and never
+ * taller than the screen above the bar (its account section scrolls inside then). It is a pane of the
+ * shared glass (shared/ui-kit/components/GlassSurface.tsx), the tab bar's material: the page passes
+ * under its rim bent and split faintly into colour, and shows through its softened middle as colour
+ * and light, never as words. Rows have 20px corners inside an 8px pad, so the menu's 28px corners stay
+ * concentric with them (outer radius = inner radius + padding), and nearly match the 27px of the Menu
+ * tab it grows from.
+ *
+ * It grows out of the Menu tab and goes back into it (PortalNavigation.tsx, lib/originMorph.ts): the
+ * glass springs from the tab's capsule to the menu's box, bending true at every size, while the
+ * account fades in once the glass is most of the way open, clipped to it as it grows. The box itself
+ * never fades, clips or filters, so the glass inside it keeps the page behind it.
+ */
+.tanaw-nav-sheet--phone {
+  --menu-pad: 0.5rem;
+  --menu-row-radius: 1.25rem;
+  --menu-radius: calc(var(--menu-row-radius) + var(--menu-pad));
+  inset: auto max(var(--tanaw-gutter), env(safe-area-inset-right)) calc(var(--tanaw-tabbar-space) + 0.5rem) auto;
+  isolation: isolate;
+  display: flex;
+  width: min(21rem, calc(100vw - 2 * var(--tanaw-gutter)));
+  max-height: calc(var(--tanaw-visual-height, 100dvh) - var(--tanaw-topbar-height) - var(--tanaw-tabbar-space) - 1.25rem);
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow: visible;
+  border-top: 0;
+  border-radius: var(--menu-radius);
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  touch-action: pan-y;
+}
+
+/* The account: scrolls inside the glass on a short screen; the glass morph clips and fades it. */
+.tanaw-nav-sheet--phone > .tanaw-nav-menu {
+  min-height: 0;
+  flex: 1 1 auto;
+  padding: var(--menu-pad);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border-radius: inherit;
+}
 
 .tanaw-nav-sheet__caption {
   margin: 0 0 0.5rem 0.5rem;
@@ -135,91 +197,251 @@
   color: var(--tanaw-on-action);
 }
 
-.tanaw-nav-sheet__link--danger {
-  color: var(--tanaw-danger);
-}
+/*
+ * ---------- The phone menu's account ----------
+ *
+ * Who is signed in leads: a 44px avatar, the name in the display face, the role and the whole
+ * address. Then the three account pages as one row of thirds, each an icon in a round seal over its
+ * name (the compact layout iOS gives a menu's few most used actions); then Appearance, its three
+ * named choices in the same thirds; then Sign Out at the foot, apart, where it is reached on purpose
+ * rather than by a stray tap. Hairlines inset from the menu's edge split the groups; nothing is
+ * boxed, and Civic Green marks only the page that is open.
+ */
 
-.tanaw-nav-sheet__link--danger .tanaw-nav-sheet__seal {
-  background: var(--tanaw-tonal-danger);
-  color: var(--tanaw-danger);
-}
-
-/* ---------- Account, at the foot of the sheet on phones ---------- */
-
-.tanaw-nav-sheet__account {
+.tanaw-nav-menu {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.25rem;
-  margin-top: auto;
-  padding-top: 1rem;
-  border-top: 1px solid var(--tanaw-border-soft);
+  align-content: start;
 }
 
-@media (width >= 40rem) {
-  .tanaw-nav-sheet__account {
-    display: none;
-  }
-}
-
-.tanaw-nav-sheet__identity {
+.tanaw-nav-menu__identity {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
-  padding: 0.25rem 0.5rem 0.75rem;
-}
-
-.tanaw-nav-sheet__identity-name {
-  overflow: hidden;
-  font-size: var(--tanaw-fs-body);
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tanaw-nav-sheet__identity-detail {
-  overflow: hidden;
-  color: var(--tanaw-text-secondary);
-  font-size: var(--tanaw-fs-meta);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tanaw-nav-sheet__identity-role {
-  color: var(--tanaw-accent-ink);
-  font-size: var(--tanaw-fs-meta);
-  font-weight: 650;
-}
-
-.tanaw-nav-sheet__theme {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 0.75rem;
   padding: 0.5rem 0.5rem 0.75rem;
 }
 
-.tanaw-nav-sheet__theme-label {
-  color: var(--tanaw-text-secondary);
-  font-size: 0.9375rem;
+.tanaw-nav-menu__name {
+  color: var(--tanaw-text);
+  font-family: var(--font-display);
+  font-size: var(--tanaw-fs-lead);
   font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.tanaw-nav-menu__detail {
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-meta);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* A hairline over each group after the first, inset from the menu's edge. */
+.tanaw-nav-menu__quick,
+.tanaw-nav-menu__theme,
+.tanaw-nav-menu__foot {
+  position: relative;
+}
+
+.tanaw-nav-menu__quick::before,
+.tanaw-nav-menu__theme::before,
+.tanaw-nav-menu__foot::before {
+  position: absolute;
+  inset: 0 0.625rem auto;
+  height: 1px;
+  background: var(--tanaw-border-soft);
+  content: "";
+}
+
+.tanaw-nav-menu__quick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem;
+  padding-block: 0.5rem;
+}
+
+/* An account page: a 40px seal with a 20px icon over a 13px name, a 76px tall target. */
+.tanaw-nav-menu__tile {
+  display: flex;
+  min-width: 0;
+  min-height: 4.75rem;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.5rem 0.25rem;
+  border-radius: var(--menu-row-radius);
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-meta);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-wrap: balance;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    background-color 140ms var(--ease-tanaw-out),
+    color 140ms var(--ease-tanaw-out),
+    scale 120ms var(--ease-tanaw-out);
+}
+
+.tanaw-nav-menu__tile-icon {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--tanaw-control-bg);
+  color: var(--tanaw-text-secondary);
+  transition:
+    background-color 140ms var(--ease-tanaw-out),
+    color 140ms var(--ease-tanaw-out);
+}
+
+.tanaw-nav-menu__tile-label {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.tanaw-nav-menu__tile:active {
+  scale: 0.96;
+  background: var(--tanaw-interactive-pressed-bg);
+}
+
+.tanaw-nav-menu__row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: var(--tanaw-target);
+  padding: 0 0.625rem;
+  border-radius: var(--menu-row-radius, 0.875rem);
+  color: var(--tanaw-text);
+  font-size: var(--tanaw-fs-body);
+  font-weight: 550;
+  text-align: start;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition:
+    background-color 140ms var(--ease-tanaw-out),
+    scale 120ms var(--ease-tanaw-out);
+}
+
+.tanaw-nav-menu__row > svg {
+  flex: none;
+  color: var(--tanaw-text-secondary);
+}
+
+.tanaw-nav-menu__label {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
+
+.tanaw-nav-menu__row:active {
+  scale: 0.985;
+  background: var(--tanaw-interactive-pressed-bg);
+}
+
+@media (hover: hover) {
+  .tanaw-nav-menu__row:hover:not([aria-current]),
+  .tanaw-nav-menu__tile:hover:not([aria-current]) {
+    background: var(--tanaw-control-hover);
+  }
+}
+
+.tanaw-nav-menu__row:focus-visible,
+.tanaw-nav-menu__tile:focus-visible {
+  outline: 2px solid var(--tanaw-focus-ring);
+  outline-offset: -2px;
+}
+
+.tanaw-nav-menu__tile[aria-current] {
+  background: var(--tanaw-selected-bg);
+  color: var(--tanaw-accent-ink);
+}
+
+.tanaw-nav-menu__tile[aria-current] .tanaw-nav-menu__tile-icon {
+  background: var(--tanaw-action);
+  color: var(--tanaw-on-action);
+}
+
+.tanaw-nav-menu__row--danger,
+.tanaw-nav-menu__row--danger > svg {
+  color: var(--tanaw-danger);
+}
+
+.tanaw-nav-menu__foot {
+  padding-top: 0.375rem;
+}
+
+/* Appearance as a caption over the three named choices, which share the menu's full width. */
+.tanaw-nav-menu__theme {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.625rem 0.25rem;
+}
+
+.tanaw-nav-menu__theme-label {
+  padding-inline: 0.375rem;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-meta);
+  font-weight: 550;
+}
+
+.tanaw-nav-menu__theme-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+}
+
+.tanaw-nav-menu__theme-choices [role="radio"] {
+  min-height: var(--tanaw-target);
+  justify-content: center;
+  gap: 0.375rem;
+  padding-inline: 0.375rem;
+  font-size: var(--tanaw-fs-sub);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .tanaw-nav-sheet__link,
-  .tanaw-nav-sheet__seal {
+  .tanaw-nav-sheet__seal,
+  .tanaw-nav-menu__row,
+  .tanaw-nav-menu__tile,
+  .tanaw-nav-menu__tile-icon {
     transition: none;
   }
 
-  .tanaw-nav-sheet__link:active {
+  .tanaw-nav-sheet__link:active,
+  .tanaw-nav-menu__row:active,
+  .tanaw-nav-menu__tile:active {
     scale: none;
+  }
+
+  .tanaw-nav-menu {
+    opacity: 1;
+    translate: none;
   }
 }
 
 @media (forced-colors: active) {
-  .tanaw-nav-sheet__link[aria-current] {
+  .tanaw-nav-sheet__link[aria-current],
+  .tanaw-nav-menu__tile[aria-current] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
+  }
+
+  .tanaw-nav-sheet--phone {
+    background: Canvas;
+  }
+
+  .tanaw-nav-sheet--phone::before {
+    border: 1px solid CanvasText;
+  }
+
+  .tanaw-nav-sheet--phone::after {
+    display: none;
   }
 }

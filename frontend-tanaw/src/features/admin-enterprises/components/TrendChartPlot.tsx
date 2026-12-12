@@ -1,5 +1,6 @@
-import { useId, useMemo } from "react";
-import { Area, AreaChart, CartesianGrid, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis, type MouseHandlerDataParam } from "recharts";
+import { useId, useMemo, useState } from "react";
+import { Area, AreaChart, CartesianGrid, DefaultZIndexes, ReferenceDot, ResponsiveContainer, Tooltip, XAxis, YAxis, type MouseHandlerDataParam } from "recharts";
+import { DAY_STEPS, HOUR_STEPS, MONTH_STEPS, evenTickIndices } from "@/shared/ui-kit/lib/chartTicks";
 import { usePhoneWidth } from "../hooks/useMediaQuery";
 import { formatCompact, formatCount, type Trend } from "../model/enterpriseTrend";
 
@@ -40,9 +41,18 @@ export function TrendChartPlot({ trend, onPoint }: { trend: Trend; onPoint: (ind
   const labels = useMemo(() => new Map(trend.bars.map((bar) => [bar.key, bar])), [trend]);
   const format = trend.period === "monthly" ? formatCompact : formatCount;
   const busiest = trend.busiest?.value != null ? trend.busiest : null;
+  // Phones label evenly spaced periods (every 2, 3, 6 hours; 2, 5, 7 days...) as many as fit, so the
+  // gaps between labels always mean the same time. Wider screens label every period, as before.
+  const [width, setWidth] = useState(0);
+  const phoneTicks = useMemo(() => {
+    if (!phone || width <= 0) return undefined;
+    const plotWidth = width - 44 - 24 - 8;
+    const steps = trend.period === "hourly" ? { minGap: 48, steps: HOUR_STEPS } : trend.period === "daily" ? { minGap: 54, steps: DAY_STEPS } : { minGap: 44, steps: MONTH_STEPS };
+    return evenTickIndices(points.length, plotWidth, steps).map((index) => points[index].key);
+  }, [phone, points, trend.period, width]);
 
   return (
-    <ResponsiveContainer width="100%" height="100%">
+    <ResponsiveContainer width="100%" height="100%" className="tanaw-chart-touch" onResize={(nextWidth) => setWidth(nextWidth)}>
       <AreaChart
         data={points}
         margin={{ top: 40, right: 8, bottom: 0, left: 0 }}
@@ -61,9 +71,9 @@ export function TrendChartPlot({ trend, onPoint }: { trend: Trend; onPoint: (ind
         <CartesianGrid vertical={false} stroke="var(--tanaw-chart-grid)" />
         <XAxis
           dataKey="key"
-          // Phones label as many periods as fit without overlap, always the first and last.
-          interval={phone && points.length > 6 ? "preserveStartEnd" : 0}
-          minTickGap={phone ? 10 : 5}
+          ticks={phoneTicks}
+          interval={phone && !phoneTicks && points.length > 6 ? "preserveStartEnd" : 0}
+          minTickGap={phoneTicks ? 0 : phone ? 10 : 5}
           padding={phone ? { left: 12, right: 12 } : { left: 24, right: 24 }}
           tickLine={false}
           axisLine={{ stroke: "var(--tanaw-chart-grid)" }}
@@ -93,6 +103,8 @@ export function TrendChartPlot({ trend, onPoint }: { trend: Trend; onPoint: (ind
             stroke="var(--tanaw-page)"
             strokeWidth={2.5}
             label={<PeakBubble text={format(busiest.value ?? 0)} />}
+            // Above the line's own point dots, which share its layer, so the peak always reads as one mark.
+            zIndex={DefaultZIndexes.scatter + 1}
           />
         )}
       </AreaChart>

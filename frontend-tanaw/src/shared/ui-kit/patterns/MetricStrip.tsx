@@ -188,7 +188,7 @@ function MetricSegment({ metric, labelId, grid }: { metric: Metric; labelId: str
           ) : (
             <p
               ref={valueRef}
-              className={`tanaw-unified-metrics__value mt-3 max-w-full text-4xl leading-none max-sm:text-[1.75rem] font-semibold tracking-tight text-(--tanaw-text) tabular-nums sm:text-[2.5rem] ${metric.emphasizeValue ? tone.value : ""}`}
+              className={`tanaw-unified-metrics__value mt-3 max-w-full text-4xl leading-none max-sm:text-(length:--tanaw-fs-stat) font-semibold tracking-tight text-(--tanaw-text) tabular-nums sm:text-[2.5rem] ${metric.emphasizeValue ? tone.value : ""}`}
               aria-labelledby={labelId}
               title={metric.valueTitle}
             >
@@ -210,7 +210,7 @@ function MetricSegment({ metric, labelId, grid }: { metric: Metric; labelId: str
   );
   const segmentClassName = cn(
     "tanaw-unified-metrics__segment group relative flex min-h-40 w-full flex-1 overflow-hidden text-left",
-    grid ? "min-w-0 px-5 py-7 max-sm:min-h-0 max-sm:px-4 max-sm:py-5" : "min-w-52 basis-52 px-6 py-6 max-sm:min-h-0 max-sm:min-w-0 max-sm:basis-auto max-sm:px-4 max-sm:py-5 sm:min-w-56 sm:basis-56 sm:px-7 sm:py-7",
+    grid ? "min-w-0 px-5 py-7 max-sm:min-h-0 max-sm:px-4 max-sm:py-3.5" : "min-w-52 basis-52 px-6 py-6 max-sm:min-h-0 max-sm:min-w-0 max-sm:basis-auto max-sm:px-4 max-sm:py-3.5 sm:min-w-56 sm:basis-56 sm:px-7 sm:py-7",
     interactiveClassName,
   );
 

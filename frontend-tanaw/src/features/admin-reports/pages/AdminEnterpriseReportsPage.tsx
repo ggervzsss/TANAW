@@ -172,7 +172,7 @@ export function AdminEnterpriseReportsPage() {
        */}
       <div className="mt-4 grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)] items-end gap-3 max-lg:grid-cols-2 max-md:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0 max-lg:col-span-2 max-md:col-span-1">
-          <span aria-hidden="true" className="mb-2 block text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-secondary)">
+          <span aria-hidden="true" className="mb-2 block text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-secondary) max-sm:hidden">
             Search reports
           </span>
           <SearchField value={query} onChange={setQuery} placeholder="Enterprise, staff, or report ID" label="Search reports" />

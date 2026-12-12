@@ -114,8 +114,8 @@ export function RegisterEnterpriseDialog({ onClose }: { onClose: () => void }) {
         </>
       }
     >
-      <form id={formId} noValidate onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-        <div className="grid min-w-0 content-start gap-6">
+      <form id={formId} noValidate onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 gap-y-6 max-sm:gap-y-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+        <div className="grid min-w-0 content-start gap-6 max-sm:gap-5">
           <NameField {...fieldProps} />
           <AttractionFields {...fieldProps} />
           <AddressFields {...fieldProps} />

@@ -226,6 +226,99 @@
 }
 
 /*
+ * Phones: the barangay, attraction code and category share one quiet line under the camera status
+ * ("Cuyab · Code 205 · Museum") instead of three labelled rows, so five enterprises read in about
+ * two screens rather than four. Only the attraction type steps aside on the list; the details page
+ * shows it with every other field.
+ */
+@media (width < 40rem) {
+  .admin-enterprises .ae-table--stack tbody tr.tanaw-row-link {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    padding-right: 32px;
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr.tanaw-row-link > :first-child,
+  .admin-enterprises .ae-table--stack tbody tr.tanaw-row-link > :nth-child(5) {
+    flex: 1 0 100%;
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr.tanaw-row-link > :nth-child(5) {
+    order: 1;
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr.tanaw-row-link > :is(:nth-child(2), :nth-child(3), :nth-child(4)) {
+    display: block;
+    order: 2;
+    min-width: 0;
+    margin-top: 8px;
+    color: var(--tanaw-text-secondary);
+    font-size: var(--tanaw-fs-meta, 0.875rem);
+    line-height: 1.5;
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr.tanaw-row-link > :nth-child(2)::before {
+    content: none;
+  }
+
+  /* The three share one line with one even separator: no gap of the stacked grid between them. */
+  .admin-enterprises .ae-table--stack tbody tr.tanaw-row-link {
+    column-gap: 0;
+    padding-block: 12px;
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr.tanaw-row-link > :nth-child(5) {
+    margin-top: 6px;
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr.tanaw-row-link > :is(:nth-child(2), :nth-child(3), :nth-child(4)) {
+    margin-top: 4px;
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr.tanaw-row-link > :nth-child(3)::before {
+    content: "\00A0\00B7\00A0 Code\00A0";
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr.tanaw-row-link > :nth-child(4) {
+    display: flex;
+    flex: 1 1 0;
+    align-items: baseline;
+    column-gap: 0;
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr.tanaw-row-link > :nth-child(4)::before {
+    flex: none;
+    content: "\00A0\00B7\00A0";
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr.tanaw-row-link > :nth-child(4) > :first-child {
+    min-width: 0;
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr.tanaw-row-link > :nth-child(4) > :first-child {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr.tanaw-row-link > :nth-child(4) > :not(:first-child) {
+    display: none;
+  }
+
+  .admin-enterprises .ae-table--stack tbody tr.tanaw-row-link > :last-child {
+    position: absolute;
+    top: 50%;
+    right: 4px;
+    translate: 0 -50%;
+  }
+}
+
+/*
  * Laptops (60rem to 80rem): the attraction code joins its category ("411 · Parks") and its own
  * column steps aside, so the other columns keep room for the larger type without a sideways scroll.
  */

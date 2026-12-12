@@ -1,4 +1,5 @@
 import { CalendarDays, ChevronDown } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { useCallback, useId, useRef, useState } from "react";
 import { Button } from "../components/Button";
 import { calendarViewOf, formatCalendarDay, formatClockTime, isIsoDay, joinDateTime, philippineTodayIso, shiftCalendarView, splitDateTime, type PickerDateFormat, type PickerTimeFormat } from "../lib/calendarDate";
@@ -129,50 +130,52 @@ export function DatePicker({
         <ChevronDown size={15} className={cn("tanaw-select-chevron shrink-0 text-(--tanaw-text-muted)", open && "rotate-180")} aria-hidden="true" />
       </button>
 
-      {open && (
-        <PickerPopover anchorRef={triggerRef} panelRef={panelRef} ariaLabel={ariaLabel} align={align} onClose={close} className={withTime ? "w-[min(33rem,calc(100vw-2rem))]" : "w-[min(21rem,calc(100vw-2rem))]"}>
-          <div className={cn(withTime && "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 max-sm:grid-cols-1")}>
-            <CalendarMonth
-              view={view}
-              onMove={(step) => setView((shownView) => shiftCalendarView(shownView, step))}
-              canGoPrev={!min || lastOfPrev >= min}
-              canGoNext={!max || firstOfNext <= max}
-              start={draft.day || null}
-              end={draft.day || null}
-              todayIso={todayIso}
-              isDisabled={(iso) => Boolean((min && iso < min) || (max && iso > max))}
-              onPick={(day) => setDraft((shownDraft) => ({ ...shownDraft, day }))}
-            />
-            {withTime && (
-              <div className="rounded-tanaw-md bg-(--tanaw-control-bg) px-1.5 pt-1 pb-1.5">
-                <TimeColumns value={draft.time} timeFormat={timeFormat} label="Time of day" onChange={(time) => setDraft((shownDraft) => ({ ...shownDraft, time }))} className="justify-center" />
-              </div>
-            )}
-          </div>
-
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-(--tanaw-border-soft) px-1 pt-3">
-            <div className="min-w-0">
-              <p className="text-[0.9375rem] font-semibold tabular-nums" aria-live="polite">
-                {draftText}
-              </p>
-              {withTime && <p className="mt-0.5 text-(length:--tanaw-fs-meta) text-(--tanaw-text-muted)">Philippine time</p>}
-            </div>
-            <div className="flex gap-2 max-sm:w-full">
-              {clearable && value && (
-                <Button variant="ghost" size="sm" onClick={clear} className="max-sm:flex-1">
-                  Clear
-                </Button>
+      <AnimatePresence>
+        {open && (
+          <PickerPopover anchorRef={triggerRef} panelRef={panelRef} ariaLabel={ariaLabel} align={align} onClose={close} className={withTime ? "w-[min(33rem,calc(100vw-2rem))]" : "w-[min(21rem,calc(100vw-2rem))]"}>
+            <div className={cn(withTime && "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 max-sm:grid-cols-1")}>
+              <CalendarMonth
+                view={view}
+                onMove={(step) => setView((shownView) => shiftCalendarView(shownView, step))}
+                canGoPrev={!min || lastOfPrev >= min}
+                canGoNext={!max || firstOfNext <= max}
+                start={draft.day || null}
+                end={draft.day || null}
+                todayIso={todayIso}
+                isDisabled={(iso) => Boolean((min && iso < min) || (max && iso > max))}
+                onPick={(day) => setDraft((shownDraft) => ({ ...shownDraft, day }))}
+              />
+              {withTime && (
+                <div className="rounded-tanaw-md bg-(--tanaw-control-bg) px-1.5 pt-1 pb-1.5">
+                  <TimeColumns value={draft.time} timeFormat={timeFormat} label="Time of day" onChange={(time) => setDraft((shownDraft) => ({ ...shownDraft, time }))} className="justify-center" />
+                </div>
               )}
-              <Button variant="secondary" size="sm" onClick={() => close()} className="max-sm:flex-1">
-                Cancel
-              </Button>
-              <Button size="sm" onClick={apply} disabled={!draft.day} className="max-sm:flex-1">
-                Apply
-              </Button>
             </div>
-          </div>
-        </PickerPopover>
-      )}
+  
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-(--tanaw-border-soft) px-1 pt-3">
+              <div className="min-w-0">
+                <p className="text-[0.9375rem] font-semibold tabular-nums" aria-live="polite">
+                  {draftText}
+                </p>
+                {withTime && <p className="mt-0.5 text-(length:--tanaw-fs-meta) text-(--tanaw-text-muted)">Philippine time</p>}
+              </div>
+              <div className="flex gap-2 max-sm:w-full">
+                {clearable && value && (
+                  <Button variant="ghost" size="sm" onClick={clear} className="max-sm:flex-1">
+                    Clear
+                  </Button>
+                )}
+                <Button variant="secondary" size="sm" onClick={() => close()} className="max-sm:flex-1">
+                  Cancel
+                </Button>
+                <Button size="sm" onClick={apply} disabled={!draft.day} className="max-sm:flex-1">
+                  Apply
+                </Button>
+              </div>
+            </div>
+          </PickerPopover>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

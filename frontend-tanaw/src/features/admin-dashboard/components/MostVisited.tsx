@@ -47,7 +47,7 @@ export function MostVisited({ range, onRangeChange, today }: MostVisitedProps) {
   const loading = rankingQuery.isLoading;
 
   return (
-    <section aria-labelledby="most-visited-title" aria-busy={loading} className="min-w-0">
+    <section aria-labelledby="most-visited-title" aria-busy={loading} className="tanaw-most-visited min-w-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 id="most-visited-title" className="tanaw-dashboard-heading">

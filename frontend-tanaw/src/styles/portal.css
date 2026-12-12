@@ -137,6 +137,51 @@ body:has(:is([data-dialog], [data-portal-nav-sheet])) .tanaw-connection-notice {
 }
 
 /*
+ * Phones: the page header gives the content the screen. The title is 24px, the civic line a
+ * shorter, finer mark closer under it, and the lede a 14px secondary line; the header leaves 20px
+ * before the page, not 24.
+ */
+@media (width < 40rem) {
+  .tanaw-portal-header {
+    margin-bottom: 1.25rem;
+  }
+
+  .tanaw-page-title {
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+  }
+
+  .tanaw-page-title--signed::after {
+    width: 40px;
+    height: 3px;
+    margin-top: 8px;
+  }
+
+  .tanaw-page-lede {
+    font-size: var(--tanaw-fs-sub);
+    line-height: 1.45;
+  }
+
+  .tanaw-portal-header .tanaw-civic-line {
+    width: 40px;
+    height: 3px;
+    margin-top: 0.5rem;
+  }
+
+  .tanaw-portal-header .tanaw-page-lede {
+    margin-top: 0.5rem;
+  }
+
+  /* On a settings page a setting's choices wrap onto a second line rather than scrolling out of sight. */
+  .tanaw-settings-page .tanaw-segmented {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+/*
  * The civic line on its own: a short green, Seal Gold, green bar that draws in once. Use it under
  * a title that is not a .tanaw-page-title, such as a dialog title.
  */
@@ -223,5 +268,15 @@ body:has(:is([data-dialog], [data-portal-nav-sheet])) .tanaw-connection-notice {
   .tanaw-enter,
   .tanaw-stagger > * {
     animation: none !important;
+  }
+}
+
+/*
+ * Phones: General Settings is a page of its own (not inside <main>), so it leaves the tab bar's
+ * room at its foot itself.
+ */
+@media (width < 40rem) {
+  .tanaw-settings-page {
+    padding-bottom: var(--tanaw-tabbar-space);
   }
 }

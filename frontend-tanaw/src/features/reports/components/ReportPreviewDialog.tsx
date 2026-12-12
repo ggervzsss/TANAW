@@ -53,6 +53,7 @@ export function ReportPreviewDialog({ title, size = "full", eyebrow, description
       accent={accent}
       onClose={onClose}
       closeLabel="Close report"
+      floatingActions={false}
       className={aside ? "tanaw-report-preview tanaw-report-review" : "tanaw-report-preview"}
       bodyClassName={
         aside ? "tanaw-report-review-body p-0!" : "space-y-5 bg-(--tanaw-surface-inset) pt-5! max-sm:space-y-4 max-sm:px-4! max-sm:pt-4! max-sm:pb-6!"

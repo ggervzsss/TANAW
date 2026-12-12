@@ -1,11 +1,13 @@
 import { Check, ChevronDown, Search } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { tabBarClearance } from "../lib/anchoredPosition";
 import { cn } from "../lib/cn";
 import { getNextDropdownIndex, shouldShowDropdownSearch, type DropdownKey } from "../lib/dropdown";
 import { useIsPhone } from "../lib/media";
-import { easeOut, glide, instant, popIn, popInUp, sheetIn } from "../lib/motion";
+import { glide, instant, popIn, popInUp } from "../lib/motion";
 import { useExclusivePopupDismissal } from "../lib/popup-dismissal";
+import { GlassMorph } from "./GlassMorph";
 import { ModalPortal } from "./ModalPortal";
 
 /**
@@ -16,14 +18,13 @@ import { ModalPortal } from "./ModalPortal";
 export type SelectOption = string | readonly [string, string] | { value: string; label: string; meta?: string; description?: string; searchText?: string; disabled?: boolean };
 
 type NormalizedOption = { value: string; label: string; meta?: string; description?: string; searchText?: string; disabled?: boolean };
-type MenuPosition = { bottom?: number; left: number; maxHeight: number; top?: number; width: number };
+type MenuPosition = { bottom?: number; left: number; maxHeight: number; top?: number; width: number; transformOrigin: string };
 
 /* Concentric corners: an option's radius is the panel's radius less the space around the list
    (its padding and the panel's 1px edge), and the search field's likewise, so the curves share
    one centre. */
 const searchCorners = { "--tanaw-radius-outer": "var(--radius-tanaw-lg)", "--tanaw-inset": "calc(0.5rem + 1px)" } as CSSProperties;
 const menuCorners = { "--tanaw-radius-outer": "var(--radius-tanaw-lg)", "--tanaw-inset": "calc(0.375rem + 1px)" } as CSSProperties;
-const sheetCorners = { "--tanaw-radius-outer": "var(--radius-tanaw-2xl)", "--tanaw-inset": "0.75rem" } as CSSProperties;
 
 export type SelectProps = {
   value: string;
@@ -60,6 +61,10 @@ export type SelectProps = {
   restoreFocusOnTab?: boolean;
   /** Lets the app's form-error helper focus this control. */
   focusOnFormError?: boolean;
+  /** Phones: the label moves into the control as a muted prefix ("Sort by  Enterprise"), saving its row. */
+  inlineLabelOnPhones?: boolean;
+  /** Phones: a muted prefix inside the control, for a page that draws its own label above it and hides that label on phones. */
+  phonePrefix?: string;
   id?: string;
   className?: string;
   menuClassName?: string;
@@ -67,7 +72,12 @@ export type SelectProps = {
 
 /**
  * A custom select: a combobox trigger and a listbox menu with keyboard support and optional search.
- * On phones the menu is a bottom sheet over a scrim, titled with the field's label, with 48px rows.
+ *
+ * On phones the menu is a popover anchored to its field, not a sheet: it grows out of the field
+ * (below it, or above when the room is there), as wide as the field and at least 15rem, 12px clear
+ * of the screen's edges, with 44px rows and every label and description shown whole. A short list
+ * stays compact; a long or searchable one takes up to 26rem of the room beside the field, and it
+ * keeps to the part of the screen the on-screen keyboard leaves while the search is typed into.
  */
 export function Select({
   value,
@@ -90,6 +100,8 @@ export function Select({
   dismissal = "backdrop",
   restoreFocusOnTab = false,
   focusOnFormError = false,
+  inlineLabelOnPhones = false,
+  phonePrefix,
   id,
   className,
   menuClassName,
@@ -119,8 +131,8 @@ export function Select({
   const safeActiveIndex = Math.min(activeIndex, Math.max(filteredOptions.length - 1, 0));
   const activeOption = filteredOptions[safeActiveIndex];
   const isDirectory = variant === "directory";
-  // The map's glass directory keeps its own dropdown; every other select is a sheet on phones.
-  const asSheet = useIsPhone() && !isDirectory;
+  // The map's glass directory keeps its own dropdown; every other select is an anchored popover on phones.
+  const onPhone = useIsPhone() && !isDirectory;
   const isInvalid = invalid || Boolean(error);
   const describedBy = [ariaDescribedBy, error ? errorId : undefined].filter(Boolean).join(" ") || undefined;
 
@@ -130,16 +142,23 @@ export function Select({
     const rect = button.getBoundingClientRect();
     const padding = 12;
     const gap = 6;
-    const below = window.innerHeight - rect.bottom - padding - gap;
-    const above = rect.top - padding - gap;
+    // On a phone the menu keeps to what the on-screen keyboard and the tab bar leave of the screen.
+    const view = onPhone ? window.visualViewport : null;
+    const viewTop = view ? view.offsetTop : 0;
+    const viewBottom = view ? Math.min(view.offsetTop + view.height, window.innerHeight - tabBarClearance(button)) : window.innerHeight;
+    const below = viewBottom - rect.bottom - padding - gap;
+    const above = rect.top - viewTop - padding - gap;
     // Menu sizes are set for a 16px root and follow the root size, which grows on wide screens.
     const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
-    const openUpward = below < 180 && above > below;
-    const maxHeight = Math.min((searchEnabled ? 340 : 300) * rem, Math.max(openUpward ? above : below, 112));
-    const width = Math.min(Math.max(rect.width, 176 * rem, hasDescriptions ? 320 * rem : 0), window.innerWidth - padding * 2);
+    const openUpward = below < (onPhone ? 220 : 180) && above > below;
+    const tallest = onPhone ? (searchEnabled || normalizedOptions.length > 8 ? 416 : 360) : searchEnabled ? 340 : 300;
+    const maxHeight = Math.min(tallest * rem, Math.max(openUpward ? above : below, onPhone ? 144 : 112));
+    const width = Math.min(Math.max(rect.width, (onPhone ? 240 : 176) * rem, hasDescriptions ? 320 * rem : 0), window.innerWidth - padding * 2);
     const left = Math.max(padding, Math.min(rect.left, window.innerWidth - width - padding));
-    setMenuPosition({ ...(openUpward ? { bottom: window.innerHeight - rect.top + gap } : { top: rect.bottom + gap }), left, maxHeight, width });
-  }, [hasDescriptions, searchEnabled]);
+    // A phone menu grows out of the middle of its field; a desktop one drops from its top edge.
+    const transformOrigin = onPhone ? `${Math.round(rect.left + rect.width / 2 - left)}px ${openUpward ? "bottom" : "top"}` : openUpward ? "bottom center" : "top center";
+    setMenuPosition({ ...(openUpward ? { bottom: window.innerHeight - rect.top + gap } : { top: rect.bottom + gap }), left, maxHeight, width, transformOrigin });
+  }, [hasDescriptions, normalizedOptions.length, onPhone, searchEnabled]);
 
   const closeMenu = useCallback((restoreFocus = false) => {
     setIsOpen(false);
@@ -152,11 +171,9 @@ export function Select({
   const openMenu = useCallback(() => {
     if (disabled) return;
     setActiveIndex(Math.max(normalizedOptions.findIndex((option) => option.value === value), 0));
-    // A phone sheet is pinned to the bottom edge by its classes; a dropdown follows its trigger.
-    if (asSheet) setMenuPosition({ bottom: 0, left: 0, maxHeight: 0, width: 0 });
-    else updateMenuPosition();
+    updateMenuPosition();
     setIsOpen(true);
-  }, [asSheet, disabled, normalizedOptions, updateMenuPosition, value]);
+  }, [disabled, normalizedOptions, updateMenuPosition, value]);
 
   const selectOption = useCallback(
     (option: NormalizedOption) => {
@@ -168,24 +185,29 @@ export function Select({
   );
 
   useEffect(() => {
-    if (!isOpen || asSheet) return undefined;
+    if (!isOpen) return undefined;
     updateMenuPosition();
+    const view = onPhone ? window.visualViewport : null;
     window.addEventListener("resize", updateMenuPosition);
     window.addEventListener("scroll", updateMenuPosition, true);
+    view?.addEventListener("resize", updateMenuPosition);
+    view?.addEventListener("scroll", updateMenuPosition);
     return () => {
       window.removeEventListener("resize", updateMenuPosition);
       window.removeEventListener("scroll", updateMenuPosition, true);
+      view?.removeEventListener("resize", updateMenuPosition);
+      view?.removeEventListener("scroll", updateMenuPosition);
     };
-  }, [asSheet, isOpen, updateMenuPosition]);
+  }, [isOpen, onPhone, updateMenuPosition]);
 
   useEffect(() => {
     if (isOpen) activeOptionRef.current?.scrollIntoView({ block: "nearest" });
   }, [isOpen, safeActiveIndex]);
 
   useEffect(() => {
-    // A sheet does not open the on-screen keyboard on its own; the search field is a tap away.
-    if (isOpen && (!searchEnabled || asSheet)) menuRef.current?.focus();
-  }, [asSheet, isOpen, searchEnabled]);
+    // A phone menu does not open the on-screen keyboard on its own; the search field is a tap away.
+    if (isOpen && (!searchEnabled || onPhone)) menuRef.current?.focus();
+  }, [onPhone, isOpen, searchEnabled]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (!isOpen && ["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) {
@@ -227,7 +249,7 @@ export function Select({
   return (
     <div data-field-name={name} className={cn("relative min-w-0", className)}>
       {label && (
-        <span className={cn("mb-2 block", isDirectory ? "tanaw-directory-select-label text-(length:--tanaw-fs-caption) font-bold tracking-label uppercase" : "text-(length:--tanaw-fs-meta) font-semibold text-(--tanaw-text-secondary)")}>{label}</span>
+        <span className={cn("mb-2 block", isDirectory ? "tanaw-directory-select-label text-(length:--tanaw-fs-caption) font-bold tracking-label uppercase" : "text-(length:--tanaw-fs-meta) font-semibold text-(--tanaw-text-secondary)", inlineLabelOnPhones && "max-sm:sr-only")}>{label}</span>
       )}
       {name && <input type="hidden" name={name} value={value} />}
       <button
@@ -251,11 +273,16 @@ export function Select({
         className={triggerClassName}
       >
         <span className={cn("min-w-0 flex-1 truncate", isDirectory ? "tanaw-directory-select-value text-(length:--tanaw-fs-meta) font-semibold" : !selectedOption && "font-normal text-(--tanaw-text-placeholder)")}>
+          {(phonePrefix ?? (inlineLabelOnPhones ? label : undefined)) && (
+            <span aria-hidden="true" className="mr-1.5 hidden font-normal text-(--tanaw-text-secondary) max-sm:inline">
+              {phonePrefix ?? label}
+            </span>
+          )}
           {selectedOption?.label ?? placeholder}
         </span>
         <span className="flex max-w-[48%] min-w-0 shrink-0 items-center gap-2">
           {selectedOption?.meta && (
-            <span className={cn("min-w-0 truncate", isDirectory ? "tanaw-directory-select-meta rounded-md px-2 py-0.5 font-mono text-(length:--tanaw-fs-caption) font-bold" : "text-(length:--tanaw-fs-caption) font-semibold text-(--tanaw-text-muted)")}>{selectedOption.meta}</span>
+            <span className={cn("min-w-0 truncate", isDirectory ? "tanaw-directory-select-meta rounded-md px-2 py-0.5 font-mono text-(length:--tanaw-fs-caption) font-bold" : "text-(length:--tanaw-fs-caption) font-semibold text-(--tanaw-text-muted) max-sm:text-(--tanaw-text-secondary)")}>{selectedOption.meta}</span>
           )}
           <ChevronDown
             size={size === "sm" ? 15 : 17}
@@ -272,131 +299,122 @@ export function Select({
 
       <AnimatePresence>
         {isOpen && menuPosition && (
-          <ModalPortal>
-            {asSheet ? (
-              <motion.div
-                aria-hidden="true"
-                className="tanaw-dialog-backdrop fixed inset-0 z-1500"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.2, ease: easeOut }}
-                onPointerDown={() => closeMenu()}
-              />
-            ) : (
-              dismissal === "backdrop" && <div className="fixed inset-0 z-1500" onPointerDown={() => closeMenu()} />
-            )}
-            <motion.div
-              ref={menuRef}
-              tabIndex={-1}
-              {...(asSheet ? sheetIn : menuPosition.bottom === undefined ? popIn : popInUp)}
-              style={asSheet ? undefined : { ...menuPosition, transformOrigin: menuPosition.bottom === undefined ? "top center" : "bottom center" }}
-              onKeyDown={handleKeyDown}
-              onPointerDown={(event) => event.stopPropagation()}
-              data-sheet={asSheet || undefined}
-              className={cn(
-                "tanaw-dropdown-menu fixed z-1501 flex flex-col overflow-hidden shadow-tanaw-dialog outline-none",
-                asSheet ? "tanaw-dialog inset-x-0 bottom-0 max-h-[72dvh] rounded-t-3xl border-t border-(--tanaw-border-soft) bg-(--tanaw-surface-raised) pb-[env(safe-area-inset-bottom)]" : "rounded-tanaw-lg",
-                !asSheet && (isDirectory ? "tanaw-directory-select-menu border backdrop-blur-md" : "border border-(--tanaw-border-soft) bg-(--tanaw-surface-raised)"),
-                menuClassName,
-              )}
-            >
-              {asSheet && (label ?? ariaLabel) && (
-                <p aria-hidden="true" className="shrink-0 px-5 pt-5 pb-2 text-(length:--tanaw-fs-lead) font-semibold text-(--tanaw-text)">
-                  {label ?? ariaLabel}
-                </p>
-              )}
-              {searchEnabled && (
-                <div style={searchCorners} className={cn("shrink-0 border-b p-2", isDirectory ? "tanaw-directory-select-search-shell" : "border-(--tanaw-border-soft)")}>
-                  <label
-                    className={cn(
-                      "tanaw-field relative flex items-center rounded-concentric border",
-                      isDirectory
-                        ? "tanaw-directory-select-search"
-                        : "border-(--tanaw-control-border) bg-(--tanaw-control-bg) transition-[background-color,border-color,box-shadow] duration-200 ease-tanaw-out focus-within:border-(--tanaw-accent-ink) focus-within:bg-(--tanaw-control-bg-focus) focus-within:shadow-(--tanaw-field-ring)",
-                    )}
-                  >
-                    <Search size={15} aria-hidden="true" className={cn("absolute left-3", isDirectory ? "tanaw-directory-select-chevron" : "tanaw-field-icon text-(--tanaw-text-muted)")} />
-                    <input
-                      autoFocus={!asSheet}
-                      type="search"
-                      value={search}
-                      role="searchbox"
-                      aria-controls={listboxId}
-                      aria-label={searchPlaceholder}
-                      placeholder={searchPlaceholder}
-                      onChange={(event) => {
-                        setSearch(event.target.value);
-                        setActiveIndex(0);
-                      }}
-                      className={cn(
-                        "min-w-0 flex-1 bg-transparent py-2 pr-3 pl-9 text-[0.9375rem] outline-none placeholder:text-(--tanaw-text-placeholder)",
-                        isDirectory ? "tanaw-directory-select-value text-(length:--tanaw-fs-meta) font-medium" : "text-(--tanaw-text)",
-                      )}
-                    />
-                  </label>
-                </div>
-              )}
-              <div id={listboxId} role="listbox" aria-label={ariaLabel ?? label ?? "Options"} style={asSheet ? sheetCorners : menuCorners} className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5", asSheet && "px-3 pb-3")}>
-                {filteredOptions.map((option, index) => {
-                  const selected = option.value === value;
-                  const active = index === safeActiveIndex;
-                  return (
-                    <button
-                      key={option.value}
-                      id={`${listboxId}-${index}`}
-                      ref={active ? activeOptionRef : null}
-                      type="button"
-                      role="option"
-                      aria-selected={selected}
-                      aria-disabled={option.disabled || undefined}
-                      data-active={active}
-                      onClick={() => selectOption(option)}
-                      onMouseEnter={() => {
-                        setMovedByKey(false);
-                        setActiveIndex(index);
-                      }}
-                      className={cn(
-                        "relative isolate flex w-full items-center justify-between gap-3 rounded-concentric px-3 py-2.5 text-left text-[0.9375rem] transition-colors duration-150 pointer-coarse:min-h-11",
-                        asSheet && "min-h-12 text-(length:--tanaw-fs-body)",
-                        option.disabled && "cursor-not-allowed opacity-50",
-                        isDirectory
-                          ? active || selected
-                            ? "tanaw-directory-select-option--active font-semibold ring-1"
-                            : "tanaw-directory-select-option"
-                          : selected
-                            ? "font-semibold text-(--tanaw-accent-ink)"
-                            : active
-                              ? "text-(--tanaw-text)"
-                              : "text-(--tanaw-text-secondary)",
-                      )}
-                    >
-                      {/* The highlight glides to the option under the pointer or the arrow keys instead of jumping. */}
-                      {!isDirectory && active && (
-                        <motion.span
-                          aria-hidden="true"
-                          layoutId={`${listboxId}-active`}
-                          className="absolute inset-0 -z-10 rounded-concentric bg-(--tanaw-interactive-selected-bg)"
-                          transition={movedByKey ? instant : glide}
-                        />
-                      )}
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className={cn("truncate", isDirectory && "text-(length:--tanaw-fs-meta) font-medium")}>{option.label}</span>
-                        {option.description && <span className="line-clamp-2 text-(length:--tanaw-fs-meta) leading-snug font-normal whitespace-normal text-(--tanaw-text-muted)">{option.description}</span>}
-                      </span>
-                      <span className="flex max-w-[48%] min-w-0 shrink-0 items-center gap-2">
-                        {option.meta && (
-                          <span className={cn("min-w-0 truncate", isDirectory ? "tanaw-directory-select-meta rounded-md px-2 py-0.5 font-mono text-(length:--tanaw-fs-caption) font-bold" : "text-(length:--tanaw-fs-caption) text-(--tanaw-text-muted)")}>{option.meta}</span>
+          // On phones the list is a pane of the shared glass that grows out of the field and goes back into it.
+          <GlassMorph key="menu" panelRef={menuRef} origin={() => buttonRef.current} radius={16} enabled={onPhone}>
+            {(glass, host, present) => (
+              <ModalPortal>
+                {dismissal === "backdrop" && (present || !host) && <div className="fixed inset-0 z-1500" onPointerDown={() => closeMenu()} />}
+                <motion.div
+                  ref={menuRef}
+                  tabIndex={-1}
+                  {...(host ? {} : menuPosition.bottom === undefined ? popIn : popInUp)}
+                  style={menuPosition}
+                  onKeyDown={handleKeyDown}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  data-phone-popover={onPhone || undefined}
+                  className={cn(
+                    "tanaw-dropdown-menu fixed z-1501 flex flex-col overflow-hidden rounded-tanaw-lg shadow-tanaw-dialog outline-none",
+                    isDirectory ? "tanaw-directory-select-menu border backdrop-blur-md" : "border border-(--tanaw-border-soft) bg-(--tanaw-surface-raised)",
+                    menuClassName,
+                    host,
+                  )}
+                >
+                  {glass}
+                  {searchEnabled && (
+                    <div style={searchCorners} className={cn("shrink-0 border-b p-2", isDirectory ? "tanaw-directory-select-search-shell" : "border-(--tanaw-border-soft)")}>
+                      <label
+                        className={cn(
+                          "tanaw-field relative flex items-center rounded-concentric border",
+                          isDirectory
+                            ? "tanaw-directory-select-search"
+                            : "border-(--tanaw-control-border) bg-(--tanaw-control-bg) transition-[background-color,border-color,box-shadow] duration-200 ease-tanaw-out focus-within:border-(--tanaw-accent-ink) focus-within:bg-(--tanaw-control-bg-focus) focus-within:shadow-(--tanaw-field-ring)",
                         )}
-                        {selected && <Check size={16} aria-hidden="true" className="tanaw-pop-in text-(--tanaw-accent-ink)" />}
-                      </span>
-                    </button>
-                  );
-                })}
-                {filteredOptions.length === 0 && <div className="px-3 py-5 text-center text-(length:--tanaw-fs-meta) font-semibold text-(--tanaw-text-muted)">No matching options</div>}
-              </div>
-            </motion.div>
-          </ModalPortal>
+                      >
+                        <Search size={15} aria-hidden="true" className={cn("absolute left-3", isDirectory ? "tanaw-directory-select-chevron" : "tanaw-field-icon text-(--tanaw-text-muted)")} />
+                        <input
+                          autoFocus={!onPhone}
+                          type="search"
+                          value={search}
+                          role="searchbox"
+                          aria-controls={listboxId}
+                          aria-label={searchPlaceholder}
+                          placeholder={searchPlaceholder}
+                          onChange={(event) => {
+                            setSearch(event.target.value);
+                            setActiveIndex(0);
+                          }}
+                          className={cn(
+                            "min-w-0 flex-1 bg-transparent py-2 pr-3 pl-9 text-[0.9375rem] outline-none placeholder:text-(--tanaw-text-placeholder)",
+                            isDirectory ? "tanaw-directory-select-value text-(length:--tanaw-fs-meta) font-medium" : "text-(--tanaw-text)",
+                          )}
+                        />
+                      </label>
+                    </div>
+                  )}
+                  <div id={listboxId} role="listbox" aria-label={ariaLabel ?? label ?? "Options"} style={menuCorners} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5">
+                    {filteredOptions.map((option, index) => {
+                      const selected = option.value === value;
+                      const active = index === safeActiveIndex;
+                      return (
+                        <button
+                          key={option.value}
+                          id={`${listboxId}-${index}`}
+                          ref={active ? activeOptionRef : null}
+                          type="button"
+                          role="option"
+                          aria-selected={selected}
+                          aria-disabled={option.disabled || undefined}
+                          data-active={active}
+                          onClick={() => selectOption(option)}
+                          onMouseEnter={() => {
+                            setMovedByKey(false);
+                            setActiveIndex(index);
+                          }}
+                          className={cn(
+                            "relative isolate flex w-full items-center justify-between gap-3 rounded-concentric px-3 py-2.5 text-left text-[0.9375rem] transition-colors duration-150 pointer-coarse:min-h-11",
+                            onPhone && "text-(length:--tanaw-fs-body)",
+                            option.disabled && "cursor-not-allowed opacity-50",
+                            isDirectory
+                              ? active || selected
+                                ? "tanaw-directory-select-option--active font-semibold ring-1"
+                                : "tanaw-directory-select-option"
+                              : selected
+                                ? "font-semibold text-(--tanaw-accent-ink)"
+                                : active
+                                  ? "text-(--tanaw-text)"
+                                  : "text-(--tanaw-text-secondary)",
+                          )}
+                        >
+                          {/* The highlight glides to the option under the pointer or the arrow keys instead of jumping. */}
+                          {!isDirectory && active && (
+                            <motion.span
+                              aria-hidden="true"
+                              layoutId={`${listboxId}-active`}
+                              className="absolute inset-0 -z-10 rounded-concentric bg-(--tanaw-interactive-selected-bg)"
+                              transition={movedByKey ? instant : glide}
+                            />
+                          )}
+                          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className={cn(onPhone ? "leading-snug wrap-anywhere" : "truncate", isDirectory && "text-(length:--tanaw-fs-meta) font-medium")}>{option.label}</span>
+                            {option.description && (
+                              <span className={cn("text-(length:--tanaw-fs-meta) leading-snug font-normal whitespace-normal text-(--tanaw-text-muted)", !onPhone && "line-clamp-2")}>{option.description}</span>
+                            )}
+                          </span>
+                          <span className="flex max-w-[48%] min-w-0 shrink-0 items-center gap-2">
+                            {option.meta && (
+                              <span className={cn("min-w-0 truncate", isDirectory ? "tanaw-directory-select-meta rounded-md px-2 py-0.5 font-mono text-(length:--tanaw-fs-caption) font-bold" : "text-(length:--tanaw-fs-caption) text-(--tanaw-text-muted)")}>{option.meta}</span>
+                            )}
+                            {selected && <Check size={16} aria-hidden="true" className="tanaw-pop-in text-(--tanaw-accent-ink)" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                    {filteredOptions.length === 0 && <div className="px-3 py-5 text-center text-(length:--tanaw-fs-meta) font-semibold text-(--tanaw-text-muted)">No matching options</div>}
+                  </div>
+                </motion.div>
+              </ModalPortal>
+            )}
+          </GlassMorph>
         )}
       </AnimatePresence>
     </div>

@@ -436,9 +436,72 @@
   --shadow-tanaw-dialog: 0 24px 60px -12px rgb(0 0 0 / 0.5), 0 0 0 1px rgb(255 255 255 / 0.03);
 }
 
-/* Phones: a 64px topbar, plus the status bar or notch above it when the page runs under it. */
+/*
+ * Phones (below 40rem): the screen is a native-feeling frame. A 56px topbar (plus the status bar or
+ * notch above it) carries the brand and the alerts; the role's pages sit in a floating tab bar of
+ * liquid glass near the foot, where a thumb reaches them (PortalTabBar). These are the frame's
+ * measures:
+ *
+ *  --tanaw-gutter         The page's side margin: 14px on a 320px phone, 16px at 390, 20px at 480.
+ *  --tanaw-tabbar-row     The tab bar capsule's height (62px), --tanaw-tabbar-pad the gap between
+ *                         its edge and the lens inside it. The capsule's radius is half its height
+ *                         and the lens's is that less the gap, so the two stay concentric.
+ *  --tanaw-tabbar-lift    How far the capsule floats above the foot of the screen: 12px, or just
+ *                         inside the home indicator's room on phones that have one.
+ *  --tanaw-tabbar-space   The room a page leaves at its foot for the tab bar (0 where there is none).
+ *  --tanaw-dock-bottom    Where a bar docked to the foot of the screen (a reply box, a generate
+ *                         bar, the unsaved-changes bar) floats: 8px above the tab bar, or 8px
+ *                         above the keyboard while the keyboard has put the tab bar away.
+ *  --tanaw-dock-safe      The home-indicator room such a docked bar still has to keep itself
+ *                         (none when it floats over the tab bar or the keyboard, which keep it).
+ *  --tanaw-keyboard-inset How much the on-screen keyboard covers (lib/viewport.ts sets it).
+ *
+ * Sizes are in rem so they grow with the reader's text size; touch targets never fall under 44px.
+ */
+:root {
+  --tanaw-gutter: clamp(0.875rem, 4vw, 1.25rem);
+  --tanaw-target: max(2.75rem, 44px);
+  --tanaw-tabbar-row: 3.875rem;
+  --tanaw-tabbar-pad: 0.25rem;
+  --tanaw-tabbar-lift: max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem));
+  --tanaw-tabbar-space: 0px;
+  --tanaw-dock-bottom: 0px;
+  --tanaw-dock-safe: env(safe-area-inset-bottom);
+  --tanaw-keyboard-inset: 0px;
+}
+
+/*
+ * The phone type scale. The desktop scale (above) is set for a 1280px screen read at arm's length;
+ * on a phone held a foot away the same roles read a step smaller, as native apps set them:
+ *
+ *   page title 24 (Bai Jamjuree 700) · large heading 20 · section heading 18 · lead 16 · body 15
+ *   · sub 14 (page ledes, record details) · meta 13 · caption 13 · stat figures 24 · tab labels 12
+ *
+ * Fields keep 16px text whatever the body size (Controls.css), so iOS never zooms into them. The
+ * sizes are rem, so the reader's text size still scales every one of them.
+ */
 @media (width < 40rem) {
   :root {
-    --tanaw-topbar-height: calc(4rem + env(safe-area-inset-top));
+    --tanaw-topbar-height: calc(3.5rem + env(safe-area-inset-top));
+    --tanaw-fs-meta: 0.8125rem;
+    --tanaw-fs-body: 0.9375rem;
+    --tanaw-fs-sub: 0.875rem;
+    --tanaw-fs-lead: 1rem;
+    --tanaw-fs-heading: 1.125rem;
+    --tanaw-fs-heading-lg: 1.25rem;
+    --tanaw-fs-page-title: 1.5rem;
+    --tanaw-fs-stat: 1.5rem;
+    --tanaw-fs-tab: 0.75rem;
+  }
+
+  html[data-portal-tabbar] {
+    --tanaw-tabbar-space: calc(var(--tanaw-tabbar-row) + var(--tanaw-tabbar-lift));
+    --tanaw-dock-bottom: calc(var(--tanaw-tabbar-space) + 0.5rem);
+    --tanaw-dock-safe: 0px;
+  }
+
+  html[data-portal-tabbar][data-keyboard-open] {
+    --tanaw-dock-bottom: calc(var(--tanaw-keyboard-inset) + 0.5rem);
+    --tanaw-dock-safe: 0px;
   }
 }

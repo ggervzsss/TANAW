@@ -32,6 +32,8 @@ export { Switch, type SwitchProps } from "./components/Switch";
 export { Tabs, type TabItem, type TabsProps } from "./components/Tabs";
 export { Tooltip, type TooltipProps } from "./components/Tooltip";
 export { LiquidGlassFilter } from "./components/LiquidGlass";
+export { GlassSurface, MorphShape } from "./components/GlassSurface";
+export { FloatingPanel } from "./components/FloatingPanel";
 
 // Patterns
 export { CalendarMonth, type CalendarMonthProps, type CalendarView } from "./patterns/CalendarMonth";
@@ -122,7 +124,8 @@ export {
 } from "./lib/motion";
 export { VelocityTracker, isFling, projectDistance, rubberBand, type FlingInput } from "./lib/gesture";
 export { useSwipeDismiss, type SwipeDirection, type SwipeDismissOptions } from "./lib/swipe-dismiss";
-export { PRESS_ORIGIN_FRESH_MS, recentPress, trackPressOrigins, transformOriginFor, type PressPoint } from "./lib/press-origin";
+export { PRESS_ORIGIN_FRESH_MS, recentPress, recentPressControl, trackPressOrigins, transformOriginFor, type PressPoint } from "./lib/press-origin";
+export { MORPH_CLOSE, MORPH_OPEN, morphBoxOf, useOriginMorph, type GlassFrame, type MorphRadius, type OriginMorph } from "./lib/originMorph";
 export { flashChange, useChangeHighlight, useCountBump } from "./lib/change-highlight";
 export { SUCCESS_FLASH_MS, useSuccessFlash } from "./lib/success-flash";
 export { SHARED_ELEMENT_MS, captureSharedElement, useSharedElementTarget, type SharedElementTargetOptions } from "./lib/shared-element";

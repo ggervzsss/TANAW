@@ -93,16 +93,16 @@ export function ITPersonnelPage() {
        */}
       <div className="mt-6 flex flex-wrap items-end gap-x-4 gap-y-4">
         <div className="min-w-0 flex-[1_1_20rem] max-sm:basis-full sm:max-w-96">
-          <label htmlFor="personnel-search" className={filterLabel}>
+          <label htmlFor="personnel-search" className={`${filterLabel} max-sm:sr-only`}>
             Search
           </label>
           <SearchField id="personnel-search" value={page.query} onChange={page.setQuery} placeholder="Name or email" label="Search" />
         </div>
         <div className="w-56 min-w-0 max-sm:w-full">
-          <span aria-hidden="true" className={filterLabel}>
+          <span aria-hidden="true" className={`${filterLabel} max-sm:hidden`}>
             Role
           </span>
-          <Select ariaLabel="Role" value={page.role} onChange={(value) => page.setRole(parsePersonnelRoleFilter(value))} options={roleOptions} />
+          <Select ariaLabel="Role" phonePrefix="Role" value={page.role} onChange={(value) => page.setRole(parsePersonnelRoleFilter(value))} options={roleOptions} />
         </div>
         <label className="rounded-tanaw-md ease-tanaw-out -mx-2.5 inline-flex min-h-11 cursor-pointer items-center gap-2.5 px-2.5 text-(length:--tanaw-fs-body,1rem) font-medium text-(--tanaw-text) transition-colors duration-200 hover:bg-(--tanaw-control-hover)">
           <input type="checkbox" checked={page.showDeactivated} onChange={(event) => page.setShowDeactivated(event.target.checked)} className="it-personnel__check" />

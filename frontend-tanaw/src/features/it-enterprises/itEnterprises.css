@@ -170,8 +170,12 @@
     border-left: 0;
   }
 
+  .it-enterprises .ite-figure {
+    padding-block: 0.75rem;
+  }
+
   .it-enterprises .ite-figures .ite-value {
-    font-size: 2rem;
+    font-size: var(--tanaw-fs-stat);
   }
 }
 
@@ -188,6 +192,7 @@
   }
 
   .it-enterprises .ite-table caption,
+  /* Hidden, not only clipped: its sort buttons never take a focus nobody can see (a phone sorts from Sort by). */
   .it-enterprises .ite-table thead {
     position: absolute;
     width: 1px;
@@ -195,6 +200,7 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+    visibility: hidden;
   }
 
   .it-enterprises .ite-table tbody {

@@ -1,7 +1,11 @@
 import { Building2, Check, ChevronDown, Landmark, Search } from "lucide-react";
-import { LayoutGroup, motion, useReducedMotion } from "motion/react";
-import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { useExclusivePopupDismissal } from "@/shared/ui-kit";
+import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from "motion/react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { cn, useExclusivePopupDismissal } from "@/shared/ui-kit";
+import { GlassMorph } from "@/shared/ui-kit/components/GlassMorph";
+import { useAnchoredPosition } from "@/shared/ui-kit/lib/anchoredPosition";
+import { useIsPhone, useMediaQuery } from "@/shared/ui-kit/lib/media";
 import { filterPlaces, type PlaceOption } from "../model/places";
 
 /** The highlight's glide between options: the app's 150–260ms ease-out. */
@@ -24,6 +28,17 @@ export function PlacePicker({ places, value, onChange, monitoredCount }: PlacePi
   const panelRef = useRef<HTMLDivElement>(null);
   const listId = useId();
   const reduceMotion = useReducedMotion();
+  // Below 48rem the picker floats beside its pill (dashboard.css, lib/anchoredPosition.ts). It renders
+  // on the body there, so it stays clear of the page's own layers and above the tab bar, and it opens
+  // without raising the keyboard: the places show at once, and the search is a tap away.
+  const sheet = useMediaQuery("(width < 48rem)");
+  // On phones it is a pane of the shared glass that grows out of the pill and goes back into it.
+  const phone = useIsPhone();
+  useAnchoredPosition(open && sheet, triggerRef, panelRef, "right");
+  useEffect(() => {
+    if (open && sheet) panelRef.current?.focus({ preventScroll: true });
+  }, [open, sheet]);
+  const withSheet = (node: ReactNode) => (sheet ? createPortal(node, document.body) : node);
   const optionId = (index: number) => `${listId}-option-${index}`;
   const selected = places.find((place) => place.enterpriseId === value) ?? null;
   const matches = useMemo(() => filterPlaces(places, query), [places, query]);
@@ -78,71 +93,82 @@ export function PlacePicker({ places, value, onChange, monitoredCount }: PlacePi
         <span className="min-w-0 truncate">{selected?.name ?? "All of San Pedro"}</span>
         <ChevronDown size={15} className="shrink-0" aria-hidden="true" />
       </button>
-      {/* On phones the picker rises as a bottom sheet over a scrim (dashboard.css); a tap on the scrim closes it. */}
-      {open && <div aria-hidden="true" className="tanaw-dashboard-popover-scrim tanaw-dialog-backdrop" />}
-      {open && (
-        <div ref={panelRef} role="dialog" aria-label="Choose where to show peak occupancy" className="tanaw-dashboard-popover">
-          <label className="tanaw-dashboard-search-field relative block">
-            <span className="sr-only">Search enterprise or barangay</span>
-            <span className="pointer-events-none absolute top-1/2 left-3 flex -translate-y-1/2">
-              <Search size={16} className="tanaw-dashboard-search__icon" aria-hidden="true" />
-            </span>
-            <input
-              // The search is what the popover is for, so it takes focus when it opens.
-              autoFocus
-              type="search"
-              role="combobox"
-              aria-expanded="true"
-              aria-controls={listId}
-              aria-autocomplete="list"
-              aria-activedescendant={options.length > 0 ? optionId(Math.min(active, options.length - 1)) : undefined}
-              value={query}
-              placeholder="Search enterprise or barangay"
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setActive(0);
-              }}
-              onKeyDown={onSearchKeyDown}
-              className="tanaw-dashboard-search"
-            />
-          </label>
-          <LayoutGroup id={listId}>
-            <ul id={listId} role="listbox" aria-label="Places" className="mt-2.5 max-h-72 list-none overflow-y-auto overscroll-contain p-0">
-              {options.length === 0 && (
-                <li role="presentation" className="px-3 py-3 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
-                  No enterprise or barangay matches “{query.trim()}”. Check the spelling or clear the search.
-                </li>
-              )}
-              {options.map((option, index) => {
-                const isSelected = option === null ? value === null : option.enterpriseId === value;
-                const isActive = index === Math.min(active, options.length - 1);
-                return [
-                  <li
-                    key={option?.enterpriseId ?? "all"}
-                    id={optionId(index)}
-                    role="option"
-                    aria-selected={isSelected}
-                    onPointerDown={(event) => event.preventDefault()}
-                    onClick={() => choose(option)}
-                    onMouseMove={() => setActive(index)}
-                    className="tanaw-dashboard-option"
-                  >
-                    {isActive && <motion.span layoutId="place-picker-highlight" aria-hidden="true" className="tanaw-dashboard-option__glide" transition={reduceMotion ? { duration: 0 } : GLIDE} />}
-                    <span className="min-w-0 flex-1">
-                      <span className={`tanaw-dashboard-option__name block truncate text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) ${option === null ? "font-[650]" : "font-semibold"}`}>{option?.name ?? "All of San Pedro"}</span>
-                      <span className="mt-0.5 block truncate text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">
-                        {option ? `Barangay ${option.barangay}` : `All ${monitoredCount} monitored ${monitoredCount === 1 ? "enterprise" : "enterprises"} combined`}
-                      </span>
+      {/* On phones a tap anywhere outside the picker closes it; the layer that catches the tap draws nothing. */}
+      {open && sheet && createPortal(<div aria-hidden="true" className="tanaw-dashboard-popover-scrim" />, document.body)}
+      <AnimatePresence>
+        {open && (
+          <GlassMorph key="places" panelRef={panelRef} origin={() => triggerRef.current} radius={24} enabled={phone}>
+            {(glass, host) =>
+              withSheet(
+                <div ref={panelRef} role="dialog" aria-label="Choose where to show peak occupancy" tabIndex={sheet ? -1 : undefined} className={cn("tanaw-dashboard-popover", host)}>
+                  {glass}
+                  <label className="tanaw-dashboard-search-field relative block">
+                    <span className="sr-only">Search enterprise or barangay</span>
+                    <span className="pointer-events-none absolute top-1/2 left-3 flex -translate-y-1/2">
+                      <Search size={16} className="tanaw-dashboard-search__icon" aria-hidden="true" />
                     </span>
-                    {isSelected && <Check size={16} className="tanaw-dashboard-option__check shrink-0 text-(--tanaw-accent-ink)" aria-hidden="true" />}
-                  </li>,
-                  option === null && options.length > 1 ? <li key="all-rule" role="presentation" aria-hidden="true" className="mx-3 my-1 h-px bg-(--tanaw-border-soft)" /> : null,
-                ];
-              })}
-            </ul>
-          </LayoutGroup>
-        </div>
-      )}
+                    <input
+                      // The search is what the popover is for, so it takes focus when it opens.
+                      autoFocus={!sheet}
+                      type="search"
+                      role="combobox"
+                      aria-expanded="true"
+                      aria-controls={listId}
+                      aria-autocomplete="list"
+                      aria-activedescendant={options.length > 0 ? optionId(Math.min(active, options.length - 1)) : undefined}
+                      value={query}
+                      placeholder="Search enterprise or barangay"
+                      onChange={(event) => {
+                        setQuery(event.target.value);
+                        setActive(0);
+                      }}
+                      onKeyDown={onSearchKeyDown}
+                      className="tanaw-dashboard-search"
+                    />
+                  </label>
+                  <LayoutGroup id={listId}>
+                    <ul id={listId} role="listbox" aria-label="Places" className="mt-2.5 max-h-72 list-none overflow-y-auto overscroll-contain p-0">
+                      {options.length === 0 && (
+                        <li role="presentation" className="px-3 py-3 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">
+                          No enterprise or barangay matches “{query.trim()}”. Check the spelling or clear the search.
+                        </li>
+                      )}
+                      {options.map((option, index) => {
+                        const isSelected = option === null ? value === null : option.enterpriseId === value;
+                        const isActive = index === Math.min(active, options.length - 1);
+                        return [
+                          <li
+                            key={option?.enterpriseId ?? "all"}
+                            id={optionId(index)}
+                            role="option"
+                            aria-selected={isSelected}
+                            onPointerDown={(event) => event.preventDefault()}
+                            onClick={() => choose(option)}
+                            onMouseMove={() => setActive(index)}
+                            className="tanaw-dashboard-option"
+                          >
+                            {isActive && <motion.span layoutId="place-picker-highlight" aria-hidden="true" className="tanaw-dashboard-option__glide" transition={reduceMotion ? { duration: 0 } : GLIDE} />}
+                            <span className="min-w-0 flex-1">
+                              <span className={`tanaw-dashboard-option__name block truncate text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) ${option === null ? "font-[650]" : "font-semibold"}`}>
+                                {option?.name ?? "All of San Pedro"}
+                              </span>
+                              <span className="mt-0.5 block truncate text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">
+                                {option ? `Barangay ${option.barangay}` : `All ${monitoredCount} monitored ${monitoredCount === 1 ? "enterprise" : "enterprises"} combined`}
+                              </span>
+                            </span>
+                            {isSelected && <Check size={16} className="tanaw-dashboard-option__check shrink-0 text-(--tanaw-accent-ink)" aria-hidden="true" />}
+                          </li>,
+                          option === null && options.length > 1 ? <li key="all-rule" role="presentation" aria-hidden="true" className="mx-3 my-1 h-px bg-(--tanaw-border-soft)" /> : null,
+                        ];
+                      })}
+                    </ul>
+                  </LayoutGroup>
+                </div>,
+              )
+            }
+          </GlassMorph>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

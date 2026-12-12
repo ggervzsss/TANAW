@@ -1,4 +1,5 @@
 import { Clock } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { useCallback, useRef, useState } from "react";
 import { Button } from "../components/Button";
 import { formatClockTime, isClock, type PickerTimeFormat } from "../lib/calendarDate";
@@ -71,26 +72,28 @@ export function TimePicker({ value, onChange, ariaLabel, timeFormat = "12-hour",
         <span className={cn("min-w-0 flex-1 truncate text-left", !shown && "font-normal text-(--tanaw-text-placeholder)")}>{shown || "--:--"}</span>
       </button>
 
-      {open && (
-        <PickerPopover anchorRef={triggerRef} panelRef={panelRef} ariaLabel={ariaLabel} align={align} onClose={close} className="w-[min(17.5rem,calc(100vw-2rem))]">
-          <div className="rounded-tanaw-md bg-(--tanaw-control-bg) px-1.5 pt-1 pb-1.5">
-            <TimeColumns value={draft} timeFormat={timeFormat} label={ariaLabel} onChange={setDraft} className="justify-center" />
-          </div>
-          <div className="mt-3 flex items-center justify-between gap-3 border-t border-(--tanaw-border-soft) px-1 pt-3">
-            <p className="text-[0.9375rem] font-semibold whitespace-nowrap tabular-nums" aria-live="polite">
-              {formatClockTime(draft, timeFormat)}
-            </p>
-            <div className="flex gap-2">
-              <Button variant="secondary" size="sm" onClick={() => close()}>
-                Cancel
-              </Button>
-              <Button size="sm" onClick={apply}>
-                Apply
-              </Button>
+      <AnimatePresence>
+        {open && (
+          <PickerPopover anchorRef={triggerRef} panelRef={panelRef} ariaLabel={ariaLabel} align={align} onClose={close} className="w-[min(17.5rem,calc(100vw-2rem))]">
+            <div className="rounded-tanaw-md bg-(--tanaw-control-bg) px-1.5 pt-1 pb-1.5">
+              <TimeColumns value={draft} timeFormat={timeFormat} label={ariaLabel} onChange={setDraft} className="justify-center" />
             </div>
-          </div>
-        </PickerPopover>
-      )}
+            <div className="mt-3 flex items-center justify-between gap-3 border-t border-(--tanaw-border-soft) px-1 pt-3">
+              <p className="text-[0.9375rem] font-semibold whitespace-nowrap tabular-nums" aria-live="polite">
+                {formatClockTime(draft, timeFormat)}
+              </p>
+              <div className="flex gap-2">
+                <Button variant="secondary" size="sm" onClick={() => close()}>
+                  Cancel
+                </Button>
+                <Button size="sm" onClick={apply}>
+                  Apply
+                </Button>
+              </div>
+            </div>
+          </PickerPopover>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

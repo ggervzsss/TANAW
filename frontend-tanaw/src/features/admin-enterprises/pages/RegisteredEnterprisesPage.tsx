@@ -115,11 +115,11 @@ export function RegisteredEnterprisesPage() {
           <form
             role="search"
             aria-label="Filter enterprises"
-            className="mt-5 grid grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))] gap-3 max-xl:grid-cols-4 max-lg:grid-cols-2 max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-end"
+            className="mt-5 grid grid-cols-[minmax(0,1.6fr)_repeat(4,minmax(0,1fr))] gap-3 max-xl:grid-cols-4 max-lg:grid-cols-2 max-md:grid-cols-[minmax(0,1fr)_auto] max-md:items-end max-sm:mt-4 max-sm:gap-2"
             onSubmit={(event) => event.preventDefault()}
           >
             <div className="min-w-0 max-xl:col-span-4 max-lg:col-span-2 max-md:col-span-1">
-              <label htmlFor="enterprise-search" className="mb-2 block text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-secondary)">
+              <label htmlFor="enterprise-search" className="mb-2 block text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-text-secondary) max-sm:sr-only">
                 Search
               </label>
               <SearchField id="enterprise-search" value={filters.search} onChange={(search) => update({ search }, { page: 1 })} placeholder="Enterprise, category or barangay" label="Search enterprises" />
@@ -149,7 +149,7 @@ export function RegisteredEnterprisesPage() {
           </form>
 
           {/* Below 60rem the rows stack and the column headers step aside, so this menu sorts in their place. */}
-          <div className="mt-3 grid grid-cols-2 gap-3 max-md:grid-cols-1 min-[60rem]:hidden">
+          <div className="mt-3 grid grid-cols-2 gap-3 max-md:grid-cols-1 max-sm:mt-2 min-[60rem]:hidden">
             <TableSortControl columns={SORT_COLUMNS} sort={sort} onChange={changeSort} />
           </div>
 
@@ -233,45 +233,47 @@ function FigureStrip({
   onShowAttention: () => void;
 }) {
   // Phones: the two counts side by side, Needs attention on a full row under them.
-  const cell = "min-w-0 border-(--tanaw-border-soft) px-6 py-3 first:pl-0 max-md:py-3.5";
+  const cell = "min-w-0 border-(--tanaw-border-soft) px-6 py-3 first:pl-0 max-md:py-3";
   const value = (content: ReactNode, className?: string) =>
     isLoading ? (
-      <Skeleton className="h-9 w-16 shrink-0 max-md:h-7.5" />
+      <Skeleton className="h-9 w-16 shrink-0 max-md:h-6" />
     ) : (
-      <div className={cn("ae-fade shrink-0 font-display text-4xl leading-none font-bold text-(--tanaw-text) tabular-nums max-md:text-[1.875rem]", className)}>
+      <div className={cn("ae-fade shrink-0 font-display text-4xl leading-none font-bold text-(--tanaw-text) tabular-nums max-md:text-(length:--tanaw-fs-stat,1.875rem)", className)}>
         {typeof content === "string" ? <RollingNumber value={content} /> : content}
       </div>
     );
   // Wider screens: the figure on the left, its label over its note beside it, so the strip stays one figure tall.
-  // Phones keep the label, figure and note stacked.
-  const item = (label: string, figure: ReactNode, note: ReactNode) => (
-    <div className="flex items-center gap-4 max-md:flex-col max-md:items-start max-md:gap-0">
-      <dd className="order-1 max-md:order-2 max-md:mt-2">{figure}</dd>
+  // Phones stack the figure, its label and its note, or keep all three on one line (`row`); a note
+  // that only restates its label stays off phones (`phoneNote: false`).
+  const item = (label: string, figure: ReactNode, note: ReactNode, { row = false, phoneNote = true }: { row?: boolean; phoneNote?: boolean } = {}) => (
+    <div className={cn("flex items-center gap-4", row ? "max-md:gap-2.5" : "max-md:flex-col max-md:items-start max-md:gap-0")}>
+      <dd className="order-1">{figure}</dd>
       <div className="order-2 min-w-0 max-md:contents">
-        <dt className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text) max-md:order-1">{label}</dt>
-        <dd className="mt-0.5 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted) max-md:order-3 max-md:mt-1.5">{note}</dd>
+        <dt className={cn("text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text) max-md:order-2 max-md:text-(length:--tanaw-fs-meta,0.875rem) max-md:leading-snug", row ? null : "max-md:mt-1.5")}>{label}</dt>
+        <dd className={cn("mt-0.5 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted) max-md:order-3 max-md:leading-snug", row ? "max-md:mt-0 max-md:ml-auto" : "max-md:mt-0.5", !phoneNote && "max-md:hidden")}>{note}</dd>
       </div>
     </div>
   );
   return (
     <dl className="grid grid-cols-3 border-y border-(--tanaw-border-soft) max-md:grid-cols-2">
-      <div className={cn(cell, "max-md:pr-4")}>{item("Registered enterprises", value(enterprises.toLocaleString("en-US")), "Active enterprise accounts monitored by TANAW")}</div>
+      <div className={cn(cell, "max-md:pr-4")}>{item("Registered enterprises", value(enterprises.toLocaleString("en-US")), "Active enterprise accounts monitored by TANAW", { phoneNote: false })}</div>
       <div className={cn(cell, "border-l max-md:pr-0 max-md:pl-4")}>{item("Listed cameras", value(cameras.toLocaleString("en-US")), isLoading ? " " : camerasNote)}</div>
-      <div className={cn(cell, "border-l max-md:col-span-2 max-md:border-t max-md:border-l-0 max-md:px-0")}>
+      <div className={cn(cell, "border-l max-md:col-span-2 max-md:border-t max-md:border-l-0 max-md:px-0 max-md:py-2.5")}>
         {item(
           "Needs attention",
           value(attention.toLocaleString("en-US"), attention > 0 ? "text-(--tanaw-danger)" : undefined),
           <>
-            Enterprises with a camera issue or no connection
+            <span className="max-md:sr-only">Enterprises with a camera issue or no connection</span>
             {!isLoading && attention > 0 && (
               <>
                 {" "}
-                <button type="button" onClick={onShowAttention} className="rounded-sm font-semibold text-(--tanaw-accent-ink) underline underline-offset-4 transition-colors duration-150 ease-tanaw-out hover:text-(--tanaw-text) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)">
+                <button type="button" onClick={onShowAttention} className="relative rounded-sm font-semibold pointer-coarse:after:absolute pointer-coarse:after:-inset-x-2 pointer-coarse:after:-inset-y-3 pointer-coarse:after:content-[''] text-(--tanaw-accent-ink) underline underline-offset-4 transition-colors duration-150 ease-tanaw-out hover:text-(--tanaw-text) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)">
                   Show these {attention.toLocaleString("en-US")}
                 </button>
               </>
             )}
           </>,
+          { row: true },
         )}
       </div>
     </dl>

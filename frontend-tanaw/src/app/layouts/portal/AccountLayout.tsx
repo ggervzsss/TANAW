@@ -50,7 +50,7 @@ export function AccountLayout({ role }: AccountLayoutProps) {
   // shorter top, and room under the last section for the home indicator.
   const windowScrolls = "max-[920px]:overflow-x-clip max-[920px]:overflow-y-visible";
   const mainClassName =
-    "it-portal-main tanaw-portal-content flex-1 overflow-y-auto max-[920px]:overflow-x-clip max-[920px]:overflow-y-visible px-[clamp(1.5rem,4vw,4.5rem)] pt-6 pb-8 text-(length:--tanaw-fs-body) transition-colors duration-200 max-sm:pt-5 max-sm:pr-[max(1rem,env(safe-area-inset-right))] max-sm:pb-[calc(2rem+env(safe-area-inset-bottom))] max-sm:pl-[max(1rem,env(safe-area-inset-left))]";
+    "it-portal-main tanaw-portal-content flex-1 overflow-y-auto max-[920px]:overflow-x-clip max-[920px]:overflow-y-visible px-[clamp(1.5rem,4vw,4.5rem)] pt-6 pb-8 text-(length:--tanaw-fs-body) transition-colors duration-200 max-sm:pt-5 max-sm:pr-[max(var(--tanaw-gutter),env(safe-area-inset-right))] max-sm:pb-[calc(2rem+max(var(--tanaw-tabbar-space),env(safe-area-inset-bottom)))] max-sm:pl-[max(var(--tanaw-gutter),env(safe-area-inset-left))]";
   // A page that marks an element data-fit-viewport fits under the topbar: main and the content
   // column become flex columns the page can fill, so the page scrolls its own panes instead
   // (IT Requests on wide windows). Every other page is unchanged.

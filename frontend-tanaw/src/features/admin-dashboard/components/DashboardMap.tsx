@@ -1,16 +1,48 @@
 import { ArrowLeft, MapPin, Type } from "lucide-react";
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type PointerEvent, type TouchEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { adminEnterpriseDetailsPath } from "@/app/routers/routes";
 import { initialMapInteractionState, isPointInsideSanPedro, mapInteractionReducer, useAdminLeafletMap, useSanPedroBoundary } from "@/features/mapview";
 import { useAlerts } from "@/shared/hooks/useAlerts";
 import type { MapEnterprise } from "@/shared/types";
+import { useMediaQuery } from "@/shared/ui-kit/lib/media";
 import { barangayKey, barangayLeaders, enterprisesInBarangay, pinAriaLabel, visiblePins } from "../model/mapPins";
 import { MapAlerts } from "./MapAlerts";
 import { MapLegend } from "./MapLegend";
 import "@/features/mapview/map-styles";
 
 const MAP_LABELS_PREFERENCE = "tanaw-admin-map-labels";
+
+/**
+ * On touch screens one finger scrolls the page past the map and two fingers move it
+ * (useAdminLeafletMap). A one-finger sideways drag on the map, which can only mean "move the map",
+ * shows a short hint saying so; a second finger or the hint's own timer clears it.
+ */
+function useTwoFingerHint() {
+  const coarse = useMediaQuery("(pointer: coarse)");
+  const [visible, setVisible] = useState(false);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const onTouchStart = (event: TouchEvent<HTMLDivElement>) => {
+    const onMap = event.target instanceof Element && event.target.closest("#admin-enterprise-map") && !event.target.closest(".leaflet-control");
+    start.current = coarse && onMap && event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+    if (event.touches.length > 1) setVisible(false);
+  };
+  const onTouchMove = (event: TouchEvent<HTMLDivElement>) => {
+    const from = start.current;
+    if (!from || event.touches.length !== 1) return;
+    const dx = Math.abs(event.touches[0].clientX - from.x);
+    const dy = Math.abs(event.touches[0].clientY - from.y);
+    if (dx < 16 || dx < dy) return;
+    start.current = null;
+    setVisible(true);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => setVisible(false), 1800);
+  };
+  return { coarse, visible, handlers: { onTouchStart, onTouchMove } };
+}
 
 function readLabelsPreference() {
   try {
@@ -48,6 +80,7 @@ export function DashboardMap({ enterprises, isEnterpriseError, onRetry }: Dashbo
   const [interactionState, dispatchMapInteraction] = useReducer(mapInteractionReducer, initialMapInteractionState);
   const [showLabels, setShowLabels] = useState(readLabelsPreference);
   const [alertsExpanded, setAlertsExpanded] = useState(false);
+  const twoFingerHint = useTwoFingerHint();
   const { alerts } = useAlerts();
   const openBarangay = interactionState.selectedBarangayName;
 
@@ -135,7 +168,7 @@ export function DashboardMap({ enterprises, isEnterpriseError, onRetry }: Dashbo
 
       <MapLegend />
 
-      <div className="tanaw-dashboard-map" data-loading={isBoundaryLoading || (!isInitialCameraReady && !isBoundaryError) || undefined} onPointerDown={collapseAlerts}>
+      <div className="tanaw-dashboard-map" data-loading={isBoundaryLoading || (!isInitialCameraReady && !isBoundaryError) || undefined} onPointerDown={collapseAlerts} {...twoFingerHint.handlers}>
         <div id="admin-enterprise-map" role="region" aria-label="Map of San Pedro enterprises" style={{ visibility: isInitialCameraReady ? "visible" : "hidden" }} />
         <button
           type="button"
@@ -161,6 +194,11 @@ export function DashboardMap({ enterprises, isEnterpriseError, onRetry }: Dashbo
                 Try again
               </button>
             )}
+          </div>
+        )}
+        {twoFingerHint.coarse && (
+          <div aria-hidden="true" className="tanaw-map-touch-hint" data-visible={twoFingerHint.visible || undefined}>
+            <span>Use two fingers to move the map</span>
           </div>
         )}
         <MapAlerts

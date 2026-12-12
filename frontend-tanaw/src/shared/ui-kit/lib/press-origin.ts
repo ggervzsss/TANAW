@@ -5,7 +5,10 @@
  * sets its transform-origin there, so its short grow-in (from 97%) leans out of the trigger.
  */
 
-export type PressPoint = { x: number; y: number; at: number };
+export type PressPoint = { x: number; y: number; at: number; control?: Element | null };
+
+/** What counts as the control a press was on: the thing a phone sheet grows out of (lib/originMorph.ts). */
+const CONTROL = "button, a[href], summary, label, input, select, textarea, [role='button'], [role='combobox'], [role='menuitem'], [role='option'], [role='tab'], [role='link'], [role='row'], [tabindex]:not([tabindex='-1'])";
 
 /** A press older than this did not open what is appearing now (a dialog opened by a timer or a page load grows from its centre). */
 export const PRESS_ORIGIN_FRESH_MS = 1200;
@@ -19,14 +22,15 @@ const now = () => (typeof performance !== "undefined" ? performance.now() : Date
 export function trackPressOrigins(target: Pick<Window, "addEventListener" | "removeEventListener"> = window) {
   stopTracking?.();
   const onPointer = (event: PointerEvent) => {
-    lastPress = { x: event.clientX, y: event.clientY, at: now() };
+    const control = event.target instanceof Element ? event.target.closest(CONTROL) : null;
+    lastPress = { x: event.clientX, y: event.clientY, at: now(), control };
   };
   const onKey = (event: KeyboardEvent) => {
     if (event.key !== "Enter" && event.key !== " ") return;
     const control = document.activeElement;
     if (!control || control === document.body) return;
     const box = control.getBoundingClientRect();
-    lastPress = { x: box.left + box.width / 2, y: box.top + box.height / 2, at: now() };
+    lastPress = { x: box.left + box.width / 2, y: box.top + box.height / 2, at: now(), control };
   };
   target.addEventListener("pointerdown", onPointer as EventListener, { capture: true, passive: true });
   target.addEventListener("keydown", onKey as EventListener, { capture: true, passive: true });
@@ -42,6 +46,12 @@ export function trackPressOrigins(target: Pick<Window, "addEventListener" | "rem
 export function recentPress(at = now()): PressPoint | null {
   if (!lastPress || at - lastPress.at > PRESS_ORIGIN_FRESH_MS) return null;
   return lastPress;
+}
+
+/** The control the last press was on, if the press was recent and the control is still on the page. */
+export function recentPressControl(at = now()): Element | null {
+  const control = recentPress(at)?.control;
+  return control && control.isConnected ? control : null;
 }
 
 /** For tests: forget the last press, or set one. */

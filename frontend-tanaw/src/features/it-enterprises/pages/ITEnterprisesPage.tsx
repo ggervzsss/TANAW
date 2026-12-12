@@ -155,7 +155,7 @@ export function ITEnterprisesPage() {
            */}
           <div className="mt-5 flex flex-wrap items-end gap-x-4 gap-y-4">
             <div className="min-w-0 flex-[1_1_20rem] max-sm:basis-full sm:max-w-96">
-              <label htmlFor="it-enterprise-search" className={filterLabel}>
+              <label htmlFor="it-enterprise-search" className={cn(filterLabel, "max-sm:sr-only")}>
                 Search
               </label>
               <SearchField
@@ -167,10 +167,10 @@ export function ITEnterprisesPage() {
               />
             </div>
             <div className="w-56 min-w-0 max-sm:w-full">
-              <span aria-hidden="true" className={filterLabel}>
+              <span aria-hidden="true" className={cn(filterLabel, "max-sm:hidden")}>
                 Account Status
               </span>
-              <Select ariaLabel="Account Status" value={status} onChange={(value) => showStatus(parseStatusFilter(value))} options={statusOptions} />
+              <Select ariaLabel="Account Status" phonePrefix="Account Status" value={status} onChange={(value) => showStatus(parseStatusFilter(value))} options={statusOptions} />
             </div>
             <TableSortControl columns={ENTERPRISE_SORT_COLUMNS} sort={sort} onChange={changeSort} className="w-64 min-w-0 max-sm:w-full xl:hidden" />
           </div>
@@ -234,13 +234,13 @@ function Figures({ isLoading, figures, onShowAttention }: { isLoading: boolean; 
   const cell = "ite-figure min-w-0";
   const note = "block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)";
   // From 640px the figure leads on the left with its label over its note beside it, so the strip stays one figure
-  // tall; phones keep the label, figure and note stacked.
+  // tall; phones stack the figure, its label and its note, as the Admin enterprises strip does.
   const item = (label: string, figure: ReactNode, noteLine: ReactNode) => (
     <div className="flex items-center gap-4 max-sm:flex-col max-sm:items-start max-sm:gap-0">
-      <dd className="order-1 shrink-0 max-sm:order-2 max-sm:mt-2.5">{figure}</dd>
+      <dd className="order-1 shrink-0">{figure}</dd>
       <div className="order-2 min-w-0 max-sm:contents">
-        <dt className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text-secondary) max-sm:order-1">{label}</dt>
-        <dd className="mt-0.5 max-sm:order-3 max-sm:mt-2">{noteLine}</dd>
+        <dt className="text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text-secondary) max-sm:order-2 max-sm:mt-1.5 max-sm:text-(length:--tanaw-fs-meta,0.875rem) max-sm:leading-snug">{label}</dt>
+        <dd className="mt-0.5 max-sm:order-3 max-sm:mt-1 max-sm:leading-snug">{noteLine}</dd>
       </div>
     </div>
   );
@@ -252,12 +252,12 @@ function Figures({ isLoading, figures, onShowAttention }: { isLoading: boolean; 
   );
   const value = (main: number, of?: number) =>
     isLoading ? (
-      <Skeleton className="h-9 w-20" />
+      <Skeleton className="h-9 w-20 max-sm:h-6" />
     ) : (
       <span className="ite-value block text-4xl whitespace-nowrap leading-none font-semibold tracking-[-0.03em] text-(--tanaw-text) tabular-nums">
         <RollingNumber value={main} />
         {of !== undefined && " "}
-        {of !== undefined && <span className="text-xl font-medium tracking-normal text-(--tanaw-text-muted)">of {of.toLocaleString("en-US")}</span>}
+        {of !== undefined && <span className="text-xl font-medium tracking-normal text-(--tanaw-text-muted) max-sm:text-base">of {of.toLocaleString("en-US")}</span>}
       </span>
     );
   return (

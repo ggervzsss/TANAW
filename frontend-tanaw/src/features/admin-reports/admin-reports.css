@@ -183,6 +183,95 @@
   }
 }
 
+/*
+ * Phones (below 40rem): the row as dense as a phone list reads, as on the staff's Reports list.
+ *  1. the name, its barangay and report ID under it, and the chevron;
+ *  2. when it was sent, or "Not sent · 1 day overdue", then the two status pills, small, at the right
+ *     edge, so the statuses form a column down the list;
+ *  3. who reviewed it, muted, when someone has.
+ */
+@media (width < 40rem) {
+  .tanaw-er-row.tanaw-er-cols {
+    padding: 12px 4px 12px 8px;
+  }
+
+  .tanaw-er-row.tanaw-er-cols::before {
+    content: "";
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .tanaw-er-row.tanaw-er-cols::after {
+    order: 6;
+  }
+
+  .tanaw-er-row .tanaw-er-cell--name {
+    flex: 1 1 0;
+    min-width: 0;
+    line-height: 1.3;
+  }
+
+  .tanaw-er-row .tanaw-er-cell--sent {
+    order: 4;
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  /* The pill and its overdue note part: the note joins the sent line, the pill the pills. */
+  .tanaw-er-row .tanaw-er-cell--submission {
+    display: contents;
+  }
+
+  .tanaw-er-row .tanaw-er-cell--submission > span:not(:first-child) {
+    order: 4;
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-top: 8px;
+    color: var(--tanaw-danger);
+  }
+
+  .tanaw-er-row .tanaw-er-cell--submission > span:not(:first-child)::before {
+    content: "· " / "";
+    margin-left: -4px;
+    color: var(--tanaw-text-muted);
+  }
+
+  .tanaw-er-row .tanaw-er-cell--submission > :first-child {
+    order: 5;
+    margin-top: 8px;
+    margin-left: auto;
+  }
+
+  .tanaw-er-row .tanaw-er-cell--review {
+    order: 5;
+    margin-top: 8px;
+  }
+
+  .tanaw-er-row :is(.tanaw-er-cell--submission, .tanaw-er-cell--review) .tanaw-status-pill,
+  .tanaw-er-row .tanaw-er-cell--submission > :first-child,
+  .tanaw-er-row .tanaw-er-cell--review > :first-child {
+    min-width: 0;
+    min-height: 1.375rem;
+    padding-inline: 0.5rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.005em;
+  }
+
+  .tanaw-er-row .tanaw-er-cell--reviewer {
+    flex-basis: 100%;
+    margin-top: 4px;
+    color: var(--tanaw-text-muted);
+  }
+
+  .tanaw-er-row .tanaw-er-cell--reviewer::before {
+    content: none;
+  }
+
+  .tanaw-er-row .tanaw-er-row__chevron {
+    color: var(--tanaw-text-muted);
+  }
+}
+
 /* A section fades up a few pixels when what it shows changes. */
 .tanaw-er-fade {
   animation: tanaw-er-fade-up 240ms var(--ease-tanaw-out) both;

@@ -230,9 +230,8 @@ test("keeps the IT underline selection through hover, history, reload and mobile
   await expectUnderlineUnder(underline, system);
 
   await page.setViewportSize({ width: 390, height: 844 });
-  // On a phone the pages open in a sheet: a list without the underline, marking the current page.
-  await page.getByRole("button", { name: "Open navigation" }).click();
-  const pages = page.getByRole("dialog", { name: "IT Portal menu" }).getByRole("navigation", { name: "IT Portal pages" });
+  // On a phone the pages sit in the tab bar along the foot, without the underline, marking the current page.
+  const pages = page.getByRole("navigation", { name: "IT Portal pages" });
   await expect(pages.getByRole("link", { name: "System", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(pages.getByRole("link", { name: "Requests", exact: true })).not.toHaveAttribute("aria-current", "page");
 });

@@ -20,7 +20,8 @@ describe("UnsavedChangesBar", () => {
     expect(markup).toContain("Unsaved changes in Security");
     expect(markup).toContain('class="tanaw-unsaved-bar__dot"');
     expect(markup).toMatch(/<button type="button" data-variant="ghost"[^>]*><span[^>]*>Discard<\/span><\/button>/);
-    expect(markup).toMatch(/<button type="submit" data-variant="primary"[^>]*form="settings-form"><span[^>]*>Save settings<\/span><\/button>/);
+    // The narrowest phones show the label's first word; the whole label stays the button's name.
+    expect(markup).toMatch(/<button type="submit" data-variant="primary"[^>]*form="settings-form"><span[^>]*><span class="tanaw-unsaved-bar__save">Save settings<\/span><span aria-hidden="true" class="tanaw-unsaved-bar__save-short">Save<\/span><\/span><\/button>/);
   });
 
   it("blocks both actions while saving", () => {
@@ -52,7 +53,7 @@ describe("SettingsSaveBar", () => {
     );
     expect(markup).toContain("Unsaved changes");
     expect(markup).toContain(">Discard</span></button>");
-    expect(markup).toContain(">Update password</span></button>");
+    expect(markup).toContain('<span class="tanaw-unsaved-bar__save">Update password</span><span aria-hidden="true" class="tanaw-unsaved-bar__save-short">Update</span></span></button>');
   });
 
   it("keeps saving in view without Discard when nothing is left to discard", () => {
@@ -63,6 +64,6 @@ describe("SettingsSaveBar", () => {
     );
     expect(markup).toContain("Updating password...");
     expect(markup).not.toContain("Discard");
-    expect(markup).toContain(">Update password</span></button>");
+    expect(markup).toContain('<span class="tanaw-unsaved-bar__save">Update password</span>');
   });
 });

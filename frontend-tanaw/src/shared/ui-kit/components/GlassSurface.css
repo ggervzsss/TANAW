@@ -1,0 +1,245 @@
+/*
+ * The shared glass of the phone surfaces (GlassSurface.tsx): the account menu, alerts, notifications,
+ * pickers and popovers. It is the tab bar's material (app/layouts/portal/portal-tab-bar.css): a light
+ * fill, a specular line along the top with a glow falling inside it, a line of reflected light and a
+ * band of depth along the foot that give it thickness, a 1px rim of light brightest top left and lower
+ * right with a hint of Civic Green, and the shadow it casts. The fill is a little thicker than the
+ * bar's, since these surfaces carry text.
+ *
+ * The pane sits behind the content of a positioned parent that isolates it (z-index -1), so it never
+ * reaches behind the page. Nothing above it may fade, filter, mask or clip (each would make that
+ * ancestor the backdrop root, and the glass would see nothing behind it): the content clips and fades
+ * on its own, beside the pane.
+ */
+.tanaw-glass {
+  --glass-fill: rgb(255 255 255 / 0.62);
+  --glass-sheen: rgb(255 255 255 / 0.24);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--glass-sheen), rgb(255 255 255 / 0) 36%), var(--glass-fill);
+  -webkit-backdrop-filter: blur(20px) saturate(1.7) brightness(1.04);
+  backdrop-filter: blur(20px) saturate(1.7) brightness(1.04);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.92),
+    inset 0 3px 10px -5px rgb(255 255 255 / 0.7),
+    inset 0 -1px 0 rgb(255 255 255 / 0.5),
+    inset 0 -10px 14px -12px rgb(16 36 27 / 0.18),
+    0 1px 2px rgb(16 36 27 / 0.08),
+    0 18px 44px -16px rgb(16 36 27 / 0.42);
+}
+
+/*
+ * Text on the glass (any surface marked data-glass-panel): muted labels take the secondary ink, as
+ * labels gain vibrancy on a material, so they keep AA contrast over whatever passes beneath.
+ */
+[data-glass-panel],
+.tanaw-glass-host {
+  --tanaw-text-muted: var(--tanaw-text-secondary);
+}
+
+/*
+ * A popover drawn in the glass on phones (GlassMorph.tsx): its own surface, border, shadow and
+ * entrance step aside for the pane of glass inside it, which grows out of its control, so nothing may
+ * clip that pane to the popover's box either. The class is tripled to outrank each popover's own
+ * surface rules, theme variants included. Centred on a short screen, it keeps its dim.
+ */
+.tanaw-glass-host.tanaw-glass-host.tanaw-glass-host {
+  isolation: isolate;
+  overflow: visible;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: none;
+}
+
+.tanaw-glass-host.tanaw-glass-host.tanaw-glass-host[data-side="center"] {
+  box-shadow: 0 0 0 100vmax rgb(4 24 14 / 0.3);
+}
+
+.dark .tanaw-glass-host.tanaw-glass-host.tanaw-glass-host[data-side="center"] {
+  box-shadow: 0 0 0 100vmax rgb(1 7 12 / 0.55);
+}
+
+/* Following a frame (originMorph.ts): placed by its top-left corner, sized and rounded inline. */
+.tanaw-glass--framed {
+  inset: auto;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+/*
+ * On the screen rather than in its popover (GlassMorph.tsx): the popover may scroll, and nothing
+ * placed this way scrolls with it or adds to what it can scroll. It still paints within the
+ * popover's own layer, beneath its content.
+ */
+.tanaw-glass--fixed {
+  position: fixed;
+}
+
+/* Blink: the rim bends the real backdrop, sharp, and the filter softens only the middle (GlassSurface.tsx). */
+.tanaw-glass[data-refraction="backdrop"] {
+  --glass-fill: rgb(255 255 255 / 0.18);
+  -webkit-backdrop-filter: var(--glass-url) saturate(1.6) brightness(1.04);
+  backdrop-filter: var(--glass-url) saturate(1.6) brightness(1.04);
+}
+
+/* The specular rim: a 1px ring of light along the edge only. */
+.tanaw-glass::after {
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.95) 0%,
+    rgb(255 255 255 / 0.32) 22%,
+    rgb(255 255 255 / 0.06) 50%,
+    color-mix(in srgb, var(--tanaw-accent-ink) 22%, transparent) 74%,
+    rgb(255 255 255 / 0.72) 100%
+  );
+  content: "";
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+.dark .tanaw-glass {
+  --glass-fill: rgb(21 31 43 / 0.72);
+  --glass-sheen: rgb(255 255 255 / 0.06);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    inset 0 3px 10px -5px rgb(255 255 255 / 0.08),
+    inset 0 -1px 0 rgb(255 255 255 / 0.06),
+    inset 0 -10px 14px -12px rgb(0 0 0 / 0.5),
+    0 1px 2px rgb(0 0 0 / 0.4),
+    0 20px 48px -14px rgb(0 0 0 / 0.75);
+}
+
+.dark .tanaw-glass[data-refraction="backdrop"] {
+  --glass-fill: rgb(21 31 43 / 0.34);
+}
+
+.dark .tanaw-glass::after {
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.38) 0%,
+    rgb(255 255 255 / 0.1) 22%,
+    rgb(255 255 255 / 0.03) 50%,
+    color-mix(in srgb, var(--tanaw-accent-ink) 28%, transparent) 74%,
+    rgb(255 255 255 / 0.26) 100%
+  );
+}
+
+/*
+ * A dialog sheet's shape while it grows out of the control that opened it (GlassSurface.tsx
+ * MorphShape): the sheet's own raised surface, hairline and shadow, placed on screen frame by frame.
+ */
+.tanaw-morph-shape {
+  position: fixed;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  pointer-events: none;
+  border: 1px solid var(--tanaw-border-soft);
+  background: var(--tanaw-surface-raised);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.6),
+    var(--shadow-tanaw-dialog);
+  transform-origin: 0 0;
+  visibility: hidden;
+}
+
+.dark .tanaw-morph-shape {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    var(--shadow-tanaw-dialog);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .tanaw-glass {
+    background: var(--tanaw-surface-raised);
+  }
+}
+
+/* More contrast or less transparency asked for: a solid raised surface with a hairline. */
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .tanaw-glass,
+  .dark .tanaw-glass {
+    background: var(--tanaw-surface-raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow:
+      0 0 0 1px var(--tanaw-border),
+      var(--shadow-tanaw-dialog);
+  }
+
+  .tanaw-glass::after {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .tanaw-glass {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .tanaw-glass::after {
+    display: none;
+  }
+}
+
+/*
+ * ---------- Phones: panels under the topbar (FloatingPanel.tsx) ----------
+ *
+ * Alerts and notifications float 8px under the topbar, a gutter in from either side, never past the
+ * tab bar. Their corners are 20px, and each panel sets its rows' corners to that less the padding
+ * around them, so rows and panel stay concentric. The dim under them is the menu's, light enough
+ * that the page still reads, and it starts below the topbar, which stays as it is.
+ */
+.tanaw-floating-panel {
+  position: fixed;
+  top: calc(var(--tanaw-topbar-height) + 0.5rem);
+  right: max(var(--tanaw-gutter), env(safe-area-inset-right));
+  left: max(var(--tanaw-gutter), env(safe-area-inset-left));
+  z-index: 1002;
+  isolation: isolate;
+  display: flex;
+  max-height: calc(var(--tanaw-visual-height, 100dvh) - var(--tanaw-topbar-height) - var(--tanaw-tabbar-space) - 1rem);
+  flex-direction: column;
+  border-radius: 1.25rem;
+  color: var(--tanaw-text);
+  outline: none;
+}
+
+.tanaw-floating-panel__content {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.tanaw-floating-scrim {
+  position: fixed;
+  inset: var(--tanaw-topbar-height) 0 0;
+  z-index: 1001;
+  background: rgb(4 24 14 / 0.16);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  touch-action: none;
+}
+
+.dark .tanaw-floating-scrim {
+  background: rgb(0 0 0 / 0.36);
+}

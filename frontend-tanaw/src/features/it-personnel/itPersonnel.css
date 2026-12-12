@@ -400,11 +400,11 @@
   .it-personnel__approvals {
     position: fixed;
     top: auto;
-    right: 0.75rem;
-    bottom: max(0.75rem, env(safe-area-inset-bottom));
-    left: 0.75rem;
+    right: max(var(--tanaw-gutter), env(safe-area-inset-right));
+    bottom: max(var(--tanaw-dock-bottom), var(--tanaw-dock-safe));
+    left: max(var(--tanaw-gutter), env(safe-area-inset-left));
     width: auto;
-    max-height: min(80dvh, calc(100dvh - 4rem - 1.5rem));
+    max-height: min(80dvh, calc(var(--tanaw-visual-height, 100dvh) - var(--tanaw-topbar-height) - var(--tanaw-dock-bottom) - 1.5rem));
     transform-origin: bottom center;
   }
 

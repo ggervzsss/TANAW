@@ -83,7 +83,18 @@ export function ITRequestDetail({ request, detail, detailLoading, viewer, now, f
   const timeline = buildTimeline(request, detail);
   const change = request.accountChange;
   const busy = pending !== null;
-  const sentBy = request.requesterEmail ? `${request.requesterName} (${request.requesterEmail})` : request.requesterName;
+  // "Nora Dizon (nora@…)" on one line; phones put the address on a line of its own under the name,
+  // where it wraps whole rather than breaking mid-word beside it.
+  const sentBy = request.requesterEmail ? (
+    <>
+      {request.requesterName}
+      <span className="max-sm:hidden"> (</span>
+      <span className="max-sm:block max-sm:font-normal max-sm:text-(length:--tanaw-fs-sub) max-sm:text-(--tanaw-text-secondary)">{request.requesterEmail}</span>
+      <span className="max-sm:hidden">)</span>
+    </>
+  ) : (
+    request.requesterName
+  );
   const hasActions = actions.canStart || actions.canDecide || actions.canResolve || actions.canReopen || actions.canMove;
 
   return (
@@ -116,8 +127,9 @@ export function ITRequestDetail({ request, detail, detailLoading, viewer, now, f
       </p>
 
       {hasActions && (
-        // On phones the actions share the width: two to a row, and the type menu on a row of its own.
-        <div role="group" aria-label={`Actions for ${request.code}`} className="mt-4.5 flex flex-wrap items-center gap-2.5 max-sm:*:flex-1">
+        // On phones the actions share the width at their own sizes: as many to a row as fit whole and
+        // the rest wrapping under, so no action's name is ever cut short.
+        <div role="group" aria-label={`Actions for ${request.code}`} className="mt-4.5 flex flex-wrap items-center gap-2.5 max-sm:gap-2 max-sm:*:flex-auto">
           {actions.canStart && (
             <Button size="lg" className="h-11" loading={pending === "start"} disabled={busy && pending !== "start"} onClick={() => run({ kind: "start" })}>
               Start on it
@@ -181,13 +193,14 @@ export function ITRequestDetail({ request, detail, detailLoading, viewer, now, f
       {change && (
         <div className="mt-5 max-w-184">
           <p className="mb-1 text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-text-secondary)">{change.label}</p>
-          {/* Open, not boxed: the current and the asked-for value read across one ruled line. */}
-          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-5 gap-y-3 border-y border-(--tanaw-border-soft) py-3.5">
+          {/* Open, not boxed: the current and the asked-for value read across one ruled line. Phones stack
+              them, each on the full width, so a long email address wraps whole instead of mid-word. */}
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-5 gap-y-3 border-y border-(--tanaw-border-soft) py-3.5 max-sm:grid-cols-1 max-sm:gap-y-2.5 max-sm:py-3">
             <div className="min-w-0">
               <span className="block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">Now</span>
               <span className="mt-0.5 block font-semibold wrap-anywhere">{change.currentValue || "Not set"}</span>
             </div>
-            <ArrowRight size={18} aria-hidden="true" className="text-(--tanaw-text-muted)" />
+            <ArrowRight size={18} aria-hidden="true" className="text-(--tanaw-text-muted) max-sm:hidden" />
             <span className="sr-only">changes to</span>
             <div className="min-w-0">
               <span className="block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">Asked for</span>
@@ -203,7 +216,7 @@ export function ITRequestDetail({ request, detail, detailLoading, viewer, now, f
           {request.enterpriseId ? (
             <Link
               to={itEnterpriseLink(request.enterpriseId)}
-              className="rounded-sm text-(--tanaw-accent-ink) no-underline hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)"
+              className="relative rounded-sm text-(--tanaw-accent-ink) no-underline hover:underline focus-visible:outline-2 max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-3 focus-visible:outline-offset-2 focus-visible:outline-(--tanaw-focus-ring)"
             >
               {request.enterpriseName ?? requestPlace(request)}
             </Link>
@@ -262,9 +275,11 @@ function AppStatus({ enterpriseId, query, now, formatWhen }: { enterpriseId: str
 
 function DetailItem({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="border-b border-(--tanaw-border-soft) py-3 pr-4 even:pr-0 max-sm:pr-0">
-      <dt className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">{label}</dt>
-      <dd className="mt-0.75 font-semibold wrap-break-word text-(--tanaw-text)">{children}</dd>
+    // Phones: the label and its value share one row, like a settings list, so the six details take
+    // about half the height.
+    <div className="border-b border-(--tanaw-border-soft) py-3 pr-4 even:pr-0 max-sm:grid max-sm:grid-cols-[minmax(0,7rem)_minmax(0,1fr)] max-sm:gap-x-3 max-sm:py-2.5 max-sm:pr-0">
+      <dt className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted) max-sm:leading-6">{label}</dt>
+      <dd className="mt-0.75 font-semibold wrap-break-word text-(--tanaw-text) max-sm:mt-0 max-sm:leading-6">{children}</dd>
     </div>
   );
 }

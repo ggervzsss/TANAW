@@ -1,0 +1,482 @@
+/*
+ * The phone tab bar (PortalTabBar), below 40rem only: a capsule of liquid glass floating over the
+ * foot of the page, inset by the page gutter from both sides and lifted clear of the home
+ * indicator. The page scrolls under it and stays readable through it; nothing is ever hidden
+ * behind it, because the page leaves --tanaw-tabbar-space at its foot (tokens.css).
+ *
+ * Geometry (tokens.css): the capsule is --tanaw-tabbar-row (62px) tall with --tanaw-tabbar-pad
+ * (4px) inside; its radius is half its height (31px) and the lens's is that less the pad (27px),
+ * so outer radius = inner radius + padding and the two curves stay concentric at any text size.
+ * Each tab fills its share of the row: a 24px icon over a 12px label, a press target the full
+ * 54px height of the row.
+ *
+ * The glass is the floating unsaved-changes bar's (UnsavedChangesBar.css, lib/liquidGlassMap.ts),
+ * the same material as every phone panel (GlassSurface.css): the rim bends what passes beneath it
+ * and splits its colour faintly where it bends, the middle stays clear with only a light frost
+ * (LiquidGlass.tsx, GlassOptics), a specular line runs along the top, a band of depth along the
+ * bottom, and a 1px rim of light, brightest top left and lower right. Its icons and labels keep a
+ * soft halo of the page colour, since it sits over moving content all the time.
+ *  - Chromium-based browsers (Chrome, Edge, Samsung Internet, Android WebView) bend the real
+ *    backdrop ([data-refraction="backdrop"]): an SVG displacement filter as a backdrop filter.
+ *  - Safari, every iOS browser (all WebKit) and Firefox cannot run an SVG filter as a backdrop
+ *    filter, so they get the same pane frosted, without the bending; so do low-memory phones,
+ *    software rendering and reduced transparency. Without backdrop filters at all, or asking for
+ *    more contrast, it is solid.
+ *
+ * Touch first: no hover state sticks; a press dims the icon a touch and the lens heads to the
+ * pressed tab at once. While the keyboard is up the bar slides down out of the way, quicker than
+ * it comes back.
+ */
+
+.tanaw-tabbar {
+  position: fixed;
+  right: max(var(--tanaw-gutter), env(safe-area-inset-right));
+  bottom: var(--tanaw-tabbar-lift);
+  left: max(var(--tanaw-gutter), env(safe-area-inset-left));
+  z-index: 997;
+  max-width: 30rem;
+  height: var(--tanaw-tabbar-row);
+  margin-inline: auto;
+  color: var(--tanaw-text-secondary);
+  transition:
+    translate 260ms var(--ease-tanaw-emphasized),
+    visibility 0s linear 0s;
+}
+
+@media (width >= 40rem) {
+  .tanaw-tabbar {
+    display: none;
+  }
+}
+
+/* The keyboard is up: the bar slides down out of the way, quicker than it comes back. */
+html[data-keyboard-open] .tanaw-tabbar {
+  translate: 0 calc(100% + var(--tanaw-tabbar-lift) + 0.5rem);
+  visibility: hidden;
+  transition:
+    translate 160ms var(--ease-tanaw-exit),
+    visibility 0s linear 160ms;
+}
+
+.tanaw-tabbar__pane {
+  --tabbar-radius: calc(var(--tanaw-tabbar-row) / 2);
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+  padding: var(--tanaw-tabbar-pad);
+  border-radius: var(--tabbar-radius);
+}
+
+/* The glass: a fill, the backdrop (frosted, or bent by the lens), and the edges' light and depth. */
+.tanaw-tabbar__pane::before,
+.tanaw-tabbar__pane::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  content: "";
+}
+
+.tanaw-tabbar__pane::before {
+  --glass-fill: rgb(255 255 255 / 0.56);
+  --glass-top: rgb(255 255 255 / 0.95);
+  --glass-top-glow: rgb(255 255 255 / 0.7);
+  --glass-bottom: rgb(255 255 255 / 0.55);
+  --glass-bottom-depth: rgb(16 36 27 / 0.16);
+  z-index: -2;
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(14px) saturate(1.8) brightness(1.04);
+  backdrop-filter: blur(14px) saturate(1.8) brightness(1.04);
+  box-shadow:
+    inset 0 1px 0 var(--glass-top),
+    inset 0 3px 10px -5px var(--glass-top-glow),
+    inset 0 -1px 0 var(--glass-bottom),
+    inset 0 -9px 12px -10px var(--glass-bottom-depth),
+    0 1px 2px rgb(16 36 27 / 0.06),
+    0 10px 28px -10px rgb(16 36 27 / 0.3);
+}
+
+/*
+ * Blink browsers: the capsule bends the real backdrop along its rim and splits its colours faintly
+ * where it bends (PortalTabBar.tsx, lib/liquidGlassMap.ts). The bend is what makes it glass, so the
+ * frost after it is light (3px, against 7px before it bent anything): enough that the 12px labels
+ * never sit on sharp text passing underneath, not so much that the bending smears into plain blur.
+ * A sheen runs across its top.
+ */
+.tanaw-tabbar__pane[data-refraction="backdrop"]::before {
+  --glass-fill: rgb(255 255 255 / 0.24);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 42%), var(--glass-fill);
+  -webkit-backdrop-filter: url(#tanaw-liquid-glass-tabbar) saturate(1.6) brightness(1.04);
+  backdrop-filter: url(#tanaw-liquid-glass-tabbar) saturate(1.6) brightness(1.04);
+}
+
+/* The specular rim: a 1px ring of light drawn only along the edge, with a hint of Civic Green. */
+.tanaw-tabbar__pane::after {
+  z-index: -1;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.95) 0%,
+    rgb(255 255 255 / 0.35) 22%,
+    rgb(255 255 255 / 0.08) 48%,
+    color-mix(in srgb, var(--tanaw-accent-ink) 22%, transparent) 72%,
+    rgb(255 255 255 / 0.75) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+}
+
+.dark .tanaw-tabbar__pane::before {
+  --glass-fill: rgb(21 31 43 / 0.62);
+  --glass-top: rgb(255 255 255 / 0.2);
+  --glass-top-glow: rgb(255 255 255 / 0.1);
+  --glass-bottom: rgb(255 255 255 / 0.08);
+  --glass-bottom-depth: rgb(0 0 0 / 0.5);
+  box-shadow:
+    inset 0 1px 0 var(--glass-top),
+    inset 0 3px 10px -5px var(--glass-top-glow),
+    inset 0 -1px 0 var(--glass-bottom),
+    inset 0 -9px 12px -10px var(--glass-bottom-depth),
+    0 1px 2px rgb(0 0 0 / 0.35),
+    0 12px 30px -10px rgb(0 0 0 / 0.65);
+}
+
+.dark .tanaw-tabbar__pane[data-refraction="backdrop"]::before {
+  --glass-fill: rgb(21 31 43 / 0.32);
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0) 42%), var(--glass-fill);
+}
+
+.dark .tanaw-tabbar__pane::after {
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255 / 0.4) 0%,
+    rgb(255 255 255 / 0.12) 22%,
+    rgb(255 255 255 / 0.03) 48%,
+    color-mix(in srgb, var(--tanaw-accent-ink) 28%, transparent) 72%,
+    rgb(255 255 255 / 0.28) 100%
+  );
+}
+
+/* Without backdrop filters, or when asked for more contrast or less transparency, the pane is solid. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .tanaw-tabbar__pane::before {
+    background: var(--tanaw-surface);
+  }
+}
+
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .tanaw-tabbar__pane::before,
+  .dark .tanaw-tabbar__pane::before {
+    background: var(--tanaw-surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow:
+      0 0 0 1px var(--tanaw-border),
+      0 10px 28px -12px rgb(16 36 27 / 0.3);
+  }
+}
+
+/*
+ * The lens over the current tab: a droplet of clearer glass, concentric with the capsule, with its
+ * own specular top edge and a faint Civic Green tint. It glides between tabs (useLens in
+ * PortalTabBar.tsx) and fades in and out where there is no current tab.
+ */
+.tanaw-tabbar__lens {
+  position: absolute;
+  top: var(--tanaw-tabbar-pad);
+  bottom: var(--tanaw-tabbar-pad);
+  left: 0;
+  border-radius: calc(var(--tabbar-radius) - var(--tanaw-tabbar-pad));
+  background: color-mix(in srgb, var(--tanaw-accent-ink) 9%, rgb(255 255 255 / 0.72));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    inset 0 -1px 0 rgb(255 255 255 / 0.4),
+    inset 0 0 0 0.5px color-mix(in srgb, var(--tanaw-accent-ink) 16%, transparent),
+    0 1px 2px rgb(16 36 27 / 0.08),
+    0 4px 12px -6px rgb(16 36 27 / 0.22);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms var(--ease-tanaw-out);
+  will-change: transform, width;
+}
+
+.tanaw-tabbar__lens[data-shown] {
+  opacity: 1;
+}
+
+/*
+ * Blink browsers: the lens is a droplet of real glass under the tab it marks. Its rim bends the
+ * capsule and the page behind it, with the same faint colour split, while the tab's icon and label
+ * draw crisp on top; a sheen runs across its top and a line of light along its rim. Under a finger it
+ * swells and its shadow deepens ([data-lifted]).
+ */
+.tanaw-tabbar__lens[data-glass] {
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.26),
+    rgb(255 255 255 / 0.04) 52%,
+    color-mix(in srgb, var(--tanaw-accent-ink) 7%, transparent)
+  );
+  -webkit-backdrop-filter: url(#tanaw-liquid-glass-tabbar-lens) saturate(1.45) brightness(1.04);
+  backdrop-filter: url(#tanaw-liquid-glass-tabbar-lens) saturate(1.45) brightness(1.04);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    inset 0 -1px 0 rgb(255 255 255 / 0.3),
+    inset 0 0 0 0.5px color-mix(in srgb, var(--tanaw-accent-ink) 18%, transparent),
+    0 2px 6px -2px rgb(16 36 27 / 0.16),
+    0 8px 18px -10px rgb(16 36 27 / 0.28);
+  transition:
+    opacity 160ms var(--ease-tanaw-out),
+    box-shadow 200ms var(--ease-tanaw-out);
+}
+
+.tanaw-tabbar__lens[data-glass][data-lifted] {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    inset 0 -1px 0 rgb(255 255 255 / 0.35),
+    inset 0 0 0 0.5px color-mix(in srgb, var(--tanaw-accent-ink) 22%, transparent),
+    0 4px 10px -3px rgb(16 36 27 / 0.2),
+    0 14px 28px -12px rgb(16 36 27 / 0.36);
+}
+
+.dark .tanaw-tabbar__lens[data-glass] {
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.12),
+    rgb(255 255 255 / 0.02) 52%,
+    rgb(52 211 153 / 0.08)
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.24),
+    inset 0 -1px 0 rgb(255 255 255 / 0.06),
+    inset 0 0 0 0.5px rgb(52 211 153 / 0.26),
+    0 8px 18px -10px rgb(0 0 0 / 0.6);
+}
+
+.dark .tanaw-tabbar__lens {
+  background: color-mix(in srgb, #34d399 12%, rgb(255 255 255 / 0.08));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.22),
+    inset 0 -1px 0 rgb(255 255 255 / 0.05),
+    inset 0 0 0 0.5px rgb(52 211 153 / 0.22),
+    0 4px 12px -6px rgb(0 0 0 / 0.5);
+}
+
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .tanaw-tabbar__lens,
+  .dark .tanaw-tabbar__lens {
+    background: var(--tanaw-selected-bg);
+    box-shadow: inset 0 0 0 1px var(--tanaw-success-line);
+  }
+}
+
+/* Positioned, so the tabs draw over the lens that sits under them. */
+.tanaw-tabbar__list {
+  position: relative;
+  display: flex;
+  height: 100%;
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Tabs share the row by their content, so a longer name ("Enterprises") never gets cut off. */
+.tanaw-tabbar__item {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.tanaw-tabbar__tab {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  padding: 0 0.375rem;
+  border-radius: calc(var(--tanaw-tabbar-row) / 2 - var(--tanaw-tabbar-pad));
+  color: inherit;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  /* Sideways drags belong to the lens (it follows the finger from tab to tab); vertical ones scroll. */
+  touch-action: pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.tanaw-tabbar__tab:focus-visible {
+  outline: 2px solid var(--tanaw-focus-ring);
+  outline-offset: -2px;
+}
+
+.tanaw-tabbar__icon {
+  position: relative;
+  display: grid;
+  width: 1.75rem;
+  height: 1.625rem;
+  flex: none;
+  place-items: center;
+  transition:
+    color 200ms var(--ease-tanaw-out),
+    scale 260ms var(--ease-tanaw-spring),
+    opacity 120ms var(--ease-tanaw-out);
+}
+
+.tanaw-tabbar__icon > svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+/*
+ * Over clear glass the page passes right behind the icons and labels, so they keep a soft halo of
+ * the page colour: a dark line of text going by never touches their strokes.
+ */
+.tanaw-tabbar__pane[data-refraction] .tanaw-tabbar__icon > svg {
+  filter: drop-shadow(0 0 1.5px var(--tanaw-page)) drop-shadow(0 0 4px color-mix(in srgb, var(--tanaw-page) 70%, transparent));
+}
+
+.tanaw-tabbar__pane[data-refraction] .tanaw-tabbar__label {
+  text-shadow:
+    0 0 2px var(--tanaw-page),
+    0 0 6px color-mix(in srgb, var(--tanaw-page) 80%, transparent);
+}
+
+/*
+ * The label keeps room for its bold self (::after, unseen), so a tab is the same width whether it is
+ * current or not and the row never shifts as the lens moves along it.
+ */
+.tanaw-tabbar__label {
+  display: inline-flex;
+  max-width: 100%;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  font-size: var(--tanaw-fs-tab, 0.75rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 200ms var(--ease-tanaw-out);
+}
+
+.tanaw-tabbar__tab:is([aria-current="page"], [data-highlighted]) {
+  color: var(--tanaw-accent-ink);
+}
+
+.tanaw-tabbar__label::after {
+  height: 0;
+  overflow: hidden;
+  font-weight: 700;
+  content: attr(data-text);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.tanaw-tabbar__tab:is([aria-current="page"], [data-highlighted]) .tanaw-tabbar__label {
+  font-weight: 700;
+}
+
+/* While the menu is open, the page's tab steps back to a plain label: Menu is the one in hand. */
+.tanaw-tabbar__tab[aria-current="page"]:not([data-highlighted]) {
+  color: var(--tanaw-text);
+}
+
+.tanaw-tabbar__tab[aria-current="page"]:not([data-highlighted]) .tanaw-tabbar__label {
+  font-weight: 600;
+}
+
+/*
+ * A narrow row: the other tabs keep their names for screen readers but show only their icons. The
+ * tabs share the row equally, so nothing moves as the lens goes from one to the next; the current
+ * tab's name may reach past its share into the label row its neighbours leave empty, and the lens
+ * widens to carry it (PortalTabBar.tsx).
+ */
+.tanaw-tabbar[data-labels="current"] .tanaw-tabbar__item {
+  flex: 1 1 0;
+}
+
+.tanaw-tabbar[data-labels="current"] .tanaw-tabbar__tab {
+  padding: 0;
+}
+
+.tanaw-tabbar[data-labels="current"] .tanaw-tabbar__tab[data-highlighted] .tanaw-tabbar__label {
+  max-width: none;
+  overflow: visible;
+}
+
+.tanaw-tabbar[data-labels="current"] .tanaw-tabbar__tab:not([data-highlighted]) .tanaw-tabbar__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Press: the icon dips a touch at once and comes back when the finger lifts; the lens swells over it. */
+.tanaw-tabbar__tab:active .tanaw-tabbar__icon {
+  scale: 0.94;
+  opacity: 0.85;
+  transition-duration: var(--tanaw-duration-press);
+  transition-timing-function: var(--ease-tanaw-out);
+}
+
+.tanaw-tabbar__badge {
+  position: absolute;
+  top: -0.3125rem;
+  left: calc(100% - 0.625rem);
+  display: inline-flex;
+  height: 1.125rem;
+  min-width: 1.125rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.3125rem;
+  border-radius: 999px;
+  background: #fbbf24;
+  box-shadow: 0 0 0 2px var(--tanaw-page);
+  color: #451a03;
+  font-size: var(--tanaw-fs-tab, 0.75rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tanaw-tabbar,
+  html[data-keyboard-open] .tanaw-tabbar,
+  .tanaw-tabbar__icon,
+  .tanaw-tabbar__label {
+    transition: none;
+  }
+
+  .tanaw-tabbar__tab:active .tanaw-tabbar__icon {
+    scale: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .tanaw-tabbar__pane::before {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  .tanaw-tabbar__pane::after,
+  .tanaw-tabbar__lens {
+    display: none;
+  }
+
+  .tanaw-tabbar__tab[aria-current="page"] {
+    outline: 2px solid Highlight;
+    outline-offset: -4px;
+  }
+}

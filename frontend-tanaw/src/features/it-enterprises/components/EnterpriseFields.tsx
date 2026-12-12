@@ -83,7 +83,7 @@ export function NameField(props: FieldsProps) {
 export function AttractionFields({ form, errors, onChange, className }: FieldsProps & { className?: string }) {
   const id = useId();
   return (
-    <div className={cn("grid grid-cols-1 gap-6", className)}>
+    <div className={cn("grid grid-cols-1 gap-6 max-sm:gap-5", className)}>
       <div data-field-name="attractionCode">
         <FieldLabel htmlFor={id}>Attraction type</FieldLabel>
         <Select
@@ -112,7 +112,7 @@ export function AttractionFields({ form, errors, onChange, className }: FieldsPr
 export function AddressFields({ form, errors, onChange }: FieldsProps) {
   const barangayId = useId();
   return (
-    <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-x-4 gap-y-6 max-sm:grid-cols-1">
+    <div className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-x-4 gap-y-6 max-sm:grid-cols-1 max-sm:gap-y-5">
       <TextInput form={form} errors={errors} onChange={onChange} field="address" label="Block, lot and street" placeholder="For example: Lakeside Road" maxLength={200} />
       <div data-field-name="barangay">
         <FieldLabel htmlFor={barangayId}>Barangay</FieldLabel>
@@ -140,7 +140,7 @@ export function ManagerFields(props: FieldsProps) {
   return (
     <fieldset className="min-w-0">
       <legend className="mb-1.5 text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-text-secondary)">Owner or manager</legend>
-      <div className="grid grid-cols-[minmax(0,1fr)_7rem_minmax(0,1fr)] gap-x-4 gap-y-6 max-sm:grid-cols-[minmax(0,1fr)_5rem] max-sm:items-end">
+      <div className="grid grid-cols-[minmax(0,1fr)_7rem_minmax(0,1fr)] gap-x-4 gap-y-6 max-sm:grid-cols-[minmax(0,1fr)_5rem] max-sm:items-end max-sm:gap-x-3 max-sm:gap-y-5">
         <TextInput {...props} field="managerFirstName" label="First name" autoComplete="given-name" maxLength={PERSON_NAME_MAX_LENGTH} />
         <TextInput {...props} field="managerMiddleInitial" label="M.I." optional autoComplete="additional-name" maxLength={1} normalize={normalizeMiddleInitial} />
         <TextInput {...props} field="managerLastName" label="Last name" autoComplete="family-name" maxLength={PERSON_NAME_MAX_LENGTH} className="max-sm:col-span-2" />

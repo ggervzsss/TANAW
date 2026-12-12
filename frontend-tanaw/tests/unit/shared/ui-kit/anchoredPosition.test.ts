@@ -54,3 +54,37 @@ describe("placePopover", () => {
     expect(placePopover(field(200), { width: 1500, height: 300 }, bounds, "right").left).toBe(POPOVER_GUTTER);
   });
 });
+
+describe("placePopover on a phone", () => {
+  // A 390 × 844 phone: beside a field, a popover keeps between the 56px topbar and the 74px tab bar;
+  // centred, it may use the whole screen. A range picker too tall for either side of a field mid-screen.
+  const phone = { top: 56, bottom: 770, left: 0, right: 390 };
+  const screen = { top: 0, bottom: 844, left: 0, right: 390 };
+  const picker = { width: 366, height: 560 };
+
+  it("centres a popover that fits neither side of its field on the whole screen, as a compact dialog", () => {
+    const place = placePopover(field(420, 16, 120), picker, phone, "right", undefined, screen);
+    expect(place.side).toBe("center");
+    expect(place.top).toBe(Math.round((844 - 560) / 2));
+    expect(place.left).toBe(12);
+    expect(place.maxHeight).toBeNull();
+  });
+
+  it("still opens beside the field when one side has the room", () => {
+    expect(placePopover(field(80, 16, 120), picker, phone, "right", undefined, screen).side).toBe("below");
+  });
+
+  it("scrolls inside, centred, only when the screen itself is too short", () => {
+    const place = placePopover(field(300, 16, 120), { width: 366, height: 900 }, phone, "right", undefined, screen);
+    expect(place.side).toBe("center");
+    expect(place.maxHeight).toBe(844 - POPOVER_GUTTER * 2);
+  });
+
+  it("keeps a centred popover centred as the page scrolls", () => {
+    expect(placePopover(field(80, 16, 120), picker, phone, "right", "center", screen).side).toBe("center");
+  });
+
+  it("never centres on wider screens", () => {
+    expect(placePopover(field(420, 16, 120), picker, phone, "right").side).not.toBe("center");
+  });
+});
