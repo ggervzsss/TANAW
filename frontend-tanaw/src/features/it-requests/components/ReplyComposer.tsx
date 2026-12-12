@@ -1,7 +1,9 @@
 import { Check, Send } from "lucide-react";
-import { useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { Request } from "@/shared/services/requests";
 import { Button, Textarea, cn } from "@/shared/ui-kit";
+import { useMediaQuery } from "@/shared/ui-kit/lib/media";
+import { useScrollFade } from "@/shared/ui-kit/lib/scroll-fade";
 import { quickReplies, replyHint, requestActions, senderName } from "../model";
 
 const MAX_REPLY_LENGTH = 2000;
@@ -15,7 +17,15 @@ type ReplyComposerProps = {
   onSend: (resolve: boolean) => void;
 };
 
-/** "Reply to Nora": quick replies, the reply field, Send reply and Send and mark resolved. */
+/**
+ * "Reply to Nora": quick replies, the reply field, Send reply and Send and mark resolved.
+ *
+ * Where the reply box docks over the request (980px and narrower), it rests as one field that says
+ * who the reply goes to, so the request keeps the screen. Tapping it focuses the real field (the
+ * keyboard opens on the same tap) and the box opens out: the quick replies, a taller field and the
+ * send buttons. It folds back once a tap lands outside it, Tab leaves it or Escape is pressed, as
+ * long as nothing is written; a draft keeps it open.
+ */
 export function ReplyComposer({ request, draft, onDraftChange, pending, onSend }: ReplyComposerProps) {
   const headingId = useId();
   const quickLabelId = useId();
@@ -23,9 +33,25 @@ export function ReplyComposer({ request, draft, onDraftChange, pending, onSend }
   const hintId = useId();
   const actions = requestActions(request);
   const dockRef = useRef<HTMLElement | null>(null);
+  // On phones the quick replies scroll sideways; the edge with more of them past it fades out.
+  const quickRef = useRef<HTMLDivElement | null>(null);
+  useScrollFade(quickRef, draft, '[aria-pressed="true"]');
   const dockHeight = useDockedHeight(dockRef, actions.canReply);
   const empty = draft.trim() === "";
   const busy = pending !== null;
+  const docked = useMediaQuery("(max-width: 980px)");
+  const [engaged, setEngaged] = useState(false);
+  const open = !docked || engaged || !empty;
+
+  // A tap outside folds the box back (iOS moves no focus on a tap, so blur alone cannot tell).
+  useEffect(() => {
+    if (!docked || !engaged) return undefined;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!dockRef.current?.contains(event.target as Node)) setEngaged(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [docked, engaged]);
 
   if (!actions.canReply) {
     return (
@@ -48,8 +74,23 @@ export function ReplyComposer({ request, draft, onDraftChange, pending, onSend }
   return (
     // On narrow screens the reply stays docked at the bottom while the request scrolls under it.
     <>
-      <section ref={dockRef} aria-labelledby={headingId} className="it-requests__composer mt-4 border-t border-(--tanaw-border-soft) pt-5">
-        <h3 id={headingId} className="text-(length:--tanaw-fs-lead,1.0625rem) font-[650] max-[980px]:text-(length:--tanaw-fs-meta,0.875rem)">
+      <section
+        ref={dockRef}
+        aria-labelledby={headingId}
+        data-open={open || undefined}
+        className="it-requests__composer mt-4 border-t border-(--tanaw-border-soft) pt-5"
+        onFocus={() => setEngaged(true)}
+        onBlur={(event) => {
+          const next = event.relatedTarget;
+          if (next instanceof Node && !event.currentTarget.contains(next)) setEngaged(false);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || !docked || !empty) return;
+          (event.target as HTMLElement).blur();
+          setEngaged(false);
+        }}
+      >
+        <h3 id={headingId} className="it-requests__composer-title text-(length:--tanaw-fs-lead,1.0625rem) font-[650] max-[980px]:text-(length:--tanaw-fs-meta,0.875rem)">
           Reply to {senderName(request)}
         </h3>
         <p id={hintId} className="mt-1 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary) max-[980px]:sr-only">
@@ -59,7 +100,7 @@ export function ReplyComposer({ request, draft, onDraftChange, pending, onSend }
         <p id={quickLabelId} className="mt-3 text-(length:--tanaw-fs-meta,0.875rem) font-medium text-(--tanaw-text-secondary) max-[980px]:sr-only">
           Quick replies
         </p>
-        <div role="group" aria-labelledby={quickLabelId} className="it-requests__quick mt-1.5 flex flex-wrap gap-2">
+        <div ref={quickRef} role="group" aria-labelledby={quickLabelId} className="it-requests__quick tanaw-scroll-x mt-1.5 flex flex-wrap gap-2">
           {quickReplies(request).map((reply) => {
             const pressed = draft === reply.text;
             return (
@@ -88,12 +129,12 @@ export function ReplyComposer({ request, draft, onDraftChange, pending, onSend }
           value={draft}
           rows={3}
           maxLength={MAX_REPLY_LENGTH}
-          placeholder="Write what you found or what they should do next."
+          placeholder={open ? "Write what you found or what they should do next." : `Reply to ${senderName(request)}`}
           aria-describedby={hintId}
           onChange={(event) => onDraftChange(event.target.value)}
           className="mt-1.5 max-[980px]:mt-2.5 max-[980px]:text-(length:--tanaw-fs-body,1rem)"
         />
-        <div className="mt-2.5 flex flex-wrap items-center gap-3 max-sm:gap-2 max-sm:*:flex-auto">
+        <div className="it-requests__send mt-2.5 flex flex-wrap items-center gap-3 max-sm:gap-2 max-sm:*:flex-auto">
           <Button
             variant="primary"
             size="lg"

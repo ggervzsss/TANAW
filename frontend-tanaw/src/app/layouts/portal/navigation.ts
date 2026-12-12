@@ -8,6 +8,8 @@ export type NavigationItem = {
   label: string;
   path: string;
   icon: ComponentType<{ size?: number; className?: string }>;
+  /** A shorter name for the phone tab bar, where five pages share one row. */
+  shortLabel?: string;
   /** Other pages that belong to this item, so it stays highlighted on them. */
   alsoActiveOn?: readonly string[];
 };
@@ -47,6 +49,7 @@ export const roleNavigation: Record<UserRole, NavigationItem[]> = {
     {
       id: "consolidated-reports",
       label: "Consolidated Reports",
+      shortLabel: "Consolidated",
       path: routes.staff.consolidatedReports,
       icon: FileCheck2,
     },
@@ -54,7 +57,7 @@ export const roleNavigation: Record<UserRole, NavigationItem[]> = {
   it: [
     { id: "requests", label: "Requests", path: routes.it.requests, icon: Inbox },
     { id: "enterprises", label: "Enterprises", path: routes.it.enterprises, icon: Building2 },
-    { id: "personnel", label: "LGU Personnel", path: routes.it.personnel, icon: Users },
+    { id: "personnel", label: "LGU Personnel", shortLabel: "Personnel", path: routes.it.personnel, icon: Users },
     { id: "system", label: "System", path: routes.it.system, icon: Settings },
   ],
   enterprise: [],

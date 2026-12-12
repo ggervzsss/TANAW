@@ -169,10 +169,10 @@ test("keeps authentication actions reachable on compact mobile viewports", async
   const themeToggle = await page.getByRole("button", { name: /Switch to .* mode/ }).boundingBox();
   const authMain = await page.locator(".tanaw-auth-main").boundingBox();
   expect(loginCard).not.toBeNull();
-  // On a phone the card sits under the theme toggle, centred in the space left below it.
+  // On a phone the card sits under the theme toggle and rises from the foot of the screen, where a thumb reaches.
   expect(loginCard!.y).toBeGreaterThanOrEqual(themeToggle!.y + themeToggle!.height);
   expect(loginCard!.y + loginCard!.height).toBeLessThanOrEqual(640);
-  expect(Math.abs(loginCard!.y + loginCard!.height / 2 - (authMain!.y + authMain!.height / 2))).toBeLessThanOrEqual(2);
+  expect(Math.abs(loginCard!.y + loginCard!.height - (authMain!.y + authMain!.height))).toBeLessThanOrEqual(1);
 
   await page.route("**/auth/account-activation/validate", (route) =>
     route.fulfill({

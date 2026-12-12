@@ -6,7 +6,8 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
  * Phones (under 640px). A report (the enterprise report, the monthly and annual previews) fills the
  * screen: the official sheet scrolls under a fixed header, and the actions sit in a bar along the
  * foot, full width and primary first, with Download PDF and Print side by side. The return and
- * generate dialogs rise from the foot as sheets with their buttons stacked.
+ * generate dialogs rise from the foot as sheets, their actions in the floating glass capsule every
+ * phone dialog uses (Controls.css).
  */
 @media (width < 40rem) {
   .tanaw-dialog-backdrop:has(> .tanaw-report-preview) {
@@ -26,8 +27,7 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
     padding: max(14px, env(safe-area-inset-top)) 16px 12px;
   }
 
-  .tanaw-report-preview > footer,
-  .tanaw-report-sheet > footer {
+  .tanaw-report-preview > footer {
     padding: 12px 16px max(12px, env(safe-area-inset-bottom));
     border-top-color: var(--tanaw-border-soft);
   }
@@ -38,8 +38,7 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
     gap: 8px;
   }
 
-  .tanaw-report-preview > footer > .tanaw-button,
-  .tanaw-report-sheet > footer > .tanaw-button {
+  .tanaw-report-preview > footer > .tanaw-button {
     width: 100%;
     height: 48px;
     padding-inline: 12px;
@@ -67,12 +66,6 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
     margin: auto 0 0;
     border-bottom: 0;
     border-radius: 24px 24px 0 0;
-  }
-
-  .tanaw-report-sheet > footer {
-    flex-direction: column-reverse;
-    align-items: stretch;
-    gap: 8px;
   }
 
   /* 16px keeps phone browsers from zooming into the reason as it is typed. */
@@ -230,8 +223,8 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
 /*
  * Phones (under 640px): each table row becomes a stacked entry, split from the next by a hairline.
  * The name (and its barangay) leads with the row's chevron at the end; the status pills follow;
- * then a secondary line ("RPT-2026-10-003 · Sent Nov 9") or the labelled figures; and a Remind
- * spans the row's full width. The whole entry still opens its report when tapped. Cells say what
+ * then a secondary line ("RPT-2026-10-003 · Sent Nov 9") or the labelled figures, with Remind at
+ * its right end. The whole entry still opens its report when tapped. Cells say what
  * they are with data-cell (name, pill, meta, stat, action).
  */
 @media (width < 40rem) {
@@ -278,12 +271,17 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
     border: 0;
   }
 
+  /*
+   * A stacked entry is a flat row split from the next by a hairline, as dense as a phone list reads.
+   * The lines are flex lines broken by the row's ::before and ::after, so the row keeps no gap of its
+   * own and each line sets its own space above.
+   */
   .tanaw-staff-table--stack tbody tr {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px 8px;
-    padding: 14px 8px;
+    gap: 0 8px;
+    padding: 12px 4px 12px 8px;
     border-bottom: 1px solid var(--tanaw-border-soft);
     border-radius: 0;
     transition:
@@ -291,12 +289,20 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
       border-color var(--tanaw-duration-fast) var(--ease-tanaw-out);
   }
 
-  /* The break between the pills and the secondary line. */
-  .tanaw-staff-table--stack tbody tr::before {
+  /* The breaks between the lines. */
+  .tanaw-staff-table--stack tbody tr::before,
+  .tanaw-staff-table--stack tbody tr::after {
     content: "";
-    order: 4;
     flex-basis: 100%;
     height: 0;
+  }
+
+  .tanaw-staff-table--stack tbody tr::before {
+    order: 3;
+  }
+
+  .tanaw-staff-table--stack tbody tr::after {
+    order: 5;
   }
 
   .tanaw-staff-table--stack tbody :where(th, td) {
@@ -313,13 +319,20 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
     background: transparent;
   }
 
+  /* Line 1: the name (its barangay under it), and at the right the chevron or Remind. */
   .tanaw-staff-table--stack [data-cell="name"] {
     order: 1;
-    flex: 1 1 calc(100% - 32px);
+    flex: 1 1 0;
     min-width: 0;
     font-size: var(--tanaw-fs-body, 1rem);
     font-weight: 600;
+    line-height: 1.3;
     overflow-wrap: break-word;
+  }
+
+  .tanaw-staff-table--stack [data-cell="name"] > span {
+    margin-top: 1px;
+    line-height: 1.35;
   }
 
   .tanaw-staff-table--stack [data-cell="action"] {
@@ -331,22 +344,32 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
     display: none;
   }
 
+  /* Line 2: the status pills, small (a phone list's tags, not buttons), then the date or how late. */
   .tanaw-staff-table--stack [data-cell="pill"] {
-    order: 3;
+    order: 4;
+    margin-top: 8px;
   }
 
-  /* The break line adds a second row gap; the secondary line takes one back. */
+  .tanaw-staff-table--stack [data-cell="pill"] > * {
+    min-width: 0;
+    min-height: 1.375rem;
+    padding-inline: 0.5rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.005em;
+  }
+
   .tanaw-staff-table--stack [data-cell="meta"],
   .tanaw-staff-table--stack [data-cell="stat"] {
-    order: 5;
-    margin-top: -10px;
+    order: 6;
+    margin-top: 4px;
   }
 
-  /* The report ID and sent date, hidden in the narrow table, form the secondary line here. */
+  /* The report ID, sent date and sender, hidden in the narrow table, form the secondary lines here. */
   .tanaw-staff-table--stack tbody td.tanaw-hide-sm[data-cell="meta"] {
     display: block;
     color: var(--tanaw-text-secondary);
     font-size: var(--tanaw-fs-meta, 0.875rem);
+    line-height: 1.35;
   }
 
   .tanaw-staff-table--stack tbody td[data-cell="meta"][data-empty] {
@@ -358,7 +381,6 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
     display: none;
   }
 
-  /* The report ID and "Sent Nov 9" share a line; on the narrowest phones the date drops below whole. */
   .tanaw-staff-table--stack td[data-cell="meta"] > span {
     display: inline;
   }
@@ -372,7 +394,72 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
     color: var(--tanaw-text-muted);
   }
 
-  /* Labelled figures: the label over the count, side by side. */
+  /*
+   * A report row (data-enterprise): when it was sent ("Sent Dec 11", or "Not sent · 1 day overdue")
+   * leads the second line and the two pills end it, so the statuses form a column down the right edge;
+   * the report ID and who sent it share the muted line under it.
+   */
+  /* The date gives way to the pills: on a narrow phone it wraps, the pills never do. */
+  .tanaw-staff-table--stack tr[data-enterprise] > td[data-cell="meta"]:nth-child(3) {
+    order: 4;
+    flex: 1 1 0;
+    min-width: 0;
+    margin-top: 8px;
+    margin-left: 2px;
+  }
+
+  .tanaw-staff-table--stack tr[data-enterprise] > td[data-cell="meta"]:nth-child(2) {
+    flex: none;
+    color: var(--tanaw-text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tanaw-staff-table--stack tr[data-enterprise] > td[data-cell="meta"]:nth-child(4) {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--tanaw-text-muted);
+  }
+
+  /*
+   * "RPT-2026-11-008 · by Rosa Lim": the sender's name in short after the ID (screen readers still
+   * hear "Submitted by"); the sender's position is in the report itself.
+   */
+  .tanaw-staff-table--stack tr[data-enterprise] > td[data-cell="meta"]:nth-child(2):not([data-empty]) + td + td[data-cell="meta"][data-label]::before {
+    content: "· by " / "Submitted by ";
+  }
+
+  .tanaw-staff-table--stack tr[data-enterprise] > td[data-cell="meta"]:nth-child(4) > span + span {
+    display: none;
+  }
+
+  /* A consolidated report (its figures are stats): the month, its pill and chevron, then the figures. */
+  .tanaw-staff-table--stack tr:has(> [data-cell="stat"]) > [data-cell="pill"] {
+    order: 2;
+    margin-top: 0;
+  }
+
+  .tanaw-staff-table--stack tbody tr:has(> [data-cell="stat"]) > td[data-cell="stat"] {
+    flex: none;
+    margin-right: 6px;
+    color: var(--tanaw-text);
+    font-size: var(--tanaw-fs-sub, 0.875rem);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tanaw-staff-table--stack tr:has(> [data-cell="stat"]) > td[data-cell="stat"][data-label]::before {
+    content: attr(data-label) " ";
+    display: inline;
+    margin: 0;
+    color: var(--tanaw-text-muted);
+    font-size: inherit;
+    font-weight: 500;
+  }
+
+  .tanaw-staff-table--stack tr:has(> [data-cell="stat"]) > td[data-cell="stat"] > span {
+    display: inline;
+  }
+
+  /* Labelled figures elsewhere (loading rows): the label over the count, side by side. */
   .tanaw-staff-table--stack tbody td[data-cell="stat"] {
     flex: 1 1 0;
     min-width: 0;
@@ -394,17 +481,23 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
     justify-content: flex-start;
   }
 
-  /* Remind, alone in its last line, spans the row at a full thumb's height. */
-  .tanaw-staff-table--stack tr[data-remind] [data-cell="action"] {
-    order: 8;
-    flex-basis: 100%;
-    margin-top: 2px;
+  /*
+   * Remind sits at the right of the name, compact (a 36px pill whose target still reaches 44px), so a
+   * list of missing reports is not a column of red bars.
+   */
+  .tanaw-staff-table--stack tr[data-remind] [data-cell="action"] .tanaw-button {
+    min-height: 0;
+    height: 2.25rem;
+    padding-inline: 0.75rem;
+    gap: 0.375rem;
+    border-radius: 999px;
+    font-size: var(--tanaw-fs-meta, 0.875rem);
   }
 
-  .tanaw-staff-table--stack tr[data-remind] [data-cell="action"] .tanaw-button {
-    width: 100%;
-    height: 44px;
-    font-size: var(--tanaw-fs-body, 1rem);
+  .tanaw-staff-table--stack tr[data-remind] [data-cell="action"] .tanaw-button::after {
+    position: absolute;
+    inset: -4px -2px;
+    content: "";
   }
 
   .tanaw-staff-table--stack tbody tr.tanaw-row-link:active {
@@ -415,9 +508,10 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
     background: transparent;
   }
 
-  /* The chevron sits in a 24px box at the name's first line. */
+  /* The chevron sits in a 24px box beside the name. */
   .tanaw-staff-table--stack [data-cell="action"] > .tanaw-row-chevron {
     display: block;
+    color: var(--tanaw-text-muted);
   }
 }
 
@@ -659,24 +753,38 @@ body:has(.tanaw-report-preview) .tanaw-connection-notice {
     font-size: var(--tanaw-fs-body, 1rem);
   }
 
+  /* Ready to generate, the button floats as its own bar 8px over the tab bar, inside the page
+     gutter, like the reply box and the unsaved-changes bar: the button's 12px corners plus the
+     8px of air around it make the bar's. */
   .tanaw-staff-generate[data-ready] {
     position: fixed;
-    inset-inline: 0;
-    bottom: 0;
+    right: max(var(--tanaw-gutter), env(safe-area-inset-right));
+    bottom: var(--tanaw-dock-bottom);
+    left: max(var(--tanaw-gutter), env(safe-area-inset-left));
     z-index: 40;
     width: auto;
-    padding: 12px 16px max(12px, env(safe-area-inset-bottom));
-    border-top: 1px solid var(--tanaw-border-soft);
-    background: color-mix(in srgb, var(--tanaw-surface) 86%, transparent);
-    box-shadow: 0 -8px 24px -16px rgb(16 36 27 / 0.35);
-    -webkit-backdrop-filter: blur(14px) saturate(1.2);
-    backdrop-filter: blur(14px) saturate(1.2);
+    max-width: 30rem;
+    margin-inline: auto;
+    padding: 0.5rem 0.5rem max(0.5rem, var(--tanaw-dock-safe));
+    border: 1px solid var(--tanaw-border-soft);
+    border-radius: calc(var(--radius-tanaw-md) + 0.5rem);
+    background: var(--tanaw-surface);
+    box-shadow:
+      0 1px 2px rgb(2 20 8 / 0.06),
+      0 12px 32px -14px rgb(2 20 8 / 0.42);
     animation: tanaw-staff-bar-in var(--tanaw-duration-base) var(--ease-tanaw-out) both;
+  }
+
+  .dark .tanaw-staff-generate[data-ready] {
+    background: var(--tanaw-surface-raised);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.05),
+      0 14px 34px -14px rgb(0 0 0 / 0.7);
   }
 
   body:has(.tanaw-staff-generate[data-ready]) .tanaw-staff-generate-spacer {
     display: block;
-    height: calc(80px + env(safe-area-inset-bottom));
+    height: calc(80px + var(--tanaw-dock-safe));
   }
 
   body:has(.tanaw-staff-generate[data-ready]) .tanaw-connection-notice {

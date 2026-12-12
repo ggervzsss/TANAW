@@ -126,9 +126,9 @@ export function PeakOccupancy({ range, today, places, monitoredCount }: PeakOccu
               </span>
             </p>
           )}
-          <div className="h-36 min-h-36 w-full min-[1101px]:flex-1" role="img" aria-label={`Peak occupancy chart for ${placeName}. ${peakLabel(peak, peakWindow)}.`}>
+          <div className="tanaw-dashboard-chart h-36 min-h-36 w-full max-md:h-44 min-[1101px]:flex-1" role="img" aria-label={`Peak occupancy chart for ${placeName}. ${peakLabel(peak, peakWindow)}.`}>
             <Suspense fallback={<ChartPlotSkeleton fill />}>
-              <PeakOccupancyChart points={points} peak={peak} yMax={yMax} onPoint={setPointed} />
+              <PeakOccupancyChart points={points} peak={peak} yMax={yMax} period={peakWindow.window === "today" ? "hour" : "day"} onPoint={setPointed} />
             </Suspense>
           </div>
         </figure>

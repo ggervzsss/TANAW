@@ -14,12 +14,23 @@ export type UnsavedChangesBarProps = {
   status: UnsavedChangesStatus;
   /** The status line while there are unsaved changes, such as "Unsaved changes in Security". */
   message: string;
+  /**
+   * What a phone shows in place of `message`, so the bar keeps to one row ("Unsaved changes" by
+   * default); screen readers still hear `message`, and the page marks where the changes are.
+   */
+  shortMessage?: string;
   /** The status line while saving, such as "Saving settings...". */
   savingMessage: string;
   /** The status line shown with a green check for a moment after a save goes through; none when left out. */
   savedMessage?: string;
   /** The save button's label. */
   saveLabel: ReactNode;
+  /**
+   * What the narrowest phones (under 360px) show on the save button: by default the first word of a
+   * text `saveLabel` ("Save settings" shows "Save"). Its accessible name stays `saveLabel`, so keep it
+   * a word the label begins with.
+   */
+  shortSaveLabel?: string;
   /** The form the save button submits, by id. Without it the button calls `onSave`. */
   formId?: string;
   onSave?: () => void;
@@ -60,9 +71,11 @@ export type UnsavedChangesBarProps = {
 export function UnsavedChangesBar({
   status,
   message,
+  shortMessage = "Unsaved changes",
   savingMessage,
   savedMessage,
   saveLabel,
+  shortSaveLabel,
   formId,
   onSave,
   saveDisabled = false,
@@ -87,6 +100,18 @@ export function UnsavedChangesBar({
   const { state, line } = unsavedChangesLine({ status, justSaved, message, savingMessage, savedMessage });
   const saving = status === "saving";
   const showButtons = status !== "saved";
+  const shortSave = shortSaveLabel ?? (typeof saveLabel === "string" ? saveLabel.split(" ")[0] : undefined);
+  const save =
+    shortSave && shortSave !== saveLabel ? (
+      <>
+        <span className="tanaw-unsaved-bar__save">{saveLabel}</span>
+        <span aria-hidden="true" className="tanaw-unsaved-bar__save-short">
+          {shortSave}
+        </span>
+      </>
+    ) : (
+      saveLabel
+    );
 
   // When the buttons leave after a save or a discard, keep keyboard users in the form rather than
   // dropping focus to the page.
@@ -145,7 +170,14 @@ export function UnsavedChangesBar({
                         <span className="tanaw-unsaved-bar__dot" />
                       )}
                     </span>
-                    <span className="tanaw-unsaved-bar__text">{line}</span>
+                    <span className="tanaw-unsaved-bar__text" data-has-short={(state === "dirty" && shortMessage !== line) || undefined}>
+                      {line}
+                    </span>
+                    {state === "dirty" && shortMessage !== line && (
+                      <span aria-hidden="true" className="tanaw-unsaved-bar__short">
+                        {shortMessage}
+                      </span>
+                    )}
                   </motion.span>
                 )}
               </AnimatePresence>
@@ -166,11 +198,11 @@ export function UnsavedChangesBar({
                   )}
                   {formId ? (
                     <Button type="submit" form={formId} size="sm" loading={saving} disabled={saveDisabled}>
-                      {saveLabel}
+                      {save}
                     </Button>
                   ) : (
                     <Button type="button" size="sm" loading={saving} disabled={saveDisabled} onClick={onSave}>
-                      {saveLabel}
+                      {save}
                     </Button>
                   )}
                 </motion.div>

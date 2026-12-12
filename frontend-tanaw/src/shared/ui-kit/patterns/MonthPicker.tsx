@@ -1,4 +1,5 @@
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { cn } from "../lib/cn";
 import { MONTHS_LONG, MONTHS_SHORT, isMonthInRange, pickerMonthLabel, type PickerMonth } from "../lib/pickerMonth";
@@ -75,7 +76,7 @@ export function MonthPicker({ value, onChange, label, hideLabel = false, min, ma
 
   return (
     <div className={cn("relative", className)}>
-      <span id={labelId} className={hideLabel ? "sr-only" : "mb-1.5 block text-(length:--tanaw-fs-meta) font-semibold text-(--tanaw-text-secondary)"}>
+      <span id={labelId} className={hideLabel ? "sr-only" : "mb-1.5 block text-(length:--tanaw-fs-meta) font-semibold text-(--tanaw-text-secondary) max-sm:sr-only"}>
         {label}
       </span>
       <button
@@ -98,52 +99,54 @@ export function MonthPicker({ value, onChange, label, hideLabel = false, min, ma
         <ChevronDown size={15} className={cn("tanaw-select-chevron shrink-0 text-(--tanaw-text-muted)", open && "rotate-180")} aria-hidden="true" />
       </button>
 
-      {open && (
-        <PickerPopover anchorRef={triggerRef} panelRef={panelRef} ariaLabel={`Choose the ${label.toLowerCase()}`} align={align} onClose={close} className="w-76">
-          <div className="mb-2.5 flex items-center justify-between gap-2">
-            <button type="button" aria-label="Previous year" disabled={!canYearBack} onClick={() => setYear(year - 1)} className={navButtonClass}>
-              <ChevronLeft size={17} aria-hidden="true" />
-            </button>
-            <p className="font-display text-(length:--tanaw-fs-lead) font-bold tabular-nums" aria-live="polite">
-              {year}
-            </p>
-            <button type="button" aria-label="Next year" disabled={!canYearForward} onClick={() => setYear(year + 1)} className={navButtonClass}>
-              <ChevronRight size={17} aria-hidden="true" />
-            </button>
-          </div>
-          <div ref={gridRef} role="group" aria-label={`Months of ${year}`} className="grid grid-cols-4 gap-1.5" onKeyDown={moveFocus}>
-            {MONTHS_SHORT.map((short, monthIndex) => {
-              const month = { year, monthIndex };
-              const selected = value.year === year && value.monthIndex === monthIndex;
-              const marked = Boolean(highlight && highlight.year === year && highlight.monthIndex === monthIndex);
-              return (
-                <button
-                  key={short}
-                  type="button"
-                  disabled={!isMonthInRange(month, min, max)}
-                  aria-current={selected ? "true" : undefined}
-                  aria-label={`${MONTHS_LONG[monthIndex]} ${year}${marked && highlightLabel ? `, ${highlightLabel}` : ""}`}
-                  title={marked ? highlightLabel : undefined}
-                  onClick={() => choose(month)}
-                  className={cn(
-                    "relative h-11 rounded-tanaw-sm text-[0.9375rem] font-semibold transition-colors duration-150 ease-tanaw-out pointer-coarse:h-12 disabled:cursor-not-allowed disabled:text-(--tanaw-interactive-disabled-text) disabled:opacity-60",
-                    selected ? "bg-(--tanaw-action) text-(--tanaw-on-action)" : "hover:bg-(--tanaw-control-hover) disabled:hover:bg-transparent",
-                  )}
-                >
-                  {short}
-                  {marked && <span aria-hidden="true" className={cn("absolute bottom-1 left-1/2 size-1.25 -translate-x-1/2 rounded-full", selected ? "bg-(--tanaw-on-action)" : "bg-(--tanaw-accent-ink)")} />}
-                </button>
-              );
-            })}
-          </div>
-          {highlight && highlightLabel && (
-            <p className="mt-3 flex items-center gap-2 border-t border-(--tanaw-border-soft) pt-2.5 text-(length:--tanaw-fs-meta) text-(--tanaw-text-muted)">
-              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-(--tanaw-accent-ink)" />
-              {highlightLabel}: {pickerMonthLabel(highlight)}
-            </p>
-          )}
-        </PickerPopover>
-      )}
+      <AnimatePresence>
+        {open && (
+          <PickerPopover anchorRef={triggerRef} panelRef={panelRef} ariaLabel={`Choose the ${label.toLowerCase()}`} align={align} onClose={close} className="w-76">
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <button type="button" aria-label="Previous year" disabled={!canYearBack} onClick={() => setYear(year - 1)} className={navButtonClass}>
+                <ChevronLeft size={17} aria-hidden="true" />
+              </button>
+              <p className="font-display text-(length:--tanaw-fs-lead) font-bold tabular-nums" aria-live="polite">
+                {year}
+              </p>
+              <button type="button" aria-label="Next year" disabled={!canYearForward} onClick={() => setYear(year + 1)} className={navButtonClass}>
+                <ChevronRight size={17} aria-hidden="true" />
+              </button>
+            </div>
+            <div ref={gridRef} role="group" aria-label={`Months of ${year}`} className="grid grid-cols-4 gap-1.5" onKeyDown={moveFocus}>
+              {MONTHS_SHORT.map((short, monthIndex) => {
+                const month = { year, monthIndex };
+                const selected = value.year === year && value.monthIndex === monthIndex;
+                const marked = Boolean(highlight && highlight.year === year && highlight.monthIndex === monthIndex);
+                return (
+                  <button
+                    key={short}
+                    type="button"
+                    disabled={!isMonthInRange(month, min, max)}
+                    aria-current={selected ? "true" : undefined}
+                    aria-label={`${MONTHS_LONG[monthIndex]} ${year}${marked && highlightLabel ? `, ${highlightLabel}` : ""}`}
+                    title={marked ? highlightLabel : undefined}
+                    onClick={() => choose(month)}
+                    className={cn(
+                      "relative h-11 rounded-tanaw-sm text-[0.9375rem] font-semibold transition-colors duration-150 ease-tanaw-out pointer-coarse:h-12 disabled:cursor-not-allowed disabled:text-(--tanaw-interactive-disabled-text) disabled:opacity-60",
+                      selected ? "bg-(--tanaw-action) text-(--tanaw-on-action)" : "hover:bg-(--tanaw-control-hover) disabled:hover:bg-transparent",
+                    )}
+                  >
+                    {short}
+                    {marked && <span aria-hidden="true" className={cn("absolute bottom-1 left-1/2 size-1.25 -translate-x-1/2 rounded-full", selected ? "bg-(--tanaw-on-action)" : "bg-(--tanaw-accent-ink)")} />}
+                  </button>
+                );
+              })}
+            </div>
+            {highlight && highlightLabel && (
+              <p className="mt-3 flex items-center gap-2 border-t border-(--tanaw-border-soft) pt-2.5 text-(length:--tanaw-fs-meta) text-(--tanaw-text-muted)">
+                <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-(--tanaw-accent-ink)" />
+                {highlightLabel}: {pickerMonthLabel(highlight)}
+              </p>
+            )}
+          </PickerPopover>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

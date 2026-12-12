@@ -413,6 +413,25 @@ button > :is(.lucide-eye, .lucide-eye-off, .lucide-sun, .lucide-moon) {
   backdrop-filter: blur(8px) saturate(1.08);
 }
 
+/*
+ * A phone sheet growing out of the control that opened it (Dialog.tsx): the layer itself stays clear
+ * and opaque, and the dim and blur are a layer of their own that deepens as the sheet grows.
+ */
+.tanaw-dialog-backdrop--morph {
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.tanaw-dialog-scrim {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: var(--tanaw-scrim);
+  -webkit-backdrop-filter: blur(8px) saturate(1.08);
+  backdrop-filter: blur(8px) saturate(1.08);
+}
+
 /* A fine rim of light along the panel's top edge, as on the topbar glass. */
 .tanaw-dialog {
   box-shadow:
@@ -435,9 +454,135 @@ button > :is(.lucide-eye, .lucide-eye-off, .lucide-sun, .lucide-moon) {
   box-shadow: 0 -14px 24px -18px rgb(0 0 0 / 0.7);
 }
 
+/*
+ * ---------- Phones: the floating action capsule ----------
+ *
+ * A phone sheet's actions float over its foot in a capsule of glass, 12px in from the sheet's
+ * edges and clear of the home indicator, with the form scrolling on beneath it (Dialog.tsx). The
+ * buttons are capsules 6px inside it, so its corners stay concentric with theirs (both half their
+ * height). The secondary action comes first at its own width; the primary takes the rest, and a
+ * long label wraps to a balanced second line rather than being cut. It settles up into place just
+ * after the sheet arrives.
+ *
+ * Blink browsers bend the body's text and fields along the capsule's rim (lib/liquidGlassMap.ts,
+ * --dialog-glass); elsewhere, with reduced transparency or on a phone without the memory or GPU
+ * for it, it is frosted glass with the same rims.
+ */
+.tanaw-dialog-actions {
+  position: absolute;
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: max(0.75rem, calc(env(safe-area-inset-bottom) + 0.25rem));
+  left: max(0.75rem, env(safe-area-inset-left));
+  z-index: 2;
+  display: flex;
+  align-items: stretch;
+  gap: 0.375rem;
+  padding: 0.375rem;
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.34), rgb(255 255 255 / 0) 52%),
+    color-mix(in srgb, var(--tanaw-surface-raised) 58%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.8) brightness(1.03);
+  backdrop-filter: blur(14px) saturate(1.8) brightness(1.03);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    inset 0 -1px 0 rgb(255 255 255 / 0.4),
+    inset 0 0 0 0.5px color-mix(in srgb, var(--tanaw-accent-ink) 14%, transparent),
+    0 1px 2px rgb(16 36 27 / 0.1),
+    0 12px 30px -12px rgb(16 36 27 / 0.38);
+  animation: tanaw-dialog-actions-in 380ms var(--ease-tanaw-out) 90ms both;
+}
+
+.tanaw-dialog-actions[data-refraction="backdrop"] {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.3), rgb(255 255 255 / 0) 52%),
+    color-mix(in srgb, var(--tanaw-surface-raised) 52%, transparent);
+  -webkit-backdrop-filter: var(--dialog-glass) blur(5px) saturate(1.8) brightness(1.03);
+  backdrop-filter: var(--dialog-glass) blur(5px) saturate(1.8) brightness(1.03);
+}
+
+.dark .tanaw-dialog-actions {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0) 52%),
+    color-mix(in srgb, var(--tanaw-surface-raised) 66%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    inset 0 -1px 0 rgb(255 255 255 / 0.05),
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.08),
+    0 1px 2px rgb(0 0 0 / 0.4),
+    0 14px 32px -12px rgb(0 0 0 / 0.75);
+}
+
+.dark .tanaw-dialog-actions[data-refraction="backdrop"] {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.06), rgb(255 255 255 / 0) 52%),
+    color-mix(in srgb, var(--tanaw-surface-raised) 60%, transparent);
+}
+
+.tanaw-dialog-actions > * {
+  width: auto;
+  min-width: 0;
+  height: auto;
+  min-height: 2.875rem;
+  flex: 1 1 auto;
+  padding-block: 0.5rem;
+  padding-inline: 1.125rem;
+  border-radius: 999px;
+  line-height: 1.2;
+  text-wrap: balance;
+  white-space: normal;
+}
+
+.tanaw-dialog-actions > :last-child:not(:first-child) {
+  flex: 2.2 1 auto;
+}
+
+/* The body leaves room below its last field for the capsule, and scrolls a focused field clear of it. */
+[data-dialog-body][data-floating-actions] {
+  padding-bottom: calc(var(--dialog-actions-height, 3.625rem) + max(1.75rem, calc(env(safe-area-inset-bottom) + 1.25rem)));
+  scroll-padding-bottom: calc(var(--dialog-actions-height, 3.625rem) + 1.75rem);
+}
+
+@keyframes tanaw-dialog-actions-in {
+  from {
+    opacity: 0;
+    translate: 0 0.75rem;
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .tanaw-dialog-actions {
+    background: var(--tanaw-surface-raised);
+  }
+}
+
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .tanaw-dialog-actions,
+  .dark .tanaw-dialog-actions,
+  .tanaw-dialog-actions[data-refraction="backdrop"] {
+    background: var(--tanaw-surface-raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow:
+      0 0 0 1px var(--tanaw-border),
+      var(--shadow-tanaw-dialog);
+  }
+}
+
+@media (forced-colors: active) {
+  .tanaw-dialog-actions {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tanaw-button:is([data-variant="primary"], [data-variant="destructive"])::after {
     display: none;
+  }
+
+  .tanaw-dialog-actions {
+    animation: none;
   }
 
   .tanaw-button > svg,
@@ -515,44 +660,47 @@ button > :is(.lucide-eye, .lucide-eye-off, .lucide-sun, .lucide-moon) {
 }
 
 /*
- * The month and date-range pickers on phones: the dropdown becomes a sheet along the bottom edge,
- * with 24px top corners, over a dimmed page, clear of the home indicator. A tap outside closes it.
+ * The date, month, range and time pickers on phones: the same popover as on wider screens, beside
+ * the control that opened it (lib/anchoredPosition.ts), above the tab bar, 12px clear of the screen's
+ * edges and above the on-screen keyboard. It grows out of its control's side rather than rising from
+ * the foot of the screen, with no dimmed page behind it; a tap outside closes it.
  */
 @media (width < 40rem) {
   .tanaw-picker-panel {
-    position: fixed;
-    inset: auto 0 0;
     z-index: 1500;
-    width: auto;
-    max-height: calc(100dvh - max(0.75rem, env(safe-area-inset-top)) - 2rem);
-    margin: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 1.25rem max(1rem, env(safe-area-inset-right)) max(1rem, calc(env(safe-area-inset-bottom) + 0.5rem)) max(1rem, env(safe-area-inset-left));
-    border-width: 1px 0 0;
-    border-radius: 24px 24px 0 0;
+    max-width: calc(100vw - 1.5rem);
+    transform-origin: top center;
+  }
+
+  .tanaw-picker-panel.tanaw-enter {
+    animation: tanaw-picker-pop 240ms var(--ease-tanaw-out) both;
+  }
+
+  .tanaw-picker-panel[data-side="above"] {
+    transform-origin: bottom center;
+  }
+
+  /* Too tall for either side of its control: a compact dialog in the middle, over a light dim. */
+  .tanaw-picker-panel[data-side="center"] {
+    transform-origin: center;
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.6),
       var(--shadow-tanaw-dialog),
-      0 0 0 100vmax rgb(4 24 14 / 0.42);
+      0 0 0 100vmax rgb(4 24 14 / 0.3);
   }
 
-  /* Outranks the .tanaw-enter fade the panel carries on wider screens. */
-  .tanaw-picker-panel.tanaw-enter {
-    animation: tanaw-sheet-up 280ms var(--ease-tanaw-out) both;
-  }
-
-  .dark .tanaw-picker-panel {
+  .dark .tanaw-picker-panel[data-side="center"] {
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.07),
       var(--shadow-tanaw-dialog),
-      0 0 0 100vmax rgb(1 7 12 / 0.62);
+      0 0 0 100vmax rgb(1 7 12 / 0.55);
   }
 }
 
-@keyframes tanaw-sheet-up {
+@keyframes tanaw-picker-pop {
   from {
-    transform: translateY(100%);
+    opacity: 0;
+    scale: 0.94;
   }
 }
 
@@ -573,6 +721,10 @@ button > :is(.lucide-eye, .lucide-eye-off, .lucide-sun, .lucide-moon) {
     width: 100%;
   }
 
+  /*
+   * The column headers step aside: each cell shows its own label, and a phone sorts from a Sort by
+   * menu. Hidden rather than only clipped, so their sort buttons never take a focus nobody can see.
+   */
   .tanaw-table-stack thead {
     position: absolute;
     width: 1px;
@@ -580,6 +732,7 @@ button > :is(.lucide-eye, .lucide-eye-off, .lucide-sun, .lucide-moon) {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+    visibility: hidden;
   }
 
   .tanaw-table-stack tr {

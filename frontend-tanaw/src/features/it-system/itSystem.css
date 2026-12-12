@@ -240,6 +240,11 @@
     white-space: nowrap;
   }
 
+  /* Hidden, not only clipped: its sort buttons never take a focus nobody can see (a phone sorts from Sort by). */
+  .it-system__email-table thead {
+    visibility: hidden;
+  }
+
   .it-system__email-table tbody {
     display: block;
   }
@@ -460,6 +465,53 @@
   }
 }
 
+/*
+ * Phones: the chips stay under the topbar while the page scrolls, on a strip of page colour that runs to
+ * the screen edges, so the section in view is always named; the row fades at its right edge where
+ * more chips wait. The list's aside steps out of the way (display: contents) so the strip can stick
+ * for the whole settings page, and the sections stop clear of it when jumped to.
+ */
+@media (width < 40rem) {
+  .it-settings__aside {
+    display: contents;
+  }
+
+  .it-settings__rail-bar {
+    position: sticky;
+    top: var(--tanaw-topbar-height);
+    z-index: 5;
+    margin-inline: calc(-1 * max(var(--tanaw-gutter), env(safe-area-inset-left)));
+    padding-block: 0.375rem;
+    border-bottom: 1px solid var(--tanaw-border-soft);
+    background: var(--tanaw-page);
+  }
+
+  .it-settings__rail {
+    margin-inline: 0;
+    padding: 0.25rem max(var(--tanaw-gutter), env(safe-area-inset-left));
+    scroll-padding-inline: max(var(--tanaw-gutter), env(safe-area-inset-left));
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 2.5rem), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 2.5rem), transparent);
+  }
+
+  .it-settings__rail-item {
+    gap: 0.375rem;
+    padding-inline: 0.75rem;
+  }
+
+  html:has(.it-settings__rail-bar) {
+    scroll-padding-top: calc(var(--tanaw-topbar-height) + 4.25rem);
+  }
+
+  /* A setting's choices wrap onto a second line rather than scrolling some of them out of sight. */
+  .it-settings .tanaw-segmented {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
 /* ---------- Sections and their rows ---------- */
 
 .it-settings__content {
@@ -648,6 +700,13 @@
 @container it-system (width < 46rem) {
   .it-system:has(.it-system__pinned .tanaw-unsaved-bar__buttons) .tanaw-tabs {
     padding-inline-end: 12rem;
+  }
+}
+
+/* Phones: the bar floats over the tab bar instead (UnsavedChangesBar.css), so the tabs keep their row. */
+@media (width < 40rem) {
+  .it-system:has(.it-system__pinned .tanaw-unsaved-bar__buttons) .tanaw-tabs {
+    padding-inline-end: 0;
   }
 }
 

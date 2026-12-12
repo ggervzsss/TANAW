@@ -11,6 +11,7 @@ import { configureWebApiClientAuthentication } from "./app/api/configureApiClien
 import { startAdaptiveAmbientMotion } from "./shared/ui-kit/lib/ambient-motion.ts";
 import { trackPressOrigins } from "./shared/ui-kit/lib/press-origin.ts";
 import { syncSkeletonSweep } from "./shared/ui-kit/lib/skeleton.ts";
+import { trackVisualViewport } from "./shared/ui-kit/lib/viewport.ts";
 import { applyThemePreference, getStoredThemePreference } from "./shared/utils/theme.ts";
 
 applyThemePreference(getStoredThemePreference());
@@ -21,6 +22,8 @@ syncSkeletonSweep();
 startAdaptiveAmbientMotion();
 // Dialogs grow out of the spot that opened them, so the page remembers its last press.
 trackPressOrigins();
+// Phones: sheets and docked bars keep clear of the on-screen keyboard, and the tab bar steps aside for it.
+trackVisualViewport();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

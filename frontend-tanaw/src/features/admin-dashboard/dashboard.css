@@ -4,7 +4,10 @@
  * (src/styles/tokens.css), so light and dark follow the theme.
  */
 
-.tanaw-dashboard {
+/* The place picker sheet renders on the body on phones (PlacePicker.tsx), so it carries the variables too. */
+.tanaw-dashboard,
+.tanaw-dashboard-popover,
+.tanaw-dashboard-popover-scrim {
   --dash-rule: var(--tanaw-border-soft);
   --dash-ease: var(--ease-tanaw-out);
   --dash-map: var(--tanaw-surface-inset);
@@ -459,6 +462,33 @@ a.tanaw-rank-row:hover .tanaw-rank-bar > span {
   outline-offset: -2px;
 }
 
+/*
+ * Touch screens: a one-finger sideways drag on the map fades in this note over a dim wash, then
+ * fades it out (DashboardMap.tsx). It never takes a touch, so the page keeps scrolling under it.
+ */
+.tanaw-map-touch-hint {
+  position: absolute;
+  z-index: 1001;
+  inset: 0;
+  display: grid;
+  padding: 24px;
+  place-items: center;
+  background: rgb(4 24 14 / 0.42);
+  color: #ffffff;
+  font-size: var(--tanaw-fs-body, 1rem);
+  font-weight: 650;
+  text-align: center;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms var(--dash-ease);
+}
+
+.tanaw-map-touch-hint[data-visible] {
+  opacity: 1;
+  transition-duration: 150ms;
+}
+
 /* The map's own status line (loading, or a failed load). */
 .tanaw-dashboard-map__status {
   position: absolute;
@@ -849,15 +879,73 @@ a.tanaw-rank-row:hover .tanaw-rank-bar > span {
 
 /*
  * Phones (below 48rem): the map takes most of the screen with touch-sized controls (44px), the key
- * folds behind a "Map key" button, the live alerts card keeps clear of the zoom buttons, the place
- * picker rises as a bottom sheet, and list rows are at least 44px tall.
+ * folds behind a "Map key" button on the place heading's row, the live alerts card keeps clear of the
+ * zoom buttons, the place picker floats beside its pill, and list rows are at least 44px tall.
  */
 @media (width < 48rem) {
+  /*
+   * The place heading and the Map key button share one row over the map, so the map starts one row
+   * sooner; an open key unfolds under both, across the full width.
+   */
+  .tanaw-dashboard__map {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+  }
+
+  .tanaw-dashboard__map > * {
+    grid-column: 1 / -1;
+  }
+
+  .tanaw-dashboard__map > :first-child {
+    grid-column: 1;
+    grid-row: 1;
+    min-height: 44px;
+    margin-bottom: 12px;
+  }
+
+  .tanaw-dashboard__map > .tanaw-map-legend {
+    display: contents;
+  }
+
+  .tanaw-dashboard__map .tanaw-map-legend__toggle {
+    grid-column: 2;
+    grid-row: 1;
+    margin-bottom: 12px;
+  }
+
+  .tanaw-dashboard__map .tanaw-map-legend__list {
+    grid-column: 1 / -1;
+  }
+
+  /* On the narrowest phones the button keeps to its words, so the place name stays on one line. */
+  @media (width < 22.5rem) {
+    .tanaw-dashboard__map .tanaw-map-legend__swatches {
+      display: none;
+    }
+  }
+
+  /* As tall as the screen allows, but no taller than San Pedro needs at this width (it is wider than tall). */
   .tanaw-dashboard-map {
-    height: clamp(20rem, 58dvh, 34rem);
+    height: clamp(18rem, min(58dvh, 112vw), 34rem);
     min-height: 0;
     aspect-ratio: auto;
     border-radius: 16px;
+  }
+
+  /*
+   * The live-alert card takes the map's whole width along its foot, and the zoom buttons (with the
+   * map credits) step up above it, so neither squeezes the other and the place names stay readable.
+   */
+  .tanaw-dashboard-map .tanaw-map-alerts {
+    right: 12px;
+    width: auto;
+    max-width: none;
+  }
+
+  .tanaw-dashboard-map:has(.tanaw-map-alerts__card) .leaflet-bottom.leaflet-right {
+    bottom: 5.25rem;
   }
 
   .tanaw-map-control {
@@ -890,10 +978,6 @@ a.tanaw-rank-row:hover .tanaw-rank-bar > span {
 
   .tanaw-map-alerts-row {
     min-height: 52px;
-  }
-
-  .tanaw-map-legend {
-    margin-bottom: 12px;
   }
 
   .tanaw-map-legend__toggle {
@@ -951,7 +1035,7 @@ a.tanaw-rank-row:hover .tanaw-rank-bar > span {
   }
 
   .tanaw-map-legend .tanaw-map-legend__list {
-    margin: 10px 0 0;
+    margin: 0 0 14px;
     padding: 0 4px;
     animation: tanaw-dashboard-fade-up 200ms var(--dash-ease) both;
   }
@@ -991,49 +1075,61 @@ a.tanaw-rank-row:hover .tanaw-rank-bar > span {
     min-height: 44px;
   }
 
-  /* The place picker rises as a bottom sheet over the shared scrim. */
+  /* Catches the tap outside the place picker; it draws nothing. */
   .tanaw-dashboard-popover-scrim {
     position: fixed;
     z-index: 1290;
     inset: 0;
-    animation: tanaw-dashboard-scrim-in 200ms var(--dash-ease);
   }
 
+  /*
+   * The place picker floats beside its pill (lib/anchoredPosition.ts sets top, left, and max-height
+   * when the room is short), as tall as its places up to the room there, growing out of the pill's
+   * corner. Its 24px corners stay concentric with the 12px search field 12px inside.
+   */
   .tanaw-dashboard-popover {
     position: fixed;
     z-index: 1300;
-    top: auto;
-    right: 0;
-    bottom: 0;
+    top: 0;
+    right: auto;
     left: 0;
-    width: auto;
-    max-height: 80dvh;
-    padding: 16px 16px max(16px, env(safe-area-inset-bottom));
-    border-bottom: 0;
-    border-radius: 24px 24px 0 0;
-    transform-origin: bottom center;
-    animation: tanaw-dashboard-sheet-in 260ms var(--dash-ease) both;
+    width: min(22rem, calc(100vw - 1.5rem));
+    max-height: none;
+    padding: 12px;
+    border-radius: 24px;
+    transform-origin: top right;
+    display: flex;
+    flex-direction: column;
+    outline: none;
   }
 
-  .tanaw-dashboard-search {
-    height: 48px;
+  .tanaw-dashboard-popover[data-side="above"] {
+    transform-origin: bottom right;
+  }
+
+  /* Too tall for either side of the pill: a compact dialog in the middle, over a light dim. */
+  .tanaw-dashboard-popover[data-side="center"] {
+    transform-origin: center;
+    box-shadow:
+      var(--shadow-tanaw-dialog),
+      0 0 0 100vmax rgb(4 24 14 / 0.3);
+  }
+
+  .dark .tanaw-dashboard-popover[data-side="center"] {
+    box-shadow:
+      var(--shadow-tanaw-dialog),
+      0 0 0 100vmax rgb(1 7 12 / 0.55);
+  }
+
+  /* The list takes the room the popover has and scrolls inside it. */
+  .tanaw-dashboard-popover [role="listbox"] {
+    max-height: none;
+    min-height: 0;
+    flex: 1 1 auto;
   }
 
   .tanaw-dashboard-option {
-    min-height: 52px;
-  }
-
-  @keyframes tanaw-dashboard-sheet-in {
-    from {
-      opacity: 0;
-      transform: translateY(24px);
-    }
-  }
-
-  @keyframes tanaw-dashboard-scrim-in {
-    from {
-      opacity: 0;
-    }
+    min-height: 48px;
   }
 }
 
@@ -1070,6 +1166,53 @@ a.tanaw-rank-row:hover .tanaw-rank-bar > span {
 @media (width < 48rem) {
   .tanaw-dashboard-popover-scrim {
     display: block;
+  }
+
+  /* On phones and tablets the ranking measures its own width (desktop columns never do). */
+  .tanaw-most-visited {
+    container: tanaw-rank / inline-size;
+  }
+}
+
+/*
+ * A narrow ranking (a phone held upright) gives each place two lines: its rank, name and count on the
+ * first, and its bar under the name across the whole row, so even the fifth place's bar reads at a
+ * glance rather than shrinking to a sliver beside a long name. The loading rows take the same shape.
+ */
+@container tanaw-rank (width < 28rem) {
+  .tanaw-rank-body {
+    --rank-row-height: 3.5rem;
+  }
+
+  .tanaw-rank-row {
+    min-height: var(--rank-row-height);
+    grid-template-areas:
+      "rank label value"
+      ". bar bar";
+    grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+    gap: 6px 10px;
+    padding: 8px;
+  }
+
+  .tanaw-rank-row > :nth-child(1) {
+    grid-area: rank;
+  }
+
+  .tanaw-rank-row > :nth-child(2) {
+    grid-area: label;
+  }
+
+  .tanaw-rank-row > :nth-child(3) {
+    grid-area: bar;
+  }
+
+  .tanaw-rank-row > :nth-child(4) {
+    grid-area: value;
+    min-width: 2.5rem;
+  }
+
+  .tanaw-rank-bar {
+    height: 8px;
   }
 }
 

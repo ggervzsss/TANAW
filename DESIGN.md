@@ -6,8 +6,9 @@ and calm, with the counts as the content. This page sets the shared identity. Ev
 including layout, navigation, spacing, density and workflows, belongs to each app.
 
 Each app owns its own components and styles: `frontend-tanaw/src/shared/ui-kit/` and
-`desktop-tanaw/src/ui-kit/`, with tokens in each app's `src/styles/tokens.css`. Change one app
-without touching the other. Keep the brand values below in step across both.
+`desktop-tanaw/src/ui-kit/`, with tokens in `frontend-tanaw/src/styles/tokens.css` and
+`desktop-tanaw/src/styles/tokens.css`. Change one app without touching the other. Keep the brand
+values below in step across both.
 
 ## Shared identity
 
@@ -18,10 +19,14 @@ portal's slimmer bar, 36 px on phones. Each app keeps a local copy in its assets
 ([web portal](frontend-tanaw/assets/tanaw-logo.png) and
 [desktop app](desktop-tanaw/assets/tanaw-logo.png)).
 
+## Typography
+
 **Type.** Bai Jamjuree (400–700) for the TANAW wordmark and page titles. Inter for everything
 else: section headings (weight 650), body, labels, tables, forms and figures. Both are bundled in each app's
 `public/fonts` under the SIL Open Font License; never load them from a CDN. Counts use tabular
 figures, and numbers in tables are right-aligned.
+
+## Colors
 
 **Brand colors.**
 
@@ -57,7 +62,7 @@ The city seal's navy `#2a3063` stays in official artwork.
 - Official report forms and their print and PDF output follow the DOT layouts, whatever the
   app's own style.
 
-## Default UI style
+## Components and default UI style
 
 The desktop app's redesign (Dashboard, General Settings, Camera Setup, Reports, Help Center) is
 the default look for every new or reworked screen in both apps. Reach for it unless a screen
@@ -145,11 +150,85 @@ keeps its own scale.
 The root size grows gently with the window (16px up to 1536px wide, about 17px at 1920, 18px from
 2560) and follows the reader's text size, so every rem (type, controls, gutters, the 105rem
 content width) fits the screen without zooming. Controls are 44px tall (small ones 40px), and the
-topbar is 68px (64px on phones).
+topbar is 68px (56px on phones, where a tab bar along the foot carries the pages; see
+`frontend-tanaw/README.md`).
 
 The desktop app uses the same token names in `desktop-tanaw/src/styles/tokens.css` (13, 14, 15
 for buttons and table cells, 16, 17, 20 and 24px); its root is 15px in compact windows up to
 1200px wide (1280 × 720 at 125% included), 16px near 1600px and 18px at 2560 × 1440.
+
+#### Phones (below 640px)
+
+A phone is held closer than a laptop, so each role reads a step smaller, as native apps set it.
+The same tokens take these values below 40rem; they are still rem, so the reader's text size
+scales every one.
+
+| Token | Phone size | Use |
+| --- | --- | --- |
+| `--tanaw-fs-meta` | 13px | Secondary lines, labels, helper text |
+| `--tanaw-fs-sub` | 14px | Page ledes, record details |
+| `--tanaw-fs-body` | 15px | Body and list text |
+| `--tanaw-fs-lead` | 16px | Record names, emphasised body |
+| `--tanaw-fs-heading` | 18px | Section headings |
+| `--tanaw-fs-heading-lg` | 20px | Large section heads, request titles |
+| `--tanaw-fs-page-title` | 24px | Page titles, Bai Jamjuree 700 |
+| `--tanaw-fs-stat` | 24px | Figures in a stats strip |
+| `--tanaw-fs-tab` | 12px | Tab bar labels only |
+
+Fields keep 16px text on every touch screen, so iOS never zooms into them. The tab bar's labels
+are the one exception to the 13px floor: 12px under a 24px icon, the size native tab bars use,
+so five labels fit whole on a 320px phone.
+
+Pages keep a side gutter of 14–20px (`--tanaw-gutter`) and every touch target is at least 44px
+(`--tanaw-target`). The pages sit in a floating tab bar of liquid glass near the foot: a
+62px capsule inside the gutter whose radius is half its height, with a glass lens 4px inside it
+marking the current page (the lens's radius is the capsule's less those 4px, so the two stay
+concentric). The lens is a moving piece of glass: it glides between tabs on a spring, stretching
+toward where it is going and settling without a bounce, follows a finger dragged along the bar,
+and can be turned mid-glide. A bar that waits at the foot of a page (a reply box, Generate
+consolidated report, the unsaved-changes bar) floats above the tab bar inside the same gutter; its
+corners are its controls' radius plus the room around them. The unsaved-changes bar is one 48px
+pill: "Unsaved changes" and Discard and Save as 40px pills. Glass stays on the layer that floats
+over the page: the tab bar, the unsaved-changes bar, the account menu, the Alerts and Notifications
+panels, and the pickers, menus and filters that grow out of a control. All of them are one material
+(the frontend's GlassSurface): the rim bends what is behind it with a faint colour split, the
+middle stays clear under a light frost toned toward the surface colour so text keeps its contrast
+over any page, with a specular line along the top, depth along the bottom and a 1px rim of light.
+Muted text on glass reads as secondary text. Each panel's radius is its rows' radius plus the room
+around them (the account menu: 20px rows inside 8px, so 28px). The other foot bars (the request
+reply box, Generate consolidated report) are solid surfaces, so text being read or typed never sits
+over content passing underneath. While the keyboard is up the tab bar steps aside and a foot bar
+rides 8px above the keyboard.
+
+Where the glass bends what is behind it: Chromium-based browsers (Chrome, Edge, Samsung Internet,
+Android WebView) refract the backdrop through an SVG displacement map, with a slight colour split
+at the rims. Safari, iOS and Firefox cannot apply an SVG filter to a backdrop, so the same surfaces
+show frosted glass there (a blur with the same rims and highlights); slow devices, software
+rendering and reduced transparency get that frosted glass too, and increased contrast or no
+backdrop filters at all get solid surfaces. A refracting surface never sits inside anything faded,
+clipped or filtered (that would cut it off from the page behind): a panel's glass is its own layer
+that changes shape, and only the content on it is clipped and faded.
+
+Phone surfaces open from what was touched, and go back into it. The glass starts as the control
+(its rectangle and its radius) and grows into the panel on one spring that settles in about a
+third of a second without overshoot; the content fades in on the glass once it is nearly open and
+leaves first on the way back, on a quicker spring that never bounces off the control. Closing or
+reopening midway turns the same motion around; nothing slides up from the foot or pops in. The
+account menu grows out of the Menu tab, Alerts and Notifications out of their topbar buttons, and
+form dialogs out of the button that opened them (or rise as a sheet when opened without a press).
+Pickers and menus (Select, the date, month and time pickers, the Filters panel, the dashboard's
+place picker) are popovers beside their control, 12px clear of the screen's edges, the topbar and
+the tab bar, growing out of the control; one too tall for either side of its control opens as a
+compact dialog in the middle of the screen over a light dim, never as a sheet. Form dialogs are
+sheets whose actions float in a detached glass capsule 12px inside the sheet, concentric with its
+pill buttons; the body keeps room under its last field for the capsule. With reduced motion every
+surface simply appears and goes.
+
+Phone lists are flat rows split by hairlines, as dense as native lists: the name leads with its
+chevron or a compact row action (36px, with a 44px target) at the right; statuses are small 22px
+tags, not buttons; secondary facts share muted lines joined by " · ". Pagination puts Previous and
+Next, one width each, at the edges with "Page 1 of 2" centred between them, and they only fade
+when they cannot turn.
 
 ## What each app decides
 

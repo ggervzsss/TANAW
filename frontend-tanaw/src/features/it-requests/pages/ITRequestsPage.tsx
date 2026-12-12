@@ -317,7 +317,7 @@ export function ITRequestsPage() {
       {/* A long search, then Type and Status at the right end; tablets give the search its own row. */}
       <div className="flex flex-wrap items-end gap-3 max-sm:grid max-sm:grid-cols-1">
         <div className="min-w-64 flex-1 max-lg:basis-full max-sm:min-w-0">
-          <label htmlFor="it-requests-search" className={filterLabel}>
+          <label htmlFor="it-requests-search" className={cn(filterLabel, "max-sm:sr-only")}>
             Search
           </label>
           <SearchField id="it-requests-search" label="Search" value={filters.query} onChange={(query) => updateFilters({ query })} placeholder="Place, request or reference number" />

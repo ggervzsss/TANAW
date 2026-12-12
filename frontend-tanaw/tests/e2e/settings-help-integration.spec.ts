@@ -116,11 +116,12 @@ test("integrates IT settings and help routes with browser history at enlarged te
   await page.goto("/it/requests");
   await expect(page.locator("html")).toHaveCSS("font-size", "20px");
   await expect(page.getByRole("button", { name: /Switch to .* mode/ })).toHaveCount(0);
-  // On a phone the account actions sit in the navigation sheet, under the page links.
-  const navigationButton = page.locator("[data-topbar-menu-button]");
+  // On a phone the pages sit in the tab bar along the foot and its Menu tab opens the account sheet.
+  const navigationButton = page.locator("[data-tabbar-menu-button]");
   const sheet = page.getByRole("dialog", { name: "IT Portal menu" });
   const account = sheet.getByRole("region", { name: "Your account" });
-  await expect(navigationButton).toHaveAccessibleName("Open navigation");
+  await expect(page.getByRole("navigation", { name: "IT Portal pages" }).getByRole("link", { name: "Requests" })).toHaveAttribute("aria-current", "page");
+  await expect(navigationButton).toHaveAccessibleName("Open menu");
   await navigationButton.press("Enter");
   await expect(navigationButton).toHaveAttribute("aria-expanded", "true");
   await expect(account.getByRole("button")).toHaveText(["Edit profile", "General Settings", "Help Center", "Sign Out"]);

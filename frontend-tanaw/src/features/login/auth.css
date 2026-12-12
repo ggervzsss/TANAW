@@ -2008,18 +2008,180 @@ html.dark .tanaw-auth-dialog-backdrop {
     height: 2.75rem;
   }
 
+  /*
+   * One compact floating panel of frosted glass, as tall as its content (DESIGN.md), inset by the
+   * page gutter from both sides and from the foot of the screen, so the San Pedro arch keeps the
+   * top of the photo and the fields, Sign in and the links sit where a thumb reaches. Its corners
+   * are 24px: the fields' 12px plus the panel's 12px of air around them would be 24.
+   */
   .tanaw-auth-shell {
-    padding: calc(env(safe-area-inset-top) + 4.25rem) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    --tanaw-auth-inset: 0px;
+    padding: calc(env(safe-area-inset-top) + 4rem) max(var(--tanaw-gutter), env(safe-area-inset-right)) max(var(--tanaw-gutter), calc(env(safe-area-inset-bottom) + 0.5rem)) max(var(--tanaw-gutter), env(safe-area-inset-left));
+  }
+
+  .tanaw-auth-main {
+    align-items: flex-end;
+  }
+
+  .tanaw-auth-card {
+    max-width: 26rem;
+    border-radius: 24px;
+  }
+
+  .tanaw-auth-card__body {
+    padding: 1.25rem 1.25rem 1rem;
+  }
+
+  /* The brand: a 22px title and a 13px subtitle; the seal plate follows their height (above). */
+  .tanaw-auth-card-header {
+    --tanaw-auth-title-size: 1.375rem;
+    --tanaw-auth-subtitle-size: 0.8125rem;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .tanaw-auth-brand-logo {
+    border-radius: 8px;
+  }
+
+  .tanaw-auth-brand-subtitle {
+    margin-top: 2px;
+  }
+
+  .tanaw-auth-civic-line {
+    width: 40px;
+    height: 3px;
+    margin-top: 10px;
+  }
+
+  /* Fields: a 13px label 6px over a 46px field; text stays 16px so iOS never zooms. The message
+     line under each keeps its 18px whether or not it holds an error, so nothing moves when one shows. */
+  .tanaw-auth-label {
+    margin-bottom: 6px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  .tanaw-auth-field {
+    height: 2.875rem;
+  }
+
+  .tanaw-auth-field-group + .tanaw-auth-field-group {
+    margin-top: 2px;
+  }
+
+  .tanaw-auth-field-message {
+    min-height: 18px;
+    padding-top: 3px;
+  }
+
+  .tanaw-auth-field-error {
+    font-size: 0.8125rem;
+    line-height: 1.25;
+  }
+
+  /* The password's own room on the right is the eye's (and the error mark's) only, so the
+     placeholder fits a 320px phone. */
+  #login-password {
+    padding-right: 3.25rem;
+    padding-left: 2.75rem;
+  }
+
+  #login-password[aria-invalid="true"] {
+    padding-right: 5.25rem;
+  }
+
+  #login-identifier {
+    padding-left: 2.75rem;
+  }
+
+  .tanaw-auth-field .tanaw-auth-field-icon {
+    left: 0.875rem;
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+
+  .tanaw-auth-control-gap {
+    margin: 0 0 14px;
+  }
+
+  .tanaw-auth-check,
+  .tanaw-auth-link {
+    font-size: 0.875rem;
+  }
+
+  .tanaw-auth-primary-action {
+    min-height: 48px;
+    height: 48px;
+  }
+
+  /* Help in one line under a hairline: the question, and Contact support across from it. */
+  .tanaw-auth-support-row {
+    flex-wrap: nowrap;
+    gap: 10px;
+    margin-top: 14px;
+    padding-top: 10px;
+  }
+
+  .tanaw-auth-support-icon {
+    display: none;
+  }
+
+  /* A supporting line at 13px, so the question and Contact support share one row down to 360px. */
+  .tanaw-auth-support-row__title {
+    font-size: var(--tanaw-fs-meta);
+    line-height: 1.35;
+    color: var(--tanaw-text-secondary);
+  }
+
+  .tanaw-auth-support-row__copy {
+    display: none;
+  }
+
+  .tanaw-auth-support-row__action {
+    flex: none;
+    margin-left: auto;
+  }
+
+  /*
+   * While the keyboard is up the photo gives way: the pane climbs to the top, so the field being
+   * typed in and Sign in stay above the keyboard, and the theme toggle steps aside for it.
+   */
+  html[data-keyboard-open] .tanaw-auth-shell {
+    padding-top: max(0.75rem, env(safe-area-inset-top));
+  }
+
+  html[data-keyboard-open] .tanaw-auth-main {
+    align-items: flex-start;
+  }
+
+  html[data-keyboard-open] .tanaw-auth-theme-toggle {
+    visibility: hidden;
+    opacity: 0;
+  }
+
+  /* 44px presses: the eye, the whole Remember me row and the text links. */
+  .tanaw-auth-field-action::before {
+    inset: -6px;
+  }
+
+  .tanaw-auth-check {
+    min-height: 44px;
+  }
+
+  .tanaw-auth-link {
+    min-height: 44px;
+    margin-block: -10px;
   }
 
   .tanaw-auth-dialog-backdrop {
     align-items: flex-end;
-    padding: max(12px, env(safe-area-inset-top)) 0 0;
+    padding: max(12px, env(safe-area-inset-top)) 0 var(--tanaw-keyboard-inset);
   }
 
   .tanaw-auth-dialog {
     max-width: none;
-    max-height: calc(100svh - max(12px, env(safe-area-inset-top)));
+    max-height: calc(var(--tanaw-visual-height, 100svh) - max(12px, env(safe-area-inset-top)));
     padding-bottom: env(safe-area-inset-bottom);
     border-radius: 24px 24px 0 0;
   }
@@ -2031,22 +2193,57 @@ html.dark .tanaw-auth-dialog-backdrop {
   }
 }
 
-@media (max-width: 359px) {
-  .tanaw-auth-card__body {
-    padding-inline: 20px;
+/* Short phones (an SE, or landscape): the fields close up to 44px. */
+@media (max-width: 639px) and (max-height: 640px) {
+  .tanaw-auth-shell {
+    padding-top: calc(env(safe-area-inset-top) + 4.25rem);
+  }
+
+  .tanaw-auth-field {
+    height: 2.75rem;
   }
 
   .tanaw-auth-card-header {
-    --tanaw-auth-title-size: 1.5rem;
-    gap: 12px;
+    margin-bottom: 16px;
+  }
+}
+
+/* A tap is not a hover: on touch screens a text link keeps no grey pill after it is pressed. */
+@media (hover: none) {
+  .tanaw-auth-link:hover {
+    background: transparent;
+  }
+
+  .tanaw-auth-link:hover > svg {
+    opacity: 1;
+  }
+
+  .tanaw-auth-link:active {
+    background: var(--tanaw-control-bg-hover);
+  }
+}
+
+@media (max-width: 359px) {
+  .tanaw-auth-card__body {
+    padding-inline: 1rem;
+  }
+
+  .tanaw-auth-card-header {
+    --tanaw-auth-title-size: 1.25rem;
+    gap: 10px;
   }
 
   .tanaw-auth-control-gap {
-    flex-wrap: wrap;
-    row-gap: 8px;
+    gap: 8px;
   }
 
   .tanaw-auth-check {
+    gap: 8px;
     white-space: nowrap;
+  }
+
+  .tanaw-auth-check,
+  .tanaw-auth-link {
+    font-size: 0.8125rem;
   }
 }

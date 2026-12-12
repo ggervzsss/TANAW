@@ -49,7 +49,8 @@ const variants: Record<ButtonVariant, string> = {
     lift,
   ),
   ghost: "text-(--tanaw-text-secondary) enabled:hover:bg-(--tanaw-control-bg) enabled:hover:text-(--tanaw-text)",
-  link: "h-auto! px-0! text-(--tanaw-accent-ink) underline-offset-4 hover:underline active:scale-100",
+  // On touch screens an inline link reaches a 44px-tall target through an invisible margin round its words.
+  link: "h-auto! px-0! text-(--tanaw-accent-ink) underline-offset-4 hover:underline active:scale-100 pointer-coarse:after:absolute pointer-coarse:after:-inset-x-2 pointer-coarse:after:-inset-y-3 pointer-coarse:after:content-['']",
 };
 
 /* On touch screens sm grows to 44px like md, so every button is an easy press. */

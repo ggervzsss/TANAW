@@ -110,6 +110,8 @@ export function SettingsTab(props: SettingsTabProps) {
   const draftMarker = useSettingsDraft(dirty);
   const ready = !isLoading && !isError && Boolean(saved && draft);
   const [active, followSection] = useActiveSection(ready && visible, section ?? "security");
+  const railRef = useRef<HTMLElement>(null);
+  useChipInView(railRef, active);
   // The settings fade up in place of the skeleton when it was on screen long enough to be seen.
   const formRef = useRef<HTMLFormElement>(null);
   useSkeletonReveal(formRef, isLoading);
@@ -174,34 +176,37 @@ export function SettingsTab(props: SettingsTabProps) {
     <form ref={formRef} id={formId} onSubmit={submit} data-settings-draft={draftMarker} className="it-settings" aria-label="System settings" noValidate>
       <div className="it-settings__layout">
         <aside className="it-settings__aside">
-          <nav className="it-settings__rail" aria-label="Settings sections">
-            {SETTINGS_CATEGORIES.map((item) => {
-              const Icon = CATEGORY_ICONS[item.id];
-              const current = item.id === active;
-              const mark = errorSections.includes(item.id) ? "error" : changed.includes(item.id) ? "changed" : null;
-              return (
-                <a
-                  key={item.id}
-                  href={`#${sectionId(item.id)}`}
-                  aria-current={current ? "location" : undefined}
-                  data-active={current || undefined}
-                  className="it-settings__rail-item"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    jump(item.id);
-                  }}
-                >
-                  <Icon size={17} strokeWidth={2} aria-hidden="true" />
-                  <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                  {mark && (
-                    <span className="it-settings__rail-mark" data-tone={mark}>
-                      <span className="sr-only">{mark === "error" ? ", needs a fix" : ", unsaved changes"}</span>
-                    </span>
-                  )}
-                </a>
-              );
-            })}
-          </nav>
+          {/* Phones: the chips stay under the topbar while the sections scroll (itSystem.css). */}
+          <div className="it-settings__rail-bar">
+            <nav ref={railRef} className="it-settings__rail" aria-label="Settings sections">
+              {SETTINGS_CATEGORIES.map((item) => {
+                const Icon = CATEGORY_ICONS[item.id];
+                const current = item.id === active;
+                const mark = errorSections.includes(item.id) ? "error" : changed.includes(item.id) ? "changed" : null;
+                return (
+                  <a
+                    key={item.id}
+                    href={`#${sectionId(item.id)}`}
+                    aria-current={current ? "location" : undefined}
+                    data-active={current || undefined}
+                    className="it-settings__rail-item"
+                    onClick={(event) => {
+                      event.preventDefault();
+                      jump(item.id);
+                    }}
+                  >
+                    <Icon size={17} strokeWidth={2} aria-hidden="true" />
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    {mark && (
+                      <span className="it-settings__rail-mark" data-tone={mark}>
+                        <span className="sr-only">{mark === "error" ? ", needs a fix" : ", unsaved changes"}</span>
+                      </span>
+                    )}
+                  </a>
+                );
+              })}
+            </nav>
+          </div>
           <p className="it-settings__last-changed">{lastChangedText(updatedAt, updatedBy, dateFormat)}</p>
           <p className="it-settings__personal">
             These rules apply to every account. Appearance and text size are personal: each person sets them in their own{" "}
@@ -478,6 +483,27 @@ function sectionBox(id: SettingsCategoryId) {
   if (!element || element.getClientRects().length === 0) return { id, top: null, height: 0 };
   const rect = element.getBoundingClientRect();
   return { id, top: rect.top, height: rect.height };
+}
+
+/**
+ * Where the section list is a row of chips that scrolls sideways (phones and narrow windows), the
+ * current section's chip is brought into the row's view as the page scrolls, so the highlight is
+ * never off to one side. Only the row moves; the page is left where it is.
+ */
+function useChipInView(railRef: { current: HTMLElement | null }, active: SettingsCategoryId) {
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail || rail.scrollWidth <= rail.clientWidth + 1) return;
+    const chip = rail.querySelector<HTMLElement>("[data-active]");
+    if (!chip) return;
+    const inset = Number.parseFloat(getComputedStyle(rail).scrollPaddingInlineStart) || 0;
+    const start = chip.getBoundingClientRect().left - rail.getBoundingClientRect().left + rail.scrollLeft;
+    const end = start + chip.offsetWidth;
+    if (start - inset >= rail.scrollLeft && end + inset <= rail.scrollLeft + rail.clientWidth) return;
+    const left = Math.max(0, start - inset);
+    if (typeof rail.scrollTo === "function") rail.scrollTo({ left, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    else rail.scrollLeft = left;
+  }, [railRef, active]);
 }
 
 /**

@@ -1,22 +1,24 @@
-import { BookOpen, ChevronDown, ChevronRight, LogOut, Monitor, Moon, Pencil, Settings, Sun } from "lucide-react";
+import { BookOpen, ChevronDown, LogOut, Monitor, Moon, Pencil, Settings, Sun } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AnimatePresence, motion } from "motion/react";
-import { useRef, useState, type CSSProperties } from "react";
-import { matchPath, NavLink } from "react-router-dom";
-import { preloadPortalRoute } from "@/app/routers/routeModules";
-import { prefetchPortalRouteData } from "@/app/routers/portalDataPrefetch";
+import { AnimatePresence, motion, useDragControls, useIsPresent, useTransform } from "motion/react";
+import { useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { NavLink } from "react-router-dom";
 import { TopbarNavigation } from "@/shared/ui-kit/patterns/TopbarNavigation";
 import { AccountAvatar, type AccountIdentity } from "@/shared/ui-kit/patterns/TopbarAccount";
 import { ConfirmDialog } from "@/shared/ui-kit/components/ConfirmDialog";
+import { GlassSurface } from "@/shared/ui-kit/components/GlassSurface";
 import { ModalPortal } from "@/shared/ui-kit/components/ModalPortal";
 import { SegmentedControl } from "@/shared/ui-kit/components/SegmentedControl";
 import { useDialogFocus } from "@/shared/ui-kit/lib/focus-trap";
 import { hasSettingsDraft } from "@/shared/ui-kit/lib/settingsDraft";
+import { isFling } from "@/shared/ui-kit/lib/gesture";
 import { easeOut } from "@/shared/ui-kit/lib/motion";
+import { useOriginMorph } from "@/shared/ui-kit/lib/originMorph";
 import type { ThemePreference } from "@/shared/utils/theme";
 import { rolePortalLabel } from "@/shared/constants/roleLabels";
 import type { UserRole } from "@/shared/types/role.types";
 import type { NavigationBadge, NavigationItem } from "./navigation";
+import { matchesItem, routeIntentHandlers } from "./navigationRoutes";
 import type { TopbarEntry } from "./portalNavigationModel";
 import "./portal-nav-sheet.css";
 
@@ -42,14 +44,6 @@ function NavBadge({ badge }: { badge?: NavigationBadge }) {
       <span className="sr-only">, {badge.label}</span>
     </>
   );
-}
-
-function matchesRoute(path: string, pathname: string) {
-  return !!matchPath({ path, end: false }, pathname);
-}
-
-function matchesItem(item: NavigationItem, pathname: string) {
-  return [item.path, ...(item.alsoActiveOn ?? [])].some((path) => matchesRoute(path, pathname));
 }
 
 /** Highlight a link on its own page and on the sub-pages it owns, such as Requests under Dashboard. */
@@ -163,6 +157,12 @@ export type PortalSheetAccount = {
 
 type SheetProps = Pick<DesktopProps, "entries" | "pathname" | "role" | "badges"> & {
   id: string;
+  /**
+   * "phone": a bottom sheet over the tab bar with the account, settings, help, theme and sign out
+   * (the pages are in the tab bar). "panel": a side panel with the role's pages, for tablets and
+   * narrow desktops, where the account menu stays in the topbar.
+   */
+  variant: "phone" | "panel";
   account: PortalSheetAccount;
   onClose: () => void;
 };
@@ -173,34 +173,76 @@ const themeChoices = [
   { value: "system", label: "System", icon: Monitor },
 ] as const;
 
+/** The side panel drops a few pixels out of the topbar; the phone sheet rises from behind the tab bar. */
+const panelMotion = {
+  initial: { opacity: 0, y: -10 },
+  animate: { opacity: 1, y: 0, transition: { duration: 0.24, ease: easeOut } },
+  exit: { opacity: 0, y: -6, transition: { duration: 0.14, ease: easeOut } },
+} as const;
+
+/** A pulled menu springs back on the spring it opens on (lib/originMorph.ts MORPH_OPEN). */
+const MENU_SPRING = { stiffness: 380, damping: 36 } as const;
+
+/** The phone menu's corners when open: its rows' 20px plus the 8px pad around them (portal-nav-sheet.css). */
+const MENU_RADIUS_REM = 1.75;
+
+const rootFontSize = () => (typeof document === "undefined" ? 16 : Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+
 /**
- * The portal menu below the desktop breakpoint: a sheet hanging from the topbar with the role's
- * pages (each with its icon, the current one marked) and, on phones, the account at its foot.
- * Focus stays inside while it is open; Escape, the scrim and the menu button close it.
+ * The portal menu below the desktop breakpoint. On phones it is a compact menu of glass that grows
+ * out of the Menu tab (its lens seems to swell into the menu), sized to what it holds: who is signed
+ * in, then Edit profile, General Settings and Help Center as one row of three, the theme as three
+ * named choices, and Sign Out at its foot, all within a thumb's reach of the tab bar. A flick or a pull down past a third of its height closes it,
+ * anything less springs back. On tablets and narrow desktops it is a panel along the right edge
+ * with the role's pages (the account menu stays in the topbar there). Focus stays inside while it
+ * is open; Escape, the scrim and the button that opened it close it.
  */
-export function PortalNavigationSheet({ id, entries, pathname, role, badges = {}, account, onClose }: SheetProps) {
+export function PortalNavigationSheet({ id, variant, entries, pathname, role, badges = {}, account, onClose }: SheetProps) {
   const queryClient = useQueryClient();
   const sheetRef = useRef<HTMLDivElement>(null);
+  const accountRef = useRef<HTMLElement>(null);
+  const dragControls = useDragControls();
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   useDialogFocus(sheetRef, onClose, !confirmSignOut);
+  const phone = variant === "phone";
+  // On phones the menu is a pane of glass that grows out of the Menu tab and goes back into it.
+  const [menuRadius] = useState(() => MENU_RADIUS_REM * rootFontSize());
+  const morph = useOriginMorph({
+    panelRef: sheetRef,
+    contentRef: accountRef,
+    origin: () => document.querySelector("[data-tabbar-menu-button]"),
+    radius: menuRadius,
+    enabled: phone,
+  });
+  const scrimOpacity = useTransform(morph.progress, [0, 1], [0, 1], { clamp: true });
+  const present = useIsPresent();
   const items = entries.flatMap((entry) => (entry.type === "link" ? [entry.item] : entry.children));
   const current = items.find((item) => matchesItem(item, pathname));
   const run = (action: () => void) => {
     onClose();
     action();
   };
+  const startDrag = (event: ReactPointerEvent) => {
+    if (!phone || (event.target as Element).closest("button, a, input, select, textarea, [role='radio']")) return;
+    dragControls.start(event);
+  };
 
   return (
     <ModalPortal lockScroll>
-      <motion.div
-        aria-hidden="true"
-        className="tanaw-nav-sheet-scrim"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.2, ease: easeOut }}
-        onPointerDown={onClose}
-      />
+      {phone ? (
+        // The dim follows the glass: it deepens as the menu opens and lifts as it goes back into the tab.
+        <motion.div aria-hidden="true" className="tanaw-nav-sheet-scrim tanaw-nav-sheet-scrim--phone" style={{ opacity: scrimOpacity, pointerEvents: present ? undefined : "none" }} onPointerDown={onClose} />
+      ) : (
+        <motion.div
+          aria-hidden="true"
+          className="tanaw-nav-sheet-scrim"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2, ease: easeOut }}
+          onPointerDown={onClose}
+        />
+      )}
       <motion.div
         ref={sheetRef}
         id={id}
@@ -208,81 +250,107 @@ export function PortalNavigationSheet({ id, entries, pathname, role, badges = {}
         aria-modal="true"
         aria-label={`${rolePortalLabel[role]} menu`}
         tabIndex={-1}
-        data-portal-nav-sheet
-        className="tanaw-nav-sheet"
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -6, transition: { duration: 0.14, ease: easeOut } }}
-        transition={{ duration: 0.24, ease: easeOut }}
+        data-portal-nav-sheet={variant}
+        className={phone ? "tanaw-nav-sheet tanaw-nav-sheet--phone" : "tanaw-nav-sheet"}
+        {...(phone ? {} : panelMotion)}
+        drag={phone ? "y" : false}
+        dragListener={false}
+        dragControls={dragControls}
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0.06, bottom: 0.9 }}
+        dragSnapToOrigin
+        dragTransition={{ bounceStiffness: MENU_SPRING.stiffness, bounceDamping: MENU_SPRING.damping }}
+        onDragEnd={(_event, info) => {
+          const height = sheetRef.current?.offsetHeight ?? 0;
+          if (isFling({ offset: info.offset.y, velocity: info.velocity.y, distance: height / 3 })) onClose();
+        }}
+        onPointerDown={startDrag}
       >
-        <nav aria-label={`${rolePortalLabel[role]} pages`}>
-          <p className="tanaw-nav-sheet__caption">{rolePortalLabel[role]}</p>
-          <ul className="tanaw-nav-sheet__list tanaw-stagger">
-            {items.map((item) => {
-              const Icon = item.icon;
-              return (
-                <li key={item.id}>
-                  <NavLink
-                    to={item.path}
-                    data-portal-sheet-navigation={item.id}
-                    aria-current={item.id === current?.id ? "page" : undefined}
-                    onClick={onClose}
-                    {...routeIntentHandlers(queryClient, item.path)}
-                    className="tanaw-nav-sheet__link"
-                  >
-                    <span className="tanaw-nav-sheet__seal" aria-hidden="true">
-                      <Icon size={18} />
-                    </span>
-                    <span className="tanaw-nav-sheet__label">{item.label}</span>
-                    <NavBadge badge={badges[item.id]} />
-                  </NavLink>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+        {!phone && (
+          <nav aria-label={`${rolePortalLabel[role]} pages`}>
+            <p className="tanaw-nav-sheet__caption">{rolePortalLabel[role]}</p>
+            <ul className="tanaw-nav-sheet__list tanaw-stagger">
+              {items.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <li key={item.id}>
+                    <NavLink
+                      to={item.path}
+                      data-portal-sheet-navigation={item.id}
+                      aria-current={item.id === current?.id ? "page" : undefined}
+                      onClick={onClose}
+                      {...routeIntentHandlers(queryClient, item.path)}
+                      className="tanaw-nav-sheet__link"
+                    >
+                      <span className="tanaw-nav-sheet__seal" aria-hidden="true">
+                        <Icon size={18} />
+                      </span>
+                      <span className="tanaw-nav-sheet__label">{item.label}</span>
+                      <NavBadge badge={badges[item.id]} />
+                    </NavLink>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        )}
 
-        <section className="tanaw-nav-sheet__account" aria-label="Your account">
-          <div className="tanaw-nav-sheet__identity">
-            <AccountAvatar account={account.identity} className="size-11 text-base" />
-            <div className="min-w-0">
-              <p className="tanaw-nav-sheet__identity-name">{account.identity.name}</p>
-              {account.identity.email && <p className="tanaw-nav-sheet__identity-detail">{account.identity.email}</p>}
-              <p className="tanaw-nav-sheet__identity-role">{account.identity.role}</p>
+        {phone && <GlassSurface radius={menuRadius} frame={morph.frame} />}
+        {phone && (
+          <section ref={accountRef} data-glass-panel="" className="tanaw-nav-menu" aria-label="Your account">
+            <div className="tanaw-nav-menu__identity">
+              <AccountAvatar account={account.identity} className="size-11 text-(length:--tanaw-fs-sub)" />
+              <div className="min-w-0">
+                <p className="tanaw-nav-menu__name">{account.identity.name}</p>
+                <p className="tanaw-nav-menu__detail">{account.identity.role}</p>
+                {account.identity.email && (
+                  <p className="tanaw-nav-menu__detail" title={account.identity.email}>
+                    {account.identity.email}
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
-          <SheetAction icon={Pencil} label="Edit profile" onClick={() => run(account.onEditProfile)} />
-          <SheetAction icon={Settings} label="General Settings" current={account.activeAction === "settings"} onClick={() => run(account.onSettings)} />
-          <SheetAction icon={BookOpen} label="Help Center" current={account.activeAction === "help"} onClick={() => run(account.onHelp)} />
-          <div className="tanaw-nav-sheet__theme">
-            <span className="tanaw-nav-sheet__theme-label" aria-hidden="true">
-              Theme
-            </span>
-            <SegmentedControl
-              ariaLabel="Theme"
-              value={account.theme}
-              onChange={(value) => account.onTheme(value as ThemePreference)}
-              options={themeChoices.map(({ value, label, icon: ChoiceIcon }) => ({
-                value,
-                label: (
-                  <>
-                    <ChoiceIcon size={15} aria-hidden="true" />
-                    {label}
-                  </>
-                ),
-              }))}
-            />
-          </div>
-          <SheetAction
-            icon={LogOut}
-            label="Sign Out"
-            danger
-            onClick={() => {
-              if (hasSettingsDraft()) setConfirmSignOut(true);
-              else run(account.onSignOut);
-            }}
-          />
-        </section>
+            <div className="tanaw-nav-menu__quick">
+              <MenuTile icon={Pencil} label="Edit profile" onClick={() => run(account.onEditProfile)} />
+              <MenuTile icon={Settings} label="General Settings" current={account.activeAction === "settings"} onClick={() => run(account.onSettings)} />
+              <MenuTile icon={BookOpen} label="Help Center" current={account.activeAction === "help"} onClick={() => run(account.onHelp)} />
+            </div>
+            <div className="tanaw-nav-menu__theme">
+              <span className="tanaw-nav-menu__theme-label" aria-hidden="true">
+                Appearance
+              </span>
+              <SegmentedControl
+                ariaLabel="Theme"
+                size="sm"
+                value={account.theme}
+                onChange={(value) => account.onTheme(value as ThemePreference)}
+                className="tanaw-nav-menu__theme-choices"
+                options={themeChoices.map(({ value, label, icon: ChoiceIcon }) => ({
+                  value,
+                  label: (
+                    <>
+                      <ChoiceIcon size={16} aria-hidden="true" />
+                      {label}
+                    </>
+                  ),
+                }))}
+              />
+            </div>
+            <div className="tanaw-nav-menu__foot">
+              <button
+                type="button"
+                className="tanaw-nav-menu__row tanaw-nav-menu__row--danger"
+                onClick={() => {
+                  if (hasSettingsDraft()) setConfirmSignOut(true);
+                  else run(account.onSignOut);
+                }}
+              >
+                <LogOut size={20} aria-hidden="true" />
+                <span className="tanaw-nav-menu__label">Sign Out</span>
+              </button>
+            </div>
+          </section>
+        )}
       </motion.div>
       {confirmSignOut && (
         <ConfirmDialog
@@ -303,26 +371,14 @@ export function PortalNavigationSheet({ id, entries, pathname, role, badges = {}
   );
 }
 
-function SheetAction({ icon: Icon, label, current, danger, onClick }: { icon: typeof Settings; label: string; current?: boolean; danger?: boolean; onClick: () => void }) {
+/** An account page in the phone menu's top row: its icon in a round seal over its name, the open page in Civic Green. */
+function MenuTile({ icon: Icon, label, current, onClick }: { icon: typeof Settings; label: string; current?: boolean; onClick: () => void }) {
   return (
-    <button type="button" aria-current={current ? "page" : undefined} onClick={onClick} className={danger ? "tanaw-nav-sheet__link tanaw-nav-sheet__link--danger" : "tanaw-nav-sheet__link"}>
-      <span className="tanaw-nav-sheet__seal" aria-hidden="true">
-        <Icon size={18} />
+    <button type="button" aria-current={current ? "page" : undefined} onClick={onClick} className="tanaw-nav-menu__tile">
+      <span className="tanaw-nav-menu__tile-icon" aria-hidden="true">
+        <Icon size={20} />
       </span>
-      <span className="tanaw-nav-sheet__label">{label}</span>
-      {!danger && <ChevronRight size={18} aria-hidden="true" />}
+      <span className="tanaw-nav-menu__tile-label">{label}</span>
     </button>
   );
-}
-
-function routeIntentHandlers(queryClient: ReturnType<typeof useQueryClient>, path: string) {
-  const preload = () => {
-    void preloadPortalRoute(path);
-    void prefetchPortalRouteData(queryClient, path);
-  };
-  return {
-    onFocus: preload,
-    onPointerEnter: preload,
-    onTouchStart: preload,
-  };
 }

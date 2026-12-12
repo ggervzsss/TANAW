@@ -24,6 +24,7 @@ export type TableSortControlProps<Key extends string> = {
  * "Sort by" for a table whose column headers are hidden, such as the stacked records a table turns into on
  * tablets and phones. A menu picks the column and the arrow beside it turns the order round, matching what a
  * click on the column header does on wider screens. Show it only where the header row is hidden.
+ * On phones "Sort by" moves into the menu's button, so the control takes one row.
  */
 export function TableSortControl<Key extends string>({ columns, sort, onChange, firstDirections, defaultLabel = "Default order", onReset, className }: TableSortControlProps<Key>) {
   const direction = sort?.direction ?? "ascending";
@@ -33,6 +34,7 @@ export function TableSortControl<Key extends string>({ columns, sort, onChange, 
     <div className={cn("flex items-end gap-2", className)}>
       <Select
         label="Sort by"
+        inlineLabelOnPhones
         value={sort?.key ?? ""}
         placeholder={defaultLabel}
         options={options}

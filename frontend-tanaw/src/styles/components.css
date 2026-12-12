@@ -400,6 +400,15 @@ html.dark .tanaw-data-page .tanaw-data-empty-icon {
   background: var(--tanaw-chart-tooltip-bg);
 }
 
+/* Charts read by touch: a vertical swipe still scrolls the page and a pinch still zooms, a sideways
+   drag scrubs the points, and a press neither flashes the tap highlight nor selects axis text. */
+.tanaw-chart-touch {
+  touch-action: pan-y pinch-zoom;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 .tanaw-chart-legend-pattern {
   background-color: var(--tanaw-chart-secondary);
   background-image: repeating-linear-gradient(45deg, transparent 0 4px, var(--tanaw-chart-pattern) 4px 6px);

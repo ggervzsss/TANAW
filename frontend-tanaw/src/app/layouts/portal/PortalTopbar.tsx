@@ -22,8 +22,10 @@ import { getPortalTopbarThemeClasses } from "./portalTopbarTheme";
 import { publishSessionEvent } from "@/shared/utils/sessionSync";
 import { TopbarAccount } from "@/shared/ui-kit/patterns/TopbarAccount";
 import type { ResolvedTheme, ThemePreference } from "@/shared/utils/theme";
-import { useMediaQuery } from "@/shared/ui-kit/lib/media";
+import { useIsPhone, useMediaQuery } from "@/shared/ui-kit/lib/media";
+import { createPortal } from "react-dom";
 import { DesktopPortalNavigation, PortalNavigationSheet } from "./PortalNavigation";
+import { PortalTabBar } from "./PortalTabBar";
 import { useNavigationBadges } from "./hooks/useNavigationBadges";
 import { useTopbarNavFits } from "./hooks/useTopbarNavFits";
 import { getPortalNavigation, getTopbarEntries } from "./portalNavigationModel";
@@ -195,6 +197,8 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
   const navigation = useMemo(() => getPortalNavigation(role), [role]);
   const topbarItems = useMemo(() => getTopbarEntries(role, navigation), [navigation, role]);
   const navigationBadges = useNavigationBadges(role);
+  // Phones: the pages and the menu move to the tab bar along the foot of the screen.
+  const isPhone = useIsPhone();
 
   // Only the active theme's artwork is requested; the other joins it the first time the theme
   // changes, so later switches crossfade at once. Until it loads, the gradient shows.
@@ -241,7 +245,7 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
 
         <div
           ref={topbarRowRef}
-          className="relative z-10 flex h-(--tanaw-topbar-height) items-center gap-5 px-8 max-2xl:gap-4 max-xl:px-6 max-sm:h-16 max-sm:gap-2 max-sm:pr-[max(1rem,env(safe-area-inset-right))] max-sm:pl-[max(1rem,env(safe-area-inset-left))]"
+          className="relative z-10 flex h-(--tanaw-topbar-height) items-center gap-5 px-8 max-2xl:gap-4 max-xl:px-6 max-sm:h-14 max-sm:gap-2 max-sm:pr-[max(var(--tanaw-gutter),env(safe-area-inset-right))] max-sm:pl-[max(var(--tanaw-gutter),env(safe-area-inset-left))]"
         >
           <PortalBrand role={role} />
 
@@ -252,7 +256,14 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
             <DesktopPortalNavigation entries={topbarItems} isDark={isDarkTopbar} openMenuId={openMenuId} pathname={pathname} role={role} onMenuChange={setOpenMenuId} badges={navigationBadges} />
           </div>
 
-          <div data-topbar-actions className="relative ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1">
+          <div
+            data-topbar-actions
+            className="relative ml-auto flex shrink-0 items-center gap-2 max-sm:gap-1.5"
+            // Reaching for an alert or notifications puts the open menu away first, so the two never stack.
+            onPointerDownCapture={(event) => {
+              if (showMobileNav && !(event.target as Element).closest("[data-topbar-menu-button]")) setShowMobileNav(false);
+            }}
+          >
             {role === "admin" && <AssistantLauncher className={"tanaw-topbar-compact-control " + topbarIconButton} />}
             {role === "admin" && (
               <AlertsButton dashboardPath={routes.admin.dashboard} className={"tanaw-topbar-compact-control " + topbarIconButton} />
@@ -271,6 +282,7 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
                   setShowNotifications((current) => !current);
                   setOpenMenuId(null);
                 }}
+                onClose={() => setShowNotifications(false)}
                 onViewAll={handleViewAllNotifications}
                 triggerClassName={"tanaw-topbar-compact-control " + topbarIconButton}
               />
@@ -294,7 +306,7 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
               />
             </div>
 
-            {/* Below the desktop breakpoint, or when the links do not fit, the pages open from here, at the thumb's side of the bar. */}
+            {/* Tablets and narrow desktops, or wherever the links do not fit: the pages open from here, at the thumb's side of the bar. Phones open them from the tab bar. */}
             <button
               type="button"
               data-topbar-menu-button
@@ -307,7 +319,7 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
                 setOpenMenuId(null);
                 setShowMobileNav((current) => !current);
               }}
-              className={`tanaw-topbar-compact-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full border shadow-sm backdrop-blur-md transition hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 hover:shadow-lg ${navFits ? "xl:hidden" : ""} ${topbarIconButton}`}
+              className={`tanaw-topbar-compact-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full border shadow-sm backdrop-blur-md transition hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 hover:shadow-lg max-sm:hidden ${navFits ? "xl:hidden" : ""} ${topbarIconButton}`}
             >
               {showMobileNav ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
             </button>
@@ -315,10 +327,30 @@ export function PortalTopbar({ role, resolvedTheme, theme = "system", onThemeCha
         </div>
       </div>
 
+      {isPhone &&
+        !desktopNav &&
+        createPortal(
+          <PortalTabBar
+            role={role}
+            items={navigation}
+            pathname={pathname}
+            badges={navigationBadges}
+            menuOpen={showMobileNav}
+            menuId={menuSheetId}
+            onMenu={() => {
+              setShowNotifications(false);
+              setOpenMenuId(null);
+              setShowMobileNav((current) => !current);
+            }}
+          />,
+          document.body,
+        )}
+
       <AnimatePresence>
         {showMobileNav && (
           <PortalNavigationSheet
             id={menuSheetId}
+            variant={isPhone ? "phone" : "panel"}
             entries={topbarItems}
             pathname={pathname}
             role={role}

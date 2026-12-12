@@ -294,6 +294,12 @@ body:has(.tanaw-unsaved-bar[data-floating] .tanaw-unsaved-bar__buttons) [data-pa
   white-space: nowrap;
 }
 
+/* The phone's shorter line and save label (below); wider screens have room for the whole ones. */
+.tanaw-unsaved-bar__short,
+.tanaw-unsaved-bar__save-short {
+  display: none;
+}
+
 .tanaw-unsaved-bar__actions[data-status="dirty"] .tanaw-unsaved-bar__status {
   color: var(--tanaw-text);
 }
@@ -361,5 +367,236 @@ body:has(.tanaw-unsaved-bar[data-floating] .tanaw-unsaved-bar__buttons) [data-pa
 @media (prefers-reduced-motion: reduce) {
   .tanaw-unsaved-bar__actions[data-status="done"] .tanaw-unsaved-bar__mark {
     animation: none;
+  }
+}
+
+/*
+ * ---------- Phones (below 40rem) ----------
+ *
+ * The bar leaves the top of the page and floats 12px over the tab bar instead (--tanaw-dock-bottom,
+ * tokens.css), the width of the tab bar, so Discard and Save sit under the thumb. It is one 48px
+ * pill: the gold dot and "Unsaved changes" on the left (two short lines at most on the narrowest
+ * phones, never cut; screen readers hear the whole message, and the page marks the section that
+ * changed), Discard and Save as 40px pills on the right, concentric with the pane 4px round them,
+ * each reaching the bar's full height as a target. It is always floating there, so its glass shows
+ * whenever it shows, a little more frosted than on wider screens because text passes under it all
+ * the time. It rises into place when something becomes unsaved and sinks away, quicker, once it is
+ * saved or discarded. While the keyboard is up it rides on the keyboard, where the tab bar was. The
+ * page keeps room at its foot, and a focused field lands above the bar, never under it.
+ */
+@media (width < 40rem) {
+  .tanaw-unsaved-bar {
+    position: fixed;
+    top: auto;
+    right: max(var(--tanaw-gutter), env(safe-area-inset-right));
+    bottom: calc(var(--tanaw-dock-bottom) + 0.25rem);
+    left: max(var(--tanaw-gutter), env(safe-area-inset-left));
+    z-index: 996;
+    max-width: 30rem;
+    height: auto;
+    margin-inline: auto;
+    pointer-events: none;
+  }
+
+  .tanaw-unsaved-bar__pane {
+    --unsaved-bar-pad: 0.25rem;
+    position: relative;
+    top: auto;
+    right: auto;
+    translate: 0 0.75rem;
+    max-width: none;
+    padding: var(--unsaved-bar-pad) var(--unsaved-bar-pad) var(--unsaved-bar-pad) 0.875rem;
+    border-radius: 999px;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      translate 160ms var(--ease-tanaw-exit),
+      opacity 160ms var(--ease-tanaw-exit),
+      visibility 0s linear 160ms;
+  }
+
+  .tanaw-unsaved-bar__pane:has(.tanaw-unsaved-bar__buttons, .tanaw-unsaved-bar__line) {
+    translate: 0 0;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition:
+      translate var(--tanaw-duration-slow) var(--ease-tanaw-out),
+      opacity var(--tanaw-duration-base) var(--ease-tanaw-out),
+      visibility 0s linear 0s;
+  }
+
+  .tanaw-unsaved-bar__pane:has(.tanaw-unsaved-bar__buttons, .tanaw-unsaved-bar__line)::before,
+  .tanaw-unsaved-bar__pane:has(.tanaw-unsaved-bar__buttons, .tanaw-unsaved-bar__line)::after,
+  .tanaw-unsaved-bar:has(.tanaw-unsaved-bar__buttons, .tanaw-unsaved-bar__line) .tanaw-unsaved-bar__mirror {
+    opacity: 1;
+    scale: 1;
+  }
+
+  .tanaw-unsaved-bar__pane::before {
+    --glass-fill: rgb(255 255 255 / 0.62);
+  }
+
+  .tanaw-unsaved-bar__pane[data-refraction="backdrop"]::before {
+    --glass-fill: rgb(255 255 255 / 0.5);
+    -webkit-backdrop-filter: url(#tanaw-liquid-glass) blur(5px) saturate(1.8) brightness(1.05);
+    backdrop-filter: url(#tanaw-liquid-glass) blur(5px) saturate(1.8) brightness(1.05);
+  }
+
+  .tanaw-unsaved-bar__pane:not([data-refraction])::before {
+    -webkit-backdrop-filter: blur(14px) saturate(1.8) brightness(1.04);
+    backdrop-filter: blur(14px) saturate(1.8) brightness(1.04);
+  }
+
+  .dark .tanaw-unsaved-bar__pane::before {
+    --glass-fill: rgb(21 31 43 / 0.66);
+  }
+
+  .dark .tanaw-unsaved-bar__pane[data-refraction="backdrop"]::before {
+    --glass-fill: rgb(21 31 43 / 0.56);
+  }
+
+  .tanaw-unsaved-bar__mirror {
+    top: 0;
+    right: 0;
+    translate: none;
+    border-radius: 999px;
+    clip-path: inset(0 round 999px);
+  }
+
+  .tanaw-unsaved-bar__pane::before,
+  .tanaw-unsaved-bar__pane::after {
+    border-radius: 999px;
+  }
+
+  /* One row: what changed on the left, Discard and Save on the right. */
+  .tanaw-unsaved-bar__actions {
+    gap: 0.5rem;
+  }
+
+  .tanaw-unsaved-bar__status {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    color: var(--tanaw-text);
+    line-height: 1.25;
+    text-shadow: none;
+  }
+
+  .tanaw-unsaved-bar__buttons {
+    gap: 0.25rem;
+    margin-left: auto;
+  }
+
+  .tanaw-unsaved-bar__buttons .tanaw-button {
+    height: 2.5rem;
+    padding-inline: 0.875rem;
+    border-radius: 999px;
+  }
+
+  /* Each button reaches the bar's top and bottom edges, a 48px target, without growing. */
+  .tanaw-unsaved-bar__buttons .tanaw-button::after {
+    position: absolute;
+    inset: calc(var(--unsaved-bar-pad) * -1) -0.125rem;
+    content: "";
+  }
+
+  /* Discard is a quiet tint on the glass, so the pair reads as two buttons of one weight apart. */
+  .tanaw-unsaved-bar__buttons .tanaw-button[data-variant="ghost"] {
+    background: color-mix(in srgb, var(--tanaw-text) 7%, transparent);
+  }
+
+  .tanaw-unsaved-bar__buttons .tanaw-button[data-variant="ghost"]:not(:disabled):active {
+    background: color-mix(in srgb, var(--tanaw-text) 12%, transparent);
+  }
+
+  .tanaw-unsaved-bar[data-floating] .tanaw-unsaved-bar__status {
+    text-shadow: none;
+  }
+
+  .tanaw-unsaved-bar__line {
+    max-width: none;
+  }
+
+  /* Saving and Saved read whole, on up to two short lines; never cut to a stub. */
+  .tanaw-unsaved-bar__text,
+  .tanaw-unsaved-bar__short {
+    position: static;
+    display: -webkit-box;
+    width: auto;
+    height: auto;
+    overflow: hidden;
+    clip-path: none;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  /*
+   * Under 360px the save button shows its short label ("Save"), so "Unsaved changes" keeps room for
+   * its two words; the whole label stays its accessible name.
+   */
+  @media (width < 22.5rem) {
+    .tanaw-unsaved-bar__save {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .tanaw-unsaved-bar__save-short {
+      display: inline;
+    }
+  }
+
+  /* While dirty a phone shows the short line; the whole message stays for screen readers. */
+  .tanaw-unsaved-bar__text[data-has-short] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .tanaw-unsaved-bar__buttons::before {
+    display: none;
+  }
+
+  /* The save action keeps its soft green glow, as when the bar floats on wider screens. */
+  .tanaw-unsaved-bar .tanaw-button[data-variant="primary"]:not(:disabled) {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.18),
+      0 4px 12px -6px rgb(5 91 37 / 0.55);
+  }
+
+  /* Room at the page's foot for the bar, and focus that lands above it. */
+  body:has(.tanaw-unsaved-bar .tanaw-unsaved-bar__buttons) .tanaw-portal-content,
+  body:has(.tanaw-unsaved-bar .tanaw-unsaved-bar__buttons) .tanaw-settings-page {
+    padding-bottom: calc(var(--tanaw-dock-bottom) + 4.25rem);
+  }
+
+  html:has(.tanaw-unsaved-bar .tanaw-unsaved-bar__buttons) {
+    scroll-padding-top: calc(var(--tanaw-topbar-height) + 0.75rem);
+    scroll-padding-bottom: calc(var(--tanaw-dock-bottom) + 4.25rem);
+  }
+}
+
+@media (width < 40rem) and (prefers-reduced-motion: reduce) {
+  .tanaw-unsaved-bar__pane,
+  .tanaw-unsaved-bar__pane:has(.tanaw-unsaved-bar__buttons, .tanaw-unsaved-bar__line) {
+    translate: none;
+    transition: none;
+  }
+}
+
+@media (width < 40rem) and ((prefers-contrast: more) or (prefers-reduced-transparency: reduce)) {
+  .tanaw-unsaved-bar__pane::before,
+  .tanaw-unsaved-bar__pane[data-refraction="backdrop"]::before {
+    background: var(--tanaw-surface-raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }

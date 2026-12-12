@@ -168,6 +168,9 @@ export function useAdminLeafletMap({
   useLayoutEffect(() => {
     if (!boundary || mapRef.current) return undefined;
     const reducedMotion = prefersReducedMapMotion();
+    // Touch screens move the map with two fingers (a pinch also zooms), so one finger keeps scrolling
+    // the page past it rather than being caught by the map; the dashboard shows a hint saying so.
+    const cooperativeTouch = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
     const map = L.map("admin-enterprise-map", {
       maxBoundsViscosity: 0.35,
       maxZoom: 18,
@@ -177,6 +180,7 @@ export function useAdminLeafletMap({
       zoomSnap: 0.25,
       zoomDelta: 0.75,
       scrollWheelZoom: false,
+      dragging: !cooperativeTouch,
       wheelPxPerZoomLevel: 120,
       zoomAnimation: !reducedMotion,
       zoomAnimationThreshold: 7,

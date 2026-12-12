@@ -64,14 +64,14 @@ function ListSkeleton({ label, twoLines = false }: { label: string; twoLines?: b
               </span>
             </>
           ) : (
-            <span className="grid grid-cols-[8.75rem_minmax(0,1fr)_auto] items-center gap-3 *:flex *:h-6 *:items-center max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:*:first:col-span-2">
-              <span>
+            <span className="grid grid-cols-[8.75rem_minmax(0,1fr)_auto] items-center gap-3 *:flex *:h-6 *:items-center max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-y-1">
+              <span className="max-sm:row-start-1">
                 <Skeleton className="h-3.5 w-24" />
               </span>
-              <span style={{ width: `${width}%` }}>
+              <span className="max-sm:col-span-2 max-sm:row-start-2" style={{ width: `${width}%` }}>
                 <Skeleton className="h-3.5 w-full" />
               </span>
-              <span>
+              <span className="max-sm:col-start-2 max-sm:row-start-1">
                 <Skeleton className="h-3.5 w-16" />
               </span>
             </span>
@@ -114,14 +114,16 @@ export function RecentActivity() {
             const tag = activityTag(log);
             const content = (
               <>
-                <span className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary) tabular-nums">{formatDayAndTime(log.timestamp, timeFormat)}</span>
-                <span className="truncate text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) max-sm:line-clamp-2 max-sm:whitespace-normal" title={log.summary}>
+                <span className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary) tabular-nums max-sm:row-start-1">{formatDayAndTime(log.timestamp, timeFormat)}</span>
+                <span className="truncate text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) max-sm:col-span-2 max-sm:row-start-2 max-sm:line-clamp-2 max-sm:whitespace-normal" title={log.summary}>
                   {log.summary}
                 </span>
-                <span className="text-right text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-accent-ink)">{tag}</span>
+                <span className="text-right text-(length:--tanaw-fs-meta,0.875rem) font-semibold text-(--tanaw-accent-ink) max-sm:col-start-2 max-sm:row-start-1">{tag}</span>
               </>
             );
-            const rowClass = "tanaw-dashboard-row grid grid-cols-[8.75rem_minmax(0,1fr)_auto] items-center gap-3 px-2 py-3 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:*:first:col-span-2";
+            // Phones: the time and the kind of activity share the first line, and the summary takes the whole
+            // second, so it is read rather than cut short beside a fixed column.
+            const rowClass = "tanaw-dashboard-row grid grid-cols-[8.75rem_minmax(0,1fr)_auto] items-center gap-3 px-2 py-3 max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-y-1";
             return (
               <li key={log.id} className="border-t border-(--dash-rule) first:border-t-0">
                 {log.group === "Requests" && log.sourceId ? (
@@ -171,12 +173,12 @@ export function RecentRequests() {
           {requests.map((request) => (
             <li key={request.key} className="border-t border-(--dash-rule) first:border-t-0">
               <Link to={`${routes.admin.requests}${request.search}`} className="tanaw-dashboard-row grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 px-2 py-3">
-                <span className="truncate text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) max-sm:line-clamp-2 max-sm:whitespace-normal">
+                <span className="truncate text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) max-sm:col-span-2 max-sm:line-clamp-2 max-sm:whitespace-normal">
                   <strong className="font-semibold">{request.title}</strong>
                   {request.place && <span className="text-(--tanaw-text-secondary)">, {request.place}</span>}
                 </span>
-                <span className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary) tabular-nums">{formatRecentTime(request.time, now, timeFormat)}</span>
-                <span className={`col-span-2 text-(length:--tanaw-fs-meta,0.875rem) font-semibold ${recordStatusTextClass[requestProgressTone[request.progress]]}`}>{request.progress}</span>
+                <span className="text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary) tabular-nums max-sm:col-start-2 max-sm:row-start-2 max-sm:text-right">{formatRecentTime(request.time, now, timeFormat)}</span>
+                <span className={`col-span-2 text-(length:--tanaw-fs-meta,0.875rem) font-semibold max-sm:col-span-1 max-sm:col-start-1 max-sm:row-start-2 ${recordStatusTextClass[requestProgressTone[request.progress]]}`}>{request.progress}</span>
               </Link>
             </li>
           ))}

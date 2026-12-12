@@ -107,11 +107,11 @@ export function PersonnelTable({ rows, isLoading, emptyText, sort, onSort, ...ha
             key={row.account.id}
             data-access={row.access.access}
             onClick={row.actions.canEdit ? openRowFromClick : undefined}
-            className={cn("it-personnel__row py-4", row.actions.canEdit && "tanaw-row-link", row.access.access === "deactivated" && "opacity-70")}
+            className={cn("it-personnel__row py-4 max-sm:py-3", row.actions.canEdit && "tanaw-row-link", row.access.access === "deactivated" && "opacity-70")}
           >
             <PersonCell row={row} onEdit={handlers.onEdit} onReviewEmailChange={handlers.onReviewEmailChange} />
             {row.actions.canEdit && <ChevronRight size={16} aria-hidden="true" className="tanaw-row-chevron it-personnel__row-chevron" />}
-            <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-(length:--tanaw-fs-body,1rem)">
+            <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-(length:--tanaw-fs-body,1rem) max-sm:mt-2 max-sm:gap-y-1 max-sm:text-(length:--tanaw-fs-sub)">
               <dt className={termClass}>Role</dt>
               <dd className="font-medium">{row.role}</dd>
               <dt className={termClass}>Access</dt>
@@ -121,7 +121,7 @@ export function PersonnelTable({ rows, isLoading, emptyText, sort, onSort, ...ha
               <dt className={termClass}>Last signed in</dt>
               <dd className="text-(--tanaw-text-secondary)">{row.lastSignIn}</dd>
             </dl>
-            <div className="mt-3">
+            <div className="mt-3 max-sm:mt-2.5">
               <RowActions row={row} {...handlers} align="start" />
             </div>
           </li>
@@ -198,7 +198,7 @@ function PersonCell({ row, onEdit, onReviewEmailChange }: { row: PersonnelRow } 
             data-row-primary
             aria-label={`Edit ${name}`}
             onClick={() => onEdit(row.account)}
-            className="text-left text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text)"
+            className="relative text-left text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text) max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-3"
           >
             {name}
           </button>

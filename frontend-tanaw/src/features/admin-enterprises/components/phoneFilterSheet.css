@@ -2,8 +2,9 @@
  * The phone filter sheet (PhoneFilterSheet.tsx). From 48rem up the inline wrapper is `display: contents`,
  * so the filter controls sit in the page's own filter grid exactly as before, and the Filters button
  * is hidden. Below 48rem the inline controls are hidden behind a "Filters" button beside the search;
- * it opens a bottom sheet (portalled to the body): the one raised surface, with 24px top corners, over
- * the shared dialog scrim.
+ * it opens a panel anchored to it (portalled to the body): the one raised surface, its 28px corners
+ * concentric with the 12px controls 16px inside it, growing out of the button. No dim behind it: it
+ * belongs to the button, as a menu does, and a tap anywhere else puts it away.
  */
 
 .tanaw-phone-filters__toggle {
@@ -76,46 +77,54 @@
   outline-offset: 2px;
 }
 
+/* Catches the tap outside the panel; it draws nothing. */
 .tanaw-phone-filters__scrim {
   position: fixed;
   z-index: 1290;
   inset: 0;
-  animation: tanaw-phone-filters-fade 200ms var(--ease-tanaw-out);
 }
 
+/* Placed beside the Filters button by lib/anchoredPosition.ts (top, left, and max-height when short of room). */
 .tanaw-phone-filters__sheet {
   position: fixed;
-  z-index: 1300;
-  right: 0;
-  bottom: 0;
+  top: 0;
   left: 0;
+  z-index: 1300;
   display: flex;
-  max-height: min(88dvh, 40rem);
+  width: min(22rem, calc(100vw - 1.5rem));
   flex-direction: column;
+  overflow: hidden;
   border: 1px solid var(--tanaw-border-soft);
-  border-bottom: 0;
-  border-radius: 24px 24px 0 0;
+  border-radius: 28px;
   background: var(--tanaw-surface-raised);
   box-shadow: var(--shadow-tanaw-dialog);
   color: var(--tanaw-text);
   font-size: var(--tanaw-fs-body, 1rem);
   outline: none;
-  animation: tanaw-phone-filters-rise 260ms var(--ease-tanaw-out);
+  transform-origin: top right;
+  animation: tanaw-phone-filters-pop 240ms var(--ease-tanaw-out);
+}
+
+.tanaw-phone-filters__sheet[data-side="above"] {
+  transform-origin: bottom right;
+}
+
+/* Too tall for either side of the button: a compact dialog in the middle, over a light dim. */
+.tanaw-phone-filters__sheet[data-side="center"] {
+  transform-origin: center;
+  box-shadow:
+    var(--shadow-tanaw-dialog),
+    0 0 0 100vmax rgb(4 24 14 / 0.3);
+}
+
+.dark .tanaw-phone-filters__sheet[data-side="center"] {
+  box-shadow:
+    var(--shadow-tanaw-dialog),
+    0 0 0 100vmax rgb(1 7 12 / 0.55);
 }
 
 .tanaw-phone-filters__head {
-  /* The head is where the sheet is dragged down from (useSwipeDismiss), so the browser leaves it be. */
-  touch-action: none;
-  padding: 8px 16px 12px;
-}
-
-.tanaw-phone-filters__grip {
-  display: block;
-  width: 36px;
-  height: 4px;
-  margin: 0 auto 12px;
-  border-radius: 999px;
-  background: var(--tanaw-border);
+  padding: 14px 16px 8px 20px;
 }
 
 .tanaw-phone-filters__close {
@@ -153,20 +162,15 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 16px max(12px, env(safe-area-inset-bottom));
+  padding: 12px 16px 16px 20px;
   border-top: 1px solid var(--tanaw-border-soft);
 }
 
-@keyframes tanaw-phone-filters-rise {
-  from {
-    transform: translateY(24px);
-    opacity: 0;
-  }
-}
-
-@keyframes tanaw-phone-filters-fade {
+/* It grows out of the Filters button (its transform-origin) rather than rising from the screen's foot. */
+@keyframes tanaw-phone-filters-pop {
   from {
     opacity: 0;
+    scale: 0.92;
   }
 }
 
@@ -188,8 +192,38 @@
     scale: none;
   }
 
-  .tanaw-phone-filters__sheet,
-  .tanaw-phone-filters__scrim {
+  .tanaw-phone-filters__sheet {
     animation: none;
+  }
+}
+
+/*
+ * Narrow phones: the button keeps its name for assistive tech but shows only the sliders icon, a 44px
+ * square, so the search beside it has room for its whole hint; the count rides on its corner.
+ */
+@media (width < 26.5rem) {
+  .tanaw-phone-filters__toggle {
+    width: 44px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .tanaw-phone-filters__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .tanaw-phone-filters__count {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 5px;
+    box-shadow: 0 0 0 2px var(--tanaw-page);
   }
 }
