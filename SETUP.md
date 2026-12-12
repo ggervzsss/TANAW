@@ -121,6 +121,14 @@ docker compose logs -f backend frontend
 
 Ctrl+C stops following logs; the containers continue running.
 
+The frontend container polls for saved files when Docker Compose runs from
+Windows PowerShell or Command Prompt, because Windows drives do not pass change
+events into the container. Elsewhere it uses change events, which cost no CPU
+while idle. If saving a frontend file does not reload the portal (for example a
+repository on a Windows drive opened from a WSL shell), set
+`TANAW_DEV_POLLING=true` in the root `.env` and run `docker compose up -d frontend`.
+The frontend log's first line, `File watching: polling=...`, shows the choice.
+
 The first build and dependency installation can take several minutes. A running
 container is not necessarily a ready application. Wait until /health responds
 and the portal shows its sign-in form before continuing. If either is unavailable,

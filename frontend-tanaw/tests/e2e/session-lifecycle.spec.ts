@@ -168,7 +168,7 @@ test("keeps a protected deep link behind the guard while the session check is pe
   });
 
   await page.goto("/admin/requests");
-  await expect(page.getByText("Restoring your TANAW session...")).toBeVisible();
+  await expect(page.getByRole("status", { name: "Restoring your TANAW session..." })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Requests", exact: true })).toHaveCount(0);
   expect(privateRequests).toEqual([]);
 

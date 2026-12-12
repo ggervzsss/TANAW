@@ -14,7 +14,6 @@ from httpx import ASGITransport, AsyncClient, Response
 
 from app.core.security import decode_access_token, hash_password
 from app.db.session import get_db
-from app.features.accounts import dependencies as account_dependencies
 from app.features.accounts.models import Account, AccountRole, AccountStatus
 from app.features.accounts.service import to_auth_user
 from app.features.auth import devices_router, session_router, two_factor_router
@@ -256,7 +255,6 @@ async def harness(monkeypatch: pytest.MonkeyPatch, account: Account) -> AsyncIte
     monkeypatch.setattr(session_router, "get_account_by_login_identifier", find_by_identifier)
     monkeypatch.setattr(session_router, "get_account_by_id", find_by_id)
     monkeypatch.setattr(two_factor_router, "get_account_by_id", find_by_id)
-    monkeypatch.setattr(account_dependencies, "get_account_by_id", find_by_id)
     monkeypatch.setattr(session_router, "get_login_lockout_policy", lockout_policy)
     monkeypatch.setattr(two_factor_router, "get_login_lockout_policy", lockout_policy)
 
@@ -264,7 +262,7 @@ async def harness(monkeypatch: pytest.MonkeyPatch, account: Account) -> AsyncIte
     db.commit = AsyncMock()
     db.flush = AsyncMock()
     db.rollback = AsyncMock()
-    sessions = install_session_store(monkeypatch, db)
+    sessions = install_session_store(monkeypatch, db, find_account=find_by_id)
     monkeypatch.setattr(devices_router, "record_auth_log", record_log)
 
     async def test_db() -> AsyncIterator[MagicMock]:
@@ -506,8 +504,7 @@ async def test_enterprise_accounts_cannot_turn_on_two_factor(
     async def find_by_id(_db: object, account_id: str, **_: object) -> Account | None:
         return enterprise if account_id == enterprise.id else None
 
-    monkeypatch.setattr(account_dependencies, "get_account_by_id", find_by_id)
-    sessions = install_session_store(monkeypatch, MagicMock())
+    sessions = install_session_store(monkeypatch, MagicMock(), find_account=find_by_id)
     token = await sessions.start(enterprise)
     application = FastAPI()
     application.include_router(two_factor_router.router)

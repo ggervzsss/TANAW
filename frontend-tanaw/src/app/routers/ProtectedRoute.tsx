@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import type { UserRole } from "@/shared/types/role.types";
 import { useAuthStore } from "../store/authStore";
+import { RouteLoadingFallback } from "./RouteLoadingFallback";
 import { routes } from "./routes";
 
 type ProtectedRouteProps = {
@@ -14,7 +15,7 @@ export function ProtectedRoute({ allowedRoles, children }: ProtectedRouteProps) 
   const status = useAuthStore((state) => state.status);
 
   if (status === "checking") {
-    return <div className="grid min-h-svh place-items-center bg-[#f4f8f5] text-(length:--tanaw-fs-body) font-semibold text-emerald-700 dark:bg-(--tanaw-page-bg) dark:text-emerald-200">Restoring your TANAW session...</div>;
+    return <RouteLoadingFallback label="Restoring your TANAW session..." />;
   }
 
   if (!user || !allowedRoles.includes(user.role)) {

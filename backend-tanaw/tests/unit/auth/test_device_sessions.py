@@ -3,21 +3,24 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
+from uuid import uuid4
 
 import pytest
 import pytest_asyncio
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import inspect
+from sqlalchemy.dialects import postgresql
 
 from app.core.security import create_access_token, decode_access_token, hash_password
 from app.db.session import get_db
-from app.features.accounts import dependencies as account_dependencies
 from app.features.accounts.models import Account, AccountRole, AccountStatus
 from app.features.auth import devices_router, password_router, session_router
 from app.features.auth.device_sessions import (
     LAST_ACTIVE_WRITE_INTERVAL,
     is_session_listed,
-    note_session_activity,
+    record_session_activity,
+    session_activity_due,
     session_rejection,
 )
 from app.features.auth.http_session import SESSION_ID_CLAIM, SIGNED_IN_AT_CLAIM
@@ -174,16 +177,46 @@ def test_a_session_grants_access_only_while_it_is_active_and_owned() -> None:
     assert expired is not None and expired.code == "session_expired"
 
 
-def test_last_active_is_written_at_most_once_a_minute() -> None:
+def test_last_active_is_due_at_most_once_a_minute() -> None:
     account = _account()
     now = datetime.now(UTC)
     session = _session(account, now, last_active_at=now - timedelta(seconds=20))
 
-    assert not note_session_activity(session, now)
-    assert session.last_active_at == now - timedelta(seconds=20)
-    later = now - timedelta(seconds=20) + LAST_ACTIVE_WRITE_INTERVAL
-    assert note_session_activity(session, later)
-    assert session.last_active_at == later
+    assert not session_activity_due(session, now)
+    assert session_activity_due(session, now - timedelta(seconds=20) + LAST_ACTIVE_WRITE_INTERVAL)
+
+
+@pytest.mark.asyncio
+async def test_a_page_of_parallel_requests_sends_one_last_active_write() -> None:
+    account = _account()
+    now = datetime.now(UTC)
+    session = _session(account, now, id=str(uuid4()))
+    # Each request loads its own copy of the session row.
+    other_copy = _session(account, now, id=session.id)
+    db = MagicMock()
+    db.execute = AsyncMock()
+
+    assert await record_session_activity(db, session, now)
+    assert not await record_session_activity(db, other_copy, now)
+
+    db.execute.assert_awaited_once()
+    assert session.last_active_at == now
+    # The write is sent in SQL, so the loaded row is not flushed a second time.
+    assert "last_active_at" not in inspect(session).committed_state
+    sql = str(db.execute.await_args.args[0].compile(dialect=postgresql.dialect()))
+    assert "FOR UPDATE SKIP LOCKED" in sql
+
+
+@pytest.mark.asyncio
+async def test_a_recently_active_session_sends_no_write() -> None:
+    account = _account()
+    now = datetime.now(UTC)
+    session = _session(account, now, id=str(uuid4()), last_active_at=now - timedelta(seconds=5))
+    db = MagicMock()
+    db.execute = AsyncMock()
+
+    assert not await record_session_activity(db, session, now)
+    db.execute.assert_not_awaited()
 
 
 def test_listed_sessions_exclude_revoked_expired_and_account_wide_sign_outs() -> None:
@@ -255,13 +288,12 @@ async def devices(monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[DeviceHarnes
         monkeypatch.setattr(module, "record_auth_log", record_log)
     monkeypatch.setattr(session_router, "get_account_by_login_identifier", find_by_identifier)
     monkeypatch.setattr(session_router, "get_account_by_id", find_by_id)
-    monkeypatch.setattr(account_dependencies, "get_account_by_id", find_by_id)
     monkeypatch.setattr(session_router, "get_login_lockout_policy", lockout_policy)
 
     db = MagicMock()
     db.commit = AsyncMock()
     db.rollback = AsyncMock()
-    sessions = install_session_store(monkeypatch, db)
+    sessions = install_session_store(monkeypatch, db, find_account=find_by_id)
 
     async def test_db() -> AsyncIterator[MagicMock]:
         yield db

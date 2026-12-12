@@ -49,6 +49,14 @@ export default defineConfig(({ command, mode }) => {
       "import.meta.env.VITE_CARTO_BASEMAP_API_KEY": JSON.stringify(cartoBasemapApiKey),
     },
     html: developmentCspNonce ? { cspNonce: developmentCspNonce } : undefined,
+    server: {
+      // The dev server compiles a file only once a browser asks for it, so the first visit after
+      // a restart waits on hundreds of compiles. These, and what they import, compile at startup:
+      // the app shell and every page's entry module (routeModules.ts loads these lazily).
+      warmup: {
+        clientFiles: ["./src/main.tsx", "./src/features/*/index.ts", "./src/features/*/pages/*Page.tsx"],
+      },
+    },
     resolve: {
       alias: {
         "@": fileURLToPath(new URL("./src", import.meta.url)),

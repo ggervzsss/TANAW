@@ -1,6 +1,7 @@
 """In-memory signed-in devices for unit tests that run the auth routers on a mocked database."""
 
 import uuid
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -75,9 +76,29 @@ class _NullDb:
         return MagicMock(rowcount=0)
 
 
-def install_session_store(monkeypatch: pytest.MonkeyPatch, db: MagicMock) -> SessionStore:
-    """Route every session read and write of the auth routers through one in-memory store."""
+def install_session_store(
+    monkeypatch: pytest.MonkeyPatch,
+    db: MagicMock,
+    *,
+    find_account: Callable[..., Awaitable[Account | None]] | None = None,
+) -> SessionStore:
+    """Route every session read and write of the auth routers through one in-memory store.
+
+    ``find_account`` stands in for the account lookup that authenticated requests make together
+    with their session lookup."""
     store = SessionStore()
+    if find_account is not None:
+
+        async def load_account_with_session(
+            db_: object, account_id: str, session_id: str | None
+        ) -> tuple[Account | None, AuthSession | None]:
+            account = await find_account(db_, account_id)
+            session = await store.load(db_, session_id) if session_id else None
+            return account, session
+
+        monkeypatch.setattr(
+            account_dependencies, "load_account_with_session", load_account_with_session
+        )
     db.add = MagicMock(side_effect=store.add)
     db.flush = AsyncMock()
     db.execute = AsyncMock(return_value=MagicMock(rowcount=0))

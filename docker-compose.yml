@@ -36,9 +36,17 @@ services:
     env_file:
       - .env
     environment:
-      CHOKIDAR_USEPOLLING: "true"
-      WATCHPACK_POLLING: "true"
-    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 5173"
+      # Saved files reach the container as change events on Linux, macOS and WSL shells, so the
+      # dev server needs no polling there. Windows (PowerShell or Command Prompt, which set
+      # OS=Windows_NT) does not pass those events through, so the dev server polls instead.
+      # TANAW_DEV_POLLING=true or false in .env overrides the choice.
+      TANAW_DEV_POLLING: "${TANAW_DEV_POLLING:-}"
+      TANAW_HOST_OS: "${OS:-}"
+    command: >-
+      sh -c 'if [ -z "$$TANAW_DEV_POLLING" ]; then
+      if [ "$$TANAW_HOST_OS" = Windows_NT ]; then TANAW_DEV_POLLING=true; else TANAW_DEV_POLLING=false; fi;
+      fi; export CHOKIDAR_USEPOLLING="$$TANAW_DEV_POLLING"; echo "File watching: polling=$$CHOKIDAR_USEPOLLING";
+      npm install && npm run dev -- --host 0.0.0.0 --port 5173'
     volumes:
       - ./frontend-tanaw:/app
       - tanaw-frontend-node-modules:/app/node_modules

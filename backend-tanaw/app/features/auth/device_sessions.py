@@ -10,8 +10,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Final, Literal
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.core.config import get_settings
 from app.features.accounts.models import Account
@@ -97,11 +98,56 @@ def session_rejection(
     return None
 
 
-def note_session_activity(session: AuthSession, now: datetime) -> bool:
-    """Move last-active forward, at most once a minute; True when it changed."""
-    if now - _aware(session.last_active_at) < LAST_ACTIVE_WRITE_INTERVAL:
+def session_activity_due(session: AuthSession, now: datetime) -> bool:
+    """Whether last-active is old enough to move forward (it moves at most once a minute)."""
+    return now - _aware(session.last_active_at) >= LAST_ACTIVE_WRITE_INTERVAL
+
+
+# Sessions this process moved forward recently, so a page's parallel requests send one write.
+_recent_activity_writes: dict[str, datetime] = {}
+_RECENT_ACTIVITY_WRITES_PRUNE_AT = 1024
+
+
+def _claim_activity_write(session_id: str, now: datetime) -> bool:
+    claimed_at = _recent_activity_writes.get(session_id)
+    if claimed_at is not None and now - claimed_at < LAST_ACTIVE_WRITE_INTERVAL:
         return False
-    session.last_active_at = now
+    if len(_recent_activity_writes) >= _RECENT_ACTIVITY_WRITES_PRUNE_AT:
+        for stale_id, stale_at in list(_recent_activity_writes.items()):
+            if now - stale_at >= LAST_ACTIVE_WRITE_INTERVAL:
+                del _recent_activity_writes[stale_id]
+    _recent_activity_writes[session_id] = now
+    return True
+
+
+async def record_session_activity(db: AsyncSession, session: AuthSession, now: datetime) -> bool:
+    """Move last-active forward at most once a minute, without ever waiting on another request.
+
+    A page sends several requests at once, and each would otherwise update this one row inside
+    its own transaction: every request after the first then waited for the row lock until the
+    first committed. Here only one request in this process sends the write, and the write skips
+    a row another transaction has locked, since that transaction is moving it forward already.
+    The row is updated in SQL, so the loaded session is not flushed again; it is given the new
+    time as already saved. True when this request sent the write.
+    """
+    if not session_activity_due(session, now) or not _claim_activity_write(session.id, now):
+        return False
+    unlocked_due_row = (
+        select(AuthSession.id)
+        .where(
+            AuthSession.id == session.id,
+            AuthSession.last_active_at <= now - LAST_ACTIVE_WRITE_INTERVAL,
+        )
+        .with_for_update(skip_locked=True)
+        .scalar_subquery()
+    )
+    await db.execute(
+        update(AuthSession)
+        .where(AuthSession.id == unlocked_due_row)
+        .values(last_active_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    set_committed_value(session, "last_active_at", now)
     return True
 
 
