@@ -660,6 +660,13 @@ html.dark .tanaw-auth-brand-logo {
     scale 160ms var(--ease-tanaw-out);
 }
 
+/* The eye stays a 32px circle; a press lands anywhere in the 40px square around it (Fitts). */
+.tanaw-auth-field-action::before {
+  position: absolute;
+  inset: -4px;
+  content: "";
+}
+
 .tanaw-auth-field-action > svg {
   animation: tanaw-auth-icon-in 240ms var(--ease-tanaw-out) backwards;
 }

@@ -69,6 +69,15 @@ describe("SubmitReportDialog", () => {
     expect(render({ issue: { message: "Report not sent. The figures changed.", canRetry: false } })).toContain("Send report");
   });
 
+  it("names the real stage of a send while it works, and nothing it has not reached", () => {
+    expect(render({ isSubmitting: true, submitPhase: "saving" })).toContain("Saving on this computer…");
+    const sending = render({ isSubmitting: true, submitPhase: "sending" });
+    expect(sending).toContain("Sending to TANAW…");
+    expect(sending).not.toContain("Saving on this computer…");
+    // Once the send is over, the button reads as before.
+    expect(render({ isSubmitting: false, submitPhase: "sending" })).toContain("Send report");
+  });
+
   it("asks for the last and first name of who is responsible, and cannot send until both are typed", () => {
     const markup = render({ suggestedSubmitter: null });
     expect(markup).toContain("Submitted by");

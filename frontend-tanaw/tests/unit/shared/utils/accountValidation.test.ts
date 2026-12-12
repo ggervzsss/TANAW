@@ -3,6 +3,8 @@ import {
   composeApiPersonName,
   formatPersonName,
   normalizePhilippineContactNumber,
+  pastedPhilippineMobile,
+  readPhilippineMobileInput,
   parsePersonName,
   validateEmail,
   validateMiddleInitial,
@@ -41,6 +43,22 @@ describe("account validation", () => {
     expect(normalizePhilippineContactNumber("+63 (917) 123-4567")).toBe("+639171234567");
     expect(validatePhilippineContactNumber("+633331234567", true)).toContain("starting with 9");
     expect(validatePhilippineContactNumber("+63917123456", true)).toContain("10 digits");
+  });
+
+  it("reads a mobile number the way people write it, keeping only the ten local digits (Postel)", () => {
+    expect(readPhilippineMobileInput("0917-123-4567")).toBe("9171234567");
+    expect(readPhilippineMobileInput("+63 (917) 123 4567")).toBe("9171234567");
+    expect(readPhilippineMobileInput("917.123.4567")).toBe("9171234567");
+    expect(readPhilippineMobileInput("917 ")).toBe("917");
+    expect(readPhilippineMobileInput("")).toBe("");
+    expect(readPhilippineMobileInput("call 0917")).toBeNull();
+    expect(readPhilippineMobileInput("0817 123 4567")).toBeNull();
+  });
+
+  it("replaces the field with a whole pasted number and inserts anything shorter at the caret", () => {
+    expect(pastedPhilippineMobile("91", "+63 917 123 4567", 2, 2)).toBe("+63 917 123 4567");
+    expect(pastedPhilippineMobile("9171", "23", 4, 4)).toBe("917123");
+    expect(pastedPhilippineMobile("9179994567", "123", 3, 6)).toBe("9171234567");
   });
 
   it("accepts a blank optional contact number without manufacturing a +63 value", () => {

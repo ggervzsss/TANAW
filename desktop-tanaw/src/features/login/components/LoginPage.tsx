@@ -14,6 +14,7 @@ import { AuthActionTrail } from "./AuthActionTrail";
 import { AuthThemeToggle } from "./AuthThemeToggle";
 import { PasswordRecoveryDialog } from "./PasswordRecoveryDialog";
 import { SupportRequestDialog } from "./SupportRequestDialog";
+import { validateRecoveryEmail } from "../utils/auth-dialog";
 import { CITY_HALL_DAY_IMAGE, CITY_HALL_NIGHT_IMAGE } from "../utils/login-background-assets";
 import { TANAW_LOGO } from "../../../lib/assets";
 import "../login.css";
@@ -141,6 +142,7 @@ export function LoginPage() {
   const [isBackgroundReady, setIsBackgroundReady] = useState(false);
   const isStartupRevealed = useStartupReveal();
   const shouldAnimateEntrance = isBackgroundReady && isStartupRevealed;
+  const knownEmail = validateRecoveryEmail(values.username) ? "" : values.username.trim();
 
   if (isAuthenticated) {
     return <Navigate to={routePaths.enterpriseDashboard} replace />;
@@ -349,8 +351,9 @@ export function LoginPage() {
         </main>
       </div>
 
-      {activeDialog === "recovery" ? <PasswordRecoveryDialog onClose={() => setActiveDialog(null)} /> : null}
-      {activeDialog === "support" ? <SupportRequestDialog onClose={() => setActiveDialog(null)} /> : null}
+      {/* An email already typed here opens in recovery and support, so it is not asked for twice (Tesler); a username is not carried over. */}
+      {activeDialog === "recovery" ? <PasswordRecoveryDialog initialEmail={knownEmail} onClose={() => setActiveDialog(null)} /> : null}
+      {activeDialog === "support" ? <SupportRequestDialog initialEmail={knownEmail} onClose={() => setActiveDialog(null)} /> : null}
     </div>
   );
 }

@@ -20,6 +20,7 @@ import {
   reportFromLocalSubmission,
   reportSubmissionIssue,
   type ReportSubmissionIssue,
+  type ReportSubmitPhase,
 } from "../model/report-workspace";
 import { canReopenReport, correctionSource, reportLifecycle, reportsNeedingAction } from "../model/report-lifecycle";
 import { getCurrentReportingPeriod } from "../model/reporting-calendar";
@@ -59,6 +60,9 @@ export function useReportsWorkspace({ enterpriseName, reportsHistory, setReports
   const [previewReport, setPreviewReport] = useState<Preview | null>(null);
   const [showConfirm, setShowConfirm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // The stage a send is really in (labour illusion with real steps only): written to this
+  // computer first, then sent to TANAW. Nothing waits on it; it names the work under way.
+  const [submitPhase, setSubmitPhase] = useState<ReportSubmitPhase | null>(null);
   // Why the last send failed, shown in the submit dialog where the person is.
   const [submitIssue, setSubmitIssue] = useState<ReportSubmissionIssue | null>(null);
   const [reopeningReportId, setReopeningReportId] = useState<string | null>(null);
@@ -186,6 +190,7 @@ export function useReportsWorkspace({ enterpriseName, reportsHistory, setReports
     }
     submitting.current = true;
     setIsSubmitting(true);
+    setSubmitPhase("saving");
     setSubmitIssue(null);
     const key = JSON.stringify({ enterpriseId, attractionCode, attractionDescription, activeReportId, period, notes, origins, snapshot: counting.snapshot_version, submittedBy, verification });
     if (pendingOperation.current?.key !== key)
@@ -235,6 +240,7 @@ export function useReportsWorkspace({ enterpriseName, reportsHistory, setReports
         timeFormat,
       );
       setReportsHistory((current) => upsertReport(current, report));
+      setSubmitPhase("sending");
       const cloudResult = await syncSubmittedReportToCloud(submission.report_id, submission.submission_id);
       if (useAuthStore.getState().user?.enterpriseId !== enterpriseId) return;
       const reference = submission.report_id;
@@ -271,6 +277,7 @@ export function useReportsWorkspace({ enterpriseName, reportsHistory, setReports
     } finally {
       submitting.current = false;
       setIsSubmitting(false);
+      setSubmitPhase(null);
     }
   };
 
@@ -332,6 +339,7 @@ export function useReportsWorkspace({ enterpriseName, reportsHistory, setReports
     isPeriodChanging: (!activeReport && data.loading) || isHydrating,
     isReadOnly,
     isSubmitting,
+    submitPhase,
     ledgerRows,
     months,
     notes,

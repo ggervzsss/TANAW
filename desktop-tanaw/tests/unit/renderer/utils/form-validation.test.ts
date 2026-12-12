@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   formatPersonName,
   normalizePhilippineContactNumber,
+  pastedPhilippineMobile,
+  readPhilippineMobileInput,
   parsePersonName,
   validateEmail,
   validateMiddleInitial,
@@ -10,6 +12,19 @@ import {
 } from "../../../../src/utils/form-validation";
 
 describe("desktop form validation", () => {
+  it("reads a mobile number the way people write it, keeping only the ten local digits (Postel)", () => {
+    expect(readPhilippineMobileInput("0917-123-4567")).toBe("9171234567");
+    expect(readPhilippineMobileInput("+63 (917) 123 4567")).toBe("9171234567");
+    expect(readPhilippineMobileInput("")).toBe("");
+    expect(readPhilippineMobileInput("call 0917")).toBeNull();
+    expect(readPhilippineMobileInput("0817 123 4567")).toBeNull();
+  });
+
+  it("replaces the field with a whole pasted number and inserts anything shorter at the caret", () => {
+    expect(pastedPhilippineMobile("91", "+63 917 123 4567", 2, 2)).toBe("+63 917 123 4567");
+    expect(pastedPhilippineMobile("9171", "23", 4, 4)).toBe("917123");
+  });
+
   it("round-trips the structured lead-admin name", () => {
     const formatted = formatPersonName({ firstName: "  María ", middleInitial: "l", lastName: " O'Neil-Santos " });
     expect(formatted).toBe("María L O'Neil-Santos");

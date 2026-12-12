@@ -90,6 +90,16 @@
     animation: tanaw-skeleton-fade 240ms var(--tanaw-skeleton-ease) var(--tanaw-skeleton-wait) backwards;
   }
 
+  /*
+   * Drawn without a GPU (lib/ambient-motion.ts marks the root), the sweep is repainted in software
+   * across every block on every frame, which takes the CPU the view needs to load. There the blocks
+   * keep their fade-in and hold a still tint, as with reduced motion.
+   */
+  :root[data-software-rendering] .tanaw-skeleton {
+    background-image: none;
+    animation: tanaw-skeleton-fade 240ms var(--tanaw-skeleton-ease) var(--tanaw-skeleton-delay, var(--tanaw-skeleton-wait)) backwards;
+  }
+
   /* Content arriving in place of a skeleton the person saw (useSkeletonReveal). */
   .tanaw-skeleton-reveal {
     animation: tanaw-skeleton-reveal 220ms var(--tanaw-skeleton-ease) backwards;

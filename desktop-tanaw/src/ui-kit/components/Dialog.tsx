@@ -1,9 +1,10 @@
 import { X } from "lucide-react";
 import { motion } from "motion/react";
-import { useId, useRef, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { cn } from "../lib/cn";
 import { useDialogFocus } from "../lib/focus-trap";
 import { dialogIn, easeOut } from "../lib/motion";
+import { recentPress, transformOriginFor } from "../lib/press-origin";
 import { ModalPortal } from "./ModalPortal";
 
 export type DialogSize = "sm" | "md" | "lg" | "xl" | "full";
@@ -82,6 +83,13 @@ export function Dialog({
     if (dismissible) onClose();
   };
   useDialogFocus(panelRef, close, true, initialFocus);
+
+  // Origin awareness: the panel grows out of the spot that opened it (a row, a button), not the
+  // middle of the window, and settles back toward it on close. Set before the first frame.
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (panel) panel.style.transformOrigin = transformOriginFor(panel.getBoundingClientRect(), recentPress());
+  }, []);
 
   return (
     <ModalPortal lockScroll>

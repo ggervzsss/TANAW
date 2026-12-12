@@ -4,7 +4,7 @@ import { Alert, Button, Dialog } from "../../../ui-kit";
 import type { DemoBreakdown, Metrics, ReportSubmitter, ReportVerification } from "../../../types/enterprise";
 import type { ReportDay } from "../model/daily-origins";
 import { originSplit, reportDayCoverage, submitDialogTitle } from "../model/report-lifecycle";
-import type { ReportSubmissionIssue } from "../model/report-workspace";
+import { REPORT_SUBMIT_PHASE_LABELS, type ReportSubmissionIssue, type ReportSubmitPhase } from "../model/report-workspace";
 import { formatReportingPeriodLabel } from "../utils/reporting-period";
 import {
   SUBMITTER_NAME_PART_MAX_LENGTH,
@@ -45,6 +45,8 @@ type SubmitReportDialogProps = {
   /** Set when the month's draft fixes a report TANAW refused. */
   correction?: { previousId: string } | null;
   isSubmitting: boolean;
+  /** The stage a send is in, named on the button while it works. */
+  submitPhase?: ReportSubmitPhase | null;
   /** Why the last attempt failed; shown above the actions. */
   issue?: ReportSubmissionIssue | null;
   onCancel: () => void;
@@ -77,7 +79,7 @@ function usePhilippineDate() {
   return today;
 }
 
-export function SubmitReportDialog({ period, metrics, demo, days, correction = null, isSubmitting, issue = null, onCancel, onConfirm, suggestedSubmitter }: SubmitReportDialogProps) {
+export function SubmitReportDialog({ period, metrics, demo, days, correction = null, isSubmitting, submitPhase = null, issue = null, onCancel, onConfirm, suggestedSubmitter }: SubmitReportDialogProps) {
   const fieldId = useId();
   const [lastName, setLastName] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -181,7 +183,7 @@ export function SubmitReportDialog({ period, metrics, demo, days, correction = n
             Cancel
           </Button>
           <Button className="report-submit-send" leadingIcon={<Send size={16} aria-hidden="true" />} loading={isSubmitting} disabled={!canSend} aria-describedby={canSend ? undefined : missingId} onClick={send}>
-            {issue?.canRetry ? "Try again" : "Send report"}
+            {isSubmitting && submitPhase ? REPORT_SUBMIT_PHASE_LABELS[submitPhase] : issue?.canRetry ? "Try again" : "Send report"}
           </Button>
         </>
       }

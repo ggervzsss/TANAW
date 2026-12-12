@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { Activity, AlertTriangle, LogIn, LogOut, Users, type LucideIcon } from "lucide-react";
-import { Skeleton, Tooltip, cn, useSkeletonReveal } from "../../../ui-kit";
+import { RollingNumber, Skeleton, Tooltip, cn, useSkeletonReveal } from "../../../ui-kit";
+
+const formatPh = (value: number) => value.toLocaleString("en-PH");
 import type { Camera } from "../../../types/enterprise";
 import type { MlCounts, MlHealth } from "../services/ml-service";
 import { CameraMetricsLineField } from "./CameraMetricsLineField";
@@ -129,7 +131,7 @@ function Metric({ detail, icon: Icon, label, loading = false, tone, tooltip, una
       ) : (
         <>
           {(detail || !available) && <p className={reveal}>{available ? detail : unavailable}</p>}
-          <div className={cn("camera-metric-value", reveal)} aria-hidden={!available}>{available ? value.toLocaleString("en-PH") : "—"}</div>
+          <div className={cn("camera-metric-value", reveal)} aria-hidden={!available}>{available ? <RollingNumber value={value} format={formatPh} /> : "—"}</div>
         </>
       )}
     </div>

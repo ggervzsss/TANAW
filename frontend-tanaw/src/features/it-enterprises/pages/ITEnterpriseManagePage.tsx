@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle2, Info, SearchX } from "lucide-react";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, EmptyState, PortalPageHeader, Skeleton, Tabs, cn } from "@/shared/ui-kit";
+import { Alert, Button, EmptyState, PortalPageHeader, Skeleton, Tabs, cn, useSharedElementTarget } from "@/shared/ui-kit";
 import { formatPhilippineDate } from "@/shared/utils/dateTime";
 import { CameraRowsSkeleton, ConnectionTab } from "../components/ConnectionTab";
 import { DetailsTab } from "../components/DetailsTab";
@@ -10,7 +10,7 @@ import { toneText } from "../components/tones";
 import { useDisplayFormats } from "../hooks/useEnterpriseRows";
 import { useManagedEnterprise } from "../hooks/useManagedEnterprise";
 import { placeLine, statusLine, type DisplayFormats, type EnterpriseRow } from "../model/enterprises";
-import { ENTERPRISES_PATH, parseManageTab, type ManageTab } from "../model/paths";
+import { ENTERPRISES_PATH, enterpriseManageFlight, parseManageTab, type ManageTab } from "../model/paths";
 import "../itEnterprises.css";
 
 const TABS: { value: ManageTab; label: ReactNode }[] = [
@@ -39,6 +39,9 @@ export function ITEnterpriseManagePage() {
   const tab = parseManageTab(params.get("tab"));
   const formats = useDisplayFormats();
   const { row, isLoading, notFound, isError, refetch, setAccount } = useManagedEnterprise(enterpriseId);
+  // The name pressed in the list travels up into this title once it shows (a shared element).
+  const titleRef = useRef<HTMLSpanElement>(null);
+  useSharedElementTarget(titleRef, enterpriseManageFlight(enterpriseId), Boolean(row));
 
   if (notFound) {
     return (
@@ -147,7 +150,7 @@ export function ITEnterpriseManagePage() {
 
   return (
     <div className="it-enterprises w-full">
-      <PortalPageHeader back={BACK} title={row.name} description={headerLine(row, formats)} actions={<StatusLine row={row} />} className="mb-4" />
+      <PortalPageHeader back={BACK} title={<span ref={titleRef}>{row.name}</span>} description={headerLine(row, formats)} actions={<StatusLine row={row} />} className="mb-4" />
       <Tabs items={TABS} value={tab} onChange={selectTab} ariaLabel="Enterprise sections" idPrefix="ite" />
       <div key={tab} role="tabpanel" id={`ite-panel-${tab}`} aria-labelledby={`ite-tab-${tab}`} className="ite-panel pt-6">
         {tab === "connection" && <ConnectionTab row={row} formats={formats} />}

@@ -17,6 +17,7 @@ import { preloadLoginBackgroundImages } from "./features/login/utils/login-backg
 import { applyThemePreference, getInitialThemePreference } from "./features/security/utils/theme.ts";
 import { syncSkeletonSweep } from "./ui-kit/lib/skeleton.ts";
 import { startAdaptiveAmbientMotion } from "./ui-kit/lib/ambient-motion.ts";
+import { trackPressOrigins } from "./ui-kit/lib/press-origin.ts";
 import { syncAppWindowHiddenMark } from "./hooks/useAppWindowShown.ts";
 
 applyThemePreference(getInitialThemePreference());
@@ -28,6 +29,8 @@ syncAppWindowHiddenMark();
 // Ambient loops (live pulses, the sign-in stage, the camera panel's light) draw 30 times a second,
 // and rest where the window is drawn without a GPU.
 startAdaptiveAmbientMotion();
+// Dialogs grow out of the spot that opened them, so the window remembers its last press.
+trackPressOrigins();
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

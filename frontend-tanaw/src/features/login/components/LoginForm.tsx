@@ -18,9 +18,11 @@ type LoginFormProps = {
 
 type DialogMode = "recovery" | "support" | null;
 
+// Spaces around a pasted or autofilled email are dropped rather than refused (Postel); the address itself is still checked.
 function validateIdentifier(value: string): string {
-  if (!value.trim()) return "Please enter your email.";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return "Enter a valid email address.";
+  const email = value.trim();
+  if (!email) return "Please enter your email.";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Enter a valid email address.";
   return "";
 }
 
@@ -42,6 +44,7 @@ export function LoginForm({ authMessage, onSubmit, onAuthMessageClear, lockoutSe
   const [rememberMe, setRememberMe] = useState(() => localStorage.getItem("tanaw-auth-remember") === "true");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeDialog, setActiveDialog] = useState<DialogMode>(null);
+  const knownEmail = validateIdentifier(identifier) ? "" : identifier.trim();
 
   const handleIdentifierChange = (event: ChangeEvent<HTMLInputElement>) => {
     const value = event.target.value;
@@ -91,6 +94,7 @@ export function LoginForm({ authMessage, onSubmit, onAuthMessageClear, lockoutSe
               value={identifier}
               onChange={handleIdentifierChange}
               onBlur={() => {
+                if (identifier !== identifier.trim()) setIdentifier(identifier.trim());
                 if (identifier.trim()) setIdentifierError(validateIdentifier(identifier));
               }}
               placeholder="Enter your email"
@@ -188,8 +192,9 @@ export function LoginForm({ authMessage, onSubmit, onAuthMessageClear, lockoutSe
         </div>
       </form>
 
-      {activeDialog === "recovery" ? <PasswordRecoveryDialog onClose={() => setActiveDialog(null)} /> : null}
-      {activeDialog === "support" ? <SupportRequestDialog onClose={() => setActiveDialog(null)} /> : null}
+      {/* The email already typed here opens in recovery and support, so it is not asked for twice (Tesler); it stays editable. */}
+      {activeDialog === "recovery" ? <PasswordRecoveryDialog initialEmail={knownEmail} onClose={() => setActiveDialog(null)} /> : null}
+      {activeDialog === "support" ? <SupportRequestDialog initialEmail={knownEmail} onClose={() => setActiveDialog(null)} /> : null}
     </>
   );
 }

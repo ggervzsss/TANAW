@@ -106,6 +106,20 @@ has a stated reason not to (an official DOT form, for example).
   once. Typing, arrow-key moves and other frequent actions are not animated, and a theme change
   switches at once or in one whole-page crossfade. `prefers-reduced-motion` turns movement off
   and keeps state changes.
+- **Motion in detail.** Things that leave ease in (`cubic-bezier(0.4, 0, 1, 1)`) and go faster
+  than they came; things that travel and land ease long (`cubic-bezier(0.2, 0, 0, 1)`). Every
+  animation can be interrupted and picks up from where it is, never queued. Live figures roll
+  only the digits that change (420ms). Related items that appear together come in 30ms apart,
+  the whole group within 150ms. A dialog grows out of the spot that opened it. Where a page leads
+  to a record's own page, its name can travel into the new title. A meaningful change in a
+  quiet corner glows once (a camera going offline, a record just added) and a rising unread
+  count gives its badge one small bump. A task of several steps shows its completed, current and
+  remaining steps, filled only by steps the server accepted; its end gets one completion mark,
+  shown only after the server confirms. A wait names its real stages and adds no delay. A
+  sheet or toast may follow a finger and be flicked away (a quick flick counts, pulled the wrong
+  way it stretches and springs back), never on the page itself, a confirmation, a signature or a
+  camera counting area. Small icon buttons keep their look but take presses across at least
+  36–40px. Without a GPU, skeletons hold a still tint.
 - **Usability.** Nielsen's heuristics guide each screen: the system says what it is doing (live
   tags, saving status), uses the user's words, keeps actions reversible (Cancel, Back), stays
   consistent across pages, prevents errors before they happen, and keeps help one step away.

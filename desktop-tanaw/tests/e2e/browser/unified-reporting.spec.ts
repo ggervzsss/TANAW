@@ -666,7 +666,8 @@ test("reports validation, failed saving and confirmed upload without duplicate f
   await expect(blocker).toHaveCount(0);
   state.setLocalSaveAvailable(false);
   await submit.click();
-  const confirm = dialog.getByRole("button", { name: /^(Send report|Try again)$/ });
+  // While a send works, the button names the stage it is in (saving here, then sending to TANAW).
+  const confirm = dialog.getByRole("button", { name: /^(Send report|Try again|Saving on this computer…|Sending to TANAW…)$/ });
   await expect(dialog.getByText("Enter the last name and first name of the person responsible for this report.", { exact: true })).toBeVisible();
   await dialog.screenshot({ path: testInfo.outputPath("submit-dialog-dark-unsigned.png") });
   await fillSubmitter(dialog);
@@ -694,6 +695,8 @@ test("reports validation, failed saving and confirmed upload without duplicate f
     await expect(success).toHaveCount(0);
     await expect(confirm).toBeDisabled();
     await expect(confirm).toHaveAttribute("aria-busy", "true");
+    // The report is saved here and the upload is held, so the button says it is sending, not that it is done.
+    await expect(confirm).toHaveText("Sending to TANAW…");
     // While sending, the dialog cannot be dismissed by accident.
     await page.keyboard.press("Escape");
     await expect(dialog).toBeVisible();

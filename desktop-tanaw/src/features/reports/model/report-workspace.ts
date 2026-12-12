@@ -60,6 +60,15 @@ export function validateReportDraft(
 /** Why a report was not sent, and whether trying again as it is can work. */
 export type ReportSubmissionIssue = { message: string; canRetry: boolean };
 
+/** The real stages of sending a report: written to this computer first, then sent to TANAW. */
+export type ReportSubmitPhase = "saving" | "sending";
+
+/** What the Send button says while each stage is under way. */
+export const REPORT_SUBMIT_PHASE_LABELS: Record<ReportSubmitPhase, string> = {
+  saving: "Saving on this computer…",
+  sending: "Sending to TANAW…",
+};
+
 /**
  * What to tell the user when saving a report on this computer fails. The local service refuses a
  * report with a plain-language reason (the counts changed, the month was already sent), so that

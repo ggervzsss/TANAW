@@ -34,6 +34,8 @@ export function ConfirmDialog({ title, children, confirmLabel, cancelLabel = "Ca
       accent={tone === "danger" ? "danger" : "thread"}
       onClose={close}
       closeOnBackdrop={!busy}
+      // A confirmation is answered with its buttons, never put away by a stray swipe.
+      dragToDismiss={false}
       className="tanaw-confirm-dialog"
       footer={
         <>

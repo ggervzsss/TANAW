@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
+import { recoveryStepsDone } from "../../../../../../src/features/login/hooks/use-password-recovery-flow";
 import { validateNewPassword, validateRecoveryEmail, validateVerificationCode } from "../../../../../../src/features/login/utils/auth-dialog";
+
+describe("account-recovery progress", () => {
+  it("counts a step done only once the next one is reached", () => {
+    expect((["email", "code", "password", "success"] as const).map((step) => recoveryStepsDone(step))).toEqual([0, 1, 2, 3]);
+  });
+
+  it("accepts an email with spaces around it, as pasted", () => {
+    expect(validateRecoveryEmail(" owner@resort.ph  ")).toBe("");
+  });
+});
 
 describe("account-recovery validation", () => {
   it("validates recovery email examples", () => {

@@ -3,9 +3,11 @@ import { normalizePassword, validatePasswordPolicy } from "../../../utils/passwo
 
 type ApiErrorPayload = { detail?: string | { msg?: string }[] };
 
+// Spaces around a pasted email are dropped rather than refused (Postel); the address itself is still checked.
 export function validateRecoveryEmail(value: string): string {
-  if (!value.trim()) return "Please enter your registered email.";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+  const email = value.trim();
+  if (!email) return "Please enter your registered email.";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return "Enter a valid registered email.";
   }
   return "";

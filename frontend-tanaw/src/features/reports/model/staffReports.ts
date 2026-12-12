@@ -237,6 +237,8 @@ export type StaffReportsProgress = {
   enterprises: number;
   /** Reports sent: waiting for staff, accepted or consolidated. */
   received: number;
+  /** Reports accepted, whether or not a consolidated report includes them yet. */
+  accepted: number;
   consolidated: number;
   /** Received reports awaiting the staff decision. */
   reviewing: number;
@@ -261,6 +263,7 @@ export function staffReportsProgress(rows: readonly StaffReportRow[]): StaffRepo
   return {
     enterprises: rows.length,
     received: received.length,
+    accepted: count("Accepted") + count("Consolidated"),
     consolidated: count("Consolidated"),
     reviewing,
     waiting: count("Waiting"),
@@ -268,6 +271,14 @@ export function staffReportsProgress(rows: readonly StaffReportRow[]): StaffRepo
     notSent,
     complete: received.length > 0 && notSent.length === 0 && reviewing === 0,
   };
+}
+
+/** "5 of 12 reports accepted, 3 to review, 4 not sent": the month's progress, read aloud. */
+export function consolidationProgressText(progress: Pick<StaffReportsProgress, "enterprises" | "accepted" | "reviewing" | "notSent">) {
+  const parts = [`${progress.accepted} of ${progress.enterprises} ${progress.enterprises === 1 ? "report" : "reports"} accepted`];
+  if (progress.reviewing > 0) parts.push(`${progress.reviewing} to review`);
+  if (progress.notSent.length > 0) parts.push(`${progress.notSent.length} not sent`);
+  return parts.join(", ");
 }
 
 /**

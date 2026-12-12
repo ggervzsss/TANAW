@@ -89,9 +89,11 @@ async function expectUnifiedHeader(header: Locator, titles: string[], dividerCou
 
 async function expectUnderlineUnder(indicator: Locator, tab: Locator) {
   await expect(indicator).toBeVisible();
-  const target = (await tab.locator("[data-topbar-label]").boundingBox())!;
   await expect
     .poll(async () => {
+      // Both are measured each time: after a full page load the label can still shift while the
+      // fonts settle, and the underline follows it there (ResizeObserver in TopbarNavigation).
+      const target = (await tab.locator("[data-topbar-label]").boundingBox())!;
       const underline = (await indicator.boundingBox())!;
       return Math.abs(underline.x + underline.width / 2 - target.x - target.width / 2) + Math.abs(underline.y - target.y - target.height - 4) + Math.abs(underline.width - target.width * 0.8);
     })

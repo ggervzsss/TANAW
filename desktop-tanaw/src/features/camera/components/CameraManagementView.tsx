@@ -5,6 +5,7 @@ import type { Camera } from "../../../types/enterprise";
 import { CAMERA_IP_CONFLICT_MESSAGE } from "../utils/camera-ip-uniqueness";
 import { clearEditedFieldErrors } from "../utils/camera-connection-errors";
 import { useCameraManagement } from "../hooks/useCameraManagement";
+import { useCameraChangeGlow } from "../hooks/useCameraChangeGlow";
 import { CameraAddModal } from "./CameraAddModal";
 import { useSkeletonReveal } from "../../../ui-kit";
 import { CameraList } from "./CameraList";
@@ -81,6 +82,7 @@ export function CameraManagementView({ cameras, setCameras, storageKey }: Camera
   }, [showingSettings]);
   // My Cameras' rows fade in where their placeholders stood, when the placeholders were seen.
   const listReveal = useSkeletonReveal(camerasLoading && cameras.length === 0);
+  useCameraChangeGlow(stageRef, cameras, camerasLoading);
 
   return (
     <div className="camera-management flex h-full min-h-0 flex-col overflow-hidden font-sans" data-settings-open={showingSettings || undefined}>

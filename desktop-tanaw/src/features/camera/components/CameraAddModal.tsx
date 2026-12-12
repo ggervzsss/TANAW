@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { StepProgress } from "../../../ui-kit";
 import { CameraDialog } from "./CameraDialog";
+
+const ADD_STEPS = ["Camera information", "Connection"] as const;
 import { SelectDropdown } from "../../../components/SelectDropdown";
 import { CAMERA_BRANDS, updateCameraConnection } from "../utils/camera-connection";
 import type { CameraFormValues } from "../types/camera";
@@ -76,6 +79,8 @@ export function CameraAddModal({ newCam, isValidating, errors, duplicateIpError,
         }
       >
         <form id="camera-add-form" ref={formRef} onSubmit={submit} noValidate>
+          {/* Two steps; the first fills once its fields are valid and the connection step opens. */}
+          <StepProgress steps={ADD_STEPS} completed={step === "information" ? 0 : 1} showLabel={false} className="mb-5" />
           <div hidden={step !== "information"}>
             <Field id="camera-name" label="Camera Name" required error={shownErrors.name}>
               <input

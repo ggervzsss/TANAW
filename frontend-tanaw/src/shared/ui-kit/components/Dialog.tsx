@@ -1,10 +1,12 @@
 import { X } from "lucide-react";
-import { motion } from "motion/react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { motion, useDragControls } from "motion/react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "../lib/cn";
 import { useDialogFocus } from "../lib/focus-trap";
+import { isFling } from "../lib/gesture";
 import { useIsPhone } from "../lib/media";
-import { dialogIn, easeOut, sheetIn } from "../lib/motion";
+import { dialogIn, easeOut, sheetIn, sheetSpring } from "../lib/motion";
+import { recentPress, transformOriginFor } from "../lib/press-origin";
 import { ModalPortal } from "./ModalPortal";
 
 export type DialogSize = "sm" | "md" | "lg" | "xl" | "2xl" | "full";
@@ -40,6 +42,11 @@ export type DialogProps = {
   bodyClassName?: string;
   /** A selector for the element to focus when it opens, such as the first input; the panel otherwise. */
   initialFocus?: string;
+  /**
+   * On phones, whether the sheet can be pulled down by its header (or flicked) to close, like a tap
+   * on the scrim. On by default where the scrim closes it and the dialog is not a danger confirmation.
+   */
+  dragToDismiss?: boolean;
 };
 
 const sizes: Record<DialogSize, string> = {
@@ -109,6 +116,7 @@ export function Dialog({
   className,
   bodyClassName,
   initialFocus,
+  dragToDismiss,
 }: DialogProps) {
   const panelRef = useRef<HTMLElement | null>(null);
   const bodyRef = useRef<HTMLDivElement | null>(null);
@@ -117,6 +125,17 @@ export function Dialog({
   useDialogFocus(panelRef, onClose, true, initialFocus);
   const edges = useScrollEdges(bodyRef);
   const asSheet = useIsPhone();
+  const dragControls = useDragControls();
+  const draggable = asSheet && (dragToDismiss ?? (closeOnBackdrop && accent !== "danger"));
+
+  // Origin awareness: the panel grows out of the spot that opened it (a row, a button), not the
+  // middle of the screen. Measured before the first frame, so the entrance starts from there.
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel || asSheet) return;
+    // The panel keeps that origin for its exit, so it also settles back toward where it came from.
+    panel.style.transformOrigin = transformOriginFor(panel.getBoundingClientRect(), recentPress());
+  }, [asSheet]);
 
   return (
     <ModalPortal lockScroll>
@@ -139,6 +158,20 @@ export function Dialog({
           aria-describedby={description ? descriptionId : undefined}
           tabIndex={-1}
           {...(asSheet ? sheetIn : dialogIn)}
+          // A sheet follows a finger pulling its header down and stretches a little if pulled up; let
+          // go, a flick or a pull past a third of its height closes it (lib/gesture.ts), anything less
+          // springs back. Closing carries on from where it was let go.
+          drag={draggable ? "y" : false}
+          dragListener={false}
+          dragControls={dragControls}
+          dragConstraints={{ top: 0, bottom: 0 }}
+          dragElastic={{ top: 0.06, bottom: 0.9 }}
+          dragSnapToOrigin
+          dragTransition={{ bounceStiffness: sheetSpring.stiffness, bounceDamping: sheetSpring.damping }}
+          onDragEnd={(_event, info) => {
+            const height = panelRef.current?.offsetHeight ?? 0;
+            if (isFling({ offset: info.offset.y, velocity: info.velocity.y, distance: height / 3 })) onClose();
+          }}
           data-dialog
           data-sheet={asSheet || undefined}
           className={cn(
@@ -160,9 +193,15 @@ export function Dialog({
               )}
             />
           )}
+          {draggable && <span aria-hidden="true" data-sheet-grip className="tanaw-sheet-grip" />}
           <header
             data-scrolled={edges.top || undefined}
-            className="relative flex shrink-0 items-start justify-between gap-5 border-b border-transparent px-7 pt-6 pb-5 transition-colors duration-200 ease-tanaw-out data-scrolled:border-(--tanaw-border-soft) max-sm:px-5 max-sm:pt-5 max-sm:pb-4"
+            data-drag-handle={draggable || undefined}
+            onPointerDown={(event) => {
+              if (!draggable || (event.target as Element).closest("button, a, input, select, textarea")) return;
+              dragControls.start(event);
+            }}
+            className="relative flex shrink-0 items-start justify-between gap-5 border-b border-transparent px-7 pt-6 pb-5 transition-colors duration-200 ease-tanaw-out data-scrolled:border-(--tanaw-border-soft) data-drag-handle:touch-none max-sm:px-5 max-sm:pt-5 max-sm:pb-4"
           >
             <div className="min-w-0">
               {icon && (

@@ -1,24 +1,24 @@
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { AlertCircle, Check, Eye, EyeOff, Info } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, Info } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { PasswordMatchIndicator, PasswordRequirements } from "../../../components/PasswordRequirements";
-import { Spinner } from "../../../ui-kit";
+import { Spinner, StepProgress, SuccessMark } from "../../../ui-kit";
 import { PASSWORD_INPUT_MAX_CODE_UNITS, PASSWORD_MIN_LENGTH } from "../../../utils/password-policy";
-import { usePasswordRecoveryFlow } from "../hooks/use-password-recovery-flow";
+import { RECOVERY_STEPS, recoveryStepsDone, usePasswordRecoveryFlow } from "../hooks/use-password-recovery-flow";
 import { AuthDialogShell } from "./AuthDialogShell";
 
-export function PasswordRecoveryDialog({ onClose }: { onClose: () => void }) {
-  const flow = usePasswordRecoveryFlow();
+export function PasswordRecoveryDialog({ initialEmail = "", onClose }: { initialEmail?: string; onClose: () => void }) {
+  const flow = usePasswordRecoveryFlow(initialEmail);
 
   return (
     <AuthDialogShell kind="recovery" onClose={onClose}>
+      {/* Where the person stands: a step fills only once the server has accepted it (goal gradient). */}
+      <StepProgress steps={RECOVERY_STEPS} completed={recoveryStepsDone(flow.step)} showLabel={false} className="mb-5" />
       {flow.step === "success" ? (
         <RecoveryStepFrame title="Password Updated">
           <div className="tanaw-auth-dialog__result">
-            <span className="tanaw-auth-state__mark tanaw-auth-state__mark--success">
-              <Check className="h-5 w-5" aria-hidden="true" />
-            </span>
+            <SuccessMark size={48} className="mb-4" />
             <p className="text-[0.9375rem] font-semibold text-(--tanaw-text)">Password updated.</p>
             <p className="mt-1 text-sm leading-6 text-(--tanaw-text-secondary)">You can now sign in with your new password.</p>
           </div>

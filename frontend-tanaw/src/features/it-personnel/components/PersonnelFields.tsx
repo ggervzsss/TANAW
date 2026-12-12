@@ -1,7 +1,7 @@
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { useId, useState, type ReactNode } from "react";
 import { Input, cn } from "@/shared/ui-kit";
-import { PHILIPPINE_MOBILE_ERROR, toPhilippineLocalDigits } from "@/shared/utils/accountValidation";
+import { PHILIPPINE_MOBILE_ERROR, pastedPhilippineMobile, readPhilippineMobileInput } from "@/shared/utils/accountValidation";
 import { PERSONNEL_ROLES, personnelRoleAbout, personnelRoleLabel, type PersonnelRole } from "../model";
 import "../itPersonnel.css";
 
@@ -56,8 +56,8 @@ export function PersonnelPhoneField({ value, onChange, error }: { value: string;
   const [typingError, setTypingError] = useState("");
   const shownError = error || typingError;
   const change = (next: string) => {
-    const digits = toPhilippineLocalDigits(next);
-    if ((next && !/^\d*$/.test(next)) || (digits && !digits.startsWith("9"))) {
+    const digits = readPhilippineMobileInput(next);
+    if (digits === null) {
       setTypingError(PHILIPPINE_MOBILE_ERROR);
       return;
     }
@@ -92,7 +92,8 @@ export function PersonnelPhoneField({ value, onChange, error }: { value: string;
           onChange={(event) => change(event.target.value)}
           onPaste={(event) => {
             event.preventDefault();
-            change(event.clipboardData.getData("text"));
+            const input = event.currentTarget;
+            change(pastedPhilippineMobile(input.value, event.clipboardData.getData("text"), input.selectionStart, input.selectionEnd));
           }}
           className="min-w-0 flex-1 bg-transparent px-3 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) outline-none placeholder:text-(--tanaw-text-placeholder)"
         />

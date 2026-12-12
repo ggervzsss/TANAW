@@ -2,7 +2,7 @@ import { useRef, type FormEvent } from "react";
 import { Pencil, X } from "lucide-react";
 import { ModalPortal } from "../../../components/ModalPortal";
 import { Button, useDialogFocus } from "../../../ui-kit";
-import { PERSON_NAME_MAX_LENGTH, type PersonNameParts } from "../../../utils/form-validation";
+import { PERSON_NAME_MAX_LENGTH, pastedPhilippineMobile, type PersonNameParts } from "../../../utils/form-validation";
 import type { EditableProfileField } from "../model/profile-edit";
 
 export function ProfileDisplayField({ label, value, onEdit }: { label: string; value: string; onEdit: () => void }) {
@@ -167,9 +167,11 @@ export function ProfileEditModal({
                       pattern="9[0-9]{9}"
                       aria-invalid={Boolean(error)}
                       onChange={(event) => onPhoneChange(event.target.value)}
+                      // A pasted "0917 123 4567" or "+63 917-123-4567" is read before the ten-digit limit cuts it.
                       onPaste={(event) => {
                         event.preventDefault();
-                        onPhoneChange(event.clipboardData.getData("text"));
+                        const input = event.currentTarget;
+                        onPhoneChange(pastedPhilippineMobile(input.value, event.clipboardData.getData("text"), input.selectionStart, input.selectionEnd));
                       }}
                       placeholder="9123456789"
                       className="min-w-0 flex-1 bg-transparent px-3.5 py-3 text-sm text-(--tanaw-text) outline-none placeholder:text-(--tanaw-text-placeholder)"

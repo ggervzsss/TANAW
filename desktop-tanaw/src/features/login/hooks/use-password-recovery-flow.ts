@@ -5,9 +5,18 @@ import { getApiErrorMessage, validateNewPassword, validateRecoveryEmail, validat
 
 export type RecoveryStep = "email" | "code" | "password" | "success";
 
-export function usePasswordRecoveryFlow() {
+/** The steps the progress shows, in order; "success" is the end of the last one. */
+export const RECOVERY_STEPS = ["Email", "Code", "New password"] as const;
+const STEP_ORDER: readonly RecoveryStep[] = ["email", "code", "password", "success"];
+
+/** How many recovery steps are finished at `step`; only a step the server accepted counts. */
+export function recoveryStepsDone(step: RecoveryStep) {
+  return STEP_ORDER.indexOf(step);
+}
+
+export function usePasswordRecoveryFlow(initialEmail = "") {
   const [step, setStep] = useState<RecoveryStep>("email");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [code, setCode] = useState("");
   const [challengeId, setChallengeId] = useState("");
   const [resetToken, setResetToken] = useState("");
@@ -43,10 +52,12 @@ export function usePasswordRecoveryFlow() {
     const nextError = validateRecoveryEmail(email);
     setError(nextError);
     if (nextError) return;
+    const registeredEmail = email.trim();
+    setEmail(registeredEmail);
 
     setIsSubmitting(true);
     try {
-      const response = await requestPasswordRecovery({ email });
+      const response = await requestPasswordRecovery({ email: registeredEmail });
       setChallengeId(response.challengeId);
       setExpiresIn(response.expiresInMinutes);
       setNotice(response.message);

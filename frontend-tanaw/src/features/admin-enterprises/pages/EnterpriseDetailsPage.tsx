@@ -1,10 +1,26 @@
 import { ChevronRight, SearchX, TriangleAlert } from "lucide-react";
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useOperationalReports, useVisitorInsights, useVisitorRanking } from "@/app/hooks/useOperationalSync";
 import { routes } from "@/app/routers/routes";
 import { useAssistantPageContext } from "@/features/admin-assistant";
-import { Alert, Button, DateRangePicker, EmptyState, PortalPageHeader, SegmentedControl, Skeleton, cn, parseIsoDate, toIsoDate, type DateRange } from "@/shared/ui-kit";
+import {
+  Alert,
+  Button,
+  DateRangePicker,
+  EmptyState,
+  PortalPageHeader,
+  RollingNumber,
+  SegmentedControl,
+  Skeleton,
+  cn,
+  figureValue,
+  parseIsoDate,
+  toIsoDate,
+  useSharedElementTarget,
+  type DateRange,
+} from "@/shared/ui-kit";
+import { enterpriseNameFlight } from "../model/sharedFlights";
 import { useEnterpriseDirectory, useNow } from "../hooks/useEnterpriseDirectory";
 import { cameraWarning, formatSince, isSameDayAs, monitoredLocations, plural, type LocationState, type MonitoredLocation } from "../model/cameraStatus";
 import type { EnterpriseRow } from "../model/enterpriseDirectory";
@@ -124,6 +140,9 @@ export function EnterpriseDetailsPage() {
 
 function EnterpriseDetails({ row, now, back }: { row: EnterpriseRow; now: Date; back: { to: string; label: string; ariaLabel: string } }) {
   const [params, setParams] = useSearchParams();
+  // The name pressed in the list travels up into this title (a shared element), so the two read as one place.
+  const titleRef = useRef<HTMLSpanElement>(null);
+  useSharedElementTarget(titleRef, enterpriseNameFlight(row.id));
   // Keep the link state (the list's filters) when the range or trend period changes the address.
   const { state: linkState } = useLocation();
   const todayIso = toIsoDate(now);
@@ -169,7 +188,7 @@ function EnterpriseDetails({ row, now, back }: { row: EnterpriseRow; now: Date; 
     <div className="admin-enterprises w-full">
       <PortalPageHeader
         back={back}
-        title={row.name}
+        title={<span ref={titleRef}>{row.name}</span>}
         description={row.address ?? `Barangay ${row.barangay}, San Pedro, Laguna`}
         leading={<EnterprisePhoto row={row} />}
         actions={<DateRangePicker value={range} onChange={changeRange} today={today} variant="pill" ariaLabel={`Choose a date range for ${row.name}`} />}
@@ -462,7 +481,10 @@ function Figure({
         <span className="block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)">{sub}</span>
       </dt>
       <dd>
-        <div className={cn("mt-3 font-display text-[2.125rem] leading-none font-bold text-(--tanaw-text) tabular-nums max-sm:mt-2 max-sm:text-[1.75rem]", valueClass)}>{value}</div>
+        <div className={cn("mt-3 font-display text-[2.125rem] leading-none font-bold text-(--tanaw-text) tabular-nums max-sm:mt-2 max-sm:text-[1.75rem]", valueClass)}>
+          {/* Live figures roll only the digits that change as camera updates arrive. */}
+          {typeof value === "string" && figureValue(value) !== null ? <RollingNumber value={value} /> : value}
+        </div>
         {note && <p className={cn("mt-2 text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-muted)", noteClass)}>{note}</p>}
       </dd>
     </div>

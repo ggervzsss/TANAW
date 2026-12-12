@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useVisitorRanking } from "@/app/hooks/useOperationalSync";
 import { adminEnterpriseDetailsPath } from "@/app/routers/routes";
-import { DateRangePicker, SegmentedControl, Skeleton, type DateRange } from "@/shared/ui-kit";
+import { DateRangePicker, RollingNumber, SegmentedControl, Skeleton, type DateRange } from "@/shared/ui-kit";
 import { formatCompactCount, mostVisitedSubtitle, rankVisitors, readVisitorRanking, type RankScope } from "../model/mostVisited";
 
 const scopeOptions = [
@@ -79,7 +79,7 @@ export function MostVisited({ range, onRangeChange, today }: MostVisitedProps) {
             <p className="m-0 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text-secondary)">No visitors were counted for this range yet.</p>
           </div>
         ) : (
-          <ol key={scope} className="tanaw-dashboard-fade list-none space-y-1 p-0" aria-label={`Most visited ${scope}`}>
+          <ol key={scope} className="tanaw-dashboard-fade tanaw-stagger list-none space-y-1 p-0" aria-label={`Most visited ${scope}`}>
             {rows.map((row, index) => {
               const content = (
                 <>
@@ -89,7 +89,7 @@ export function MostVisited({ range, onRangeChange, today }: MostVisitedProps) {
                     <span style={{ width: `${top > 0 ? Math.max(2, (row.visitors / top) * 100) : 0}%`, background: `var(--dash-r${index + 1})` }} />
                   </span>
                   <span className="text-right text-(length:--tanaw-fs-body,1rem) font-semibold text-(--tanaw-text) tabular-nums" title={`${row.visitors.toLocaleString("en-US")} visitors`}>
-                    {formatCompactCount(row.visitors)}
+                    <RollingNumber value={formatCompactCount(row.visitors)} />
                   </span>
                 </>
               );

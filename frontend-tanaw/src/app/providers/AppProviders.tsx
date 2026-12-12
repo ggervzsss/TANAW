@@ -9,6 +9,7 @@ import { useAuthStore } from "@/app/store/authStore";
 import { TOAST_DURATION_MS } from "@/shared/config/app.config";
 import { queryClient } from "@/shared/lib/queryClient";
 import { SystemDisplayPreferencesProvider } from "@/shared/providers/SystemDisplayPreferencesProvider";
+import { useSwipeDismiss } from "@/shared/ui-kit";
 import { RealtimeProvider } from "@/shared/realtime/RealtimeProvider";
 
 type AppProvidersProps = {
@@ -116,6 +117,16 @@ type TanawToastProps = {
 
 function TanawToast({ toast: item, offset, onHeight, onPause, onResume }: TanawToastProps) {
   const slotRef = useRef<HTMLDivElement>(null);
+  const swipeRef = useRef<HTMLDivElement>(null);
+  // A toast can be flicked away up or to either side, even with a short quick flick; pulled down,
+  // it stretches and springs back. A finger holding it pauses the timers, as a resting mouse does.
+  useSwipeDismiss(swipeRef, {
+    directions: ["up", "left", "right"],
+    onDismiss: () => toast.dismiss(item.id),
+    onDragStart: (event) => event.pointerType !== "mouse" && onPause(),
+    onDragEnd: (event) => event.pointerType !== "mouse" && onResume(),
+    disabled: !item.visible,
+  });
 
   useLayoutEffect(() => {
     const slot = slotRef.current;
@@ -132,22 +143,24 @@ function TanawToast({ toast: item, offset, onHeight, onPause, onResume }: TanawT
 
   return (
     <div ref={slotRef} className="tanaw-toast-slot" style={{ translate: `0 ${offset}px` }}>
-      <div
-        className={className}
-        style={item.style}
-        // A resting mouse pauses the timers; a finger tapping the toast (say, to dismiss it) does not.
-        onPointerEnter={(event) => event.pointerType === "mouse" && onPause()}
-        onPointerLeave={(event) => event.pointerType === "mouse" && onResume()}
-      >
-        <span className="tanaw-toast__icon" aria-hidden="true">
-          {resolveToastIcon(item)}
-        </span>
-        <div className="tanaw-toast__message" {...item.ariaProps}>
-          {resolveValue(item.message, item)}
+      <div ref={swipeRef} className="tanaw-toast-swipe">
+        <div
+          className={className}
+          style={item.style}
+          // A resting mouse pauses the timers; a finger tapping the toast (say, to dismiss it) does not.
+          onPointerEnter={(event) => event.pointerType === "mouse" && onPause()}
+          onPointerLeave={(event) => event.pointerType === "mouse" && onResume()}
+        >
+          <span className="tanaw-toast__icon" aria-hidden="true">
+            {resolveToastIcon(item)}
+          </span>
+          <div className="tanaw-toast__message" {...item.ariaProps}>
+            {resolveValue(item.message, item)}
+          </div>
+          <button type="button" className="tanaw-toast__dismiss" aria-label="Dismiss notification" disabled={!item.visible} onClick={() => toast.dismiss(item.id)}>
+            <X size={15} strokeWidth={2.2} aria-hidden="true" />
+          </button>
         </div>
-        <button type="button" className="tanaw-toast__dismiss" aria-label="Dismiss notification" disabled={!item.visible} onClick={() => toast.dismiss(item.id)}>
-          <X size={15} strokeWidth={2.2} aria-hidden="true" />
-        </button>
       </div>
     </div>
   );

@@ -17,7 +17,7 @@ import {
 } from "../../login/api/login";
 import { notifyError, notifyInfo, notifySuccess } from "../../toasts/services/toast-service";
 import { readProfileImageFile } from "../../../utils/image-upload";
-import { PHILIPPINE_MOBILE_ERROR, type PersonNameParts, formatPersonName, normalizeEmail, normalizeMiddleInitial, parsePersonName, toPhilippineLocalDigits } from "../../../utils/form-validation";
+import { PHILIPPINE_MOBILE_ERROR, type PersonNameParts, formatPersonName, normalizeEmail, normalizeMiddleInitial, parsePersonName, readPhilippineMobileInput, toPhilippineLocalDigits } from "../../../utils/form-validation";
 
 import { ProfileDisplayField, ProfileEditModal, ReadOnlyIdentityField } from "./ProfileEditor";
 import { OpeningHoursSettings, PendingAccountChanges, TemporaryClosuresSettings } from "./ProfileHoursSettings";
@@ -290,8 +290,8 @@ export function ProfileView() {
           value={modalValue}
           onCancel={closeEditModal}
           onPhoneChange={(value) => {
-            const nextValue = toPhilippineLocalDigits(value);
-            if ((value && !/^\d*$/.test(value)) || (nextValue && !nextValue.startsWith("9"))) {
+            const nextValue = readPhilippineMobileInput(value);
+            if (nextValue === null) {
               setModalError(PHILIPPINE_MOBILE_ERROR);
               return;
             }

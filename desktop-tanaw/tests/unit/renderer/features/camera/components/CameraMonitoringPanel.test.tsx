@@ -6,20 +6,23 @@ import { CameraMonitoringPanel } from "../../../../../../src/features/camera/com
 import { CameraLiveMetrics } from "../../../../../../src/features/camera/components/CameraLiveMetrics";
 import type { CameraPreviewState } from "../../../../../../src/features/camera/components/CameraVideoPreview";
 
+/** A live figure as drawn: its digits in a RollingNumber inside the value box. */
+const figure = (value: number) => `>${value}</span></div>`;
+
 describe("CameraLiveMetrics", () => {
   it("does not fabricate a zero visitor estimate when health has not supplied one", () => {
     const counts = { ...EMPTY_ML_COUNTS, entry: null, exit: null, occupancy: 1 };
     const markup = renderToStaticMarkup(<CameraLiveMetrics activeCam={camera} runtimeReady counts={counts} health={null} />);
-    expect(markup).not.toContain(">0</div>");
+    expect(markup).not.toContain(figure(0));
     expect(markup).toContain("Unavailable");
   });
   it("shows this camera's doorway entries, exits and visitors", () => {
     const counts = { ...EMPTY_ML_COUNTS, entry: 4, exit: 2, occupancy: 2 };
     const markup = renderToStaticMarkup(<CameraLiveMetrics activeCam={camera} runtimeReady counts={counts} health={{ estimated_unique_count: 3 } as MlHealth} />);
     for (const label of ["Entry", "Exit", "Live Occupancy", "Visitors"]) expect(markup).toContain(`>${label}<`);
-    expect(markup).toContain(">4</div>");
-    expect(markup).toContain(">2</div>");
-    expect(markup).toContain(">3</div>");
+    expect(markup).toContain(figure(4));
+    expect(markup).toContain(figure(2));
+    expect(markup).toContain(figure(3));
   });
   it("explains a sustained low processing rate in plain language", () => {
     const counts = { ...EMPTY_ML_COUNTS, entry: 1, exit: 0, occupancy: 1 };
@@ -78,16 +81,16 @@ describe("CameraLiveMetrics", () => {
     expect(loading).toContain('aria-label="About live occupancy"');
 
     const loaded = renderToStaticMarkup(<CameraLiveMetrics activeCam={camera} runtimeReady loading counts={{ ...counts, occupancy: 4 }} health={null} />);
-    expect(loaded).toContain(">4</div>");
+    expect(loaded).toContain(figure(4));
   });
   it("keeps an observed zero and suppresses cached values when runtime is unavailable", () => {
     const counts = { ...EMPTY_ML_COUNTS, occupancy: 0, entry: 3, exit: 3 };
     const live = renderToStaticMarkup(<CameraLiveMetrics activeCam={camera} runtimeReady counts={counts} health={null} />);
     const unavailable = renderToStaticMarkup(<CameraLiveMetrics activeCam={camera} runtimeReady={false} counts={counts} health={null} />);
 
-    expect(live).toContain(">0</div>");
-    expect(unavailable).not.toContain(">0</div>");
-    expect(unavailable).not.toContain(">3</div>");
+    expect(live).toContain(figure(0));
+    expect(unavailable).not.toContain(figure(0));
+    expect(unavailable).not.toContain(figure(3));
   });
 });
 

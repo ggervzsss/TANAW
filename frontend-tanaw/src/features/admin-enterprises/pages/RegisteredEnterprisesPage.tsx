@@ -20,7 +20,10 @@ import {
   openRowFromClick,
   pageOf,
   pageSummary,
+  RollingNumber,
+  captureSharedElement,
 } from "@/shared/ui-kit";
+import { enterpriseNameFlight } from "../model/sharedFlights";
 import { useEnterpriseDirectory, useNow } from "../hooks/useEnterpriseDirectory";
 import { plural, type CameraState } from "../model/cameraStatus";
 import {
@@ -235,7 +238,9 @@ function FigureStrip({
     isLoading ? (
       <Skeleton className="h-9 w-16 shrink-0 max-md:h-7.5" />
     ) : (
-      <div className={cn("ae-fade shrink-0 font-display text-4xl leading-none font-bold text-(--tanaw-text) tabular-nums max-md:text-[1.875rem]", className)}>{content}</div>
+      <div className={cn("ae-fade shrink-0 font-display text-4xl leading-none font-bold text-(--tanaw-text) tabular-nums max-md:text-[1.875rem]", className)}>
+        {typeof content === "string" ? <RollingNumber value={content} /> : content}
+      </div>
     );
   // Wider screens: the figure on the left, its label over its note beside it, so the strip stays one figure tall.
   // Phones keep the label, figure and note stacked.
@@ -327,7 +332,8 @@ function EnterpriseTable({
             </th>
           </tr>
         </thead>
-        <tbody>
+        {/* Real rows come in one after another (a new page of them too); skeleton rows hold still. */}
+        <tbody className={isLoading ? undefined : "tanaw-stagger"}>
           {isLoading
             ? // One page of rows, each bar in the box of the line it stands for (the 17px name line, 16px cell text and 14px notes, each 1.5 lines tall).
               Array.from({ length: DEFAULT_PAGE_SIZE }, (_, index) => (
@@ -374,7 +380,13 @@ function EnterpriseTable({
                 return (
                 <tr key={row.id} onClick={openRowFromClick} className="tanaw-row-link">
                   <th scope="row" className={cn(cell, "text-left font-normal")}>
-                    <Link data-row-primary to={adminEnterpriseDetailsPath(row.id)} state={{ listSearch }} className="block text-(length:--tanaw-fs-lead,1.0625rem) font-semibold">
+                    <Link
+                      data-row-primary
+                      to={adminEnterpriseDetailsPath(row.id)}
+                      state={{ listSearch }}
+                      onClick={(event) => captureSharedElement(enterpriseNameFlight(row.id), event.currentTarget)}
+                      className="block text-(length:--tanaw-fs-lead,1.0625rem) font-semibold"
+                    >
                       {row.name}
                     </Link>
                     <span title={place} className="mt-0.5 line-clamp-2 block text-(length:--tanaw-fs-meta,0.875rem) text-(--tanaw-text-secondary) min-[60rem]:line-clamp-1">{place}</span>

@@ -3,7 +3,7 @@ import { attractionClassifications, otherAttractionCode } from "@/contracts/gene
 import type { EnterpriseFormErrors, EnterpriseFormState } from "@/features/enterprise-accounts/model";
 import { sanPedroBarangays } from "@/shared/data/enterpriseOptions";
 import { Input, Select, cn, controlClassName } from "@/shared/ui-kit";
-import { PERSON_NAME_MAX_LENGTH, PHILIPPINE_MOBILE_ERROR, normalizeMiddleInitial, toPhilippineLocalDigits } from "@/shared/utils/accountValidation";
+import { PERSON_NAME_MAX_LENGTH, PHILIPPINE_MOBILE_ERROR, normalizeMiddleInitial, pastedPhilippineMobile, readPhilippineMobileInput } from "@/shared/utils/accountValidation";
 import { FieldError, FieldLabel } from "./StateText";
 
 export type TextField = Exclude<keyof EnterpriseFormState, "openingHours">;
@@ -156,13 +156,13 @@ export function ContactNumberInput({ form, errors, onChange }: FieldsProps) {
   const [typingError, setTypingError] = useState("");
   const error = errors.contactLocal || typingError;
   const update = (value: string) => {
-    const digits = toPhilippineLocalDigits(value);
-    if ((value && !/^[\d\s+]*$/.test(value)) || (digits && !digits.startsWith("9"))) {
+    const digits = readPhilippineMobileInput(value);
+    if (digits === null) {
       setTypingError(PHILIPPINE_MOBILE_ERROR);
       return;
     }
     setTypingError("");
-    onChange("contactLocal", digits.slice(0, 10));
+    onChange("contactLocal", digits);
   };
   return (
     <div data-field-name="contactNumber">
@@ -196,6 +196,12 @@ export function ContactNumberInput({ form, errors, onChange }: FieldsProps) {
           maxLength={10}
           placeholder="9171234567"
           onChange={(event) => update(event.target.value)}
+          // A pasted "0917 123 4567" or "+63 917-123-4567" is longer than the ten-digit limit, so it is read before the limit cuts it.
+          onPaste={(event) => {
+            event.preventDefault();
+            const input = event.currentTarget;
+            update(pastedPhilippineMobile(input.value, event.clipboardData.getData("text"), input.selectionStart, input.selectionEnd));
+          }}
           className="min-w-0 flex-1 bg-transparent px-3 text-(length:--tanaw-fs-body,1rem) text-(--tanaw-text) outline-none placeholder:text-(--tanaw-text-placeholder)"
         />
       </div>

@@ -2,6 +2,8 @@ import { Fragment, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { motion } from "motion/react";
+import { RollingNumber } from "../components/RollingNumber";
+import { figureValue } from "../lib/rolling-number";
 import { Skeleton } from "../components/Spinner";
 import { cn } from "../lib/cn";
 import { useSkeletonReveal } from "../lib/skeleton";
@@ -230,8 +232,9 @@ function MetricSegment({ metric, labelId, grid }: { metric: Metric; labelId: str
 }
 
 /**
- * A figure that changes rolls the new reading up into place (Controls.css, .tanaw-roll) instead of
- * swapping it in a blink. The first reading shows as it is; only text and numbers roll.
+ * A figure that changes rolls only the digits that changed (RollingNumber); a reading that is not a
+ * figure (a word, "—") swaps with the short roll-in of .tanaw-roll instead of a blink. The first
+ * reading shows as it is.
  */
 function RollingValue({ value }: { value: ReactNode }) {
   const [shown, setShown] = useState(value);
@@ -240,7 +243,8 @@ function RollingValue({ value }: { value: ReactNode }) {
     setShown(value);
     setChanged(true);
   }
-  if (!changed || (typeof value !== "string" && typeof value !== "number")) return <>{value}</>;
+  if (typeof value === "number" || (typeof value === "string" && figureValue(value) !== null)) return <RollingNumber value={value} />;
+  if (!changed || typeof value !== "string") return <>{value}</>;
   return (
     <span key={value} className="tanaw-roll">
       {value}

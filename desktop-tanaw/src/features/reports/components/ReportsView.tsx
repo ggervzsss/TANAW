@@ -55,6 +55,7 @@ function ReportsWorkspace({ workspace, reportsHistory }: { workspace: ReturnType
     isPeriodChanging,
     isReadOnly,
     isSubmitting,
+    submitPhase,
     ledgerRows,
     months,
     notes,
@@ -213,6 +214,7 @@ function ReportsWorkspace({ workspace, reportsHistory }: { workspace: ReturnType
           days={days}
           correction={lifecycle.kind === "correcting" ? { previousId: reportReference(lifecycle.previous) } : null}
           isSubmitting={isSubmitting}
+          submitPhase={submitPhase}
           issue={submitIssue}
           onCancel={closeSubmitDialog}
           onConfirm={executeSubmit}

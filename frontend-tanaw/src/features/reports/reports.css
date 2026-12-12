@@ -1383,3 +1383,90 @@ html.dark .tanaw-var-sheet {
   }
 }
 
+/* ---------- The month's progress toward a final consolidated report ---------- */
+
+/* One quiet line and a 4px bar (ConsolidationProgress): accepted in Civic Green, to review as a tint. */
+.tanaw-staff-progress {
+  max-width: 32rem;
+  margin: 0 0 1rem;
+}
+
+.tanaw-staff-progress__label {
+  margin: 0 0 0.5rem;
+  color: var(--tanaw-text-secondary);
+  font-size: var(--tanaw-fs-meta, 0.875rem);
+  line-height: 1.5;
+}
+
+.tanaw-staff-progress__label strong {
+  color: var(--tanaw-text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.tanaw-staff-progress__part::before {
+  margin-inline: 0.5rem;
+  color: var(--tanaw-text-muted);
+  content: "·";
+}
+
+.tanaw-staff-progress__track {
+  position: relative;
+  height: 0.25rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--tanaw-control-bg-hover);
+}
+
+/* Both parts span the track and are scaled from its start, so a change slides on the compositor. */
+.tanaw-staff-progress__accepted,
+.tanaw-staff-progress__reviewing {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transition: transform var(--tanaw-duration-roll, 420ms) var(--ease-tanaw-out);
+}
+
+.tanaw-staff-progress__accepted {
+  background: var(--tanaw-action);
+  transform: scaleX(var(--accepted, 0));
+}
+
+.tanaw-staff-progress__reviewing {
+  background: color-mix(in srgb, var(--tanaw-action) 26%, transparent);
+  transform: translateX(calc(var(--accepted, 0) * 100%)) scaleX(var(--reviewing, 0));
+}
+
+/* In dark mode Civic Green would sink into the surface, so the bar is drawn in Ledger Green. */
+.dark .tanaw-staff-progress__accepted {
+  background: var(--tanaw-accent-ink);
+}
+
+.dark .tanaw-staff-progress__reviewing {
+  background: color-mix(in srgb, var(--tanaw-accent-ink) 30%, transparent);
+}
+
+/* On first showing, the bar fills from empty to where the month stands. */
+@starting-style {
+  .tanaw-staff-progress__accepted,
+  .tanaw-staff-progress__reviewing {
+    transform: scaleX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tanaw-staff-progress__accepted,
+  .tanaw-staff-progress__reviewing {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .tanaw-staff-progress__track {
+    border: 1px solid CanvasText;
+  }
+
+  .tanaw-staff-progress__accepted {
+    background: Highlight;
+  }
+}

@@ -1,6 +1,6 @@
 import { SlidersHorizontal, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Button, ModalPortal, cn, useDialogFocus } from "@/shared/ui-kit";
+import { Button, ModalPortal, cn, useDialogFocus, useSwipeDismiss } from "@/shared/ui-kit";
 import { PHONE_MEDIA_QUERY } from "../hooks/useMediaQuery";
 import "./phoneFilterSheet.css";
 
@@ -34,6 +34,8 @@ export function PhoneFilterSheet({ activeCount, children, onClear, noun, resultL
   const titleId = useId();
   const close = useCallback(() => setOpen(false), []);
   useDialogFocus(panelRef, close, open);
+  // The grip means what it shows: pull the sheet down by its head to put it away, or flick it.
+  useSwipeDismiss(panelRef, { directions: ["down"], handle: ".tanaw-phone-filters__head", onDismiss: close, disabled: !open });
 
   // Leaving phone width (a rotated tablet, a resized window) puts the controls back inline.
   useEffect(() => {

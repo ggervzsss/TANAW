@@ -4,8 +4,9 @@ import { normalizePassword, validatePasswordPolicy } from "@/shared/utils/passwo
 type ApiErrorPayload = { detail?: string | { msg?: string }[] };
 
 export function validateRecoveryEmail(value: string): string {
-  if (!value.trim()) return "Please enter your registered email.";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+  const email = value.trim();
+  if (!email) return "Please enter your registered email.";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return "Enter a valid registered email.";
   }
   return "";

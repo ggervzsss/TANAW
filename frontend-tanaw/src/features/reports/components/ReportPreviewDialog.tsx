@@ -1,5 +1,5 @@
 import { Download, Printer } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Button, Dialog } from "@/shared/ui-kit";
 import "../reports.css";
 
@@ -27,6 +27,23 @@ type ReportPreviewDialogProps = {
 };
 
 export function ReportPreviewDialog({ title, size = "full", eyebrow, description, accent = "none", onClose, onDownload, onPrint, actions, footerNote, aside, children }: ReportPreviewDialogProps) {
+  // Writing the PDF holds the page for a moment, so the pressed button shows it is working first
+  // (Doherty): its spinner is painted, then the sheet is built, with no wait added.
+  const [working, setWorking] = useState<"download" | "print" | null>(null);
+  const run = (kind: "download" | "print", action: () => void) => {
+    if (working) return;
+    setWorking(kind);
+    requestAnimationFrame(() =>
+      window.setTimeout(() => {
+        try {
+          action();
+        } finally {
+          setWorking(null);
+        }
+      }, 0),
+    );
+  };
+
   return (
     <Dialog
       title={title}
@@ -45,12 +62,12 @@ export function ReportPreviewDialog({ title, size = "full", eyebrow, description
           <>
             {footerNote && <p className="tanaw-report-footnote">{footerNote}</p>}
             {onDownload && (
-              <Button variant="secondary" leadingIcon={<Download size={16} aria-hidden="true" />} onClick={onDownload}>
+              <Button variant="secondary" leadingIcon={<Download size={16} aria-hidden="true" />} loading={working === "download"} onClick={() => run("download", onDownload)}>
                 Download PDF
               </Button>
             )}
             {onPrint && (
-              <Button variant="secondary" leadingIcon={<Printer size={16} aria-hidden="true" />} onClick={onPrint}>
+              <Button variant="secondary" leadingIcon={<Printer size={16} aria-hidden="true" />} loading={working === "print"} onClick={() => run("print", onPrint)}>
                 Print
               </Button>
             )}

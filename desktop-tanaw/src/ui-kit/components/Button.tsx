@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { cn } from "../lib/cn";
 import { Spinner } from "./Spinner";
@@ -13,6 +14,12 @@ export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "childre
   size?: ButtonSize;
   /** Shows a spinner, keeps the width and blocks presses. */
   loading?: boolean;
+  /**
+   * Shows a check in the spinner's place for the moment after the action went through (keep it
+   * about 1.5s with useSuccessFlash, then clear it). Set it only once the action is confirmed
+   * (the server answered, the file was written): never ahead of the answer.
+   */
+  succeeded?: boolean;
   /** An icon before the label (lucide icons at 16px fit). */
   leadingIcon?: ReactNode;
   /** An icon after the label. */
@@ -41,9 +48,10 @@ const sizes: Record<ButtonSize, string> = {
 
 /** The one TANAW button: 12px corners, sentence case, Civic Green only for the primary action. */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { children, variant = "primary", size = "md", loading = false, leadingIcon, trailingIcon, fullWidth = false, className, disabled, type = "button", ...props },
+  { children, variant = "primary", size = "md", loading = false, succeeded = false, leadingIcon, trailingIcon, fullWidth = false, className, disabled, type = "button", ...props },
   ref,
 ) {
+  const iconSize = size === "sm" ? 14 : 16;
   return (
     <button
       ref={ref}
@@ -51,12 +59,20 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       data-variant={variant}
+      data-succeeded={succeeded || undefined}
       className={cn(base, variants[variant], sizes[size], fullWidth && "w-full", className)}
       {...props}
     >
-      {loading ? <Spinner size={size === "sm" ? 14 : 16} label="" /> : leadingIcon}
+      {/* The leading slot morphs: its icon becomes the spinner while working, and the spinner a check when done. */}
+      {loading ? (
+        <Spinner size={iconSize} label="" className="tanaw-button__busy" />
+      ) : succeeded ? (
+        <Check size={iconSize} strokeWidth={2.6} aria-hidden="true" className="tanaw-button__done" />
+      ) : (
+        leadingIcon
+      )}
       <span className="min-w-0 truncate">{children}</span>
-      {!loading && trailingIcon}
+      {!loading && !succeeded && trailingIcon}
     </button>
   );
 });

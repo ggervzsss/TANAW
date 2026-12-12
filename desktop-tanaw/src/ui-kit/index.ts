@@ -14,6 +14,9 @@ export { LiquidGlassFilter } from "./components/LiquidGlass";
 export { ExpandableText, type ExpandableTextProps } from "./components/ExpandableText";
 export { ModalPortal, type ModalPortalProps } from "./components/ModalPortal";
 export { Pagination, type PaginationProps } from "./components/Pagination";
+export { RollingNumber, type RollingNumberProps } from "./components/RollingNumber";
+export { StepProgress, type StepProgressProps } from "./components/StepProgress";
+export { SuccessMark, type SuccessMarkProps } from "./components/SuccessMark";
 export { SortButton, type SortButtonProps } from "./components/SortButton";
 export { Select, type SelectOption, type SelectProps } from "./components/Select";
 export { Skeleton, SkeletonLine, SkeletonText, Spinner, type SkeletonLineProps, type SkeletonProps, type SkeletonTextProps, type SpinnerProps } from "./components/Spinner";
@@ -37,7 +40,26 @@ export { DROPDOWN_SEARCH_MIN_OPTIONS, getNextDropdownIndex, shouldShowDropdownSe
 export { useDialogFocus } from "./lib/focus-trap";
 export { initialsOf } from "./lib/initials";
 export { LIQUID_GLASS_FILTER_ID, refractionMode, supportsBackdropRefraction, useGlassMirror, useLiquidGlass, type LiquidGlass, type RefractionMode } from "./lib/liquidGlassMap";
-export { dialogIn, easeOut, fadeInDown, popIn } from "./lib/motion";
+export {
+  ROLL_MS,
+  STAGGER_MAX_MS,
+  STAGGER_STEP_MS,
+  dialogIn,
+  easeEmphasizedCss,
+  easeIn,
+  easeInCss,
+  easeOut,
+  easeOutCss,
+  fadeInDown,
+  glide,
+  popIn,
+  prefersReducedMotion,
+  staggerDelay,
+} from "./lib/motion";
+export { PRESS_ORIGIN_FRESH_MS, recentPress, trackPressOrigins, transformOriginFor, type PressPoint } from "./lib/press-origin";
+export { figureValue, rollTarget } from "./lib/rolling-number";
+export { flashChange, useChangeHighlight, useCountBump } from "./lib/change-highlight";
+export { SUCCESS_FLASH_MS, useSuccessFlash } from "./lib/success-flash";
 export { usePageEnter } from "./lib/page-enter";
 export { hasVisualOverflow } from "./lib/overflow";
 export { useExclusivePopupDismissal } from "./lib/popup-dismissal";
