@@ -946,7 +946,7 @@ export const itArticles: HelpArticle[] = [
         steps: [
           "In the Maintenance section, write the message people will see, up to 240 characters.",
           { text: "Optionally select Starts and Ends, choose the day on the calendar and the time on the hour and minute wheels, then select Apply. Times are Philippine time.", result: "A preview shows the notice as everyone will see it." },
-          { text: "Turn on Show the maintenance notice, then select Save settings.", result: "A gold notice appears under the top bar for every account, on the sign-in pages and in the desktop app. It reads Scheduled maintenance before the start and Maintenance under way after it." },
+          { text: "Turn on Show the maintenance notice, then select Save settings.", result: "A gold notice appears under the top bar for every account, on the sign-in pages and in the desktop app. It reads Scheduled maintenance before the start and Maintenance under way after it. Each person also sees it once in a small window when they next sign in, or open the desktop app." },
         ],
         callouts: [
           { tone: "tip", text: "The notice hides itself when its end time passes. Turn it off sooner by switching it off and saving. People can hide it for themselves; it comes back if you change it." },

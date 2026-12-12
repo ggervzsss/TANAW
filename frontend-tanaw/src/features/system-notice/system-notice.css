@@ -124,3 +124,65 @@
     display: none;
   }
 }
+
+/*
+ * The maintenance dialog after sign-in. The UI kit's dialog gives the frame (civic line, green wash,
+ * spring entrance, phone sheet); the notice brings its amber: the wrench badge, IT's message on a soft
+ * Seal Gold wash and the status pill. Times sit in hairline rows, never a boxed card.
+ */
+.tanaw-maintenance-dialog [data-dialog-icon] {
+  --tw-ring-color: color-mix(in srgb, var(--tanaw-gold-line) 16%, transparent);
+  color: var(--tanaw-gold-ink);
+  background-color: color-mix(in srgb, var(--tanaw-gold-line) 30%, var(--tanaw-surface-raised));
+}
+
+.tanaw-maintenance-dialog__message {
+  margin: 0;
+  padding: 0.875rem 1rem;
+  border-radius: var(--radius-tanaw-md, 12px);
+  color: var(--tanaw-text);
+  background: color-mix(in srgb, var(--tanaw-gold-line) 15%, transparent);
+  font-size: var(--tanaw-fs-body, 1rem);
+  line-height: 1.6;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.tanaw-maintenance-dialog__schedule {
+  margin: 1.25rem 0 0;
+}
+
+.tanaw-maintenance-dialog__schedule > div {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: 1rem;
+  min-height: 2.75rem;
+  padding-block: 0.5rem;
+  border-top: 1px solid var(--tanaw-border-soft);
+}
+
+.tanaw-maintenance-dialog__schedule > div:last-child {
+  border-bottom: 1px solid var(--tanaw-border-soft);
+}
+
+.tanaw-maintenance-dialog__schedule dt {
+  font-size: var(--tanaw-fs-meta, 0.875rem);
+  font-weight: 500;
+  color: var(--tanaw-text-muted);
+}
+
+.tanaw-maintenance-dialog__schedule dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--tanaw-text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.tanaw-maintenance-dialog__note {
+  margin: 0.875rem 0 0;
+  font-size: var(--tanaw-fs-meta, 0.875rem);
+  line-height: 1.5;
+  color: var(--tanaw-text-muted);
+}

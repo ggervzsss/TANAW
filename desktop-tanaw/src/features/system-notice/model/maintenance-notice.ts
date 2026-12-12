@@ -57,6 +57,21 @@ export function maintenanceWindowText(notice: MaintenanceNotice, now: Date, time
   return dateKey(now) === dateKey(endsAt) ? `Until ${time(endsAt, timeFormat)} today` : `Until ${at(endsAt, timeFormat)}`;
 }
 
+/**
+ * The notice's schedule as the launch dialog lists it, in Philippine time: whether it is under way or
+ * still to come, and when it starts and ends. A notice with no start is on from the moment IT saved it
+ * ("Now"); one with no end stays until IT turns it off ("No end time").
+ */
+export function maintenanceSchedule(notice: MaintenanceNotice, now: Date, timeFormat: SystemTimeFormat) {
+  const scheduled = isScheduled(notice, now);
+  return {
+    state: scheduled ? ("scheduled" as const) : ("ongoing" as const),
+    stateLabel: scheduled ? "Scheduled" : "Under way",
+    starts: notice.startsAt ? at(notice.startsAt, timeFormat) : "Now",
+    ends: notice.endsAt ? at(notice.endsAt, timeFormat) : "No end time",
+  };
+}
+
 export function maintenanceNoticeKey(notice: MaintenanceNotice) {
   return [notice.message, notice.startsAt?.toISOString() ?? "", notice.endsAt?.toISOString() ?? ""].join("|");
 }

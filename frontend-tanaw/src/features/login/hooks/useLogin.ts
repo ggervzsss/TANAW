@@ -7,6 +7,7 @@ import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "@/app/store/authStore";
 import { getRoleDashboardPath } from "@/app/routers/roleRoutes";
 import { supersedeSessionRestore } from "@/app/session/sessionRestore";
+import { requestMaintenanceDialog } from "@/features/system-notice";
 import { isTwoFactorLoginChallenge, loginService, verifyTwoFactorLogin, type LoginServiceResponse } from "../services";
 
 type PendingTwoFactor = { challengeToken: string; rememberMe: boolean };
@@ -41,6 +42,8 @@ export function useLogin() {
   const completeSignIn = (session: LoginServiceResponse, rememberMe: boolean) => {
     queryClient.clear();
     setSession(session, rememberMe);
+    // The portal shows the maintenance notice as a dialog once after each sign-in, if one is on.
+    requestMaintenanceDialog();
     toast.success("Login successful");
     navigate(getRoleDashboardPath(session.user.role), { replace: true });
   };

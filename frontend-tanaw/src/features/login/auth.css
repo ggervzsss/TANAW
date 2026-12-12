@@ -421,15 +421,26 @@ html.dark .tanaw-login-edge-blur {
 /* ---------------------------------------------------------------- Brand header */
 
 .tanaw-auth-card-header {
+  /* The title and subtitle sizes, read by the logo as well so it spans exactly those two lines. */
+  --tanaw-auth-title-size: clamp(1.75rem, 2.2vw, 2.0625rem);
+  --tanaw-auth-subtitle-size: 0.9375rem;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 14px;
   margin-bottom: 32px;
 }
 
-/* The seal sits on its own white plate; a hairline and a soft drop keep it from floating loose on the glass. */
+/*
+ * The seal sits on its own white plate; a hairline and a soft drop keep it from floating loose on the
+ * glass. The plate is as tall as the title and subtitle together: its top meets the caps of TANAW
+ * PORTAL and its foot the subtitle's baseline, so logo and name read as one block and the civic line
+ * runs on below. Bai Jamjuree's caps start 0.2em into the title's 1.05 line and Inter's baseline sits
+ * 1.064em into the subtitle's 1.4 line; the width follows from the plate's 3:2.
+ */
 .tanaw-auth-brand-logo {
-  width: 3.875rem;
+  width: auto;
+  height: calc(var(--tanaw-auth-title-size) * 0.85 + 4px + var(--tanaw-auth-subtitle-size) * 1.064);
+  margin-top: calc(var(--tanaw-auth-title-size) * 0.2);
   flex: none;
   aspect-ratio: 3 / 2;
   border-radius: 10px;
@@ -447,7 +458,7 @@ html.dark .tanaw-auth-brand-logo {
 
 .tanaw-auth-brand-title {
   font-family: var(--font-display);
-  font-size: clamp(1.75rem, 2.2vw, 2.0625rem);
+  font-size: var(--tanaw-auth-title-size);
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.02em;
@@ -456,7 +467,7 @@ html.dark .tanaw-auth-brand-logo {
 
 .tanaw-auth-brand-subtitle {
   margin-top: 4px;
-  font-size: 0.9375rem;
+  font-size: var(--tanaw-auth-subtitle-size);
   font-weight: 400;
   line-height: 1.4;
   color: var(--tanaw-text-secondary);
@@ -1856,10 +1867,6 @@ html.dark .tanaw-auth-dialog-backdrop {
     margin-bottom: 20px;
   }
 
-  .tanaw-auth-brand-logo {
-    width: 3.5rem;
-  }
-
   .tanaw-auth-field {
     height: 2.75rem;
   }
@@ -2023,15 +2030,8 @@ html.dark .tanaw-auth-dialog-backdrop {
   }
 
   .tanaw-auth-card-header {
+    --tanaw-auth-title-size: 1.5rem;
     gap: 12px;
-  }
-
-  .tanaw-auth-brand-logo {
-    width: 3.25rem;
-  }
-
-  .tanaw-auth-brand-title {
-    font-size: 1.5rem;
   }
 
   .tanaw-auth-control-gap {

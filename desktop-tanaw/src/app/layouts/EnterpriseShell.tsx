@@ -20,7 +20,7 @@ import { EMPTY_CAMERAS, EMPTY_REPORTS } from "../../lib/operationalDefaults";
 import type { Camera as EnterpriseCamera, EnterpriseNotification, EnterpriseView, ReportRecord } from "../../types/enterprise";
 import { routePaths } from "../router/routePaths";
 import { createPageStateKey, readPageState, writePageState } from "../../utils/page-state";
-import { ShellMaintenanceBanner } from "../../features/system-notice/components/NoticeHosts";
+import { ShellMaintenanceBanner, ShellMaintenanceDialog } from "../../features/system-notice/components/NoticeHosts";
 import { ThemedEnterpriseTopbar } from "./ThemedEnterpriseTopbar";
 
 import { usePageEnter } from "../../ui-kit/lib/page-enter";
@@ -311,6 +311,8 @@ export function EnterpriseShell({ activeView }: EnterpriseShellProps) {
         onNotificationsToggle={() => setIsNotificationsOpen((current) => !current)}
       />
       <ShellMaintenanceBanner />
+      {/* Once per launch and after each sign-in while a notice is on; closing it leaves the banner above. */}
+      <ShellMaintenanceDialog />
 
       <main ref={mainRef} className={frame.main}>
         {activeView === "settings" ? (

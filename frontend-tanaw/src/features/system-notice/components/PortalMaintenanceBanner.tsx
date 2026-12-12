@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSystemDisplayPreferences } from "@/shared/providers/systemDisplayPreferences";
 import { resolveMaintenanceNotice } from "@/shared/utils/systemSettings";
+import { useMinuteClock } from "../hooks/useMinuteClock";
 import { maintenanceNoticeKey } from "../model/maintenanceNotice";
 import { MaintenanceBanner } from "./MaintenanceBanner";
 
@@ -14,19 +15,10 @@ function readDismissed() {
   }
 }
 
-/** A clock that moves once a minute, so a notice appears and ends on time. */
-function useMinuteClock() {
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  return now;
-}
-
 /**
  * The maintenance notice under the portal's top bar, for every role, while IT has it on and it is
- * not over. Hiding it lasts for this browser session, until IT changes the notice.
+ * not over. Hiding it lasts for this browser session, until IT changes the notice. The dialog shown
+ * after sign-in (PortalMaintenanceDialog) is separate: closing it leaves this notice in place.
  */
 export function PortalMaintenanceBanner() {
   const { settingsValues, dateFormat, timeFormat } = useSystemDisplayPreferences();

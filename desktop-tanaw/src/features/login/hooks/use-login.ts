@@ -3,6 +3,7 @@ import { isAxiosError } from "axios";
 import { useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { routePaths } from "../../../app/router/routePaths";
+import { requestMaintenanceDialog } from "../../system-notice/model/maintenance-dialog-request";
 import { notifySuccess } from "../../toasts/services/toast-service";
 import { login } from "../api/login";
 import type { LoginFormValues } from "../schemas/login-schema";
@@ -35,6 +36,8 @@ export function useLogin(redirectTo?: string, options?: UseLoginOptions) {
     onSuccess: (session, values) => {
       queryClient.removeQueries({ queryKey: ["enterprise-current-user"] });
       setSession(session, values.rememberMe ?? false);
+      // The app shell shows the maintenance notice as a dialog after each sign-in, if one is on.
+      requestMaintenanceDialog();
       notifySuccess("Login successful");
       navigate(redirectTo ?? getLandingRoute(), { replace: true });
     },
