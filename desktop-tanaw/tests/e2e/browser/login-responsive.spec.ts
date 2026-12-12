@@ -111,11 +111,14 @@ test("sizes the login logo to span the portal title and subtitle", async ({ page
           probe.remove();
           return y;
         };
+        // Canvas glyph bounds come back in whole pixels on Linux, which alone can put the measured caps
+        // a pixel off at title sizes. Measure the cap height at 1000px and scale it to the title instead.
         const context = document.createElement("canvas").getContext("2d")!;
         const titleStyle = getComputedStyle(title);
-        context.font = `${titleStyle.fontWeight} ${titleStyle.fontSize} ${titleStyle.fontFamily}`;
+        context.font = `${titleStyle.fontWeight} 1000px ${titleStyle.fontFamily}`;
+        const capHeight = (context.measureText("H").actualBoundingBoxAscent / 1000) * parseFloat(titleStyle.fontSize);
         const box = document.querySelector(".tanaw-auth-brand-logo")!.getBoundingClientRect();
-        return { top: box.top, bottom: box.bottom, ratio: box.width / box.height, capTop: baseline(title) - context.measureText("H").actualBoundingBoxAscent, subtitleBaseline: baseline(subtitle) };
+        return { top: box.top, bottom: box.bottom, ratio: box.width / box.height, capTop: baseline(title) - capHeight, subtitleBaseline: baseline(subtitle) };
       });
       // The plate's top meets the caps of TANAW PORTAL and its foot the subtitle's baseline, at 3:2.
       expect(Math.abs(logo.top - logo.capTop)).toBeLessThanOrEqual(1.5);

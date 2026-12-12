@@ -22,8 +22,29 @@ const portals: ReadonlyArray<{ role: PortalRole; landing: RegExp; link: string; 
   { role: "it", landing: /\/it\/requests$/, link: "LGU Personnel", next: /\/it\/personnel$/ },
 ];
 
+/**
+ * Fixes `Date` at NOW for the page without Playwright's clock. The page clock also fakes
+ * `performance.now()` and carries it across reloads, while the animation timeline restarts on each
+ * load, so Motion would schedule every dialog animation seconds into the future after a reload and
+ * a closed dialog would linger. Only the dates matter here.
+ */
+async function fixDate(page: Page) {
+  await page.addInitScript((fixed) => {
+    const RealDate = Date;
+    class FixedDate extends RealDate {
+      constructor(...args: unknown[]) {
+        super(...((args.length ? args : [fixed]) as [number]));
+      }
+      static override now() {
+        return fixed;
+      }
+    }
+    globalThis.Date = FixedDate as DateConstructor;
+  }, NOW.getTime());
+}
+
 async function preparePortal(page: Page, role: PortalRole, values: Record<string, unknown>, options: { signedIn?: boolean } = {}) {
-  await page.clock.setFixedTime(NOW);
+  await fixDate(page);
   await mockPortalSession(page, portalUser(role), { signedIn: options.signedIn ?? false });
   await page.route("**/auth/logout", (route) => route.fulfill(json({ status: "ok" })));
   await page.route("**/auth/system-notice", (route) => route.fulfill(json({ message: null, startsAt: null, endsAt: null })));

@@ -58,6 +58,9 @@ describe("account validation", () => {
   it("replaces the field with a whole pasted number and inserts anything shorter at the caret", () => {
     expect(pastedPhilippineMobile("91", "+63 917 123 4567", 2, 2)).toBe("+63 917 123 4567");
     expect(pastedPhilippineMobile("9171", "23", 4, 4)).toBe("917123");
+    expect(pastedPhilippineMobile("917", "0918.765.4321", 3, 3)).toBe("0918.765.4321");
+    expect(pastedPhilippineMobile("9171234567", "+63.918.765.4321", 10, 10)).toBe("+63.918.765.4321");
+    expect(readPhilippineMobileInput(pastedPhilippineMobile("917", "0918.765.4321", 3, 3))).toBe("9187654321");
     expect(pastedPhilippineMobile("9179994567", "123", 3, 6)).toBe("9171234567");
   });
 

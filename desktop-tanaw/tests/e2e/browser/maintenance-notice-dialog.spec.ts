@@ -20,9 +20,30 @@ const underWay = {
 
 type SettingValues = Record<string, unknown>;
 
+/**
+ * Fixes `Date` at NOW for the page without Playwright's clock. The page clock also fakes
+ * `performance.now()` and carries it across reloads, while the animation timeline restarts on each
+ * load, so Motion would schedule every dialog animation seconds into the future after a reload and
+ * a closed dialog would linger. Only the dates matter here.
+ */
+async function fixDate(page: Page) {
+  await page.addInitScript((fixed) => {
+    const RealDate = Date;
+    class FixedDate extends RealDate {
+      constructor(...args: unknown[]) {
+        super(...((args.length ? args : [fixed]) as [number]));
+      }
+      static override now() {
+        return fixed;
+      }
+    }
+    globalThis.Date = FixedDate as DateConstructor;
+  }, NOW.getTime());
+}
+
 /** Answers the system settings with `values`, or with what the function returns at the time. */
 async function mockSystemSettings(page: Page, values: SettingValues | (() => SettingValues)) {
-  await page.clock.setFixedTime(NOW);
+  await fixDate(page);
   await page.route("**/auth/system-notice", (route) => route.fulfill(json({ message: null, startsAt: null, endsAt: null })));
   await page.route("**/auth/system-settings", (route) => route.fulfill(json({ values: typeof values === "function" ? values() : values })));
 }

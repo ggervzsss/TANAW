@@ -132,7 +132,8 @@ export function readPhilippineMobileInput(value: string): string | null {
  * anything shorter goes in at the caret like an ordinary paste.
  */
 export function pastedPhilippineMobile(current: string, pasted: string, selectionStart: number | null, selectionEnd: number | null) {
-  if (normalizePhilippineContactNumber(pasted)) return pasted;
+  // Dots are read like spaces and dashes, so a dotted whole number replaces the field too.
+  if (normalizePhilippineContactNumber(pasted.replace(/\./g, ""))) return pasted;
   const start = selectionStart ?? current.length;
   const end = selectionEnd ?? current.length;
   return current.slice(0, start) + pasted + current.slice(end);
