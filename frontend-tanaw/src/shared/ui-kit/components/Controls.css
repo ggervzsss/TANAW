@@ -1240,3 +1240,13 @@ button > :is(.lucide-eye, .lucide-eye-off, .lucide-sun, .lucide-moon) {
   animation: none;
   opacity: 0;
 }
+
+/*
+ * Phones: a hint too long for a narrow field ends in an ellipsis rather than being cut mid-word
+ * ("Place, request or reference n"). Only while the hint shows, so typed text scrolls as usual.
+ */
+@media (width < 40rem) {
+  .tanaw-control:placeholder-shown {
+    text-overflow: ellipsis;
+  }
+}

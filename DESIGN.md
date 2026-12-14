@@ -199,9 +199,10 @@ panels, and the pickers, menus and filters that grow out of a control. All of th
 (the frontend's GlassSurface): the rim bends what is behind it with only a trace of colour (the
 picture is softened a touch first, so text passing under it never breaks into coloured pixels), the
 middle stays clear under a light frost toned toward the surface colour so text keeps its contrast
-over any page, and the edge is drawn by light rather than by a line: a soft glow along the top that
-fades away down the sides, a little reflected light along the foot and a soft shadow beneath. No
-bright outline, no coloured rim.
+over any page, and on phones the edge is drawn by light rather than by a line: a soft glow along
+the top that fades away down the sides, a little reflected light along the foot and a soft shadow
+beneath, with no bright outline and no coloured rim, and the page behind barely saturated, so a bright
+button passing under a menu reads only as a tint.
 Muted text on glass reads as secondary text. Each panel's radius is its rows' radius plus the room
 around them (the account menu: 16px rows inside 8px, so 24px, the Menu tab's lens it grows from). The other foot bars (the request
 reply box, Generate consolidated report) are solid surfaces, so text being read or typed never sits
