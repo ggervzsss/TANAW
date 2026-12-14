@@ -9,14 +9,14 @@ import "./GlassSurface.css";
 /**
  * The phone surfaces that float over the page (the account menu, alerts, notifications, pickers and
  * popovers) are one material: the tab bar's liquid glass (lib/liquidGlassMap.ts), frosted more in the
- * middle because text sits on it. What passes under the rim is bent up to 17px, sharp, and split
- * faintly into colour; the middle is softened so the page reads as colour and shape, never as words
+ * middle because text sits on it. What passes under the rim is bent up to 13px, softened a touch
+ * first so text under it never breaks into coloured pixels, with only a trace of colour; the middle is softened so the page reads as colour and shape, never as words
  * competing with the surface's own, and toned into a band of light (dark glass: of dark) so the
  * surface's text holds AA contrast over anything, a dark button or a map included; the thick edge
  * catches a little light.
  */
 type Optics = { refraction: number; dispersion: number; rim: number; optics: GlassOpticsProps };
-const PANEL_OPTICS: Optics = { refraction: 28, dispersion: 2.5, rim: 20, optics: { frost: 8, rimReach: 2.2, rimLight: 0.16 } };
+const PANEL_OPTICS: Optics = { refraction: 26, dispersion: 1.25, rim: 20, optics: { frost: 8, rimReach: 2, rimLight: 0.08, sharpen: 0.9 } };
 const PANEL_TONE = { light: [0.41, 0.58], dark: [0.42, 0.02] } as const;
 
 const subscribeTheme = (onChange: () => void) => {
