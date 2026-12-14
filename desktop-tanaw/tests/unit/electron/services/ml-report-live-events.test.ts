@@ -31,6 +31,26 @@ describe("ML report live-event stream", () => {
     expect(subscriber.send).toHaveBeenNthCalledWith(2, ML_REPORT_LIVE_EVENT_CHANNELS.event, cameraStatesEvent());
   });
 
+  it("connects to the service's current address after it restarts on another port", () => {
+    const sockets: FakeWebSocket[] = [];
+    let baseUrl = "http://127.0.0.1:8766";
+    const stream = new MlReportLiveEventStream({
+      accessToken: "token",
+      baseUrl: () => baseUrl,
+      createSocket: (url) => {
+        const socket = new FakeWebSocket(url);
+        sockets.push(socket);
+        return socket as unknown as WebSocket;
+      },
+    });
+
+    stream.subscribe(new FakeSubscriber());
+    baseUrl = "http://127.0.0.1:50123";
+    stream.reconnectAfterServiceRestart();
+
+    expect(sockets.map((socket) => new URL(socket.url).host)).toEqual(["127.0.0.1:8766", "127.0.0.1:50123"]);
+  });
+
   it("unsubscribes and removes destroyed renderers without leaving a connection", () => {
     const sockets: FakeWebSocket[] = [];
     const first = new FakeSubscriber();

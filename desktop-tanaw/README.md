@@ -217,8 +217,18 @@ Central records and local device records have separate lifecycles.
 ## Local storage and camera service
 
 On Windows the installed app stores its database, camera credentials, and sign-in
-state under `%APPDATA%\TANAW Enterprise Desktop` and starts its camera service on
-`127.0.0.1:8766`. Development uses `%APPDATA%\desktop-tanaw` and port `8765`.
+state under `%APPDATA%\TANAW Enterprise Desktop`. Development uses
+`%APPDATA%\desktop-tanaw`.
+
+The camera service listens only on `127.0.0.1`, on port `8766` when installed and
+`8765` in development (`TANAW_ML_SERVICE_PORT` overrides both). When that port
+cannot be opened, for example because Hyper-V, WSL or Docker has reserved a block
+of ports that includes it, the app starts the service on a free port Windows
+assigns and uses that address for the session. The free port is not saved: every
+start, restart and **Try again** tries the usual port first. `ml-service.log`
+records each start's port. Tools that reach the development service directly,
+such as `npm run mock-data`, assume port `8765`, or the port in
+`TANAW_ML_SERVICE_PORT`.
 
 Diagnostic logs are written to the `logs` folder inside that profile:
 `main.log` for the desktop app (the previous file is kept as `main.previous.log`)

@@ -13,6 +13,15 @@ import { getMlServiceCommand } from "../ml-service-command";
 import { validateMlServiceRequest, type ValidatedMlServiceRequest } from "../ml-service-request-policy";
 import { hasCompatibleCameraRuntime, hasCompatibleMlHealth } from "../ml-service-contract";
 import { classifyMlServiceStderr } from "../ml-service-log";
+import {
+  chooseMlServicePort,
+  findFreeLoopbackPort,
+  isLoopbackPortAvailable,
+  isPortBindFailure,
+  ML_SERVICE_HOST,
+  ML_SERVICE_PORT_ATTEMPTS,
+  preferredMlServicePort,
+} from "../ml-service-port";
 import { createMlDiagnosticLog, createMlDiagnosticOutput } from "../ml-service-diagnostics";
 import {
   buildWindowsListenerPidScript,
@@ -39,8 +48,11 @@ import { MlReportLiveEventStream } from "./ml-report-live-events";
 import { createCountingPowerGuard } from "./counting-power-guard";
 
 const desktopBuild = getDesktopBuildFingerprint();
-const mlServicePort = Number(process.env["TANAW_ML_SERVICE_PORT"] ?? (app.isPackaged ? "8766" : "8765"));
-const mlServiceUrl = `http://127.0.0.1:${mlServicePort}`;
+const preferredPort = preferredMlServicePort(process.env["TANAW_ML_SERVICE_PORT"], app.isPackaged);
+// The port of the current service. When Windows blocks the usual port the service runs on a free one
+// instead; that port is never saved, and each start tries the usual port again.
+let mlServicePort = preferredPort;
+const mlServiceUrl = () => `http://${ML_SERVICE_HOST}:${mlServicePort}`;
 const mlServiceAccessToken = randomBytes(32).toString("hex");
 const ML_SERVICE_STARTUP_TIMEOUT_MS = 90_000;
 const execFileAsync = promisify(execFile);
@@ -94,7 +106,7 @@ setAuthSessionIdentityChangeListener(() => changeEnterpriseContext(null));
 
 const countingPowerGuard = createCountingPowerGuard(async () => {
   if (!isMlServiceRunning()) return false;
-  const response = await fetch(`${mlServiceUrl}/cameras/runtime`, {
+  const response = await fetch(`${mlServiceUrl()}/cameras/runtime`, {
     cache: "no-store",
     headers: mlServiceHeaders(),
     signal: AbortSignal.timeout(2500),
@@ -131,6 +143,53 @@ async function startMlServiceUnlocked() {
     return;
   }
 
+  // A fallback port lasts only as long as its service: every start tries the usual port first.
+  mlServicePort = preferredPort;
+  const usualPort = await claimPreferredPort();
+  if (usualPort === "attached" || usualPort === "blocked") return;
+
+  const diagnostic = createMlDiagnosticLog(path.join(app.getPath("userData"), "logs"));
+  for (let attempt = 0; attempt < ML_SERVICE_PORT_ATTEMPTS; attempt += 1) {
+    const previousPort = mlServicePort;
+    let choice: Awaited<ReturnType<typeof chooseMlServicePort>>;
+    try {
+      choice = await chooseMlServicePort({
+        attempt,
+        preferred: preferredPort,
+        preferredUsable: usualPort === "free",
+        isAvailable: isLoopbackPortAvailable,
+        findFree: findFreeLoopbackPort,
+      });
+    } catch (error) {
+      mlServiceError = `The local ML service could not find a free local port: ${error instanceof Error ? error.message : String(error)}`;
+      diagnostic.write(mlServiceError);
+      notifyStatusChange();
+      return;
+    }
+    if (choice.fallback) {
+      diagnostic.write(
+        attempt === 0
+          ? `Port ${previousPort} is not available on this computer. Starting the ML service on free port ${choice.port}.`
+          : `Port ${previousPort} was taken before the ML service could open it. Trying free port ${choice.port}.`,
+      );
+    }
+    mlServicePort = choice.port;
+    if ((await launchMlService(serviceDir, diagnostic)) !== "port-unavailable") return;
+  }
+
+  mlServiceError = `The local ML service could not open a local port after ${ML_SERVICE_PORT_ATTEMPTS} attempts. Details: ${diagnostic.file}`;
+  diagnostic.write(mlServiceError);
+  notifyStatusChange();
+  scheduleCrashRestart(diagnostic.write);
+}
+
+/**
+ * Looks at whatever answers on the usual port before a launch: attaches to a compatible service,
+ * clears a leftover TANAW service, and reports a port held by another program so the launch can
+ * use a free one. "blocked" means a TANAW service that could not be stopped still holds it; a
+ * second service would share its local database, so the start reports an error instead.
+ */
+async function claimPreferredPort(): Promise<"attached" | "blocked" | "free" | "occupied"> {
   const existingService = await probeMlServiceCompatibility();
   if (existingService.compatible) {
     replaceServiceScope();
@@ -139,27 +198,33 @@ async function startMlServiceUnlocked() {
     startRecoveryTimers();
     reportLiveEvents.reconnectAfterServiceRestart();
     notifyStatusChange();
-    return;
+    return "attached";
   }
-  if (existingService.reachable) {
-    const listenerPid = await findMlServiceListenerPid();
-    if (!listenerPid || !(await isLocalMlServiceProcess(listenerPid))) {
-      mlServiceError = `Port ${mlServicePort} is serving an incompatible service that was not started from this TANAW workspace.`;
-      notifyStatusChange();
-      return;
-    }
-    console.info(`[tanaw-ml] Replacing incompatible local ML service process ${listenerPid}.`);
-    await terminateProcessId(listenerPid, 3000);
-    if ((await findMlServiceListenerPid()) !== null) {
-      mlServiceError = `The incompatible local ML service on port ${mlServicePort} could not be stopped.`;
-      notifyStatusChange();
-      return;
-    }
-  }
+  if (!existingService.reachable) return "free";
 
+  const listenerPid = await findMlServiceListenerPid();
+  if (!listenerPid || !(await isLocalMlServiceProcess(listenerPid))) {
+    console.info(`[tanaw-ml] Port ${mlServicePort} is used by another program. The ML service will use a free port.`);
+    return "occupied";
+  }
+  console.info(`[tanaw-ml] Replacing incompatible local ML service process ${listenerPid}.`);
+  await terminateProcessId(listenerPid, 3000);
+  if ((await findMlServiceListenerPid()) !== null) {
+    mlServiceError = `The incompatible local ML service on port ${mlServicePort} could not be stopped.`;
+    notifyStatusChange();
+    return "blocked";
+  }
+  return "free";
+}
+
+/**
+ * Starts one service process on mlServicePort and waits until it is ready. "port-unavailable"
+ * means it exited because it could not open the port, and nothing has been reported yet: the
+ * caller retries on another port. Any other exit during startup is reported as a crash.
+ */
+async function launchMlService(serviceDir: string, diagnostic: ReturnType<typeof createMlDiagnosticLog>): Promise<"started" | "failed" | "port-unavailable"> {
   const { command, args } = getMlServiceCommand({ isPackaged: app.isPackaged, serviceDir });
-  const diagnostic = createMlDiagnosticLog(path.join(app.getPath("userData"), "logs"));
-  diagnostic.write(`Starting ML service: desktop=${app.getVersion()} platform=${process.platform} arch=${process.arch} runtime=${command}`);
+  diagnostic.write(`Starting ML service: desktop=${app.getVersion()} platform=${process.platform} arch=${process.arch} port=${mlServicePort} runtime=${command}`);
   mlServiceError = null;
   mlServiceConnectedExternally = false;
 
@@ -171,7 +236,7 @@ async function startMlServiceUnlocked() {
       PYTHONUTF8: "1",
       PYTHONIOENCODING: "utf-8",
       TANAW_APP_DATA_DIR: app.getPath("userData"),
-      TANAW_ML_SERVICE_HOST: process.env["TANAW_ML_SERVICE_HOST"] ?? "127.0.0.1",
+      TANAW_ML_SERVICE_HOST: process.env["TANAW_ML_SERVICE_HOST"] ?? ML_SERVICE_HOST,
       TANAW_ML_MODEL_DIR: path.join(serviceDir, "models"),
       TANAW_ML_SERVICE_PORT: String(mlServicePort),
       TANAW_ML_SERVICE_TOKEN: mlServiceAccessToken,
@@ -187,19 +252,29 @@ async function startMlServiceUnlocked() {
   startRecoveryTimers();
   notifyStatusChange();
 
+  // Until the service is ready, its exit is reported by this launch rather than by the exit handler.
+  const launch: { active: boolean; portUnavailable: boolean; exit: string | null } = { active: true, portUnavailable: false, exit: null };
+  const watchForBindFailure = (message: string) => {
+    if (launch.active && isPortBindFailure(message)) launch.portUnavailable = true;
+  };
   const stdout = createMlDiagnosticOutput((message) => {
+    watchForBindFailure(message);
     diagnostic.write(message);
     console.info(`[tanaw-ml] ${message}`);
   });
   const stderr = createMlDiagnosticOutput((message) => {
+    watchForBindFailure(message);
     diagnostic.write(message);
     console[classifyMlServiceStderr(message)](`[tanaw-ml] ${message}`);
   });
   child.stdout?.on("data", stdout.push);
   child.stderr?.on("data", stderr.push);
-  child.on("close", () => {
-    stdout.flush();
-    stderr.flush();
+  const outputClosed = new Promise<void>((resolve) => {
+    child.on("close", () => {
+      stdout.flush();
+      stderr.flush();
+      resolve();
+    });
   });
 
   child.on("error", (error) => {
@@ -221,28 +296,53 @@ async function startMlServiceUnlocked() {
     }
 
     const exit = code === null ? `signal ${signal ?? "unknown"}` : `code ${code} (0x${(code >>> 0).toString(16)})`;
-    mlServiceError = `ML service exited with ${exit}. Details: ${diagnostic.file}`;
-    diagnostic.write(mlServiceError);
+    const message = `ML service exited with ${exit}. Details: ${diagnostic.file}`;
+    diagnostic.write(message);
     replaceServiceScope();
     mlServiceProcess = null;
     mlServiceConnectedExternally = false;
-    notifyStatusChange();
     void countingPowerGuard.refresh();
+    if (launch.active) {
+      launch.exit = message;
+      return;
+    }
+    mlServiceError = message;
+    notifyStatusChange();
     // An intentional stop clears mlServiceProcess first, so reaching here means a crash.
     scheduleCrashRestart(diagnostic.write);
   });
 
-  if (!(await waitForCompatibleMlService(ML_SERVICE_STARTUP_TIMEOUT_MS, () => mlServiceProcess === child))) {
-    // A process launch/crash error is more useful than a generic timeout.
-    if (mlServiceProcess !== child) return;
-    mlServiceError = "The local ML service started but did not expose the required camera runtime API.";
-    diagnostic.write(mlServiceError);
-    notifyStatusChange();
-  } else {
+  const ready = await waitForCompatibleMlService(ML_SERVICE_STARTUP_TIMEOUT_MS, () => mlServiceProcess === child);
+  if (ready) {
+    launch.active = false;
     diagnostic.write("ML service is ready.");
     mlServiceReadyAt = Date.now();
     reportLiveEvents.reconnectAfterServiceRestart();
+    return "started";
   }
+  if (mlServiceProcess === child) {
+    launch.active = false;
+    mlServiceError = "The local ML service started but did not expose the required camera runtime API.";
+    diagnostic.write(mlServiceError);
+    notifyStatusChange();
+    return "started";
+  }
+
+  const startupExit = launch.exit;
+  if (startupExit === null) {
+    // The launch itself failed; the error handler has already reported it.
+    launch.active = false;
+    return "failed";
+  }
+  // The bind error can still be in the output pipes when the exit event arrives.
+  if (!launch.portUnavailable) await Promise.race([outputClosed, new Promise((resolve) => setTimeout(resolve, 500))]);
+  launch.active = false;
+  if (launch.portUnavailable) return "port-unavailable";
+  // A process launch/crash error is more useful than a generic timeout.
+  mlServiceError = startupExit;
+  notifyStatusChange();
+  scheduleCrashRestart(diagnostic.write);
+  return "failed";
 }
 
 function changeEnterpriseContext(enterpriseId: string | null) {
@@ -339,7 +439,7 @@ async function resumeCountingNow(enterpriseId: string, scope: typeof cameraGener
 }
 
 async function getMlServiceJson(pathname: string): Promise<unknown> {
-  const response = await fetch(`${mlServiceUrl}${pathname}`, { cache: "no-store", headers: mlServiceHeaders(), signal: AbortSignal.timeout(5000) });
+  const response = await fetch(`${mlServiceUrl()}${pathname}`, { cache: "no-store", headers: mlServiceHeaders(), signal: AbortSignal.timeout(5000) });
   if (!response.ok) throw new Error(`ML service request ${pathname} failed (${response.status}).`);
   return response.json() as Promise<unknown>;
 }
@@ -461,7 +561,7 @@ export async function getMlServiceStatusPayload() {
     notifyStatusChange();
   }
   return {
-    baseUrl: mlServiceUrl,
+    baseUrl: mlServiceUrl(),
     desktopBuild,
     desktopVersion: app.getVersion(),
     error: mlServiceError,
@@ -472,7 +572,7 @@ export async function getMlServiceStatusPayload() {
 }
 
 export async function proxyMlServiceJsonRequest(requestInput: unknown) {
-  const request = validateMlServiceRequest(requestInput, mlServiceUrl);
+  const request = validateMlServiceRequest(requestInput, mlServiceUrl());
   const { pathname } = request.url;
   if (request.method === "POST") {
     if (pathname === "/context/enterprise") return bindEnterpriseContext(request);
@@ -604,7 +704,12 @@ function requestBody(request: ValidatedMlServiceRequest) {
 }
 
 async function sendMlServiceJsonRequest({ body, method, timeoutMs, url }: ValidatedMlServiceRequest) {
-  const response = await fetch(url, {
+  // Queued and replayed requests (the establishment binding after a restart) were validated
+  // earlier, possibly while the service ran on another port: send them to the current one.
+  const target = new URL(mlServiceUrl());
+  target.pathname = url.pathname;
+  target.search = url.search;
+  const response = await fetch(target, {
     body,
     cache: "no-store",
     headers: mlServiceHeaders(body ? { "Content-Type": "application/json" } : undefined),
@@ -631,7 +736,7 @@ export async function proxyMlServiceStream(request: Request) {
   const source = new URL(request.url);
   const match = /^\/camera\/(\d+)\/stream$/.exec(source.pathname);
   if (!match) return new Response("Not found", { status: 404 });
-  const upstream = new URL(`/camera/${match[1]}/stream`, mlServiceUrl);
+  const upstream = new URL(`/camera/${match[1]}/stream`, mlServiceUrl());
   upstream.search = source.search;
   const response = await fetch(upstream, {
     cache: "no-store",
@@ -662,7 +767,7 @@ async function probeMlServiceCompatibility(timeoutMs = 1200) {
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const healthResponse = await fetch(`${mlServiceUrl}/health`, {
+    const healthResponse = await fetch(`${mlServiceUrl()}/health`, {
       cache: "no-store",
       headers: mlServiceHeaders(),
       method: "GET",
@@ -674,7 +779,7 @@ async function probeMlServiceCompatibility(timeoutMs = 1200) {
       return { compatible: false, reachable: true };
     }
 
-    const runtimeResponse = await fetch(`${mlServiceUrl}/cameras/runtime`, {
+    const runtimeResponse = await fetch(`${mlServiceUrl()}/cameras/runtime`, {
       cache: "no-store",
       headers: mlServiceHeaders(),
       method: "GET",
@@ -712,7 +817,7 @@ export async function stopCameraProcessingFromTray() {
 /** Quitting uses the same barrier while preserving the intent for the next launch. */
 async function stopAllCameraProcessing(operatorStop = false) {
   const scope = cameraGenerations;
-  const request = { url: new URL("/cameras/stop", mlServiceUrl), method: "POST", timeoutMs: 2500 };
+  const request = { url: new URL("/cameras/stop", mlServiceUrl()), method: "POST", timeoutMs: 2500 };
   try {
     const response = await (operatorStop ? requestStopAll(request) : enqueueCameraRequest(request, null));
     if (scope === cameraGenerations && response.ok && !pendingRebind) mlServiceError = null;
@@ -756,7 +861,7 @@ async function sendCameraWithCredentials(scopeInput: unknown, cameraId: string, 
   }
 
   const payload = { ...payloadInput, camera_id: Number(cameraId), username: credentials.username, password: credentials.password };
-  const response = await fetch(`${mlServiceUrl}/camera/${operation}`, {
+  const response = await fetch(`${mlServiceUrl()}/camera/${operation}`, {
     body: JSON.stringify(payload),
     headers: mlServiceHeaders({ "Content-Type": "application/json" }),
     method: "POST",

@@ -69,6 +69,6 @@
     perMachine: false,
     allowToChangeInstallationDirectory: true,
     deleteAppDataOnUninstall: false,
-    runAfterFinish: false,
+    runAfterFinish: true,
   },
 }

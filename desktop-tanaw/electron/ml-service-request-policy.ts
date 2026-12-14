@@ -26,7 +26,7 @@ export function validateMlServiceRequest(
   if (!isRecord(requestInput) || typeof requestInput.url !== "string") {
     throw new Error("Invalid ML service request.");
   }
-  const url = new URL(requestInput.url);
+  const url = toCurrentServiceUrl(new URL(requestInput.url), serviceOrigin);
   if (url.origin !== serviceOrigin || !isAllowedPath(url.pathname)) {
     throw new Error("The ML service request target is not allowed.");
   }
@@ -42,6 +42,19 @@ export function validateMlServiceRequest(
     ? Math.min(Math.max(Math.trunc(requestInput.timeoutMs), 250), 30_000)
     : 5000;
   return { body, method, timeoutMs, url };
+}
+
+/**
+ * The renderer can still hold the address of an earlier start, or the default address before its
+ * first status read: the service moves to a free port when Windows blocks the usual one. A request
+ * for any local service address goes to the current service; nothing else is ever reached.
+ */
+function toCurrentServiceUrl(requested: URL, serviceOrigin: string) {
+  if (requested.protocol !== "http:" || requested.hostname !== "127.0.0.1" || requested.username || requested.password) return requested;
+  const url = new URL(serviceOrigin);
+  url.pathname = requested.pathname;
+  url.search = requested.search;
+  return url;
 }
 
 function isAllowedPath(pathname: string) {

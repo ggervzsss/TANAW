@@ -21,6 +21,21 @@ describe("ML service request policy", () => {
     expect(() => validateMlServiceRequest({ url: `${origin}/docs` }, origin)).toThrow(/not allowed/i);
   });
 
+  it("sends a request for an earlier local service address to the current one", () => {
+    const current = "http://127.0.0.1:50123";
+    const request = validateMlServiceRequest({ url: `${origin}/camera/1/stop?force=1` }, current);
+
+    expect(request.url.href).toBe(`${current}/camera/1/stop?force=1`);
+  });
+
+  it("does not rebase other hosts, schemes or credentials onto the service", () => {
+    const current = "http://127.0.0.1:50123";
+    expect(() => validateMlServiceRequest({ url: "http://localhost:8765/health" }, current)).toThrow(/not allowed/i);
+    expect(() => validateMlServiceRequest({ url: "https://127.0.0.1:8765/health" }, current)).toThrow(/not allowed/i);
+    expect(() => validateMlServiceRequest({ url: "http://user:pass@127.0.0.1:8765/health" }, current)).toThrow(/not allowed/i);
+    expect(() => validateMlServiceRequest({ url: "http://127.0.0.1:8765/docs" }, current)).toThrow(/not allowed/i);
+  });
+
   it("rejects unsupported methods and oversized payloads", () => {
     expect(() => validateMlServiceRequest({ method: "TRACE", url: `${origin}/health` }, origin)).toThrow(/method/i);
     expect(() => validateMlServiceRequest({ body: "x".repeat(2_000_001), method: "POST", url: `${origin}/camera/start` }, origin)).toThrow(/too large/i);

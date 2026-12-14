@@ -4,7 +4,8 @@ type TimerHandle = ReturnType<typeof setTimeout>;
 
 type MlReportLiveEventStreamOptions = {
   accessToken: string;
-  baseUrl: string;
+  /** The service address, read on every connect: a restarted service can be on another port. */
+  baseUrl: string | (() => string);
   clearTimer?: (handle: TimerHandle) => void;
   createSocket?: (url: string) => WebSocket;
   initialReconnectDelayMs?: number;
@@ -21,7 +22,7 @@ export type ReportEventSubscriber = {
 
 export class MlReportLiveEventStream {
   readonly #accessToken: string;
-  readonly #baseUrl: string;
+  readonly #baseUrl: () => string;
   readonly #clearTimer: (handle: TimerHandle) => void;
   readonly #createSocket: (url: string) => WebSocket;
   readonly #initialReconnectDelayMs: number;
@@ -38,7 +39,8 @@ export class MlReportLiveEventStream {
 
   constructor(options: MlReportLiveEventStreamOptions) {
     this.#accessToken = options.accessToken;
-    this.#baseUrl = options.baseUrl;
+    const { baseUrl } = options;
+    this.#baseUrl = typeof baseUrl === "function" ? baseUrl : () => baseUrl;
     this.#clearTimer = options.clearTimer ?? clearTimeout;
     this.#createSocket = options.createSocket ?? ((url) => new WebSocket(url));
     this.#initialReconnectDelayMs = options.initialReconnectDelayMs ?? 1000;
@@ -85,7 +87,7 @@ export class MlReportLiveEventStream {
 
     let candidate: WebSocket;
     try {
-      candidate = this.#createSocket(buildMlReportLiveEventUrl(this.#baseUrl, this.#accessToken));
+      candidate = this.#createSocket(buildMlReportLiveEventUrl(this.#baseUrl(), this.#accessToken));
     } catch {
       this.#scheduleReconnect();
       return;

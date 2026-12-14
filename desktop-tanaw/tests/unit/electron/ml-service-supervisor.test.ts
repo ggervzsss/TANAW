@@ -5,6 +5,11 @@ const mocks = vi.hoisted(() => ({ spawn: vi.fn(), write: vi.fn() }));
 vi.mock("electron", () => ({ app: { isPackaged: true, getVersion: () => "test", getPath: () => "test-profile" } }));
 vi.mock("node:fs", () => ({ existsSync: () => true, statSync: () => ({ mtime: new Date(0) }) }));
 vi.mock("node:child_process", () => ({ spawn: mocks.spawn, execFile: vi.fn() }));
+// The usual port is free here, whatever this computer has reserved; ml-service-port-fallback.test.ts covers a blocked one.
+vi.mock("../../../electron/ml-service-port", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../electron/ml-service-port")>()),
+  isLoopbackPortAvailable: async () => true,
+}));
 vi.mock("../../../electron/ml-service-diagnostics", () => ({
   createMlDiagnosticLog: () => ({ file: "test-profile/logs/ml-service.log", write: mocks.write }),
   createMlDiagnosticOutput: () => ({ push: vi.fn(), flush: vi.fn() }),
