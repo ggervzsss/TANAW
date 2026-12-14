@@ -91,21 +91,18 @@ export const sheetSpring = { type: "spring", stiffness: 420, damping: 40, mass: 
 export const instant = { duration: 0 } as const;
 
 /**
- * Dialog panels: rise out of a soft blur and settle on a gentle spring, so the panel seems to come into
- * focus rather than appear; it leaves faster than it came. The blur is cleared to "none" afterwards so
- * the panel does not become a containing block for fixed-position content.
+ * Dialog panels: fade in where they will rest, growing from 97% about their own centre on a gentle
+ * spring, and leave a little faster. They neither travel nor blur, so nothing seems to fly in from
+ * another part of the screen and no text is drawn twice on the way.
  */
 export const dialogIn = {
-  initial: { opacity: 0, y: 14, scale: 0.97, filter: "blur(4px)" },
+  initial: { opacity: 0, scale: 0.97 },
   animate: {
     opacity: 1,
-    y: 0,
     scale: 1,
-    filter: "blur(0px)",
-    transition: { ...settle, opacity: { duration: 0.2, ease: easeOut }, filter: { duration: 0.22, ease: easeOut } },
-    transitionEnd: { filter: "none" },
+    transition: { ...settle, opacity: { duration: 0.18, ease: easeOut } },
   },
-  exit: { opacity: 0, y: 8, scale: 0.98, filter: "blur(2px)", transition: { duration: 0.15, ease: easeOut } },
+  exit: { opacity: 0, scale: 0.98, transition: { duration: 0.14, ease: easeIn } },
 } as const;
 
 /**

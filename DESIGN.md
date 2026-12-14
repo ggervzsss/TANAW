@@ -115,8 +115,10 @@ has a stated reason not to (an official DOT form, for example).
   than they came; things that travel and land ease long (`cubic-bezier(0.2, 0, 0, 1)`). Every
   animation can be interrupted and picks up from where it is, never queued. Live figures roll
   only the digits that change (420ms). Related items that appear together come in 30ms apart,
-  the whole group within 150ms. A dialog grows out of the spot that opened it. Where a page leads
-  to a record's own page, its name can travel into the new title. A meaningful change in a
+  the whole group within 150ms. A dialog fades in where it rests, growing from 97% about its own
+  centre; nothing flies across the screen from the control that opened it, and a page that leads
+  to a record's own page simply fades the new page in, with no element travelling between the two
+  (a copy crossing the page draws its text twice). A meaningful change in a
   quiet corner glows once (a camera going offline, a record just added) and a rising unread
   count gives its badge one small bump. A task of several steps shows its completed, current and
   remaining steps, filled only by steps the server accepted; its end gets one completion mark,
@@ -209,13 +211,14 @@ backdrop filters at all get solid surfaces. A refracting surface never sits insi
 clipped or filtered (that would cut it off from the page behind): a panel's glass is its own layer
 that changes shape, and only the content on it is clipped and faded.
 
-Phone surfaces open from what was touched, and go back into it. The glass starts as the control
+Anchored phone surfaces open from what was touched, and go back into it. The glass starts as the control
 (its rectangle and its radius) and grows into the panel on one spring that settles in about a
 third of a second without overshoot; the content fades in on the glass once it is nearly open and
 leaves first on the way back, on a quicker spring that never bounces off the control. Closing or
 reopening midway turns the same motion around; nothing slides up from the foot or pops in. The
-account menu grows out of the Menu tab, Alerts and Notifications out of their topbar buttons, and
-form dialogs out of the button that opened them (or rise as a sheet when opened without a press).
+account menu grows out of the Menu tab, and Alerts and Notifications out of their topbar buttons.
+Form dialogs are not anchored to anything, so they rise as a sheet from the foot of the screen they
+rest on and drop back into it, whatever opened them.
 Pickers and menus (Select, the date, month and time pickers, the Filters panel, the dashboard's
 place picker) are popovers beside their control, 12px clear of the screen's edges, the topbar and
 the tab bar, growing out of the control; one too tall for either side of its control opens as a

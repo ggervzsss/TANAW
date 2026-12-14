@@ -1,10 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { StepProgress } from "../../../../src/shared/ui-kit/components/StepProgress";
 import { SuccessMark } from "../../../../src/shared/ui-kit/components/SuccessMark";
 import { isFling, projectDistance, rubberBand, VelocityTracker } from "../../../../src/shared/ui-kit/lib/gesture";
 import { STAGGER_MAX_MS, STAGGER_STEP_MS, staggerDelay } from "../../../../src/shared/ui-kit/lib/motion";
-import { PRESS_ORIGIN_FRESH_MS, recentPress, setLastPress, trackPressOrigins, transformOriginFor } from "../../../../src/shared/ui-kit/lib/press-origin";
 import { CELLS, figureValue, restingCell, rollTarget } from "../../../../src/shared/ui-kit/lib/rolling-number";
 
 describe("rubber banding", () => {
@@ -51,36 +50,6 @@ describe("fling", () => {
     expect(tracker.velocity(500)).toEqual({ x: 0, y: 0 });
     tracker.reset();
     expect(tracker.velocity()).toEqual({ x: 0, y: 0 });
-  });
-});
-
-describe("origin awareness", () => {
-  afterEach(() => setLastPress(null));
-
-  it("grows a panel from the press point, held inside the panel", () => {
-    const box = { left: 100, top: 200, width: 400, height: 300 };
-    expect(transformOriginFor(box, { x: 150, y: 260 })).toBe("50px 60px");
-    expect(transformOriginFor(box, { x: 20, y: 900 })).toBe("0px 300px");
-    expect(transformOriginFor(box, null)).toBe("50% 50%");
-  });
-
-  it("forgets a press that is too old to have opened what appears now", () => {
-    setLastPress({ x: 10, y: 20, at: 1000 });
-    expect(recentPress(1000 + PRESS_ORIGIN_FRESH_MS - 1)).toMatchObject({ x: 10, y: 20 });
-    expect(recentPress(1000 + PRESS_ORIGIN_FRESH_MS + 1)).toBeNull();
-  });
-
-  it("listens in the capture phase and stops cleanly", () => {
-    const added: string[] = [];
-    const removed: string[] = [];
-    const target = {
-      addEventListener: (type: string) => added.push(type),
-      removeEventListener: (type: string) => removed.push(type),
-    } as unknown as Window;
-    const stop = trackPressOrigins(target);
-    expect(added).toEqual(["pointerdown", "keydown"]);
-    stop();
-    expect(removed).toEqual(["pointerdown", "keydown"]);
   });
 });
 

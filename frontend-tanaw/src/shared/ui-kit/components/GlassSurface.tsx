@@ -143,29 +143,3 @@ export function GlassSurface({ radius, frame, fixed = false, className }: { radi
     </>
   );
 }
-
-/**
- * A solid surface's shape while it grows out of its control (lib/originMorph.ts): a phone dialog's
- * sheet, drawn in the sheet's own surface, border and shadow, following the frame on screen. The sheet
- * itself fades in over it, clipped to it, and the shape steps aside (hidden) once the sheet is open,
- * so the two never draw their shadows twice. It sits outside the sheet, since it starts at the
- * control, which is often nowhere near where the sheet ends up.
- */
-export function MorphShape({ frame, className }: { frame: MotionValue<GlassFrame>; className?: string }) {
-  const shapeRef = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const shape = shapeRef.current;
-    if (!shape) return undefined;
-    const place = (value: GlassFrame) => {
-      shape.style.visibility = value.rest ? "hidden" : "";
-      shape.style.transform = `translate(${value.left + value.x}px, ${value.top + value.y}px)`;
-      shape.style.width = `${value.width}px`;
-      shape.style.height = `${value.height}px`;
-      shape.style.borderRadius = `${value.radius}px ${value.radius}px ${value.radiusBottom}px ${value.radiusBottom}px`;
-      shape.style.opacity = value.opacity >= 1 ? "" : String(value.opacity);
-    };
-    place(frame.get());
-    return frame.on("change", place);
-  }, [frame]);
-  return <span ref={shapeRef} aria-hidden="true" data-morph-shape="" className={cn("tanaw-morph-shape", className)} />;
-}

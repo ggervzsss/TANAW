@@ -1,7 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { panelSliceFields, panelSliceLayout } from "@/shared/ui-kit/lib/liquidGlassMap";
 import { morphContentOpacity, morphFrame } from "@/shared/ui-kit/lib/originMorph";
-import { recentPressControl, setLastPress } from "@/shared/ui-kit/lib/press-origin";
 
 const pixel = (field: Uint8ClampedArray, width: number, x: number, y: number) => {
   const index = (y * width + x) * 4;
@@ -84,23 +83,5 @@ describe("morphContentOpacity", () => {
     expect(morphContentOpacity(0.7, true)).toBeLessThan(morphContentOpacity(0.7));
     expect(morphContentOpacity(0.66, true)).toBe(0);
     expect(morphContentOpacity(0.94, true)).toBeCloseTo(1);
-  });
-});
-
-describe("recentPressControl", () => {
-  afterEach(() => setLastPress(null));
-
-  it("names the control a recent press was on while it is still on the page", () => {
-    const control = { isConnected: true } as Element;
-    setLastPress({ x: 0, y: 0, at: 1000, control });
-    expect(recentPressControl(1100)).toBe(control);
-    expect(recentPressControl(1000 + 5000)).toBeNull();
-  });
-
-  it("forgets a control that has left the page, and a press on nothing", () => {
-    setLastPress({ x: 0, y: 0, at: 1000, control: { isConnected: false } as Element });
-    expect(recentPressControl(1100)).toBeNull();
-    setLastPress({ x: 0, y: 0, at: 1000 });
-    expect(recentPressControl(1100)).toBeNull();
   });
 });

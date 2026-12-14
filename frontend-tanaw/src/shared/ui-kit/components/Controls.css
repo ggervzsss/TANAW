@@ -413,25 +413,6 @@ button > :is(.lucide-eye, .lucide-eye-off, .lucide-sun, .lucide-moon) {
   backdrop-filter: blur(8px) saturate(1.08);
 }
 
-/*
- * A phone sheet growing out of the control that opened it (Dialog.tsx): the layer itself stays clear
- * and opaque, and the dim and blur are a layer of their own that deepens as the sheet grows.
- */
-.tanaw-dialog-backdrop--morph {
-  background: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-.tanaw-dialog-scrim {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background: var(--tanaw-scrim);
-  -webkit-backdrop-filter: blur(8px) saturate(1.08);
-  backdrop-filter: blur(8px) saturate(1.08);
-}
-
 /* A fine rim of light along the panel's top edge, as on the topbar glass. */
 .tanaw-dialog {
   box-shadow:
