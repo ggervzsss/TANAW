@@ -1,5 +1,5 @@
 import { ChevronRight, SearchX, TriangleAlert } from "lucide-react";
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useOperationalReports, useVisitorInsights, useVisitorRanking } from "@/app/hooks/useOperationalSync";
 import { routes } from "@/app/routers/routes";
@@ -17,10 +17,8 @@ import {
   figureValue,
   parseIsoDate,
   toIsoDate,
-  useSharedElementTarget,
   type DateRange,
 } from "@/shared/ui-kit";
-import { enterpriseNameFlight } from "../model/sharedFlights";
 import { useEnterpriseDirectory, useNow } from "../hooks/useEnterpriseDirectory";
 import { cameraWarning, formatSince, isSameDayAs, monitoredLocations, plural, type LocationState, type MonitoredLocation } from "../model/cameraStatus";
 import type { EnterpriseRow } from "../model/enterpriseDirectory";
@@ -140,9 +138,6 @@ export function EnterpriseDetailsPage() {
 
 function EnterpriseDetails({ row, now, back }: { row: EnterpriseRow; now: Date; back: { to: string; label: string; ariaLabel: string } }) {
   const [params, setParams] = useSearchParams();
-  // The name pressed in the list travels up into this title (a shared element), so the two read as one place.
-  const titleRef = useRef<HTMLSpanElement>(null);
-  useSharedElementTarget(titleRef, enterpriseNameFlight(row.id));
   // Keep the link state (the list's filters) when the range or trend period changes the address.
   const { state: linkState } = useLocation();
   const todayIso = toIsoDate(now);
@@ -188,7 +183,7 @@ function EnterpriseDetails({ row, now, back }: { row: EnterpriseRow; now: Date; 
     <div className="admin-enterprises w-full">
       <PortalPageHeader
         back={back}
-        title={<span ref={titleRef}>{row.name}</span>}
+        title={row.name}
         description={row.address ?? `Barangay ${row.barangay}, San Pedro, Laguna`}
         leading={<EnterprisePhoto row={row} />}
         actions={<DateRangePicker value={range} onChange={changeRange} today={today} variant="pill" ariaLabel={`Choose a date range for ${row.name}`} />}

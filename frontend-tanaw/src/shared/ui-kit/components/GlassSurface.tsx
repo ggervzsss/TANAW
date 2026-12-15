@@ -1,6 +1,7 @@
 import type { MotionValue } from "motion/react";
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { cn } from "../lib/cn";
+import { useIsPhone } from "../lib/media";
 import { panelSliceLayout, panelSlices, refractionMode, usePlainGlass } from "../lib/liquidGlassMap";
 import type { GlassFrame } from "../lib/originMorph";
 import { GlassOptics, SplitDisplacement, type GlassOpticsProps } from "./LiquidGlass";
@@ -9,14 +10,18 @@ import "./GlassSurface.css";
 /**
  * The phone surfaces that float over the page (the account menu, alerts, notifications, pickers and
  * popovers) are one material: the tab bar's liquid glass (lib/liquidGlassMap.ts), frosted more in the
- * middle because text sits on it. What passes under the rim is bent up to 17px, sharp, and split
- * faintly into colour; the middle is softened so the page reads as colour and shape, never as words
+ * middle because text sits on it. What passes under the rim is bent and split faintly into colour;
+ * on phones (PHONE_OPTICS) it is bent up to 13px, softened a touch first so text under it never
+ * breaks into coloured pixels, with only a trace of colour. The middle is softened so the page reads
+ * as colour and shape, never as words
  * competing with the surface's own, and toned into a band of light (dark glass: of dark) so the
  * surface's text holds AA contrast over anything, a dark button or a map included; the thick edge
  * catches a little light.
  */
 type Optics = { refraction: number; dispersion: number; rim: number; optics: GlassOpticsProps };
 const PANEL_OPTICS: Optics = { refraction: 28, dispersion: 2.5, rim: 20, optics: { frost: 8, rimReach: 2.2, rimLight: 0.16 } };
+/** Phones: gentler, with a trace of colour, and a frost thick enough that bright buttons behind read only as a tint. */
+const PHONE_OPTICS: Optics = { refraction: 26, dispersion: 1.25, rim: 20, optics: { frost: 11, rimReach: 2, rimLight: 0.08, sharpen: 0.9 } };
 const PANEL_TONE = { light: [0.41, 0.58], dark: [0.42, 0.02] } as const;
 
 const subscribeTheme = (onChange: () => void) => {
@@ -48,7 +53,8 @@ export function GlassSurface({ radius, frame, fixed = false, className }: { radi
   const plain = usePlainGlass();
   const dark = useSyncExternalStore(subscribeTheme, readDark, () => false);
   const [bends] = useState(() => refractionMode(false) === "backdrop");
-  const slices = bends && !plain ? panelSlices(radius, PANEL_OPTICS.rim) : null;
+  const optics = useIsPhone() ? PHONE_OPTICS : PANEL_OPTICS;
+  const slices = bends && !plain ? panelSlices(radius, optics.rim) : null;
   const id = `tanaw-glass-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const surfaceRef = useRef<HTMLSpanElement>(null);
   const filterRef = useRef<SVGFilterElement>(null);
@@ -134,38 +140,12 @@ export function GlassSurface({ radius, frame, fixed = false, className }: { radi
                 <feMergeNode key={name} in={name} />
               ))}
             </feMerge>
-            <feGaussianBlur in="SourceGraphic" stdDeviation={PANEL_OPTICS.optics.sharpen ?? 0.4} result="soft" />
-            <SplitDisplacement refraction={PANEL_OPTICS.refraction} dispersion={PANEL_OPTICS.dispersion} lens="field" />
-            <GlassOptics {...PANEL_OPTICS.optics} tone={dark ? PANEL_TONE.dark : PANEL_TONE.light} />
+            <feGaussianBlur in="SourceGraphic" stdDeviation={optics.optics.sharpen ?? 0.4} result="soft" />
+            <SplitDisplacement refraction={optics.refraction} dispersion={optics.dispersion} lens="field" />
+            <GlassOptics {...optics.optics} tone={dark ? PANEL_TONE.dark : PANEL_TONE.light} />
           </filter>
         </svg>
       )}
     </>
   );
-}
-
-/**
- * A solid surface's shape while it grows out of its control (lib/originMorph.ts): a phone dialog's
- * sheet, drawn in the sheet's own surface, border and shadow, following the frame on screen. The sheet
- * itself fades in over it, clipped to it, and the shape steps aside (hidden) once the sheet is open,
- * so the two never draw their shadows twice. It sits outside the sheet, since it starts at the
- * control, which is often nowhere near where the sheet ends up.
- */
-export function MorphShape({ frame, className }: { frame: MotionValue<GlassFrame>; className?: string }) {
-  const shapeRef = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const shape = shapeRef.current;
-    if (!shape) return undefined;
-    const place = (value: GlassFrame) => {
-      shape.style.visibility = value.rest ? "hidden" : "";
-      shape.style.transform = `translate(${value.left + value.x}px, ${value.top + value.y}px)`;
-      shape.style.width = `${value.width}px`;
-      shape.style.height = `${value.height}px`;
-      shape.style.borderRadius = `${value.radius}px ${value.radius}px ${value.radiusBottom}px ${value.radiusBottom}px`;
-      shape.style.opacity = value.opacity >= 1 ? "" : String(value.opacity);
-    };
-    place(frame.get());
-    return frame.on("change", place);
-  }, [frame]);
-  return <span ref={shapeRef} aria-hidden="true" data-morph-shape="" className={cn("tanaw-morph-shape", className)} />;
 }

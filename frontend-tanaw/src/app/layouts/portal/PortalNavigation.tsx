@@ -1,4 +1,4 @@
-import { BookOpen, ChevronDown, LogOut, Monitor, Moon, Pencil, Settings, Sun } from "lucide-react";
+import { BookOpen, ChevronDown, ChevronRight, LogOut, Monitor, Moon, Pencil, Settings, Sun } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion, useDragControls, useIsPresent, useTransform } from "motion/react";
 import { useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
@@ -183,16 +183,17 @@ const panelMotion = {
 /** A pulled menu springs back on the spring it opens on (lib/originMorph.ts MORPH_OPEN). */
 const MENU_SPRING = { stiffness: 380, damping: 36 } as const;
 
-/** The phone menu's corners when open: its rows' 20px plus the 8px pad around them (portal-nav-sheet.css). */
-const MENU_RADIUS_REM = 1.75;
+/** The phone menu's corners when open: its rows' 16px plus the 8px pad around them (portal-nav-sheet.css). */
+const MENU_RADIUS_REM = 1.5;
 
 const rootFontSize = () => (typeof document === "undefined" ? 16 : Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
 
 /**
  * The portal menu below the desktop breakpoint. On phones it is a compact menu of glass that grows
- * out of the Menu tab (its lens seems to swell into the menu), sized to what it holds: who is signed
- * in, then Edit profile, General Settings and Help Center as one row of three, the theme as three
- * named choices, and Sign Out at its foot, all within a thumb's reach of the tab bar. A flick or a pull down past a third of its height closes it,
+ * out of the Menu tab (its lens seems to swell into the menu) and goes back into it, sized to what it
+ * holds: who is signed in, then Edit profile, General Settings and Help Center as flat rows, the theme
+ * as three named choices, and Sign Out at its foot, all within a thumb's reach of the tab bar. A flick
+ * or a pull down past a third of its height closes it,
  * anything less springs back. On tablets and narrow desktops it is a panel along the right edge
  * with the role's pages (the account menu stays in the topbar there). Focus stays inside while it
  * is open; Escape, the scrim and the button that opened it close it.
@@ -300,20 +301,20 @@ export function PortalNavigationSheet({ id, variant, entries, pathname, role, ba
           <section ref={accountRef} data-glass-panel="" className="tanaw-nav-menu" aria-label="Your account">
             <div className="tanaw-nav-menu__identity">
               <AccountAvatar account={account.identity} className="size-11 text-(length:--tanaw-fs-sub)" />
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="tanaw-nav-menu__name">{account.identity.name}</p>
                 <p className="tanaw-nav-menu__detail">{account.identity.role}</p>
                 {account.identity.email && (
-                  <p className="tanaw-nav-menu__detail" title={account.identity.email}>
+                  <p className="tanaw-nav-menu__detail tanaw-nav-menu__detail--email" title={account.identity.email}>
                     {account.identity.email}
                   </p>
                 )}
               </div>
             </div>
-            <div className="tanaw-nav-menu__quick">
-              <MenuTile icon={Pencil} label="Edit profile" onClick={() => run(account.onEditProfile)} />
-              <MenuTile icon={Settings} label="General Settings" current={account.activeAction === "settings"} onClick={() => run(account.onSettings)} />
-              <MenuTile icon={BookOpen} label="Help Center" current={account.activeAction === "help"} onClick={() => run(account.onHelp)} />
+            <div className="tanaw-nav-menu__links">
+              <MenuRow icon={Pencil} label="Edit profile" onClick={() => run(account.onEditProfile)} />
+              <MenuRow icon={Settings} label="General Settings" current={account.activeAction === "settings"} onClick={() => run(account.onSettings)} />
+              <MenuRow icon={BookOpen} label="Help Center" current={account.activeAction === "help"} onClick={() => run(account.onHelp)} />
             </div>
             <div className="tanaw-nav-menu__theme">
               <span className="tanaw-nav-menu__theme-label" aria-hidden="true">
@@ -371,14 +372,13 @@ export function PortalNavigationSheet({ id, variant, entries, pathname, role, ba
   );
 }
 
-/** An account page in the phone menu's top row: its icon in a round seal over its name, the open page in Civic Green. */
-function MenuTile({ icon: Icon, label, current, onClick }: { icon: typeof Settings; label: string; current?: boolean; onClick: () => void }) {
+/** An account page in the phone menu: its icon, its name and a chevron in one flat row, the open page in Civic Green. */
+function MenuRow({ icon: Icon, label, current, onClick }: { icon: typeof Settings; label: string; current?: boolean; onClick: () => void }) {
   return (
-    <button type="button" aria-current={current ? "page" : undefined} onClick={onClick} className="tanaw-nav-menu__tile">
-      <span className="tanaw-nav-menu__tile-icon" aria-hidden="true">
-        <Icon size={20} />
-      </span>
-      <span className="tanaw-nav-menu__tile-label">{label}</span>
+    <button type="button" aria-current={current ? "page" : undefined} onClick={onClick} className="tanaw-nav-menu__row">
+      <Icon size={20} aria-hidden="true" />
+      <span className="tanaw-nav-menu__label">{label}</span>
+      <ChevronRight size={18} aria-hidden="true" className="tanaw-nav-menu__chevron" />
     </button>
   );
 }

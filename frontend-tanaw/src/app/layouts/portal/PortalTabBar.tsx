@@ -1,6 +1,6 @@
 import { Menu } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { animate, motion, useMotionValue, useSpring, useTransform, type MotionValue } from "motion/react";
+import { animate, motion, useMotionValue, useSpring, useTransform, useVelocity, type MotionValue } from "motion/react";
 import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { LensGlassFilter, LiquidGlassFilter } from "@/shared/ui-kit/components/LiquidGlass";
@@ -24,47 +24,19 @@ type PortalTabBarProps = {
   onMenu: () => void;
 };
 
-/** A count over a tab's icon; screen readers hear its own label instead of the digits. */
+/** A count over a tab's icon, drawn only: the tab's own name carries it for screen readers. */
 function TabBadge({ badge }: { badge?: NavigationBadge }) {
   if (!badge || badge.count < 1) return null;
   return (
-    <>
-      <span aria-hidden="true" className="tanaw-tabbar__badge">
-        {badge.count > 99 ? "99+" : badge.count}
-      </span>
-      <span className="sr-only">, {badge.label}</span>
-    </>
+    <span aria-hidden="true" data-tabbar-badge className="tanaw-tabbar__badge">
+      {badge.count > 99 ? "99+" : badge.count}
+    </span>
   );
 }
 
-/**
- * Whether every tab's label fits on one row. When five tabs share a narrow phone (or a larger text
- * size), only the current tab keeps its label and the rest show their icons, as native tab bars
- * do; every tab keeps its name for screen readers. Labels stay laid out while hidden, so their
- * natural widths can be read without the bar flickering between the two layouts.
- */
-function useLabelsFit(listRef: RefObject<HTMLUListElement | null>, count: number) {
-  const [fit, setFit] = useState(true);
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    if (!list) return undefined;
-    const measure = () => {
-      const tabs = Array.from(list.querySelectorAll<HTMLElement>("[data-tabbar-tab]"));
-      const gap = parseFloat(getComputedStyle(list).columnGap) || 0;
-      const needed = tabs.reduce((sum, tab) => {
-        const label = tab.querySelector<HTMLElement>("[data-tabbar-label]");
-        const icon = tab.querySelector<HTMLElement>("[data-tabbar-icon]");
-        return sum + Math.max(label?.scrollWidth ?? 0, icon?.offsetWidth ?? 0) + 12;
-      }, gap * Math.max(0, tabs.length - 1));
-      setFit(needed <= list.clientWidth);
-    };
-    measure();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    observer?.observe(list);
-    void document.fonts?.ready.then(measure);
-    return () => observer?.disconnect();
-  }, [listRef, count]);
-  return fit;
+/** A tab's accessible name: the page's full name, and its count when it has one ("Requests, 3 open"). */
+function tabName(item: Pick<NavigationItem, "label">, badge?: NavigationBadge) {
+  return badge && badge.count > 0 ? `${item.label}, ${badge.label}` : item.label;
 }
 
 /*
@@ -75,28 +47,43 @@ function useLabelsFit(listRef: RefObject<HTMLUListElement | null>, count: number
  * speed, so a second tap mid-glide simply bends its path.
  */
 const LEAD = { type: "spring", stiffness: 620, damping: 48, mass: 0.7 } as const;
-const TRAIL = { type: "spring", stiffness: 340, damping: 36, mass: 0.8 } as const;
+const TRAIL = { type: "spring", stiffness: 420, damping: 40, mass: 0.8 } as const;
 /** Under a finger: stiff enough to keep up with it, damped enough not to shiver. */
 const FOLLOW = { type: "spring", stiffness: 900, damping: 60, mass: 0.6 } as const;
 /** The lens swells while a finger is on the bar and settles back when it lifts. */
 const LIFT = { stiffness: 520, damping: 38, mass: 0.7 };
 /** How much the lens swells under a finger. */
-const LIFT_SCALE = 0.1;
+const LIFT_SCALE = 0.08;
+/**
+ * The droplet's strain and gathering, each carried on a critically damped spring so they ease in and
+ * out without ever swinging: strain is how fast it travels (fully strained at STRAIN_SPEED px/s), and
+ * gathering how fast its trailing end is catching up as it lands (fully gathering at GATHER_SPEED px/s
+ * of shrinking width). It thins with strain, and as it gathers it draws in a little and rises a little,
+ * as a drop collects itself, then rests.
+ */
+const STRAIN = { stiffness: 520, damping: 32, mass: 0.5 };
+const STRAIN_SPEED = 2400;
+const GATHER_SPEED = 320;
+/** How much it thins at full strain; how much it draws in and rises while fully gathering. */
+const STRAIN_THIN = 0.1;
+const GATHER_IN = 0.04;
+const GATHER_UP = 0.07;
 
 /**
  * The capsule's optics (lib/liquidGlassMap.ts, components/LiquidGlass.tsx GlassOptics): what passes
- * its rim is bent up to 18px and split into colour, sharp, while its middle is only softened enough
- * for the labels to read, and the thick edge catches a little light.
+ * its rim is bent up to 13px with only a trace of colour, its middle is softened enough for the icons
+ * to read over any page, and the picture is softened a touch before it bends, so text passing under
+ * the rim reads as a soft blur rather than breaking into coloured pixels.
  */
-const BAR_REFRACTION = 36;
-const BAR_DISPERSION = 4;
-const BAR_OPTICS = { frost: 3.5, rimReach: 2.6, rimLight: 0.16 } as const;
-/** The lens bends only its outer 12px. */
-/** Room either side of a label the lens is widened to carry. */
-const LABEL_ROOM = 16;
-const LENS_RIM = 12;
-const LENS_REFRACTION = 24;
-const LENS_DISPERSION = 3;
+const BAR_REFRACTION = 26;
+const BAR_DISPERSION = 1.25;
+const BAR_OPTICS = { frost: 4, rimReach: 1.6, rimLight: 0.07, sharpen: 0.9 } as const;
+/** The lens: no wider than this however wide the tabs are, so it stays a droplet around its icon. */
+const LENS_MAX_REM = 5.25;
+/** The lens bends only its outer 10px, gently, with the faintest colour split. */
+const LENS_RIM = 10;
+const LENS_REFRACTION = 18;
+const LENS_DISPERSION = 1;
 
 type Rest = { width: number; height: number };
 
@@ -147,9 +134,8 @@ function useLens(paneRef: RefObject<HTMLElement | null>, target: string | undefi
   );
 
   /*
-   * The lens's box over `tab`, from the pane's edge: the tab's own width, or its label's and a little
-   * room if that is wider (on a narrow bar the tabs share the row equally and the current tab's name
-   * may reach past its share), centred on the tab and kept inside the pane.
+   * The lens's box over `tab`, from the pane's edge: the tab's own width, up to LENS_MAX_REM, centred
+   * on the tab and kept inside the pane.
    */
   const measure = useCallback(
     (tab: HTMLElement) => {
@@ -158,8 +144,8 @@ function useLens(paneRef: RefObject<HTMLElement | null>, target: string | undefi
       const paneBox = pane.getBoundingClientRect();
       const tabBox = tab.getBoundingClientRect();
       const inset = parseFloat(getComputedStyle(pane).paddingLeft) || 0;
-      const label = tab.querySelector<HTMLElement>("[data-tabbar-label]");
-      const width = Math.min(Math.max(tab.offsetWidth, (label?.scrollWidth ?? 0) + LABEL_ROOM), paneBox.width - inset * 2);
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const width = Math.min(tab.offsetWidth, LENS_MAX_REM * rem, paneBox.width - inset * 2);
       const middle = tabBox.left - paneBox.left + tabBox.width / 2;
       const left = Math.min(Math.max(middle - width / 2, inset), paneBox.width - inset - width);
       return { left, width, height: tab.offsetHeight };
@@ -263,28 +249,39 @@ function scrollPageToTop() {
 }
 
 /**
- * The lens's shape from its springs: it swells under a finger (`lift`) and, while stretched past its
- * resting width on a glide, thins a little, as a drop of liquid does.
+ * The lens's shape from its springs, as a drop of liquid moves. Its two ends already stretch it along
+ * the way it travels (LEAD and TRAIL); on top of that it thins while it is stretched and while it is
+ * moving fast, keeping roughly its volume, and as it stops its strain swings once just past rest, so
+ * it gathers in (a little narrower, a little taller) for a moment before it settles. It swells under
+ * a finger (`lift`). Everything is read from the springs' current values, so a second tap mid-glide
+ * bends the shape as smoothly as it bends the path.
  */
-function useLensShape(width: MotionValue<number>, restWidth: RefObject<number>, lift: MotionValue<number>) {
-  const scaleX = useTransform(() => 1 + LIFT_SCALE * lift.get());
+function useLensShape(left: MotionValue<number>, width: MotionValue<number>, restWidth: RefObject<number>, lift: MotionValue<number>) {
+  const centre = useTransform(() => left.get() + width.get() / 2);
+  const speed = useTransform(useVelocity(centre), (value) => Math.min(Math.abs(value) / STRAIN_SPEED, 1));
+  const shrink = useTransform(useVelocity(width), (value) => Math.min(Math.max(-value / GATHER_SPEED, 0), 1));
+  const strain = useSpring(speed, STRAIN);
+  const gather = useSpring(shrink, STRAIN);
+  const scaleX = useTransform(() => (1 + LIFT_SCALE * lift.get()) * (1 - GATHER_IN * gather.get()));
   const scaleY = useTransform(() => {
     const rest = restWidth.current || 1;
     const stretch = Math.min(Math.max(width.get() / rest - 1, 0), 0.3);
-    return (1 + LIFT_SCALE * lift.get()) * (1 - stretch * 0.3);
+    return (1 + LIFT_SCALE * lift.get()) * (1 - stretch * 0.25 - STRAIN_THIN * strain.get() + GATHER_UP * gather.get());
   });
   return { scaleX, scaleY };
 }
 
 /**
- * The phone tab bar (below 40rem): the role's pages in a capsule of liquid glass that floats near
- * the foot of the screen, where a thumb reaches them, with a Menu tab at the end for the account,
- * settings, help, theme and sign out. One tap reaches any page.
+ * The phone tab bar (below 40rem), the same for every role: the role's pages in a capsule of liquid
+ * glass that floats near the foot of the screen, where a thumb reaches them, with a Menu tab at the
+ * end for the account, settings, help, theme and sign out. One tap reaches any page. The tabs are
+ * icons only, sharing the row equally, each a full-height press target named for screen readers by
+ * its page's full name and count (tabName).
  *
  * Glass (portal-tab-bar.css, lib/liquidGlassMap.ts): in Blink browsers the capsule bends what
- * scrolls beneath it along its rim, with a faint colour split where it bends, and the current tab
+ * scrolls beneath it along its rim, with only a trace of colour where it bends, and the current tab
  * sits under a smaller droplet of glass that bends the capsule and the page around its own rim while
- * the icon and label in its middle stay true. WebKit (Safari, every iOS browser) and Firefox cannot
+ * the icon in its middle stays true. WebKit (Safari, every iOS browser) and Firefox cannot
  * filter a backdrop, and low-memory or GPU-less phones and reduced transparency skip it: there the
  * capsule and lens are frosted glass with the same rims and highlights, without the bending.
  *
@@ -297,10 +294,8 @@ function useLensShape(width: MotionValue<number>, restWidth: RefObject<number>, 
 export const PortalTabBar = forwardRef<HTMLButtonElement, PortalTabBarProps>(function PortalTabBar({ role, items, pathname, badges = {}, menuOpen, menuId, onMenu }, menuRef) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const listRef = useRef<HTMLUListElement>(null);
   const paneRef = useRef<HTMLDivElement>(null);
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
-  const labelsFit = useLabelsFit(listRef, items.length + 1);
   const current = items.find((item) => matchesItem(item, pathname));
   const highlighted = menuOpen ? "menu" : current?.id;
   // The tab under a finger, and the tab just chosen whose page has not arrived yet.
@@ -309,9 +304,9 @@ export const PortalTabBar = forwardRef<HTMLButtonElement, PortalTabBarProps>(fun
   const shownKey = pressed ?? pending ?? highlighted;
   // Bumped when a drag ends, so the lens leaves the finger's last position for its tab's.
   const [released, setReleased] = useState(0);
-  const lens = useLens(paneRef, shownKey, `${labelsFit}:${items.map((item) => item.id).join()}`, released);
+  const lens = useLens(paneRef, shownKey, items.map((item) => item.id).join(), released);
   const lift = useSpring(0, LIFT);
-  const shape = useLensShape(lens.width, lens.restWidth, lift);
+  const shape = useLensShape(lens.left, lens.width, lens.restWidth, lift);
   const plain = usePlainGlass();
   const glass = useLiquidGlass(pane, { mirror: false, enabled: !plain });
   const slices = glass && lens.rest ? lensSlices(lens.rest.height, LENS_RIM) : null;
@@ -409,7 +404,7 @@ export const PortalTabBar = forwardRef<HTMLButtonElement, PortalTabBarProps>(fun
   };
 
   return (
-    <nav className="tanaw-tabbar" aria-label={`${rolePortalLabel[role]} pages`} data-portal-tabbar data-labels={labelsFit ? "all" : "current"}>
+    <nav className="tanaw-tabbar" aria-label={`${rolePortalLabel[role]} pages`} data-portal-tabbar>
       <div
         ref={(node) => {
           paneRef.current = node;
@@ -438,13 +433,11 @@ export const PortalTabBar = forwardRef<HTMLButtonElement, PortalTabBarProps>(fun
           data-lifted={pressed ? "" : undefined}
           style={{ x: lens.left, width: lens.width, scaleX: shape.scaleX, scaleY: shape.scaleY }}
         />
-        <ul ref={listRef} className="tanaw-tabbar__list">
+        <ul className="tanaw-tabbar__list">
           {items.map((item) => {
             const Icon = item.icon;
             const isCurrent = item.id === current?.id;
             const badge = badges[item.id];
-            // A short tab label still answers to the page's full name ("LGU Personnel"), count included.
-            const fullName = item.shortLabel && item.shortLabel !== item.label ? [item.label, badge && badge.count > 0 ? badge.label : null].filter(Boolean).join(", ") : undefined;
             const onClick = (event: MouseEvent<HTMLAnchorElement>) => {
               // Already on this page: back to its top instead of reloading it.
               if (pathname === item.path) {
@@ -463,7 +456,7 @@ export const PortalTabBar = forwardRef<HTMLButtonElement, PortalTabBarProps>(fun
                   data-portal-tab={item.id}
                   data-highlighted={shownKey === item.id || undefined}
                   aria-current={isCurrent ? "page" : undefined}
-                  aria-label={fullName}
+                  aria-label={tabName(item, badge)}
                   className="tanaw-tabbar__tab"
                   draggable={false}
                   onClick={onClick}
@@ -472,9 +465,6 @@ export const PortalTabBar = forwardRef<HTMLButtonElement, PortalTabBarProps>(fun
                   <span data-tabbar-icon className="tanaw-tabbar__icon">
                     <Icon size={24} aria-hidden="true" />
                     <TabBadge badge={badge} />
-                  </span>
-                  <span data-tabbar-label data-text={item.shortLabel ?? item.label} className="tanaw-tabbar__label">
-                    {item.shortLabel ?? item.label}
                   </span>
                 </NavLink>
               </li>
@@ -497,9 +487,6 @@ export const PortalTabBar = forwardRef<HTMLButtonElement, PortalTabBarProps>(fun
             >
               <span data-tabbar-icon className="tanaw-tabbar__icon">
                 <Menu size={24} aria-hidden="true" />
-              </span>
-              <span data-tabbar-label data-text="Menu" className="tanaw-tabbar__label">
-                Menu
               </span>
             </button>
           </li>

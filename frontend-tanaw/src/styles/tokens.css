@@ -443,7 +443,7 @@
  * measures:
  *
  *  --tanaw-gutter         The page's side margin: 14px on a 320px phone, 16px at 390, 20px at 480.
- *  --tanaw-tabbar-row     The tab bar capsule's height (62px), --tanaw-tabbar-pad the gap between
+ *  --tanaw-tabbar-row     The tab bar capsule's height (56px), --tanaw-tabbar-pad the gap between
  *                         its edge and the lens inside it. The capsule's radius is half its height
  *                         and the lens's is that less the gap, so the two stay concentric.
  *  --tanaw-tabbar-lift    How far the capsule floats above the foot of the screen: 12px, or just
@@ -461,7 +461,7 @@
 :root {
   --tanaw-gutter: clamp(0.875rem, 4vw, 1.25rem);
   --tanaw-target: max(2.75rem, 44px);
-  --tanaw-tabbar-row: 3.875rem;
+  --tanaw-tabbar-row: 3.5rem;
   --tanaw-tabbar-pad: 0.25rem;
   --tanaw-tabbar-lift: max(0.75rem, calc(env(safe-area-inset-bottom) - 0.75rem));
   --tanaw-tabbar-space: 0px;

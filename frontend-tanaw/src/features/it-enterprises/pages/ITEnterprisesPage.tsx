@@ -21,11 +21,9 @@ import {
   pageOf,
   pageSummary,
   RollingNumber,
-  captureSharedElement,
   sortRows,
   type TableSort,
 } from "@/shared/ui-kit";
-import { enterpriseManageFlight } from "../model/paths";
 import { useMediaQuery } from "@/shared/ui-kit/lib/media";
 import { StateText } from "../components/StateText";
 import { toneText } from "../components/tones";
@@ -366,7 +364,6 @@ function EnterpriseTableRow({ row, formats }: { row: EnterpriseRow; formats: Dis
         <Link
           data-row-primary
           to={manageEnterprisePath(row.enterpriseId)}
-          onClick={(event) => captureSharedElement(enterpriseManageFlight(row.enterpriseId), event.currentTarget)}
           className="block font-semibold text-(--tanaw-text)"
         >
           {row.name}

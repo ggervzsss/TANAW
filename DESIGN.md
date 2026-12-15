@@ -115,8 +115,10 @@ has a stated reason not to (an official DOT form, for example).
   than they came; things that travel and land ease long (`cubic-bezier(0.2, 0, 0, 1)`). Every
   animation can be interrupted and picks up from where it is, never queued. Live figures roll
   only the digits that change (420ms). Related items that appear together come in 30ms apart,
-  the whole group within 150ms. A dialog grows out of the spot that opened it. Where a page leads
-  to a record's own page, its name can travel into the new title. A meaningful change in a
+  the whole group within 150ms. A dialog fades in where it rests, growing from 97% about its own
+  centre; nothing flies across the screen from the control that opened it, and a page that leads
+  to a record's own page simply fades the new page in, with no element travelling between the two
+  (a copy crossing the page draws its text twice). A meaningful change in a
   quiet corner glows once (a camera going offline, a record just added) and a rising unread
   count gives its badge one small bump. A task of several steps shows its completed, current and
   remaining steps, filled only by steps the server accepted; its end gets one completion mark,
@@ -173,49 +175,57 @@ scales every one.
 | `--tanaw-fs-heading-lg` | 20px | Large section heads, request titles |
 | `--tanaw-fs-page-title` | 24px | Page titles, Bai Jamjuree 700 |
 | `--tanaw-fs-stat` | 24px | Figures in a stats strip |
-| `--tanaw-fs-tab` | 12px | Tab bar labels only |
+| `--tanaw-fs-tab` | 12px | Tab bar badge counts only |
 
-Fields keep 16px text on every touch screen, so iOS never zooms into them. The tab bar's labels
-are the one exception to the 13px floor: 12px under a 24px icon, the size native tab bars use,
-so five labels fit whole on a 320px phone.
+Fields keep 16px text on every touch screen, so iOS never zooms into them. The tab bar's badge
+counts are the one exception to the 13px floor: 12px over a 24px icon.
 
 Pages keep a side gutter of 14–20px (`--tanaw-gutter`) and every touch target is at least 44px
-(`--tanaw-target`). The pages sit in a floating tab bar of liquid glass near the foot: a
-62px capsule inside the gutter whose radius is half its height, with a glass lens 4px inside it
-marking the current page (the lens's radius is the capsule's less those 4px, so the two stay
-concentric). The lens is a moving piece of glass: it glides between tabs on a spring, stretching
-toward where it is going and settling without a bounce, follows a finger dragged along the bar,
-and can be turned mid-glide. A bar that waits at the foot of a page (a reply box, Generate
+(`--tanaw-target`). The pages sit in a floating tab bar of liquid glass near the foot, the same
+bar for every role: a 56px capsule inside the gutter whose radius is half its height, with a glass
+lens 4px inside it marking the current page (the lens's radius is the capsule's less those 4px, so
+the two stay concentric). The tabs are icons only, evenly spaced, each 24px on a 1.75px line (the
+current one Civic Green on a 2.25px line) in a press target the full height of the row, and each
+named for screen readers by its page's full name and count. The lens is a droplet of glass no wider
+than 84px: it travels between tabs on springs, its leading end quicker than its trailing one, so it
+stretches toward where it is going and thins as it speeds up, then draws itself together as it
+lands, all critically damped so it never bounces; it follows a finger dragged along the bar and can
+be turned mid-glide. A bar that waits at the foot of a page (a reply box, Generate
 consolidated report, the unsaved-changes bar) floats above the tab bar inside the same gutter; its
 corners are its controls' radius plus the room around them. The unsaved-changes bar is one 48px
 pill: "Unsaved changes" and Discard and Save as 40px pills. Glass stays on the layer that floats
 over the page: the tab bar, the unsaved-changes bar, the account menu, the Alerts and Notifications
 panels, and the pickers, menus and filters that grow out of a control. All of them are one material
-(the frontend's GlassSurface): the rim bends what is behind it with a faint colour split, the
+(the frontend's GlassSurface): the rim bends what is behind it with only a trace of colour (the
+picture is softened a touch first, so text passing under it never breaks into coloured pixels), the
 middle stays clear under a light frost toned toward the surface colour so text keeps its contrast
-over any page, with a specular line along the top, depth along the bottom and a 1px rim of light.
+over any page, and on phones the edge is drawn by light rather than by a line: a soft glow along
+the top that fades away down the sides, a little reflected light along the foot and a soft shadow
+beneath, with no bright outline and no coloured rim, and the page behind barely saturated, so a bright
+button passing under a menu reads only as a tint.
 Muted text on glass reads as secondary text. Each panel's radius is its rows' radius plus the room
-around them (the account menu: 20px rows inside 8px, so 28px). The other foot bars (the request
+around them (the account menu: 16px rows inside 8px, so 24px, the Menu tab's lens it grows from). The other foot bars (the request
 reply box, Generate consolidated report) are solid surfaces, so text being read or typed never sits
 over content passing underneath. While the keyboard is up the tab bar steps aside and a foot bar
 rides 8px above the keyboard.
 
 Where the glass bends what is behind it: Chromium-based browsers (Chrome, Edge, Samsung Internet,
-Android WebView) refract the backdrop through an SVG displacement map, with a slight colour split
-at the rims. Safari, iOS and Firefox cannot apply an SVG filter to a backdrop, so the same surfaces
+Android WebView) refract the backdrop through an SVG displacement map, with the faintest colour
+split at the rims. Safari, iOS and Firefox cannot apply an SVG filter to a backdrop, so the same surfaces
 show frosted glass there (a blur with the same rims and highlights); slow devices, software
 rendering and reduced transparency get that frosted glass too, and increased contrast or no
 backdrop filters at all get solid surfaces. A refracting surface never sits inside anything faded,
 clipped or filtered (that would cut it off from the page behind): a panel's glass is its own layer
 that changes shape, and only the content on it is clipped and faded.
 
-Phone surfaces open from what was touched, and go back into it. The glass starts as the control
+Anchored phone surfaces open from what was touched, and go back into it. The glass starts as the control
 (its rectangle and its radius) and grows into the panel on one spring that settles in about a
 third of a second without overshoot; the content fades in on the glass once it is nearly open and
 leaves first on the way back, on a quicker spring that never bounces off the control. Closing or
 reopening midway turns the same motion around; nothing slides up from the foot or pops in. The
-account menu grows out of the Menu tab, Alerts and Notifications out of their topbar buttons, and
-form dialogs out of the button that opened them (or rise as a sheet when opened without a press).
+account menu grows out of the Menu tab, and Alerts and Notifications out of their topbar buttons.
+Form dialogs are not anchored to anything, so they rise as a sheet from the foot of the screen they
+rest on and drop back into it, whatever opened them.
 Pickers and menus (Select, the date, month and time pickers, the Filters panel, the dashboard's
 place picker) are popovers beside their control, 12px clear of the screen's edges, the topbar and
 the tab bar, growing out of the control; one too tall for either side of its control opens as a

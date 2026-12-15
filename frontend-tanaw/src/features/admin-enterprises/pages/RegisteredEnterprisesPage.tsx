@@ -21,9 +21,7 @@ import {
   pageOf,
   pageSummary,
   RollingNumber,
-  captureSharedElement,
 } from "@/shared/ui-kit";
-import { enterpriseNameFlight } from "../model/sharedFlights";
 import { useEnterpriseDirectory, useNow } from "../hooks/useEnterpriseDirectory";
 import { plural, type CameraState } from "../model/cameraStatus";
 import {
@@ -386,7 +384,6 @@ function EnterpriseTable({
                       data-row-primary
                       to={adminEnterpriseDetailsPath(row.id)}
                       state={{ listSearch }}
-                      onClick={(event) => captureSharedElement(enterpriseNameFlight(row.id), event.currentTarget)}
                       className="block text-(length:--tanaw-fs-lead,1.0625rem) font-semibold"
                     >
                       {row.name}

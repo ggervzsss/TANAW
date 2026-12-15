@@ -1,15 +1,12 @@
 import { X } from "lucide-react";
-import { motion, useDragControls, useIsPresent, useTransform } from "motion/react";
+import { motion, useDragControls } from "motion/react";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../lib/cn";
 import { useDialogFocus } from "../lib/focus-trap";
 import { isFling } from "../lib/gesture";
 import { useIsPhone } from "../lib/media";
-import { dialogIn, easeOut, prefersReducedMotion, sheetIn, sheetSpring } from "../lib/motion";
-import { useOriginMorph } from "../lib/originMorph";
-import { recentPress, recentPressControl, transformOriginFor } from "../lib/press-origin";
+import { dialogIn, easeOut, sheetIn, sheetSpring } from "../lib/motion";
 import { useLiquidGlass, usePlainGlass } from "../lib/liquidGlassMap";
-import { MorphShape } from "./GlassSurface";
 import { LiquidGlassFilter } from "./LiquidGlass";
 import { ModalPortal } from "./ModalPortal";
 
@@ -70,9 +67,6 @@ const sizes: Record<DialogSize, string> = {
 
 type ScrollEdges = { top: boolean; bottom: boolean };
 
-/** A phone sheet's corners: 24px along the top (rounded-t-3xl), square on the foot of the screen. */
-const SHEET_RADIUS_REM = 1.5;
-
 const backdropFade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.24, ease: easeOut } } as const;
 
 /**
@@ -128,20 +122,16 @@ function useScrollEdges(body: { readonly current: HTMLElement | null }): ScrollE
 /**
  * A modal dialog: a raised panel with 24px corners floating over a softly blurred, green-tinted scrim.
  * The title is set in the display font; the body scrolls between a header and a footer whose hairlines
- * appear only when content passes under them. It rises into place with a soft spring and leaves faster.
- * Focus stays inside while it is open; Escape and the close button close it.
+ * appear only when content passes under them. It fades in where it rests, growing from 97% about its
+ * own centre, and leaves faster; it never travels from the control that opened it, so nothing crosses
+ * the page on the way. Focus stays inside while it is open; Escape and the close button close it.
  *
  * On phones (under 640px) it becomes a bottom sheet: full width with 24px top corners, as tall as
  * its content up to the screen below the status bar, rising from the bottom edge. Its actions float
  * over the foot of the sheet in a capsule of glass (useFloatingActions), 12px in from its edges and
  * clear of the home indicator: the secondary action first, the primary taking the larger share. The
  * body keeps room below its last field for the capsule, and scrolls a focused field clear of it.
- *
- * A sheet opened by a press grows out of the control that was pressed (a button, a row, a field) and
- * goes back into it on close (lib/originMorph.ts): its shape (MorphShape) springs from the control's
- * box to the sheet's, corners and all, while the sheet's content fades in over it, clipped to it, and
- * the dim deepens with it. Opened any other way (a timer, the page), or with reduced motion, it rises
- * from the foot of the screen as before.
+ * The sheet rises from the foot of the screen it rests on and drops back into it, whatever opened it.
  */
 export function Dialog({
   title,
@@ -178,41 +168,16 @@ export function Dialog({
   const plainGlass = usePlainGlass();
   const glass = useLiquidGlass(floating ? actions : null, { mirror: false, enabled: floating && !plainGlass });
   const glassId = `tanaw-dialog-glass-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
-  // The control that opened it, read once: a phone sheet grows out of it and goes back into it.
-  const [origin] = useState(() => (asSheet && !prefersReducedMotion() ? recentPressControl() : null));
-  const morphing = asSheet && origin !== null;
-  const [sheetRadius] = useState(() => SHEET_RADIUS_REM * (Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16));
-  const morph = useOriginMorph({ panelRef, contentRef: panelRef, origin: () => origin, radius: { top: sheetRadius, bottom: 0 }, enabled: morphing });
-  const scrim = useTransform(morph.progress, [0, 1], [0, 1], { clamp: true });
-  const present = useIsPresent();
-
-  // Origin awareness: the panel grows out of the spot that opened it (a row, a button), not the
-  // middle of the screen. Measured before the first frame, so the entrance starts from there.
-  useLayoutEffect(() => {
-    const panel = panelRef.current;
-    if (!panel || asSheet) return;
-    // The panel keeps that origin for its exit, so it also settles back toward where it came from.
-    panel.style.transformOrigin = transformOriginFor(panel.getBoundingClientRect(), recentPress());
-  }, [asSheet]);
 
   return (
     <ModalPortal lockScroll>
       <motion.div
-        className={cn(
-          "tanaw-dialog-backdrop fixed inset-0 z-1300 flex min-h-dvh items-center justify-center overflow-y-auto overscroll-contain p-4 max-sm:items-end max-sm:px-0 max-sm:pt-[max(0.75rem,env(safe-area-inset-top))] max-sm:pb-(--tanaw-keyboard-inset) sm:p-6",
-          morphing && "tanaw-dialog-backdrop--morph",
-          // Going back into its control, the page under it can be used at once.
-          morphing && !present && "pointer-events-none",
-        )}
-        // Growing out of a control, the dim follows the sheet's growth instead (the scrim below);
-        // fading this whole layer would fade the sheet with it.
-        {...(morphing ? {} : backdropFade)}
+        className="tanaw-dialog-backdrop fixed inset-0 z-1300 flex min-h-dvh items-center justify-center overflow-y-auto overscroll-contain p-4 max-sm:items-end max-sm:px-0 max-sm:pt-[max(0.75rem,env(safe-area-inset-top))] max-sm:pb-(--tanaw-keyboard-inset) sm:p-6"
+        {...backdropFade}
         onPointerDown={(event) => {
           if (closeOnBackdrop && event.target === event.currentTarget) onClose();
         }}
       >
-        {morphing && <motion.div aria-hidden="true" data-dialog-scrim className="tanaw-dialog-scrim" style={{ opacity: scrim }} />}
-        {morphing && <MorphShape frame={morph.frame} />}
         <motion.section
           ref={panelRef}
           role="dialog"
@@ -221,7 +186,7 @@ export function Dialog({
           aria-label={ariaLabel}
           aria-describedby={description ? descriptionId : undefined}
           tabIndex={-1}
-          {...(asSheet ? (morphing ? {} : sheetIn) : dialogIn)}
+          {...(asSheet ? sheetIn : dialogIn)}
           // A sheet follows a finger pulling its header down and stretches a little if pulled up; let
           // go, a flick or a pull past a third of its height closes it (lib/gesture.ts), anything less
           // springs back. Closing carries on from where it was let go.
